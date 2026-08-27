@@ -10,6 +10,7 @@ import { AiFeedbackPanel } from "@/components/builder/ai-feedback-panel";
 import { CustomSectionEditor } from "@/components/builder/custom-section-editor";
 import { EducationForm } from "@/components/builder/education-form";
 import { EmploymentForm } from "@/components/builder/employment-form";
+import { KeywordGapPanel } from "@/components/builder/keyword-gap-panel";
 import { PersonalDetailsForm } from "@/components/builder/personal-details-form";
 import { ResumePreview } from "@/components/builder/resume-preview";
 import { ShareToggle } from "@/components/builder/share-toggle";
@@ -201,8 +202,9 @@ export function BuilderShell({
           sectionOrder={sectionOrder}
           templateId={templateId}
         />
-        <div className="mt-4">
+        <div className="mt-4 flex flex-col gap-4">
           <AiFeedbackPanel />
+          <KeywordGapPanel />
         </div>
       </div>
     </main>

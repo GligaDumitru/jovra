@@ -5,7 +5,12 @@ import { generateObject, generateText } from "ai";
 import { AI_MODEL, isAiConfigured } from "@/lib/ai/client";
 import { prepareTemplateData } from "@/lib/pdf/prepare-data";
 import { getActiveResume } from "@/lib/resume/service";
-import { resumeCritiqueSchema, type ResumeCritique } from "@/lib/validations/ai";
+import {
+  type KeywordGap,
+  keywordGapSchema,
+  resumeCritiqueSchema,
+  type ResumeCritique,
+} from "@/lib/validations/ai";
 import { defaultSectionOrder } from "@/lib/validations/resume";
 
 export type AiResult<T> = { data?: T; error?: string };
@@ -66,6 +71,35 @@ export async function critiqueResumeAction(): Promise<AiResult<ResumeCritique>> 
       system:
         "You are a career coach reviewing a resume. Score clarity, impact, and length from 1-10 each with one-sentence feedback, plus up to 5 concrete, specific improvement suggestions.",
       prompt: JSON.stringify(data),
+    });
+    return { data: object };
+  } catch {
+    return { error: "Couldn't reach the AI provider. Try again in a moment." };
+  }
+}
+
+export async function analyzeJobDescriptionAction(
+  jobDescription: string,
+): Promise<AiResult<KeywordGap>> {
+  if (!isAiConfigured()) {
+    return { error: NOT_CONFIGURED_ERROR };
+  }
+  if (!jobDescription.trim()) {
+    return { error: "Paste a job description first." };
+  }
+
+  const data = await loadResumeData();
+  if (!data) {
+    return { error: "Fill in your resume first." };
+  }
+
+  try {
+    const { object } = await generateObject({
+      model: AI_MODEL,
+      schema: keywordGapSchema,
+      system:
+        "Compare the job description's key skills/requirements against the resume content. Return matchedKeywords (skills/terms present in both) and missingKeywords (skills/terms the job description emphasizes that the resume doesn't mention). Keep each list to specific, concrete terms — not generic filler words.",
+      prompt: `Resume:\n${JSON.stringify(data)}\n\nJob description:\n${jobDescription}`,
     });
     return { data: object };
   } catch {
