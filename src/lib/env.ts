@@ -12,6 +12,10 @@ const envSchema = z.object({
   RESEND_API_KEY: z.string().min(1, "RESEND_API_KEY is required"),
   EMAIL_FROM: z.string().min(1, "EMAIL_FROM is required"),
   APP_URL: z.string().min(1, "APP_URL is required"),
+  // Optional (not fail-closed like the rest of this schema) — AI features are
+  // supplementary, not core to the app, so a missing key degrades those
+  // features gracefully (see src/lib/ai/*) instead of blocking every route.
+  AI_GATEWAY_API_KEY: z.string().min(1).optional(),
 });
 
 function loadEnv() {

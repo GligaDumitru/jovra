@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { useState } from "react";
 
+import { generateCoverLetterAction } from "@/app/actions/ai";
 import { saveCoverLetterAction } from "@/app/actions/resume";
 import { AutosaveStatusLabel } from "@/components/builder/autosave-status";
 import { CoverLetterEditor } from "@/components/builder/cover-letter-editor";
 import { CoverLetterPreview } from "@/components/builder/cover-letter-preview";
+import { textareaClass } from "@/components/builder/field-styles";
 import { Button } from "@/components/ui/button";
 import { useAutosave } from "@/lib/resume/use-autosave";
 import type { CoverLetterInput } from "@/lib/validations/resume";
@@ -15,6 +17,30 @@ export function CoverLetterShell({ initialCoverLetter }: { initialCoverLetter: C
   const [coverLetter, setCoverLetter] = useState(initialCoverLetter);
   const status = useAutosave(coverLetter, saveCoverLetterAction);
 
+  // Tiptap is uncontrolled (its own internal editor state, not React state),
+  // so pushing AI-generated content into it means forcing a remount rather
+  // than relying on a defaultValues prop change, which Tiptap ignores after
+  // first mount.
+  const [editorKey, setEditorKey] = useState(0);
+  const [jobDescription, setJobDescription] = useState("");
+  const [generating, setGenerating] = useState(false);
+  const [generateError, setGenerateError] = useState<string | null>(null);
+
+  async function handleGenerate() {
+    setGenerating(true);
+    setGenerateError(null);
+    const result = await generateCoverLetterAction(jobDescription);
+    setGenerating(false);
+    if (result.error) {
+      setGenerateError(result.error);
+      return;
+    }
+    if (result.data) {
+      setCoverLetter((current) => ({ ...current, body: result.data! }));
+      setEditorKey((key) => key + 1);
+    }
+  }
+
   return (
     <main className="flex flex-1 flex-col gap-8 px-6 py-8 lg:flex-row lg:gap-12">
       <div className="flex flex-1 flex-col gap-6">
@@ -22,7 +48,34 @@ export function CoverLetterShell({ initialCoverLetter }: { initialCoverLetter: C
           <h1 className="text-2xl font-semibold tracking-tight">Cover letter</h1>
           <Button variant="ghost" size="sm" render={<Link href="/builder">Back to resume</Link>} />
         </div>
-        <CoverLetterEditor defaultValues={coverLetter} onValuesChange={setCoverLetter} />
+
+        <div className="flex flex-col gap-2 rounded-lg border border-border p-4">
+          <label className="text-sm font-medium">Generate from a job description</label>
+          <textarea
+            rows={4}
+            value={jobDescription}
+            onChange={(event) => setJobDescription(event.target.value)}
+            placeholder="Paste the job description here…"
+            className={textareaClass}
+          />
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={generating}
+            onClick={handleGenerate}
+            className="self-start"
+          >
+            {generating ? "Generating…" : "Generate draft"}
+          </Button>
+          {generateError && <p className="text-xs text-destructive">{generateError}</p>}
+        </div>
+
+        <CoverLetterEditor
+          key={editorKey}
+          defaultValues={coverLetter}
+          onValuesChange={setCoverLetter}
+        />
         <AutosaveStatusLabel status={status} />
       </div>
       <div className="flex-1 lg:sticky lg:top-8 lg:self-start">

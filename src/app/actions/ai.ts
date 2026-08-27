@@ -1,0 +1,100 @@
+"use server";
+
+import { generateObject, generateText } from "ai";
+
+import { AI_MODEL, isAiConfigured } from "@/lib/ai/client";
+import { prepareTemplateData } from "@/lib/pdf/prepare-data";
+import { getActiveResume } from "@/lib/resume/service";
+import { resumeCritiqueSchema, type ResumeCritique } from "@/lib/validations/ai";
+import { defaultSectionOrder } from "@/lib/validations/resume";
+
+export type AiResult<T> = { data?: T; error?: string };
+
+const NOT_CONFIGURED_ERROR =
+  "AI features aren't configured yet (missing AI_GATEWAY_API_KEY) — see docs/REBUILD_BACKLOG.md Epic 7.";
+
+async function loadResumeData() {
+  const resume = await getActiveResume();
+  if (!resume) {
+    return null;
+  }
+  return prepareTemplateData({
+    personalDetails: resume.personalDetails,
+    employment: resume.employment,
+    education: resume.education,
+    skills: resume.skills,
+    customSections: resume.customSections,
+    sectionOrder: resume.sectionOrder ?? defaultSectionOrder,
+  });
+}
+
+export async function rewriteBulletAction(text: string): Promise<AiResult<string>> {
+  if (!isAiConfigured()) {
+    return { error: NOT_CONFIGURED_ERROR };
+  }
+  if (!text.trim()) {
+    return { error: "Nothing to rewrite yet." };
+  }
+
+  try {
+    const { text: rewritten } = await generateText({
+      model: AI_MODEL,
+      system:
+        "You rewrite weak resume bullet points into strong, quantified, action-verb-led bullets. Return only the rewritten bullet — no preamble, no quotes, no markdown.",
+      prompt: text,
+    });
+    return { data: rewritten.trim() };
+  } catch {
+    return { error: "Couldn't reach the AI provider. Try again in a moment." };
+  }
+}
+
+export async function critiqueResumeAction(): Promise<AiResult<ResumeCritique>> {
+  if (!isAiConfigured()) {
+    return { error: NOT_CONFIGURED_ERROR };
+  }
+
+  const data = await loadResumeData();
+  if (!data) {
+    return { error: "Nothing to critique yet — fill in your resume first." };
+  }
+
+  try {
+    const { object } = await generateObject({
+      model: AI_MODEL,
+      schema: resumeCritiqueSchema,
+      system:
+        "You are a career coach reviewing a resume. Score clarity, impact, and length from 1-10 each with one-sentence feedback, plus up to 5 concrete, specific improvement suggestions.",
+      prompt: JSON.stringify(data),
+    });
+    return { data: object };
+  } catch {
+    return { error: "Couldn't reach the AI provider. Try again in a moment." };
+  }
+}
+
+export async function generateCoverLetterAction(jobDescription: string): Promise<AiResult<string>> {
+  if (!isAiConfigured()) {
+    return { error: NOT_CONFIGURED_ERROR };
+  }
+  if (!jobDescription.trim()) {
+    return { error: "Paste a job description first." };
+  }
+
+  const data = await loadResumeData();
+  if (!data) {
+    return { error: "Fill in your resume first — the draft is built from it." };
+  }
+
+  try {
+    const { text } = await generateText({
+      model: AI_MODEL,
+      system:
+        "You write concise, specific cover letters (3-4 short paragraphs) grounded only in the candidate's actual resume content below — never invent experience they don't have. Return clean HTML using only <p> tags, no markdown, no preamble, no code fences.",
+      prompt: `Resume:\n${JSON.stringify(data)}\n\nJob description:\n${jobDescription}`,
+    });
+    return { data: text.trim() };
+  } catch {
+    return { error: "Couldn't reach the AI provider. Try again in a moment." };
+  }
+}
