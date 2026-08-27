@@ -1,0 +1,94 @@
+import { Schema, model, models, type InferSchemaType } from "mongoose";
+
+const personalDetailsSchema = new Schema(
+  {
+    fullName: { type: String, default: "" },
+    headline: { type: String, default: "" },
+    email: { type: String, default: "" },
+    phone: { type: String, default: "" },
+    location: { type: String, default: "" },
+    website: { type: String, default: "" },
+    summary: { type: String, default: "" },
+  },
+  { _id: false },
+);
+
+const employmentEntrySchema = new Schema(
+  {
+    id: { type: String, required: true },
+    company: { type: String, required: true },
+    title: { type: String, required: true },
+    location: { type: String, default: "" },
+    startDate: { type: String, required: true },
+    endDate: { type: String, default: "" },
+    current: { type: Boolean, default: false },
+    description: { type: String, default: "" },
+  },
+  { _id: false },
+);
+
+const educationEntrySchema = new Schema(
+  {
+    id: { type: String, required: true },
+    school: { type: String, required: true },
+    degree: { type: String, required: true },
+    field: { type: String, default: "" },
+    startDate: { type: String, required: true },
+    endDate: { type: String, default: "" },
+    description: { type: String, default: "" },
+  },
+  { _id: false },
+);
+
+const skillEntrySchema = new Schema(
+  {
+    id: { type: String, required: true },
+    name: { type: String, required: true },
+  },
+  { _id: false },
+);
+
+const customSectionItemSchema = new Schema(
+  {
+    id: { type: String, required: true },
+    heading: { type: String, required: true },
+    subheading: { type: String, default: "" },
+    dateRange: { type: String, default: "" },
+    description: { type: String, default: "" },
+  },
+  { _id: false },
+);
+
+const customSectionSchema = new Schema(
+  {
+    id: { type: String, required: true },
+    title: { type: String, required: true },
+    items: { type: [customSectionItemSchema], default: [] },
+  },
+  { _id: false },
+);
+
+const resumeSchema = new Schema(
+  {
+    // Exactly one of userId/anonId is set. anonId is cleared once claimed by a
+    // logged-in user (see src/lib/resume/service.ts) so a stale cookie can't
+    // re-claim an already-attached draft.
+    userId: { type: Schema.Types.ObjectId, ref: "User", default: null, index: true },
+    anonId: { type: String, default: null, index: true },
+    templateId: { type: String, enum: ["minimal", "modern", "classic"], default: "minimal" },
+    personalDetails: { type: personalDetailsSchema, default: () => ({}) },
+    employment: { type: [employmentEntrySchema], default: [] },
+    education: { type: [educationEntrySchema], default: [] },
+    skills: { type: [skillEntrySchema], default: [] },
+    customSections: { type: [customSectionSchema], default: [] },
+    sectionOrder: {
+      type: [String],
+      default: ["employment", "education", "skills"],
+    },
+  },
+  { timestamps: true },
+);
+
+export type Resume = InferSchemaType<typeof resumeSchema>;
+
+export const ResumeModel = models.Resume ?? model("Resume", resumeSchema);
