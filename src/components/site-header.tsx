@@ -15,6 +15,9 @@ export function SiteHeader() {
         Jovra
       </Link>
       <div className="flex items-center gap-3">
+        <Link href="/builder" className="text-sm text-muted-foreground hover:text-foreground">
+          Builder
+        </Link>
         <ThemeToggle />
         <Suspense fallback={<div className="h-8 w-32" />}>
           <HeaderAuthSection />
