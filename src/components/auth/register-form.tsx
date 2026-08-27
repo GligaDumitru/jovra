@@ -14,7 +14,7 @@ export function RegisterForm() {
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
-  } = useForm<RegisterInput>({ resolver: zodResolver(registerSchema) });
+  } = useForm<RegisterInput>({ resolver: zodResolver(registerSchema), mode: "onTouched" });
 
   async function onSubmit(data: RegisterInput) {
     setServerError(null);

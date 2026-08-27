@@ -20,6 +20,7 @@ export function ForgotPasswordForm() {
     formState: { errors, isSubmitting },
   } = useForm<ForgotPasswordInput>({
     resolver: zodResolver(forgotPasswordSchema),
+    mode: "onTouched",
   });
 
   async function onSubmit(data: ForgotPasswordInput) {

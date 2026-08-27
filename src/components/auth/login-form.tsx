@@ -14,7 +14,7 @@ export function LoginForm() {
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
-  } = useForm<LoginInput>({ resolver: zodResolver(loginSchema) });
+  } = useForm<LoginInput>({ resolver: zodResolver(loginSchema), mode: "onTouched" });
 
   async function onSubmit(data: LoginInput) {
     setServerError(null);

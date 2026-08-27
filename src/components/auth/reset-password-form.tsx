@@ -17,7 +17,10 @@ export function ResetPasswordForm({ token }: { token: string }) {
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
-  } = useForm<ResetPasswordFormInput>({ resolver: zodResolver(resetPasswordFormSchema) });
+  } = useForm<ResetPasswordFormInput>({
+    resolver: zodResolver(resetPasswordFormSchema),
+    mode: "onTouched",
+  });
 
   async function onSubmit(data: ResetPasswordFormInput) {
     setServerError(null);
