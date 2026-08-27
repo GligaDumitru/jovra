@@ -8,3 +8,10 @@ export const resumeCritiqueSchema = z.object({
 });
 
 export type ResumeCritique = z.infer<typeof resumeCritiqueSchema>;
+
+export const keywordGapSchema = z.object({
+  matchedKeywords: z.array(z.string()).max(20),
+  missingKeywords: z.array(z.string()).max(20),
+});
+
+export type KeywordGap = z.infer<typeof keywordGapSchema>;
