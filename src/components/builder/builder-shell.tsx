@@ -167,6 +167,17 @@ export function BuilderShell({
       </div>
 
       <div className="flex-1 lg:sticky lg:top-8 lg:self-start">
+        <div className="mb-4 flex justify-end">
+          <Button
+            variant="outline"
+            size="sm"
+            render={
+              <a href="/api/resumes/export" download>
+                Export PDF
+              </a>
+            }
+          />
+        </div>
         <ResumePreview
           personalDetails={personalDetails}
           employment={employment}
