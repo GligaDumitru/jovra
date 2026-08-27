@@ -2,10 +2,19 @@
 
 import { AuthError } from "next-auth";
 import { redirect } from "next/navigation";
-import { z } from "zod";
 
 import { signIn, signOut } from "@/auth";
-import { registerUser, requestPasswordReset, resetPassword } from "@/lib/auth/service";
+import {
+  registerUser,
+  requestPasswordReset,
+  resetPassword,
+} from "@/lib/auth/service";
+import type {
+  ForgotPasswordInput,
+  LoginInput,
+  RegisterInput,
+  ResetPasswordInput,
+} from "@/lib/validations/auth";
 import {
   forgotPasswordSchema,
   loginSchema,
@@ -13,14 +22,10 @@ import {
   resetPasswordSchema,
 } from "@/lib/validations/auth";
 
-export type FormState = { error?: string; message?: string } | undefined;
+export type ActionResult = { error?: string; message?: string } | undefined;
 
-export async function loginAction(_state: FormState, formData: FormData): Promise<FormState> {
-  const parsed = loginSchema.safeParse({
-    email: formData.get("email"),
-    password: formData.get("password"),
-  });
-
+export async function loginAction(input: LoginInput): Promise<ActionResult> {
+  const parsed = loginSchema.safeParse(input);
   if (!parsed.success) {
     return { error: "Enter a valid email and password." };
   }
@@ -33,22 +38,20 @@ export async function loginAction(_state: FormState, formData: FormData): Promis
     });
   } catch (error) {
     if (error instanceof AuthError) {
-      return { error: "Invalid email or password, or account not yet verified." };
+      return {
+        error: "Invalid email or password, or account not yet verified.",
+      };
     }
     throw error;
   }
 }
 
-export async function registerAction(_state: FormState, formData: FormData): Promise<FormState> {
-  const parsed = registerSchema.safeParse({
-    name: formData.get("name"),
-    email: formData.get("email"),
-    password: formData.get("password"),
-  });
-
+export async function registerAction(
+  input: RegisterInput,
+): Promise<ActionResult> {
+  const parsed = registerSchema.safeParse(input);
   if (!parsed.success) {
-    const firstError = Object.values(z.flattenError(parsed.error).fieldErrors)[0]?.[0];
-    return { error: firstError ?? "Check the form for errors." };
+    return { error: "Check the form for errors." };
   }
 
   const result = await registerUser(parsed.data);
@@ -60,31 +63,26 @@ export async function registerAction(_state: FormState, formData: FormData): Pro
 }
 
 export async function forgotPasswordAction(
-  _state: FormState,
-  formData: FormData,
-): Promise<FormState> {
-  const parsed = forgotPasswordSchema.safeParse({ email: formData.get("email") });
+  input: ForgotPasswordInput,
+): Promise<ActionResult> {
+  const parsed = forgotPasswordSchema.safeParse(input);
   if (!parsed.success) {
     return { error: "Enter a valid email." };
   }
 
   await requestPasswordReset(parsed.data.email);
 
-  return { message: "If that email is registered, a reset link is on its way." };
+  return {
+    message: "If that email is registered, a reset link is on its way.",
+  };
 }
 
 export async function resetPasswordAction(
-  _state: FormState,
-  formData: FormData,
-): Promise<FormState> {
-  const parsed = resetPasswordSchema.safeParse({
-    token: formData.get("token"),
-    password: formData.get("password"),
-  });
-
+  input: ResetPasswordInput,
+): Promise<ActionResult> {
+  const parsed = resetPasswordSchema.safeParse(input);
   if (!parsed.success) {
-    const firstError = Object.values(z.flattenError(parsed.error).fieldErrors)[0]?.[0];
-    return { error: firstError ?? "Check the form for errors." };
+    return { error: "Check the form for errors." };
   }
 
   const result = await resetPassword(parsed.data);
