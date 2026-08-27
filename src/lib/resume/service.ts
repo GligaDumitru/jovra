@@ -3,7 +3,14 @@ import { cookies } from "next/headers";
 
 import { getSession } from "@/lib/auth/dal";
 import { connectToDatabase } from "@/lib/db";
-import type { PersonalDetailsInput } from "@/lib/validations/resume";
+import type {
+  CustomSectionInput,
+  EducationEntryInput,
+  EmploymentEntryInput,
+  PersonalDetailsInput,
+  SkillEntryInput,
+  TemplateId,
+} from "@/lib/validations/resume";
 import { ResumeModel } from "@/models/Resume";
 
 import { ANON_DRAFT_COOKIE } from "./anon-cookie";
@@ -54,7 +61,17 @@ export async function getActiveResume() {
   return ResumeModel.findOne({ anonId }).lean();
 }
 
-export async function saveResumeSection(input: { personalDetails?: PersonalDetailsInput }) {
+export type ResumeSectionUpdate = {
+  personalDetails?: PersonalDetailsInput;
+  employment?: EmploymentEntryInput[];
+  education?: EducationEntryInput[];
+  skills?: SkillEntryInput[];
+  customSections?: CustomSectionInput[];
+  sectionOrder?: string[];
+  templateId?: TemplateId;
+};
+
+export async function saveResumeSection(input: ResumeSectionUpdate) {
   const session = await getSession();
   await connectToDatabase();
 
@@ -67,10 +84,9 @@ export async function saveResumeSection(input: { personalDetails?: PersonalDetai
 
   const filter = userId ? { userId } : { anonId };
 
-  const update: Record<string, unknown> = {};
-  if (input.personalDetails) {
-    update.personalDetails = input.personalDetails;
-  }
-
-  return ResumeModel.findOneAndUpdate(filter, { $set: update }, { upsert: true, new: true }).lean();
+  return ResumeModel.findOneAndUpdate(
+    filter,
+    { $set: input },
+    { upsert: true, new: true },
+  ).lean();
 }
