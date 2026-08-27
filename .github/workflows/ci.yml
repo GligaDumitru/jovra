@@ -10,13 +10,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: npm
-      - run: npm ci
-      - run: npm run lint
-      - run: npm run test
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm test
         env: &ci-env
           MONGODB_URI: mongodb://ci-placeholder:27017/jovra
           AUTH_SECRET: ci-placeholder-secret
@@ -25,5 +26,5 @@ jobs:
           RESEND_API_KEY: ci-placeholder-key
           EMAIL_FROM: Jovra <ci-placeholder@resend.dev>
           APP_URL: http://localhost:3000
-      - run: npm run build
+      - run: pnpm build
         env: *ci-env
