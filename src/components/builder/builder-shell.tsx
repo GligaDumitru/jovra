@@ -1,14 +1,18 @@
 "use client";
 
+import { DndContext, type DragEndEvent, PointerSensor, closestCenter, useSensor, useSensors } from "@dnd-kit/core";
+import { SortableContext, arrayMove, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { useState } from "react";
 
-import { saveSectionOrderAction } from "@/app/actions/resume";
-import { CustomSectionsForm } from "@/components/builder/custom-sections-form";
+import { saveCustomSectionsAction, saveSectionOrderAction } from "@/app/actions/resume";
+import { CustomSectionEditor } from "@/components/builder/custom-section-editor";
 import { EducationForm } from "@/components/builder/education-form";
 import { EmploymentForm } from "@/components/builder/employment-form";
 import { PersonalDetailsForm } from "@/components/builder/personal-details-form";
 import { ResumePreview } from "@/components/builder/resume-preview";
 import { SkillsForm } from "@/components/builder/skills-form";
+import { SortableBlock } from "@/components/builder/sortable-block";
+import { Button } from "@/components/ui/button";
 import { useAutosave } from "@/lib/resume/use-autosave";
 import type {
   CustomSectionInput,
@@ -18,10 +22,11 @@ import type {
   SkillEntryInput,
 } from "@/lib/validations/resume";
 
-// No reorder UI yet (that lands with drag-and-drop) — the built-in section
-// order (employment/education/skills) is whatever was already stored, and
-// this just keeps the custom-section tail in sync with which custom
-// sections currently exist: append new ones at the end, drop stale ones.
+// The base order (built-in sections + custom sections the user has manually
+// dragged) reconciled against which custom sections currently exist —
+// appends new ones at the end, drops stale ones. Kept as a pure derived
+// value rather than synced via effect (see the git history on this file for
+// why: a setState-in-effect version of this tripped the hooks linter).
 function deriveSectionOrder(baseOrder: string[], customSections: CustomSectionInput[]) {
   const customKeys = customSections.map((section) => `custom:${section.id}`);
   const kept = baseOrder.filter((key) => !key.startsWith("custom:") || customKeys.includes(key));
@@ -49,9 +54,45 @@ export function BuilderShell({
   const [education, setEducation] = useState(initialEducation);
   const [skills, setSkills] = useState(initialSkills);
   const [customSections, setCustomSections] = useState(initialCustomSections);
+  const [baseOrder, setBaseOrder] = useState(initialSectionOrder);
 
-  const sectionOrder = deriveSectionOrder(initialSectionOrder, customSections);
+  const sectionOrder = deriveSectionOrder(baseOrder, customSections);
   useAutosave(sectionOrder, saveSectionOrderAction);
+  useAutosave(customSections, saveCustomSectionsAction);
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+  );
+
+  function handleDragEnd(event: DragEndEvent) {
+    const { active, over } = event;
+    if (!over || active.id === over.id) {
+      return;
+    }
+    const oldIndex = sectionOrder.indexOf(String(active.id));
+    const newIndex = sectionOrder.indexOf(String(over.id));
+    if (oldIndex === -1 || newIndex === -1) {
+      return;
+    }
+    setBaseOrder(arrayMove(sectionOrder, oldIndex, newIndex));
+  }
+
+  function updateCustomSection(id: string, value: CustomSectionInput) {
+    setCustomSections((current) =>
+      current.map((section) => (section.id === id ? value : section)),
+    );
+  }
+
+  function removeCustomSection(id: string) {
+    setCustomSections((current) => current.filter((section) => section.id !== id));
+  }
+
+  function addCustomSection() {
+    setCustomSections((current) => [
+      ...current,
+      { id: crypto.randomUUID(), title: "", items: [] },
+    ]);
+  }
 
   return (
     <main className="flex flex-1 flex-col gap-8 px-6 py-8 lg:flex-row lg:gap-12">
@@ -63,26 +104,59 @@ export function BuilderShell({
             onValuesChange={setPersonalDetails}
           />
         </section>
-        <section>
-          <h2 className="mb-6 text-xl font-semibold tracking-tight">Experience</h2>
-          <EmploymentForm defaultValues={employment} onValuesChange={setEmployment} />
-        </section>
-        <section>
-          <h2 className="mb-6 text-xl font-semibold tracking-tight">Education</h2>
-          <EducationForm defaultValues={education} onValuesChange={setEducation} />
-        </section>
-        <section>
-          <h2 className="mb-6 text-xl font-semibold tracking-tight">Skills</h2>
-          <SkillsForm defaultValues={skills} onValuesChange={setSkills} />
-        </section>
-        <section>
-          <h2 className="mb-6 text-xl font-semibold tracking-tight">Custom sections</h2>
-          <CustomSectionsForm
-            defaultValues={customSections}
-            onValuesChange={setCustomSections}
-          />
-        </section>
+
+        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+          <SortableContext items={sectionOrder} strategy={verticalListSortingStrategy}>
+            <div className="flex flex-col gap-10">
+              {sectionOrder.map((key) => {
+                if (key === "employment") {
+                  return (
+                    <SortableBlock key={key} id={key} title="Experience">
+                      <EmploymentForm defaultValues={employment} onValuesChange={setEmployment} />
+                    </SortableBlock>
+                  );
+                }
+                if (key === "education") {
+                  return (
+                    <SortableBlock key={key} id={key} title="Education">
+                      <EducationForm defaultValues={education} onValuesChange={setEducation} />
+                    </SortableBlock>
+                  );
+                }
+                if (key === "skills") {
+                  return (
+                    <SortableBlock key={key} id={key} title="Skills">
+                      <SkillsForm defaultValues={skills} onValuesChange={setSkills} />
+                    </SortableBlock>
+                  );
+                }
+                if (key.startsWith("custom:")) {
+                  const id = key.slice("custom:".length);
+                  const section = customSections.find((candidate) => candidate.id === id);
+                  if (!section) {
+                    return null;
+                  }
+                  return (
+                    <SortableBlock key={key} id={key} title="Custom section">
+                      <CustomSectionEditor
+                        value={section}
+                        onValuesChange={(value) => updateCustomSection(id, value)}
+                        onRemove={() => removeCustomSection(id)}
+                      />
+                    </SortableBlock>
+                  );
+                }
+                return null;
+              })}
+            </div>
+          </SortableContext>
+        </DndContext>
+
+        <Button type="button" variant="outline" onClick={addCustomSection}>
+          Add custom section
+        </Button>
       </div>
+
       <div className="flex-1 lg:sticky lg:top-8 lg:self-start">
         <ResumePreview
           personalDetails={personalDetails}
