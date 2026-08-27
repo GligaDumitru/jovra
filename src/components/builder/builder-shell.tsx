@@ -11,6 +11,7 @@ import { EducationForm } from "@/components/builder/education-form";
 import { EmploymentForm } from "@/components/builder/employment-form";
 import { PersonalDetailsForm } from "@/components/builder/personal-details-form";
 import { ResumePreview } from "@/components/builder/resume-preview";
+import { ShareToggle } from "@/components/builder/share-toggle";
 import { SkillsForm } from "@/components/builder/skills-form";
 import { SortableBlock } from "@/components/builder/sortable-block";
 import { TemplatePicker } from "@/components/builder/template-picker";
@@ -45,6 +46,8 @@ export function BuilderShell({
   initialCustomSections,
   initialSectionOrder,
   initialTemplateId,
+  initialShareId,
+  initialSharingEnabled,
 }: {
   initialPersonalDetails: PersonalDetailsInput;
   initialEmployment: EmploymentEntryInput[];
@@ -53,6 +56,8 @@ export function BuilderShell({
   initialCustomSections: CustomSectionInput[];
   initialSectionOrder: string[];
   initialTemplateId: TemplateId;
+  initialShareId: string | null;
+  initialSharingEnabled: boolean;
 }) {
   const [personalDetails, setPersonalDetails] = useState(initialPersonalDetails);
   const [employment, setEmployment] = useState(initialEmployment);
@@ -171,7 +176,11 @@ export function BuilderShell({
       </div>
 
       <div className="flex-1 lg:sticky lg:top-8 lg:self-start">
-        <div className="mb-4 flex justify-end">
+        <div className="mb-4 flex items-center justify-between gap-4">
+          <ShareToggle
+            initialShareId={initialShareId}
+            initialSharingEnabled={initialSharingEnabled}
+          />
           <Button
             variant="outline"
             size="sm"

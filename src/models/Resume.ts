@@ -99,6 +99,12 @@ const resumeSchema = new Schema(
     // separate model+draft-cookie-claim system — the cover letter belongs
     // to the same identity as the resume, so there's nothing to duplicate.
     coverLetter: { type: coverLetterSchema, default: () => ({}) },
+    // shareId is generated once (kept stable so an old link doesn't break
+    // when re-enabling) and never used for lookups on its own — the public
+    // route also requires sharingEnabled, so disabling sharing immediately
+    // 404s the old link without needing to invalidate/regenerate it.
+    shareId: { type: String, default: null, index: true, unique: true, sparse: true },
+    sharingEnabled: { type: Boolean, default: false },
   },
   { timestamps: true },
 );

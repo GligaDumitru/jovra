@@ -14,6 +14,8 @@ export default async function BuilderPage() {
       initialCustomSections={resume?.customSections ?? []}
       initialSectionOrder={resume?.sectionOrder ?? defaultSectionOrder}
       initialTemplateId={resume?.templateId ?? "minimal"}
+      initialShareId={resume?.shareId ?? null}
+      initialSharingEnabled={resume?.sharingEnabled ?? false}
     />
   );
 }
