@@ -13,6 +13,7 @@ export default async function BuilderPage() {
       initialSkills={resume?.skills ?? []}
       initialCustomSections={resume?.customSections ?? []}
       initialSectionOrder={resume?.sectionOrder ?? defaultSectionOrder}
+      initialTemplateId={resume?.templateId ?? "minimal"}
     />
   );
 }

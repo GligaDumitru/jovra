@@ -12,6 +12,7 @@ import { PersonalDetailsForm } from "@/components/builder/personal-details-form"
 import { ResumePreview } from "@/components/builder/resume-preview";
 import { SkillsForm } from "@/components/builder/skills-form";
 import { SortableBlock } from "@/components/builder/sortable-block";
+import { TemplatePicker } from "@/components/builder/template-picker";
 import { Button } from "@/components/ui/button";
 import { useAutosave } from "@/lib/resume/use-autosave";
 import type {
@@ -20,6 +21,7 @@ import type {
   EmploymentEntryInput,
   PersonalDetailsInput,
   SkillEntryInput,
+  TemplateId,
 } from "@/lib/validations/resume";
 
 // The base order (built-in sections + custom sections the user has manually
@@ -41,6 +43,7 @@ export function BuilderShell({
   initialSkills,
   initialCustomSections,
   initialSectionOrder,
+  initialTemplateId,
 }: {
   initialPersonalDetails: PersonalDetailsInput;
   initialEmployment: EmploymentEntryInput[];
@@ -48,6 +51,7 @@ export function BuilderShell({
   initialSkills: SkillEntryInput[];
   initialCustomSections: CustomSectionInput[];
   initialSectionOrder: string[];
+  initialTemplateId: TemplateId;
 }) {
   const [personalDetails, setPersonalDetails] = useState(initialPersonalDetails);
   const [employment, setEmployment] = useState(initialEmployment);
@@ -55,6 +59,7 @@ export function BuilderShell({
   const [skills, setSkills] = useState(initialSkills);
   const [customSections, setCustomSections] = useState(initialCustomSections);
   const [baseOrder, setBaseOrder] = useState(initialSectionOrder);
+  const [templateId, setTemplateId] = useState(initialTemplateId);
 
   const sectionOrder = deriveSectionOrder(baseOrder, customSections);
   useAutosave(sectionOrder, saveSectionOrderAction);
@@ -97,6 +102,10 @@ export function BuilderShell({
   return (
     <main className="flex flex-1 flex-col gap-8 px-6 py-8 lg:flex-row lg:gap-12">
       <div className="flex flex-1 flex-col gap-10">
+        <section>
+          <h2 className="mb-6 text-xl font-semibold tracking-tight">Template</h2>
+          <TemplatePicker value={templateId} onValueChange={setTemplateId} />
+        </section>
         <section>
           <h2 className="mb-6 text-xl font-semibold tracking-tight">Personal details</h2>
           <PersonalDetailsForm
@@ -165,6 +174,7 @@ export function BuilderShell({
           skills={skills}
           customSections={customSections}
           sectionOrder={sectionOrder}
+          templateId={templateId}
         />
       </div>
     </main>
