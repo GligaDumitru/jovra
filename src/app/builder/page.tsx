@@ -1,11 +1,18 @@
 import { BuilderShell } from "@/components/builder/builder-shell";
 import { getActiveResume } from "@/lib/resume/service";
-import { defaultPersonalDetails } from "@/lib/validations/resume";
+import { defaultPersonalDetails, defaultSectionOrder } from "@/lib/validations/resume";
 
 export default async function BuilderPage() {
   const resume = await getActiveResume();
 
   return (
-    <BuilderShell initialPersonalDetails={resume?.personalDetails ?? defaultPersonalDetails} />
+    <BuilderShell
+      initialPersonalDetails={resume?.personalDetails ?? defaultPersonalDetails}
+      initialEmployment={resume?.employment ?? []}
+      initialEducation={resume?.education ?? []}
+      initialSkills={resume?.skills ?? []}
+      initialCustomSections={resume?.customSections ?? []}
+      initialSectionOrder={resume?.sectionOrder ?? defaultSectionOrder}
+    />
   );
 }

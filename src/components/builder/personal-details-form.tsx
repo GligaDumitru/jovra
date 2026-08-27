@@ -1,16 +1,14 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect, useRef, useState } from "react";
+import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 
 import { savePersonalDetailsAction } from "@/app/actions/resume";
+import { AutosaveStatusLabel } from "@/components/builder/autosave-status";
+import { fieldClass, textareaClass } from "@/components/builder/field-styles";
+import { useAutosave } from "@/lib/resume/use-autosave";
 import { type PersonalDetailsInput, personalDetailsSchema } from "@/lib/validations/resume";
-
-const AUTOSAVE_DELAY_MS = 800;
-
-const fieldClass =
-  "h-9 rounded-lg border border-border bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
 
 export function PersonalDetailsForm({
   defaultValues,
@@ -19,7 +17,6 @@ export function PersonalDetailsForm({
   defaultValues: PersonalDetailsInput;
   onValuesChange: (value: PersonalDetailsInput) => void;
 }) {
-  const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const {
     register,
     watch,
@@ -30,29 +27,13 @@ export function PersonalDetailsForm({
     mode: "onTouched",
   });
 
-  const saveTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const values = watch();
+  const status = useAutosave(values, savePersonalDetailsAction);
 
   useEffect(() => {
-    const subscription = watch((values) => {
-      const parsed = personalDetailsSchema.safeParse(values);
-      if (!parsed.success) {
-        return;
-      }
-
-      onValuesChange(parsed.data);
-
-      if (saveTimeout.current) {
-        clearTimeout(saveTimeout.current);
-      }
-      setStatus("saving");
-      saveTimeout.current = setTimeout(async () => {
-        const result = await savePersonalDetailsAction(parsed.data);
-        setStatus(result?.error ? "error" : "saved");
-      }, AUTOSAVE_DELAY_MS);
-    });
-
-    return () => subscription.unsubscribe();
-  }, [watch, onValuesChange]);
+    onValuesChange(values);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [JSON.stringify(values)]);
 
   return (
     <div className="flex flex-col gap-4">
@@ -174,7 +155,7 @@ export function PersonalDetailsForm({
           aria-invalid={!!errors.summary}
           aria-describedby={errors.summary ? "summary-error" : undefined}
           {...register("summary")}
-          className="rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+          className={textareaClass}
         />
         {errors.summary && (
           <p id="summary-error" className="text-sm text-destructive">
@@ -182,11 +163,7 @@ export function PersonalDetailsForm({
           </p>
         )}
       </div>
-      <p className="text-xs text-muted-foreground">
-        {status === "saving" && "Saving…"}
-        {status === "saved" && "Saved"}
-        {status === "error" && "Couldn't save — retrying on your next change"}
-      </p>
+      <AutosaveStatusLabel status={status} />
     </div>
   );
 }
