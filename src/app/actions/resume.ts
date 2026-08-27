@@ -2,12 +2,14 @@
 
 import { saveResumeSection } from "@/lib/resume/service";
 import {
+  type CoverLetterInput,
   type CustomSectionInput,
   type EducationEntryInput,
   type EmploymentEntryInput,
   type PersonalDetailsInput,
   type SkillEntryInput,
   type TemplateId,
+  coverLetterSchema,
   customSectionsSchema,
   educationSchema,
   employmentSchema,
@@ -80,4 +82,13 @@ export async function saveTemplateAction(input: TemplateId): Promise<SaveResult>
   }
 
   await saveResumeSection({ templateId: parsed.data });
+}
+
+export async function saveCoverLetterAction(input: CoverLetterInput): Promise<SaveResult> {
+  const parsed = coverLetterSchema.safeParse(input);
+  if (!parsed.success) {
+    return { error: "Check the cover letter for errors." };
+  }
+
+  await saveResumeSection({ coverLetter: parsed.data });
 }

@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { getSession } from "@/lib/auth/dal";
 import { connectToDatabase } from "@/lib/db";
 import type {
+  CoverLetterInput,
   CustomSectionInput,
   EducationEntryInput,
   EmploymentEntryInput,
@@ -69,6 +70,7 @@ export type ResumeSectionUpdate = {
   customSections?: CustomSectionInput[];
   sectionOrder?: string[];
   templateId?: TemplateId;
+  coverLetter?: CoverLetterInput;
 };
 
 export async function saveResumeSection(input: ResumeSectionUpdate) {
