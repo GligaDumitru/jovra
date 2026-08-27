@@ -9,13 +9,13 @@ Next.js (App Router) + TypeScript, Tailwind + shadcn/ui, MongoDB Atlas (Mongoose
 ## Getting started
 
 ```bash
-npm install
+pnpm install
 cp .env.example .env.local   # fill in MONGODB_URI
-npm run dev
+pnpm dev
 ```
 
 ```bash
-npm run lint    # eslint
-npm run test    # vitest
-npm run build   # production build
+pnpm lint    # eslint
+pnpm test    # vitest
+pnpm build   # production build
 ```
