@@ -1,6 +1,6 @@
 "use server";
 
-import { saveResumeSection } from "@/lib/resume/service";
+import { saveResumeSection, setSharing } from "@/lib/resume/service";
 import {
   type CoverLetterInput,
   type CustomSectionInput,
@@ -91,4 +91,14 @@ export async function saveCoverLetterAction(input: CoverLetterInput): Promise<Sa
   }
 
   await saveResumeSection({ coverLetter: parsed.data });
+}
+
+export async function setSharingAction(
+  enabled: boolean,
+): Promise<{ shareId: string | null; sharingEnabled: boolean; error?: string }> {
+  try {
+    return await setSharing(enabled);
+  } catch {
+    return { shareId: null, sharingEnabled: false, error: "Couldn't update sharing." };
+  }
 }

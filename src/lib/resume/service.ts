@@ -1,4 +1,5 @@
 import "server-only";
+import { randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 
 import { getSession } from "@/lib/auth/dal";
@@ -91,4 +92,38 @@ export async function saveResumeSection(input: ResumeSectionUpdate) {
     { $set: input },
     { upsert: true, new: true },
   ).lean();
+}
+
+export async function setSharing(enabled: boolean) {
+  const session = await getSession();
+  await connectToDatabase();
+
+  const userId = session?.user?.id;
+  const anonId = userId ? undefined : (await cookies()).get(ANON_DRAFT_COOKIE)?.value;
+
+  if (!userId && !anonId) {
+    throw new Error("No resume identity available to update sharing for");
+  }
+
+  const filter = userId ? { userId } : { anonId };
+  const resume = await ResumeModel.findOne(filter);
+  if (!resume) {
+    throw new Error("No resume to share yet");
+  }
+
+  if (enabled && !resume.shareId) {
+    resume.shareId = randomBytes(9).toString("base64url");
+  }
+  resume.sharingEnabled = enabled;
+  await resume.save();
+
+  return { shareId: resume.shareId, sharingEnabled: resume.sharingEnabled };
+}
+
+// Public read — no auth, no anon-cookie check. Only returns a resume that
+// exists, matches the shareId, AND has sharing currently enabled, so turning
+// sharing off immediately 404s the old link without needing to invalidate it.
+export async function getSharedResume(shareId: string) {
+  await connectToDatabase();
+  return ResumeModel.findOne({ shareId, sharingEnabled: true }).lean();
 }
