@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { ThemeToggle } from "@/components/theme-toggle";
 import { HeaderAuthSection } from "@/components/header-auth-section";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 // The session read (HeaderAuthSection) is the only part of this header that
 // needs a cookie, so it's the only part in a Suspense boundary — everything

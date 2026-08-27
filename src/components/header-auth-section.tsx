@@ -10,7 +10,10 @@ export async function HeaderAuthSection() {
   if (session?.user) {
     return (
       <>
-        <Link href="/account" className="text-sm text-muted-foreground hover:text-foreground">
+        <Link
+          href="/account"
+          className="text-sm text-muted-foreground hover:text-foreground"
+        >
           {session.user.name ?? session.user.email}
         </Link>
         <form action={logoutAction}>
@@ -24,7 +27,10 @@ export async function HeaderAuthSection() {
 
   return (
     <>
-      <Link href="/login" className="text-sm text-muted-foreground hover:text-foreground">
+      <Link
+        href="/login"
+        className="text-sm text-muted-foreground hover:text-foreground"
+      >
         Sign in
       </Link>
       <Link href="/register">
