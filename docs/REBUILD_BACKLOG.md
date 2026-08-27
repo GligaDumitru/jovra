@@ -82,8 +82,8 @@ Tier 1 — build these, cheap and high impact:
 - [x] S — Cover letter generator: resume + job description → draft, reuses Epic 6's editor/export pipeline — same caveat; note this reuses Epic 5's (not Epic 6's) editor/export pipeline, the backlog's epic number here looks like a typo
 
 Tier 2 — differentiators, medium effort:
-- [ ] M — JD keyword-gap analysis: paste job posting, flag missing keywords/skills vs resume content
-- [ ] L — Resume import via upload: PDF/LinkedIn export → LLM structured extraction → autofills Epic 4 form fields (`streamObject` against the same Zod schema as manual entry)
+- [x] M — JD keyword-gap analysis: paste job posting, flag missing keywords/skills vs resume content — same unverified-pending-key caveat as Tier 1
+- [ ] L — Resume import via upload: PDF/LinkedIn export → LLM structured extraction → autofills Epic 4 form fields (`streamObject` against the same Zod schema as manual entry) — not attempted; genuinely large (file upload UI + parsing + extraction), better as its own dedicated session than rushed at the end of a long one
 
 Tier 3 — stretch, highest technical signal, do last:
 - [ ] L — Conversational builder assistant: chat sidebar that fills form fields live via tool-calling (agentic UI, not just a text Q&A widget). Same "don't let it block shipping" rule as Epic 10 (face-login) — highest uncertainty, app is demoable without it.
