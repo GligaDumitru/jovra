@@ -43,11 +43,15 @@ export function ResetPasswordForm({ token }: { token: string }) {
         <input
           id="password"
           type="password"
+          aria-invalid={!!errors.password}
+          aria-describedby={errors.password ? "password-error" : undefined}
           {...register("password")}
           className="h-9 rounded-lg border border-border bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
         />
         {errors.password && (
-          <p className="text-sm text-destructive">{errors.password.message}</p>
+          <p id="password-error" className="text-sm text-destructive">
+            {errors.password.message}
+          </p>
         )}
       </div>
       {serverError && <p className="text-sm text-destructive">{serverError}</p>}
