@@ -1,0 +1,25 @@
+import Link from "next/link";
+import { Suspense } from "react";
+
+import { ThemeToggle } from "@/components/theme-toggle";
+import { HeaderAuthSection } from "@/components/header-auth-section";
+
+// The session read (HeaderAuthSection) is the only part of this header that
+// needs a cookie, so it's the only part in a Suspense boundary — everything
+// else stays static and every route keeps its static shell instead of the
+// whole app being forced dynamic by a global layout-level session read.
+export function SiteHeader() {
+  return (
+    <header className="flex items-center justify-between border-b px-6 py-4">
+      <Link href="/" className="text-lg font-semibold tracking-tight">
+        Jovra
+      </Link>
+      <div className="flex items-center gap-3">
+        <ThemeToggle />
+        <Suspense fallback={<div className="h-8 w-32" />}>
+          <HeaderAuthSection />
+        </Suspense>
+      </div>
+    </header>
+  );
+}
