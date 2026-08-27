@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { saveCustomSectionsAction, saveSectionOrderAction } from "@/app/actions/resume";
+import { AiFeedbackPanel } from "@/components/builder/ai-feedback-panel";
 import { CustomSectionEditor } from "@/components/builder/custom-section-editor";
 import { EducationForm } from "@/components/builder/education-form";
 import { EmploymentForm } from "@/components/builder/employment-form";
@@ -200,6 +201,9 @@ export function BuilderShell({
           sectionOrder={sectionOrder}
           templateId={templateId}
         />
+        <div className="mt-4">
+          <AiFeedbackPanel />
+        </div>
       </div>
     </main>
   );

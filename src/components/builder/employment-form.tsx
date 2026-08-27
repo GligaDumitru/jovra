@@ -1,10 +1,11 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { z } from "zod";
 
+import { rewriteBulletAction } from "@/app/actions/ai";
 import { saveEmploymentAction } from "@/app/actions/resume";
 import { AutosaveStatusLabel } from "@/components/builder/autosave-status";
 import { fieldClass, textareaClass } from "@/components/builder/field-styles";
@@ -26,7 +27,7 @@ export function EmploymentForm({
   defaultValues: EmploymentEntryInput[];
   onValuesChange: (value: EmploymentEntryInput[]) => void;
 }) {
-  const { register, watch, control } = useForm<FormValues>({
+  const { register, watch, control, setValue, getValues } = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: { items: defaultValues },
     mode: "onTouched",
@@ -37,10 +38,30 @@ export function EmploymentForm({
   const items = watch("items");
   const status = useAutosave(items, saveEmploymentAction);
 
+  const [rewritingIndex, setRewritingIndex] = useState<number | null>(null);
+  const [rewriteError, setRewriteError] = useState<{ index: number; message: string } | null>(
+    null,
+  );
+
   useEffect(() => {
     onValuesChange(items);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [JSON.stringify(items)]);
+
+  async function handleRewrite(index: number) {
+    setRewriteError(null);
+    setRewritingIndex(index);
+    const result = await rewriteBulletAction(getValues(`items.${index}.description`));
+    setRewritingIndex(null);
+    if (result.error) {
+      setRewriteError({ index, message: result.error });
+      return;
+    }
+    if (result.data) {
+      setValue(`items.${index}.description`, result.data, { shouldDirty: true });
+      onValuesChange(getValues("items"));
+    }
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -120,12 +141,26 @@ export function EmploymentForm({
             Currently working here
           </label>
           <div className="flex flex-col gap-1.5">
-            <label className="text-sm font-medium">Description</label>
+            <div className="flex items-center justify-between">
+              <label className="text-sm font-medium">Description</label>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={rewritingIndex === index}
+                onClick={() => handleRewrite(index)}
+              >
+                {rewritingIndex === index ? "Rewriting…" : "Rewrite with AI"}
+              </Button>
+            </div>
             <textarea
               rows={3}
               {...register(`items.${index}.description`)}
               className={textareaClass}
             />
+            {rewriteError?.index === index && (
+              <p className="text-xs text-destructive">{rewriteError.message}</p>
+            )}
           </div>
         </div>
       ))}
