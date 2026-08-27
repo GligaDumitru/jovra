@@ -17,7 +17,8 @@ export async function POST(request: Request) {
 
   const result = await registerUser(parsed.data);
   if ("error" in result) {
-    return NextResponse.json({ error: result.error }, { status: 409 });
+    const status = result.code === "email_taken" ? 409 : 502;
+    return NextResponse.json({ error: result.error }, { status });
   }
 
   return NextResponse.json({ success: true }, { status: 201 });

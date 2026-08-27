@@ -21,13 +21,16 @@ export async function registerUser(input: RegisterInput) {
 
   const existing = await UserModel.findOne({ email: input.email }).lean();
   if (existing) {
-    return { error: "An account with this email already exists." as const };
+    return {
+      error: "An account with this email already exists." as const,
+      code: "email_taken" as const,
+    };
   }
 
   const passwordHash = await hashPassword(input.password);
   const { raw, hash } = generateToken();
 
-  await UserModel.create({
+  const user = await UserModel.create({
     email: input.email,
     name: input.name,
     passwordHash,
@@ -36,7 +39,18 @@ export async function registerUser(input: RegisterInput) {
   });
 
   const verifyUrl = `${env.APP_URL}/api/auth/verify-email?token=${raw}`;
-  await sendVerificationEmail(input.email, verifyUrl);
+  try {
+    await sendVerificationEmail(input.email, verifyUrl);
+  } catch (error) {
+    // Roll back — an unverifiable account with no way to resend the email
+    // is a dead end, so let the user retry registration cleanly instead.
+    await UserModel.deleteOne({ _id: user._id });
+    console.error("Failed to send verification email during registration", error);
+    return {
+      error: "We couldn't send the verification email. Please try again in a moment." as const,
+      code: "email_delivery_failed" as const,
+    };
+  }
 
   return { success: true as const };
 }
@@ -76,7 +90,13 @@ export async function requestPasswordReset(email: string) {
   await user.save();
 
   const resetUrl = `${env.APP_URL}/reset-password?token=${raw}`;
-  await sendPasswordResetEmail(email, resetUrl);
+  try {
+    await sendPasswordResetEmail(email, resetUrl);
+  } catch (error) {
+    // Never let a delivery failure leak account existence via a thrown
+    // error — log it and resolve the same way as the "no such user" path.
+    console.error("Failed to send password reset email", error);
+  }
 }
 
 export async function resetPassword(input: ResetPasswordInput) {
