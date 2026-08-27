@@ -59,9 +59,9 @@ Applies to the *current* backend if it stays live/deployed anywhere during the r
 
 Free-tier constraint changed this from a standalone worker to serverless: no dedicated always-on host is free anymore (Fly.io/Railway both dropped their free plans), so render inside a Vercel serverless function instead of a separate service.
 
-- [ ] M — Single render path: Handlebars templates (ported from old repo) → HTML → PDF via `@sparticuz/chromium` + `puppeteer-core` inside a Vercel Function, replacing the old three-library mess (handlebars-pdf, html-pdf, pdf-officegen) and the originally-planned Playwright worker
-- [ ] S — Output to Cloudflare R2 (S3-compatible API, free tier is ongoing — 10GB storage + 10M reads/month, not a 12-month trial like AWS S3), never local disk (old repo committed ~80 generated PDFs to git — don't repeat)
-- [ ] S — Watch Vercel Hobby's function timeout (10s) against real template render time — if templates are too slow, fallback is a free Render.com web service (spins down when idle, no card required) instead of a paid always-on host
+- [x] M — Single render path: Handlebars templates → HTML → PDF via `@sparticuz/chromium` + `puppeteer-core` inside a Vercel Function — old repo's templates weren't accessible to port (separate repo, not on this machine), so built fresh with the same tech choice. Dev uses full `puppeteer` (bundled Chromium) since `@sparticuz/chromium`'s binary is Amazon-Linux-only; **the production code path is unverified locally, needs checking against a real Vercel deployment (Epic 8)**
+- [ ] S — Output to Cloudflare R2 — **not built.** Went with direct-stream-to-client instead (no persistent storage, nothing touches disk at all — stronger than the "never local disk" requirement). Revisit only if Epic 6's share view turns out to need a stored PDF rather than a live-rendered page (re-reading Epic 6, it likely doesn't)
+- [ ] S — Watch Vercel Hobby's function timeout (10s) against real render time — **can't verify without a real deployment**, flagged for Epic 8
 
 ## Epic 5 — Cover letter builder
 
