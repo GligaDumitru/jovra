@@ -77,9 +77,9 @@ Free-tier constraint changed this from a standalone worker to serverless: no ded
 Stack: Vercel AI SDK (`generateObject`/`streamObject`/`streamText`/`useChat`). **Default provider: Google Gemini** (Gemini Flash) via its free tier — unlike Anthropic, which only offers time-limited trial credits with no ongoing free plan, Gemini's free tier is recurring (rate-limited, not trial-based). The AI SDK's provider abstraction makes this a one-line swap to Claude later if there's ever a budget. Structured-output calls share Zod schemas with Epic 1's form validation.
 
 Tier 1 — build these, cheap and high impact:
-- [ ] M — Bullet-point rewriter: weak sentence → quantified, action-verb bullet, streamed inline in the editor
-- [ ] S — Resume critique/score: structured feedback (clarity, impact, length) via one `generateObject` call
-- [ ] S — Cover letter generator: resume + job description → draft, reuses Epic 6's editor/export pipeline
+- [x] M — Bullet-point rewriter: weak sentence → quantified, action-verb bullet, streamed inline in the editor — built as a per-entry "Rewrite with AI" button (not streamed — `generateText`, one-shot; streaming would be a small later polish); code complete, **generation success path unverified** (no real AI Gateway key yet, see Epic 8)
+- [x] S — Resume critique/score: structured feedback (clarity, impact, length) via one `generateObject` call — same unverified-pending-key caveat
+- [x] S — Cover letter generator: resume + job description → draft, reuses Epic 6's editor/export pipeline — same caveat; note this reuses Epic 5's (not Epic 6's) editor/export pipeline, the backlog's epic number here looks like a typo
 
 Tier 2 — differentiators, medium effort:
 - [ ] M — JD keyword-gap analysis: paste job posting, flag missing keywords/skills vs resume content
@@ -92,11 +92,13 @@ Tier 3 — stretch, highest technical signal, do last:
 
 All free tier, no card commitment required beyond what each provider itself asks for at signup:
 
-- [ ] S — Vercel project for the Next.js app (Hobby plan — free, includes serverless functions for Epic 4's PDF render)
-- [ ] S — Cloudflare R2 bucket for generated PDFs (free tier, no expiry)
-- [ ] S — MongoDB Atlas M0 cluster (free tier, 512MB — fine for a portfolio demo's data volume), real credentials, IP allowlist
-- [ ] S — Resend (or similar) transactional email, free tier (Epic 2's password reset / activation emails)
-- [ ] S — Google AI Studio API key for Gemini (Epic 7's free tier)
+- [x] S — Vercel project for the Next.js app (Hobby plan — free, includes serverless functions for Epic 4's PDF render) — live at https://jovra.vercel.app (project `jovra` under `gligadumitrus-projects`). GitHub repo auto-deploy isn't connected (`vercel git connect` failed — likely needs the Vercel GitHub App installed via a one-click dashboard step); deploys are manual (`vercel --prod`) until that's done. **A real production Vercel deployment caught two real bugs that were structurally unreachable locally** (`@sparticuz/chromium` only runs on Amazon Linux) — see `next.config.ts`: `serverExternalPackages` alone wasn't enough, needed `outputFileTracingIncludes` too, since Vercel's file tracing was dropping the binary directory entirely. Both fixed and verified against the live PDF export endpoint.
+- [ ] S — Cloudflare R2 bucket for generated PDFs — **not built, and not needed.** Epic 4 went with direct-stream export (no storage) and Epic 6 went with a live-rendered share page (no stored PDF) — revisit only if a future feature genuinely needs a durable PDF URL.
+- [x] S — MongoDB Atlas M0 cluster (free tier, 512MB — fine for a portfolio demo's data volume), real credentials, IP allowlist — done in Epic 2; production currently points at the same cluster/DB as local dev (`jovra_preprod`), not a separate prod database — fine for a $0 portfolio project, but worth knowing
+- [x] S — Resend (or similar) transactional email, free tier (Epic 2's password reset / activation emails) — done in Epic 2, verified sending domain
+- [ ] S — Google AI Studio API key for Gemini (Epic 7's free tier) — **superseded**: built against the Vercel AI Gateway instead (plain `"google/gemini-2.0-flash"` model string, per this project's Vercel-plugin guidance to prefer the gateway over direct provider packages) — needs an `AI_GATEWAY_API_KEY` from the Vercel dashboard (Project → AI → API Keys) rather than a Google AI Studio key directly. Not yet provisioned — no marketplace plugin available to generate one autonomously.
+
+Known gap from the live deployment: **GitHub OAuth sign-in won't work in production yet** — only a local-dev GitHub OAuth App exists (callback `http://localhost:3000/api/auth/callback/github`), and the prod env vars were seeded with those same dev credentials just to satisfy the required-env-var check at build time. A user attempting GitHub sign-in on the live site will hit a `redirect_uri_mismatch` error from GitHub. Needs a real prod OAuth App (callback `https://jovra.vercel.app/api/auth/callback/github`, or the eventual `jovra.gligadumitru.com` custom domain) with `AUTH_GITHUB_ID`/`AUTH_GITHUB_SECRET` updated in Vercel's env vars. Credentials-based (email/password) login works fine in prod already.
 
 ## Epic 10 — Face-login (nice-to-have, dead last)
 
