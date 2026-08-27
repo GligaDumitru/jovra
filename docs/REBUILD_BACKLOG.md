@@ -1,0 +1,131 @@
+# Jovra — Rebuild Backlog
+
+Project name: **Jovra**. Chosen after checking ~20 candidates for collisions — clean of any active company/app/product use (only hit: the domain listed for resale, unbuilt). Hosted at `jovra.gligadumitru.com` — no domain purchase needed.
+
+Source material: this repo (frontend, 2020-04 → 2021-01) + `CVBuilderREST-API` backend analysis (artifact `15ebd536-9e29-4f0b-8994-ab6475aed9fe`). Goal: portfolio-quality rebuild, not a 1:1 port. Full feature parity is not the target — a smaller set of polished, working features beats a large set of half-ported ones.
+
+## Decisions made during analysis
+
+- **Rebuild, not refactor**, both FE and BE. Neither codebase has a clean extraction path (no service layer on BE, no TS/tests on either side).
+- **No production data migration.** This is a portfolio project — ship with fresh seed/demo data instead of migrating the old Mongo collections. Drops the entire "Cutover" phase from the BE assessment's plan.
+- **Reusable as-is:** Mongoose data shapes (once typed) and the Handlebars PDF templates. Everything else gets rewritten.
+- **Face-login: nice-to-have, deprioritized to the very end.** The old implementation is non-functional — `addDescriptor` enrolls a hardcoded sample image (`dan8.jpg`), never the user's actual photo, and the demo match endpoint checks one hardcoded user id. It reads as scaffolding that was never finished, not a working feature. Worth keeping in mind as a portfolio differentiator, but it's cut from the main build path entirely — only revisit once everything else (including AI features) has shipped. See Epic 10.
+- **Cut:** blog, admin dashboard (post/feedback/question CRUD), business card creator, Q&A/feedback system. Low differentiation, high rebuild cost, not what a reviewer is looking at. Revisit only if core epics finish early.
+- **$0 budget — every 3rd-party service must have a real, ongoing free tier**, not a time-limited trial. This ruled out the originally-planned dedicated worker host (Fly.io/Railway both dropped free plans) and AWS S3 (12-month trial only), and changed the default AI provider. See Epic 4, Epic 7, Epic 8, and Epic 10 for the specific swaps.
+
+## Sizing key
+
+S = under a day, M = 1–3 days, L = 3+ days / needs its own breakdown when started.
+
+---
+
+## Epic 0 — Security containment (do first, independent of everything else)
+
+Applies to the *current* backend if it stays live/deployed anywhere during the rebuild. Skip entirely if the old backend is being taken offline immediately.
+
+- [ ] S — Rotate MongoDB Atlas credentials (`database/index.js:2`, hardcoded `admin:admin`)
+- [ ] S — Rotate/replace JWT signing secret (currently literal string `"secret"` — forgeable admin tokens)
+- [ ] S — Rotate Facebook app secret and Gmail account password (`passport/index.js`, `routes/user/index.js:200-202`)
+- [ ] S — Confirm old backend is either decommissioned or has the above rotated + pulled into env vars as a stopgap
+
+## Epic 1 — Foundation
+
+- [x] M — Next.js (App Router) + TypeScript project scaffold — 16.3.3 (latest at scaffold time), deployed to Vercel from commit one
+- [ ] S — Tailwind + shadcn/ui setup, base theme (light/dark)
+- [x] M — Mongoose schemas, written with real types (v9, latest at scaffold time) — resolve the bare-`[]`/`Object` fields (`templates`, `businessCardTemplates`, `coverLetterTemplates`, `faceDetails`) by inspecting actual old documents if a data dump is available, otherwise design fresh. `User` skeleton done in Epic 1; full field set lands with Epic 2 (auth) and Epic 3 (resume builder).
+- [ ] S — Zod validation schemas, shared between client forms and Route Handlers
+- [ ] S — Env var schema validation (fail closed if a secret is missing — no hardcoded fallback, ever)
+- [ ] M — CI: Vitest + Supertest wired in from the start, gate on PR
+
+## Epic 2 — Auth & users
+
+- [ ] M — Email/password register + login (bcrypt, real hash comparison — old code's face-login branch bypassed bcrypt entirely, don't repeat that)
+- [ ] M — Auth.js integration, GitHub OAuth (server-side token exchange only — old code shipped `client_secret` to the browser, this must not happen again)
+- [ ] S — Forgot/reset password flow, transactional email (Resend/Postmark, not raw Gmail SMTP creds)
+- [ ] S — Account activation via email link
+- [ ] S — Auth guard middleware, applied to every route that touches user data (old `GET /users` had none — full password-hash leak)
+- [ ] S — PATCH/update-user endpoint with an explicit field allowlist (old code accepted raw request body)
+
+## Epic 3 — Resume builder (core feature)
+
+- [ ] S — Template picker with live thumbnail preview (3–4 templates, trimmed from the old 5)
+- [ ] M — Personal details, employment history, education, skills, custom sections forms
+- [ ] M — Drag-and-drop section reordering (dnd-kit, replacing unmaintained react-beautiful-dnd)
+- [ ] M — Live preview pane, synced to form state
+- [ ] S — Autosave (debounced) to draft storage
+- [ ] S — Signed-out draft support (old `/anonim` resource — save-without-account, resume later)
+
+## Epic 4 — PDF export pipeline
+
+Free-tier constraint changed this from a standalone worker to serverless: no dedicated always-on host is free anymore (Fly.io/Railway both dropped their free plans), so render inside a Vercel serverless function instead of a separate service.
+
+- [ ] M — Single render path: Handlebars templates (ported from old repo) → HTML → PDF via `@sparticuz/chromium` + `puppeteer-core` inside a Vercel Function, replacing the old three-library mess (handlebars-pdf, html-pdf, pdf-officegen) and the originally-planned Playwright worker
+- [ ] S — Output to Cloudflare R2 (S3-compatible API, free tier is ongoing — 10GB storage + 10M reads/month, not a 12-month trial like AWS S3), never local disk (old repo committed ~80 generated PDFs to git — don't repeat)
+- [ ] S — Watch Vercel Hobby's function timeout (10s) against real template render time — if templates are too slow, fallback is a free Render.com web service (spins down when idle, no card required) instead of a paid always-on host
+
+## Epic 5 — Cover letter builder
+
+- [ ] S — 1–2 templates (trimmed from old repo's set)
+- [ ] M — Editor (rich text, reuse the resume builder's preview/export pipeline rather than duplicating it)
+
+## Epic 6 — Sharing
+
+- [ ] S — Public shareable view-by-URL for a finished resume (old `/view` route)
+
+## Epic 7 — AI features
+
+Stack: Vercel AI SDK (`generateObject`/`streamObject`/`streamText`/`useChat`). **Default provider: Google Gemini** (Gemini Flash) via its free tier — unlike Anthropic, which only offers time-limited trial credits with no ongoing free plan, Gemini's free tier is recurring (rate-limited, not trial-based). The AI SDK's provider abstraction makes this a one-line swap to Claude later if there's ever a budget. Structured-output calls share Zod schemas with Epic 1's form validation.
+
+Tier 1 — build these, cheap and high impact:
+- [ ] M — Bullet-point rewriter: weak sentence → quantified, action-verb bullet, streamed inline in the editor
+- [ ] S — Resume critique/score: structured feedback (clarity, impact, length) via one `generateObject` call
+- [ ] S — Cover letter generator: resume + job description → draft, reuses Epic 6's editor/export pipeline
+
+Tier 2 — differentiators, medium effort:
+- [ ] M — JD keyword-gap analysis: paste job posting, flag missing keywords/skills vs resume content
+- [ ] L — Resume import via upload: PDF/LinkedIn export → LLM structured extraction → autofills Epic 4 form fields (`streamObject` against the same Zod schema as manual entry)
+
+Tier 3 — stretch, highest technical signal, do last:
+- [ ] L — Conversational builder assistant: chat sidebar that fills form fields live via tool-calling (agentic UI, not just a text Q&A widget). Same "don't let it block shipping" rule as Epic 10 (face-login) — highest uncertainty, app is demoable without it.
+
+## Epic 8 — Deploy & infra
+
+All free tier, no card commitment required beyond what each provider itself asks for at signup:
+
+- [ ] S — Vercel project for the Next.js app (Hobby plan — free, includes serverless functions for Epic 4's PDF render)
+- [ ] S — Cloudflare R2 bucket for generated PDFs (free tier, no expiry)
+- [ ] S — MongoDB Atlas M0 cluster (free tier, 512MB — fine for a portfolio demo's data volume), real credentials, IP allowlist
+- [ ] S — Resend (or similar) transactional email, free tier (Epic 2's password reset / activation emails)
+- [ ] S — Google AI Studio API key for Gemini (Epic 7's free tier)
+
+## Epic 10 — Face-login (nice-to-have, dead last)
+
+Cut from the main build. The old implementation never worked — `addDescriptor` enrolled a hardcoded sample image (`dan8.jpg`), never the user's actual photo, and the demo match endpoint checked one hardcoded user id. Only pick this up after everything else, including Epic 7, has shipped and is solid.
+
+Free-tier note: this fits the $0 budget better than originally planned. Run MediaPipe Face Landmarker fully client-side (WASM, in-browser) instead of a native-deps server worker — no compute cost at all, just static model-weight files served from Vercel. Descriptor comparison can happen in a normal (free) Vercel Function; there's no need for the dedicated always-on service from the original plan.
+
+- [ ] S — Decide: face-api.js replacement (unmaintained since 2020) — MediaPipe Face Landmarker (client-side WASM) is the free-tier-friendly choice over a managed face-match API (usually paid)
+- [ ] M — Webcam capture flow (real user photo, not a fixture) → descriptor generation, in-browser
+- [ ] M — Enrollment: store descriptor against the actual logged-in user, not a hardcoded id
+- [ ] M — Login match: compare live capture against stored descriptor(s), real threshold-based accept/reject
+
+---
+
+## Explicitly cut (revisit only if core epics land early)
+
+- Blog + comments + admin post/blog CRUD
+- Feedback & Q&A submission system + admin views
+- Business card creator
+- Multi-theme configurable admin layout shell
+
+## Suggested order
+
+1. Epic 0 (if applicable) → Epic 1 → Epic 2
+2. Epic 3 + Epic 4 together (resume builder is meaningless without export)
+3. Epic 6 (sharing) — small, high visible payoff once 3+4 exist
+4. Epic 5 (cover letter) — reuses 3/4's pipeline, cheap once that exists
+5. Epic 7 Tier 1 (AI bullet rewriter, critique, cover letter gen) — bolt onto 3/4/5 as soon as each exists, don't batch for later
+6. Epic 7 Tier 2 (JD gap analysis, resume import) — once Tier 1 is solid
+7. Epic 7 Tier 3 (agent assistant) — highest uncertainty in the main build, app is demoable without it, don't let it block shipping
+8. Epic 10 (face-login) — outside the main path entirely, nice-to-have, only after everything above is done
+9. Epic 8 tasks happen incrementally alongside 1–3, not as a separate phase.
