@@ -65,8 +65,8 @@ Free-tier constraint changed this from a standalone worker to serverless: no ded
 
 ## Epic 5 — Cover letter builder
 
-- [ ] S — 1–2 templates (trimmed from old repo's set)
-- [ ] M — Editor (rich text, reuse the resume builder's preview/export pipeline rather than duplicating it)
+- [x] S — 1–2 templates (trimmed from old repo's set) — 2 templates (formal/modern)
+- [x] M — Editor (rich text, reuse the resume builder's preview/export pipeline rather than duplicating it) — Tiptap; cover letter lives on the same Resume document, PDF export reuses the same Puppeteer render machinery
 
 ## Epic 6 — Sharing
 
