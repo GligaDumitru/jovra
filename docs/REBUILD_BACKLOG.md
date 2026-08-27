@@ -48,12 +48,12 @@ Applies to the *current* backend if it stays live/deployed anywhere during the r
 
 ## Epic 3 — Resume builder (core feature)
 
-- [ ] S — Template picker with live thumbnail preview (3–4 templates, trimmed from the old 5)
-- [ ] M — Personal details, employment history, education, skills, custom sections forms
-- [ ] M — Drag-and-drop section reordering (dnd-kit, replacing unmaintained react-beautiful-dnd)
-- [ ] M — Live preview pane, synced to form state
-- [ ] S — Autosave (debounced) to draft storage
-- [ ] S — Signed-out draft support (old `/anonim` resource — save-without-account, resume later)
+- [x] S — Template picker with live thumbnail preview (3–4 templates, trimmed from the old 5) — 3 templates (minimal/modern/classic); thumbnails are the real preview component scaled down, not a separate mockup
+- [x] M — Personal details, employment history, education, skills, custom sections forms — RHF + Zod throughout, repeatable entries via `useFieldArray`
+- [x] M — Drag-and-drop section reordering (dnd-kit, replacing unmaintained react-beautiful-dnd)
+- [x] M — Live preview pane, synced to form state
+- [x] S — Autosave (debounced) to draft storage — Server Actions, 800ms debounce, upsert-on-save (no separate "create draft" step)
+- [x] S — Signed-out draft support (old `/anonim` resource — save-without-account, resume later) — anon cookie assigned in `proxy.ts`, claimed on next login
 
 ## Epic 4 — PDF export pipeline
 
