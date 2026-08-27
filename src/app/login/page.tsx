@@ -1,0 +1,52 @@
+import Link from "next/link";
+
+import { githubSignInAction } from "@/app/actions/auth";
+import { LoginForm } from "@/components/auth/login-form";
+import { Button } from "@/components/ui/button";
+
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ registered?: string; reset?: string; verified?: string; error?: string }>;
+}) {
+  const params = await searchParams;
+
+  return (
+    <main className="flex flex-1 flex-col items-center justify-center gap-6 px-6 py-12">
+      <h1 className="text-2xl font-semibold tracking-tight">Sign in</h1>
+
+      {params.registered && (
+        <p className="text-sm text-muted-foreground">
+          Account created. Check your email to activate it before signing in.
+        </p>
+      )}
+      {params.reset && (
+        <p className="text-sm text-muted-foreground">Password reset. Sign in with your new password.</p>
+      )}
+      {params.verified && <p className="text-sm text-muted-foreground">Email verified. Sign in below.</p>}
+      {params.error === "invalid_token" && (
+        <p className="text-sm text-destructive">That verification link is invalid or expired.</p>
+      )}
+
+      <LoginForm />
+
+      <form action={githubSignInAction} className="w-full max-w-sm">
+        <Button type="submit" variant="outline" className="w-full">
+          Continue with GitHub
+        </Button>
+      </form>
+
+      <div className="flex flex-col items-center gap-1 text-sm text-muted-foreground">
+        <Link href="/forgot-password" className="hover:text-foreground">
+          Forgot your password?
+        </Link>
+        <span>
+          No account?{" "}
+          <Link href="/register" className="text-foreground underline underline-offset-4">
+            Register
+          </Link>
+        </span>
+      </div>
+    </main>
+  );
+}

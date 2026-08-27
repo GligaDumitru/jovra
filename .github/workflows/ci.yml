@@ -17,6 +17,13 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run test
-      - run: npm run build
-        env:
+        env: &ci-env
           MONGODB_URI: mongodb://ci-placeholder:27017/jovra
+          AUTH_SECRET: ci-placeholder-secret
+          AUTH_GITHUB_ID: ci-placeholder-id
+          AUTH_GITHUB_SECRET: ci-placeholder-secret
+          RESEND_API_KEY: ci-placeholder-key
+          EMAIL_FROM: Jovra <ci-placeholder@resend.dev>
+          APP_URL: http://localhost:3000
+      - run: npm run build
+        env: *ci-env

@@ -39,12 +39,12 @@ Applies to the *current* backend if it stays live/deployed anywhere during the r
 
 ## Epic 2 — Auth & users
 
-- [ ] M — Email/password register + login (bcrypt, real hash comparison — old code's face-login branch bypassed bcrypt entirely, don't repeat that)
-- [ ] M — Auth.js integration, GitHub OAuth (server-side token exchange only — old code shipped `client_secret` to the browser, this must not happen again)
-- [ ] S — Forgot/reset password flow, transactional email (Resend/Postmark, not raw Gmail SMTP creds)
-- [ ] S — Account activation via email link
-- [ ] S — Auth guard middleware, applied to every route that touches user data (old `GET /users` had none — full password-hash leak)
-- [ ] S — PATCH/update-user endpoint with an explicit field allowlist (old code accepted raw request body)
+- [x] M — Email/password register + login (bcrypt, real hash comparison — old code's face-login branch bypassed bcrypt entirely, don't repeat that)
+- [x] M — Auth.js integration, GitHub OAuth (server-side token exchange only — old code shipped `client_secret` to the browser, this must not happen again)
+- [x] S — Forgot/reset password flow, transactional email (Resend/Postmark, not raw Gmail SMTP creds)
+- [x] S — Account activation via email link
+- [x] S — Auth guard middleware, applied to every route that touches user data (old `GET /users` had none — full password-hash leak) — implemented as `src/proxy.ts` (Next 16 renamed `middleware.ts` → `proxy.ts`) for optimistic redirects, plus `requireUser()` in `src/lib/auth/dal.ts` as the authoritative per-request check
+- [x] S — PATCH/update-user endpoint with an explicit field allowlist (old code accepted raw request body) — `updateUserSchema` uses `.strict()` so unknown fields are rejected at the schema level, not just by what the handler reads
 
 ## Epic 3 — Resume builder (core feature)
 

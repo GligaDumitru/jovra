@@ -6,6 +6,12 @@ const envSchema = z.object({
   NODE_ENV: z
     .enum(["development", "test", "production"])
     .default("development"),
+  AUTH_SECRET: z.string().min(1, "AUTH_SECRET is required"),
+  AUTH_GITHUB_ID: z.string().min(1, "AUTH_GITHUB_ID is required"),
+  AUTH_GITHUB_SECRET: z.string().min(1, "AUTH_GITHUB_SECRET is required"),
+  RESEND_API_KEY: z.string().min(1, "RESEND_API_KEY is required"),
+  EMAIL_FROM: z.string().min(1, "EMAIL_FROM is required"),
+  APP_URL: z.string().min(1, "APP_URL is required"),
 });
 
 function loadEnv() {
