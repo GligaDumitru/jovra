@@ -68,6 +68,16 @@ const customSectionSchema = new Schema(
   { _id: false },
 );
 
+const coverLetterSchema = new Schema(
+  {
+    templateId: { type: String, enum: ["formal", "modern"], default: "formal" },
+    // Tiptap's HTML output — rendered directly (as trusted, self-authored
+    // content) in both the live preview and the PDF export template.
+    body: { type: String, default: "" },
+  },
+  { _id: false },
+);
+
 const resumeSchema = new Schema(
   {
     // Exactly one of userId/anonId is set. anonId is cleared once claimed by a
@@ -85,6 +95,10 @@ const resumeSchema = new Schema(
       type: [String],
       default: ["employment", "education", "skills"],
     },
+    // Reuses this same document (one per user/anon-draft) rather than a
+    // separate model+draft-cookie-claim system — the cover letter belongs
+    // to the same identity as the resume, so there's nothing to duplicate.
+    coverLetter: { type: coverLetterSchema, default: () => ({}) },
   },
   { timestamps: true },
 );

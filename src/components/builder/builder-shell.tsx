@@ -2,6 +2,7 @@
 
 import { DndContext, type DragEndEvent, PointerSensor, closestCenter, useSensor, useSensors } from "@dnd-kit/core";
 import { SortableContext, arrayMove, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import Link from "next/link";
 import { useState } from "react";
 
 import { saveCustomSectionsAction, saveSectionOrderAction } from "@/app/actions/resume";
@@ -102,6 +103,9 @@ export function BuilderShell({
   return (
     <main className="flex flex-1 flex-col gap-8 px-6 py-8 lg:flex-row lg:gap-12">
       <div className="flex flex-1 flex-col gap-10">
+        <div className="flex justify-end">
+          <Button variant="ghost" size="sm" render={<Link href="/builder/cover-letter">Cover letter</Link>} />
+        </div>
         <section>
           <h2 className="mb-6 text-xl font-semibold tracking-tight">Template</h2>
           <TemplatePicker value={templateId} onValueChange={setTemplateId} />

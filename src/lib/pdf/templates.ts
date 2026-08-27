@@ -52,3 +52,34 @@ export function renderResumeHtml(data: {
 }) {
   return compiled(data);
 }
+
+// The letter body comes from Tiptap as trusted, self-authored HTML — injected
+// unescaped via {{{body}}} (Handlebars' triple-stash), same trust boundary as
+// the live preview's dangerouslySetInnerHTML.
+const COVER_LETTER_SOURCE = `
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>{{{css}}}</style>
+  </head>
+  <body>
+    <p class="sender">{{fullName}}</p>
+    {{#if contactLine}}<p class="contact">{{contactLine}}</p>{{/if}}
+    <p class="date">{{date}}</p>
+    <div class="body">{{{body}}}</div>
+  </body>
+</html>
+`;
+
+const compiledCoverLetter = Handlebars.compile(COVER_LETTER_SOURCE);
+
+export function renderCoverLetterHtml(data: {
+  css: string;
+  fullName: string;
+  contactLine: string;
+  date: string;
+  body: string;
+}) {
+  return compiledCoverLetter(data);
+}

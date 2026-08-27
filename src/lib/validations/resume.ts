@@ -121,3 +121,19 @@ export type BuiltInSection = (typeof BUILT_IN_SECTIONS)[number];
 export const sectionOrderSchema = z.array(z.string());
 
 export const defaultSectionOrder: string[] = ["employment", "education", "skills"];
+
+export const COVER_LETTER_TEMPLATE_IDS = ["formal", "modern"] as const;
+export type CoverLetterTemplateId = (typeof COVER_LETTER_TEMPLATE_IDS)[number];
+export const coverLetterTemplateIdSchema = z.enum(COVER_LETTER_TEMPLATE_IDS);
+
+export const coverLetterSchema = z.object({
+  templateId: coverLetterTemplateIdSchema,
+  body: z.string().max(20000, "Keep it under 20,000 characters"),
+});
+
+export type CoverLetterInput = z.infer<typeof coverLetterSchema>;
+
+export const defaultCoverLetter: CoverLetterInput = {
+  templateId: "formal",
+  body: "",
+};

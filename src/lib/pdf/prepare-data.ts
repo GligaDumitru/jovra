@@ -1,4 +1,5 @@
 import type {
+  CoverLetterTemplateId,
   CustomSectionInput,
   EducationEntryInput,
   EmploymentEntryInput,
@@ -165,4 +166,59 @@ const TEMPLATE_CSS: Record<TemplateId, string> = {
 
 export function getTemplateCss(templateId: TemplateId) {
   return TEMPLATE_CSS[templateId];
+}
+
+export type PdfCoverLetterData = {
+  fullName: string;
+  contactLine: string;
+  date: string;
+  body: string;
+};
+
+export function prepareCoverLetterData(input: {
+  personalDetails: PersonalDetailsInput;
+  body: string;
+}): PdfCoverLetterData {
+  const contactLine = [
+    input.personalDetails.email,
+    input.personalDetails.phone,
+    input.personalDetails.location,
+    input.personalDetails.website,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  return {
+    fullName: input.personalDetails.fullName || "Your name",
+    contactLine,
+    date: new Date().toLocaleDateString("en-US", {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+    }),
+    body: input.body,
+  };
+}
+
+const COVER_LETTER_CSS: Record<CoverLetterTemplateId, string> = {
+  formal: `
+    body { font-family: Georgia, "Times New Roman", serif; color: #18181b; padding: 56px; font-size: 13px; line-height: 1.6; }
+    .sender { font-weight: 600; }
+    .contact { color: #52525b; font-size: 12px; margin: 2px 0 0; }
+    .date { margin: 24px 0; color: #52525b; }
+    .body p { margin: 0 0 14px; }
+    .body ul, .body ol { margin: 0 0 14px; padding-left: 20px; }
+  `,
+  modern: `
+    body { font-family: Helvetica, Arial, sans-serif; color: #18181b; padding: 56px; font-size: 13px; line-height: 1.6; }
+    .sender { font-weight: 600; color: #2563eb; }
+    .contact { color: #52525b; font-size: 12px; margin: 2px 0 0; }
+    .date { margin: 24px 0; color: #52525b; }
+    .body p { margin: 0 0 14px; }
+    .body ul, .body ol { margin: 0 0 14px; padding-left: 20px; }
+  `,
+};
+
+export function getCoverLetterCss(templateId: CoverLetterTemplateId) {
+  return COVER_LETTER_CSS[templateId];
 }
