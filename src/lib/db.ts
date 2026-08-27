@@ -1,5 +1,5 @@
-import "server-only";
 import mongoose from "mongoose";
+import "server-only";
 
 import { env } from "@/lib/env";
 
@@ -12,7 +12,10 @@ declare global {
   var mongooseCache: MongooseCache | undefined;
 }
 
-const cache: MongooseCache = global.mongooseCache ?? { conn: null, promise: null };
+const cache: MongooseCache = global.mongooseCache ?? {
+  conn: null,
+  promise: null,
+};
 global.mongooseCache = cache;
 
 export async function connectToDatabase() {

@@ -9,3 +9,33 @@ export const registerSchema = z.object({
 });
 
 export type RegisterInput = z.infer<typeof registerSchema>;
+
+export const loginSchema = z.object({
+  email: z.email("Enter a valid email"),
+  password: z.string().min(1, "Password is required"),
+});
+
+export type LoginInput = z.infer<typeof loginSchema>;
+
+export const forgotPasswordSchema = z.object({
+  email: z.email("Enter a valid email"),
+});
+
+export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
+
+export const resetPasswordSchema = z.object({
+  token: z.string().min(1, "Reset token is required"),
+  password: z.string().min(8, "Password must be at least 8 characters"),
+});
+
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
+
+// .strict() rejects unknown keys — the field allowlist for PATCH /api/users/me
+// lives in the schema shape itself, not just in what the handler happens to read.
+export const updateUserSchema = z
+  .object({
+    name: z.string().trim().min(1, "Name is required"),
+  })
+  .strict();
+
+export type UpdateUserInput = z.infer<typeof updateUserSchema>;
