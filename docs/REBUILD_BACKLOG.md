@@ -70,7 +70,7 @@ Free-tier constraint changed this from a standalone worker to serverless: no ded
 
 ## Epic 6 — Sharing
 
-- [ ] S — Public shareable view-by-URL for a finished resume (old `/view` route)
+- [x] S — Public shareable view-by-URL for a finished resume (old `/view` route) — `/r/[shareId]`, toggle in the builder, no PDF storage needed (live-rendered)
 
 ## Epic 7 — AI features
 
