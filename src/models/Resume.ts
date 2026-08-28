@@ -103,7 +103,15 @@ const resumeSchema = new Schema(
     // when re-enabling) and never used for lookups on its own — the public
     // route also requires sharingEnabled, so disabling sharing immediately
     // 404s the old link without needing to invalidate/regenerate it.
-    shareId: { type: String, default: null, index: true, unique: true, sparse: true },
+    //
+    // No `default` here deliberately — a sparse unique index only excludes
+    // documents where the field is genuinely absent, not ones explicitly
+    // set to `null`. A `default: null` writes a real null to every resume,
+    // so the moment two resumes have never been shared, they collide on
+    // that shared null value (a real production incident, caused this).
+    // Leaving the field unset until sharing is actually enabled keeps it
+    // correctly excluded from the uniqueness check.
+    shareId: { type: String, unique: true, sparse: true },
     sharingEnabled: { type: Boolean, default: false },
   },
   { timestamps: true },

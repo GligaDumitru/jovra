@@ -15,12 +15,18 @@ export function ShareToggle({
   const [shareId, setShareId] = useState(initialShareId);
   const [sharingEnabled, setSharingEnabled] = useState(initialSharingEnabled);
   const [copied, setCopied] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
   function toggle() {
     const next = !sharingEnabled;
     startTransition(async () => {
       const result = await setSharingAction(next);
+      if (result.error) {
+        setError(result.error);
+        return;
+      }
+      setError(null);
       setSharingEnabled(result.sharingEnabled);
       setShareId(result.shareId);
     });
@@ -53,6 +59,7 @@ export function ShareToggle({
         )}
       </div>
       {shareUrl && <p className="text-xs text-muted-foreground">{shareUrl}</p>}
+      {error && <p className="text-xs text-destructive">{error}</p>}
     </div>
   );
 }
