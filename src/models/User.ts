@@ -13,7 +13,12 @@ const userSchema = new Schema(
     passwordHash: { type: String, default: null },
     name: { type: String, required: true, trim: true },
     image: { type: String, default: null },
-    githubId: { type: String, default: null, unique: true, sparse: true },
+    // No `default` here deliberately — same bug class as Resume.shareId (see
+    // its comment in src/models/Resume.ts): a sparse unique index only
+    // excludes documents missing the field entirely, not ones explicitly set
+    // to null, and `default: null` would write a real null into every
+    // credentials-registered user (who never sets githubId at all).
+    githubId: { type: String, unique: true, sparse: true },
     emailVerifiedAt: { type: Date, default: null },
     emailVerificationTokenHash: { type: String, default: null },
     emailVerificationTokenExpiresAt: { type: Date, default: null },
