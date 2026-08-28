@@ -1,0 +1,42 @@
+import { defineConfig, devices } from "@playwright/test";
+
+import { E2E_BASE_URL, E2E_MONGODB_URI, E2E_PORT } from "./e2e/env";
+
+export default defineConfig({
+  testDir: "./e2e",
+  globalSetup: "./e2e/global-setup.ts",
+  fullyParallel: true,
+  forbidOnly: !!process.env.CI,
+  retries: process.env.CI ? 2 : 0,
+  workers: process.env.CI ? 1 : undefined,
+  reporter: process.env.CI ? "list" : "html",
+  use: {
+    baseURL: E2E_BASE_URL,
+    trace: "on-first-retry",
+  },
+  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  // Tests run against a production build, not `next dev` — matching Next's
+  // own recommendation, and doubly important here: two of this session's
+  // three real production incidents (a jsdom/Turbopack bundling crash, plus
+  // this project's earlier PDF-export chromium binary issue) were only ever
+  // reproducible under an actual production build, never in dev.
+  webServer: {
+    command: `pnpm build && npx next start -p ${E2E_PORT}`,
+    url: E2E_BASE_URL,
+    reuseExistingServer: !process.env.CI,
+    timeout: 180_000,
+    env: {
+      MONGODB_URI: E2E_MONGODB_URI,
+      // next start (production mode) validates the request Host header
+      // against a trusted list; localhost:3100 isn't the app's normal
+      // origin, so Auth.js needs this to stop rejecting every request.
+      AUTH_TRUST_HOST: "true",
+      AUTH_SECRET: process.env.AUTH_SECRET ?? "e2e-test-secret-do-not-use-in-prod",
+      AUTH_GITHUB_ID: process.env.AUTH_GITHUB_ID ?? "e2e-placeholder-id",
+      AUTH_GITHUB_SECRET: process.env.AUTH_GITHUB_SECRET ?? "e2e-placeholder-secret",
+      RESEND_API_KEY: process.env.RESEND_API_KEY ?? "e2e-placeholder-key",
+      EMAIL_FROM: process.env.EMAIL_FROM ?? "Jovra <e2e@resend.dev>",
+      APP_URL: E2E_BASE_URL,
+    },
+  },
+});
