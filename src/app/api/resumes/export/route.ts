@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 
-import { getActiveResume } from "@/lib/resume/service";
 import { getTemplateCss, prepareTemplateData } from "@/lib/pdf/prepare-data";
 import { renderPdf } from "@/lib/pdf/render-pdf";
 import { renderResumeHtml } from "@/lib/pdf/templates";
+import { getActiveResume } from "@/lib/resume/service";
 import { defaultSectionOrder } from "@/lib/validations/resume";
 
 // Streams the PDF directly to the client — no persistent storage, so nothing

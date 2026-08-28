@@ -1,6 +1,13 @@
 "use client";
 
-import { DndContext, type DragEndEvent, PointerSensor, closestCenter, useSensor, useSensors } from "@dnd-kit/core";
+import {
+  DndContext,
+  type DragEndEvent,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
 import { SortableContext, arrayMove, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import Link from "next/link";
 import { useState } from "react";
@@ -73,9 +80,7 @@ export function BuilderShell({
   useAutosave(sectionOrder, saveSectionOrderAction);
   useAutosave(customSections, saveCustomSectionsAction);
 
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
-  );
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
 
   function handleDragEnd(event: DragEndEvent) {
     const { active, over } = event;
@@ -91,9 +96,7 @@ export function BuilderShell({
   }
 
   function updateCustomSection(id: string, value: CustomSectionInput) {
-    setCustomSections((current) =>
-      current.map((section) => (section.id === id ? value : section)),
-    );
+    setCustomSections((current) => current.map((section) => (section.id === id ? value : section)));
   }
 
   function removeCustomSection(id: string) {
@@ -101,17 +104,18 @@ export function BuilderShell({
   }
 
   function addCustomSection() {
-    setCustomSections((current) => [
-      ...current,
-      { id: crypto.randomUUID(), title: "", items: [] },
-    ]);
+    setCustomSections((current) => [...current, { id: crypto.randomUUID(), title: "", items: [] }]);
   }
 
   return (
     <main className="flex flex-1 flex-col gap-8 px-6 py-8 lg:flex-row lg:gap-12">
       <div className="flex flex-1 flex-col gap-10">
         <div className="flex justify-end">
-          <Button variant="ghost" size="sm" render={<Link href="/builder/cover-letter">Cover letter</Link>} />
+          <Button
+            variant="ghost"
+            size="sm"
+            render={<Link href="/builder/cover-letter">Cover letter</Link>}
+          />
         </div>
         <section>
           <h2 className="mb-6 text-xl font-semibold tracking-tight">Template</h2>

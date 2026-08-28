@@ -16,7 +16,10 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+        env:
+          HUSKY: 0
       - run: pnpm lint
+      - run: pnpm format:check
       - run: pnpm test
         env: &ci-env
           MONGODB_URI: mongodb://ci-placeholder:27017/jovra

@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 
-import { getActiveResume } from "@/lib/resume/service";
 import { getCoverLetterCss, prepareCoverLetterData } from "@/lib/pdf/prepare-data";
-import { renderCoverLetterHtml } from "@/lib/pdf/templates";
 import { renderPdf } from "@/lib/pdf/render-pdf";
+import { renderCoverLetterHtml } from "@/lib/pdf/templates";
+import { getActiveResume } from "@/lib/resume/service";
 
 export async function GET() {
   const resume = await getActiveResume();

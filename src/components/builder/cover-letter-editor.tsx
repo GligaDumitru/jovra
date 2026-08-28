@@ -63,7 +63,8 @@ export function CoverLetterEditor({
     if (!editor) {
       return;
     }
-    const handler = () => onValuesChange({ templateId: defaultValues.templateId, body: editor.getHTML() });
+    const handler = () =>
+      onValuesChange({ templateId: defaultValues.templateId, body: editor.getHTML() });
     editor.on("update", handler);
     return () => {
       editor.off("update", handler);

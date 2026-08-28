@@ -39,9 +39,7 @@ export function EmploymentForm({
   const status = useAutosave(items, saveEmploymentAction);
 
   const [rewritingIndex, setRewritingIndex] = useState<number | null>(null);
-  const [rewriteError, setRewriteError] = useState<{ index: number; message: string } | null>(
-    null,
-  );
+  const [rewriteError, setRewriteError] = useState<{ index: number; message: string } | null>(null);
 
   useEffect(() => {
     onValuesChange(items);
@@ -68,9 +66,7 @@ export function EmploymentForm({
       {fields.map((field, index) => (
         <div key={field.id} className="flex flex-col gap-3 rounded-lg border border-border p-4">
           <div className="flex items-center justify-between">
-            <span className="text-sm font-medium text-muted-foreground">
-              Position {index + 1}
-            </span>
+            <span className="text-sm font-medium text-muted-foreground">Position {index + 1}</span>
             <div className="flex gap-1">
               <Button
                 type="button"

@@ -4,11 +4,7 @@ import { AuthError } from "next-auth";
 import { redirect } from "next/navigation";
 
 import { signIn, signOut } from "@/auth";
-import {
-  registerUser,
-  requestPasswordReset,
-  resetPassword,
-} from "@/lib/auth/service";
+import { registerUser, requestPasswordReset, resetPassword } from "@/lib/auth/service";
 import type {
   ForgotPasswordInput,
   LoginInput,
@@ -46,9 +42,7 @@ export async function loginAction(input: LoginInput): Promise<ActionResult> {
   }
 }
 
-export async function registerAction(
-  input: RegisterInput,
-): Promise<ActionResult> {
+export async function registerAction(input: RegisterInput): Promise<ActionResult> {
   const parsed = registerSchema.safeParse(input);
   if (!parsed.success) {
     return { error: "Check the form for errors." };
@@ -62,9 +56,7 @@ export async function registerAction(
   redirect("/login?registered=1");
 }
 
-export async function forgotPasswordAction(
-  input: ForgotPasswordInput,
-): Promise<ActionResult> {
+export async function forgotPasswordAction(input: ForgotPasswordInput): Promise<ActionResult> {
   const parsed = forgotPasswordSchema.safeParse(input);
   if (!parsed.success) {
     return { error: "Enter a valid email." };
@@ -77,9 +69,7 @@ export async function forgotPasswordAction(
   };
 }
 
-export async function resetPasswordAction(
-  input: ResetPasswordInput,
-): Promise<ActionResult> {
+export async function resetPasswordAction(input: ResetPasswordInput): Promise<ActionResult> {
   const parsed = resetPasswordSchema.safeParse(input);
   if (!parsed.success) {
     return { error: "Check the form for errors." };

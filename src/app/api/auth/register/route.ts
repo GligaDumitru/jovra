@@ -9,10 +9,7 @@ export async function POST(request: Request) {
   const parsed = registerSchema.safeParse(body);
 
   if (!parsed.success) {
-    return NextResponse.json(
-      { error: z.flattenError(parsed.error).fieldErrors },
-      { status: 400 },
-    );
+    return NextResponse.json({ error: z.flattenError(parsed.error).fieldErrors }, { status: 400 });
   }
 
   const result = await registerUser(parsed.data);

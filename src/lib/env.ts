@@ -3,9 +3,7 @@ import { z } from "zod";
 
 const envSchema = z.object({
   MONGODB_URI: z.string().min(1, "MONGODB_URI is required"),
-  NODE_ENV: z
-    .enum(["development", "test", "production"])
-    .default("development"),
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   AUTH_SECRET: z.string().min(1, "AUTH_SECRET is required"),
   AUTH_GITHUB_ID: z.string().min(1, "AUTH_GITHUB_ID is required"),
   AUTH_GITHUB_SECRET: z.string().min(1, "AUTH_GITHUB_SECRET is required"),
@@ -22,9 +20,7 @@ function loadEnv() {
   const parsed = envSchema.safeParse(process.env);
 
   if (!parsed.success) {
-    const missing = parsed.error.issues
-      .map((issue) => issue.path.join("."))
-      .join(", ");
+    const missing = parsed.error.issues.map((issue) => issue.path.join(".")).join(", ");
     throw new Error(
       `Invalid or missing environment variables: ${missing}. Check .env.local against .env.example.`,
     );

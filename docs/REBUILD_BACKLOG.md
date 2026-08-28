@@ -21,7 +21,7 @@ S = under a day, M = 1–3 days, L = 3+ days / needs its own breakdown when star
 
 ## Epic 0 — Security containment (do first, independent of everything else)
 
-Applies to the *current* backend if it stays live/deployed anywhere during the rebuild. Skip entirely if the old backend is being taken offline immediately.
+Applies to the _current_ backend if it stays live/deployed anywhere during the rebuild. Skip entirely if the old backend is being taken offline immediately.
 
 - [ ] S — Rotate MongoDB Atlas credentials (`database/index.js:2`, hardcoded `admin:admin`)
 - [ ] S — Rotate/replace JWT signing secret (currently literal string `"secret"` — forgeable admin tokens)
@@ -77,15 +77,18 @@ Free-tier constraint changed this from a standalone worker to serverless: no ded
 Stack: Vercel AI SDK (`generateObject`/`streamObject`/`streamText`/`useChat`). **Default provider: Google Gemini** (Gemini Flash) via its free tier — unlike Anthropic, which only offers time-limited trial credits with no ongoing free plan, Gemini's free tier is recurring (rate-limited, not trial-based). The AI SDK's provider abstraction makes this a one-line swap to Claude later if there's ever a budget. Structured-output calls share Zod schemas with Epic 1's form validation.
 
 Tier 1 — build these, cheap and high impact:
+
 - [x] M — Bullet-point rewriter: weak sentence → quantified, action-verb bullet, streamed inline in the editor — built as a per-entry "Rewrite with AI" button (not streamed — `generateText`, one-shot; streaming would be a small later polish); code complete, **generation success path unverified** (no real AI Gateway key yet, see Epic 8)
 - [x] S — Resume critique/score: structured feedback (clarity, impact, length) via one `generateObject` call — same unverified-pending-key caveat
 - [x] S — Cover letter generator: resume + job description → draft, reuses Epic 6's editor/export pipeline — same caveat; note this reuses Epic 5's (not Epic 6's) editor/export pipeline, the backlog's epic number here looks like a typo
 
 Tier 2 — differentiators, medium effort:
+
 - [x] M — JD keyword-gap analysis: paste job posting, flag missing keywords/skills vs resume content — same unverified-pending-key caveat as Tier 1
 - [ ] L — Resume import via upload: PDF/LinkedIn export → LLM structured extraction → autofills Epic 4 form fields (`streamObject` against the same Zod schema as manual entry) — not attempted; genuinely large (file upload UI + parsing + extraction), better as its own dedicated session than rushed at the end of a long one
 
 Tier 3 — stretch, highest technical signal, do last:
+
 - [ ] L — Conversational builder assistant: chat sidebar that fills form fields live via tool-calling (agentic UI, not just a text Q&A widget). Same "don't let it block shipping" rule as Epic 10 (face-login) — highest uncertainty, app is demoable without it.
 
 ## Epic 8 — Deploy & infra

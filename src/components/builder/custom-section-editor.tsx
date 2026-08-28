@@ -62,9 +62,7 @@ export function CustomSectionEditor({
         {fields.map((field, index) => (
           <div key={field.id} className="flex flex-col gap-2 rounded-lg border border-border p-3">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-muted-foreground">
-                Item {index + 1}
-              </span>
+              <span className="text-xs font-medium text-muted-foreground">Item {index + 1}</span>
               <div className="flex gap-1">
                 <Button
                   type="button"

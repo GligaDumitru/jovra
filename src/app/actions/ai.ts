@@ -33,9 +33,7 @@ async function loadResumeData() {
   });
 }
 
-export async function rewriteBulletAction(
-  text: string,
-): Promise<AiResult<string>> {
+export async function rewriteBulletAction(text: string): Promise<AiResult<string>> {
   if (!isAiConfigured()) {
     return { error: NOT_CONFIGURED_ERROR };
   }
@@ -56,9 +54,7 @@ export async function rewriteBulletAction(
   }
 }
 
-export async function critiqueResumeAction(): Promise<
-  AiResult<ResumeCritique>
-> {
+export async function critiqueResumeAction(): Promise<AiResult<ResumeCritique>> {
   if (!isAiConfigured()) {
     return { error: NOT_CONFIGURED_ERROR };
   }
@@ -111,9 +107,7 @@ export async function analyzeJobDescriptionAction(
   }
 }
 
-export async function generateCoverLetterAction(
-  jobDescription: string,
-): Promise<AiResult<string>> {
+export async function generateCoverLetterAction(jobDescription: string): Promise<AiResult<string>> {
   if (!isAiConfigured()) {
     return { error: NOT_CONFIGURED_ERROR };
   }

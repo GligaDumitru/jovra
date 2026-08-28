@@ -1,5 +1,5 @@
-import "server-only";
 import { createHash, randomBytes } from "node:crypto";
+import "server-only";
 
 // The raw token goes in the emailed link; only its hash is ever persisted,
 // so a leaked database dump can't be used to forge activation/reset links.
