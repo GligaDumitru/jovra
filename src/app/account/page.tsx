@@ -1,7 +1,10 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
 import { requireUser } from "@/lib/auth/dal";
 import { getProfile } from "@/lib/auth/service";
+
+export const metadata: Metadata = { title: "Account", robots: { index: false } };
 
 export default async function AccountPage() {
   const user = await requireUser();
