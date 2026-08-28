@@ -1,0 +1,42 @@
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+
+import { ResumePreview } from "@/components/builder/resume-preview";
+import { getActiveResume } from "@/lib/resume/service";
+import { defaultSectionOrder } from "@/lib/validations/resume";
+
+// A real Server Component page, not a hand-rendered HTML string — Next 16
+// blocks react-dom/server inside anything reachable from a Route Handler,
+// and this is the sanctioned way around it: Puppeteer navigates here
+// (render-pdf.ts) instead of consuming a raw string, so PDF export goes
+// through the exact same render path as every other page. Same
+// session/anon-draft cookie as the builder — Puppeteer forwards the
+// exporting request's Cookie header, see export/route.ts. Suspense boundary
+// for the same reason as builder/page.tsx: the cookie read can't join the
+// static shell under Cache Components.
+export default function PrintResumePage() {
+  return (
+    <Suspense fallback={null}>
+      <PrintResumeData />
+    </Suspense>
+  );
+}
+
+async function PrintResumeData() {
+  const resume = await getActiveResume();
+  if (!resume) {
+    notFound();
+  }
+
+  return (
+    <ResumePreview
+      personalDetails={resume.personalDetails}
+      employment={resume.employment}
+      education={resume.education}
+      skills={resume.skills}
+      customSections={resume.customSections}
+      sectionOrder={resume.sectionOrder ?? defaultSectionOrder}
+      templateId={resume.templateId ?? "minimal"}
+    />
+  );
+}

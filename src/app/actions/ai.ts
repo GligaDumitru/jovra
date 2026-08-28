@@ -3,7 +3,7 @@
 import { generateObject, generateText } from "ai";
 
 import { AI_MODEL, isAiConfigured } from "@/lib/ai/client";
-import { prepareTemplateData } from "@/lib/pdf/prepare-data";
+import { summarizeResumeForPrompt } from "@/lib/ai/summarize-resume";
 import { getActiveResume } from "@/lib/resume/service";
 import {
   keywordGapSchema,
@@ -23,7 +23,7 @@ async function loadResumeData() {
   if (!resume) {
     return null;
   }
-  return prepareTemplateData({
+  return summarizeResumeForPrompt({
     personalDetails: resume.personalDetails,
     employment: resume.employment,
     education: resume.education,
