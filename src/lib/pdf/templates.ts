@@ -53,9 +53,10 @@ export function renderResumeHtml(data: {
   return compiled(data);
 }
 
-// The letter body comes from Tiptap as trusted, self-authored HTML — injected
-// unescaped via {{{body}}} (Handlebars' triple-stash), same trust boundary as
-// the live preview's dangerouslySetInnerHTML.
+// The letter body comes from Tiptap, sanitized via DOMPurify at write time
+// (saveCoverLetterAction) before it's ever persisted — injected unescaped via
+// {{{body}}} (Handlebars' triple-stash) since it's already-safe HTML, not
+// text that needs Handlebars' own escaping.
 const COVER_LETTER_SOURCE = `
 <!DOCTYPE html>
 <html>

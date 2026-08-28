@@ -1,6 +1,7 @@
 "use server";
 
 import { saveResumeSection, setSharing } from "@/lib/resume/service";
+import { sanitizeHtml } from "@/lib/sanitize-html";
 import {
   type CoverLetterInput,
   type CustomSectionInput,
@@ -90,7 +91,9 @@ export async function saveCoverLetterAction(input: CoverLetterInput): Promise<Sa
     return { error: "Check the cover letter for errors." };
   }
 
-  await saveResumeSection({ coverLetter: parsed.data });
+  await saveResumeSection({
+    coverLetter: { ...parsed.data, body: sanitizeHtml(parsed.data.body) },
+  });
 }
 
 export async function setSharingAction(
