@@ -43,8 +43,8 @@ S = under a day, M = 1–3 days, L = 3+ days / needs its own breakdown when star
 
 ## Epic 6 — Static phrase/example library (PRD §3.8, §8.5, §17.8) — distinct from existing AI rewrite
 
-- [ ] M — Build a small phrase/example bank (bullet points, summary lines) filterable by the job title entered in Personal Details, with graceful fallback to generic examples for unmatched titles (§17.8) — insert-and-edit, never auto-applied.
-- [ ] S — Wire an "insert example" affordance into the relevant fields (summary, employment bullets), separate from and complementary to the existing `rewriteBulletAction` (which requires text to already exist — this targets the blank-field case specifically).
+- [x] M — Build a small phrase/example bank (bullet points, summary lines) filterable by the job title entered in Personal Details, with graceful fallback to generic examples for unmatched titles (§17.8) — insert-and-edit, never auto-applied. Implemented in `src/lib/resume/phrase-library.ts`: keyword-based categorization (engineering/design/management/sales/marketing/education/healthcare/generic) against the entry's own Title (employment) or Headline (summary), first matching category wins.
+- [x] S — Wire an "insert example" affordance into the relevant fields (summary, employment bullets), separate from and complementary to the existing `rewriteBulletAction` (which requires text to already exist — this targets the blank-field case specifically). Added to `personal-details-form.tsx` (Summary) and `employment-form.tsx` (per-entry Description, cycles through the category's examples on repeated clicks); verified in Chrome against the local dev server.
 
 ---
 

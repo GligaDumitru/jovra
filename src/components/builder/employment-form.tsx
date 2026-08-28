@@ -15,6 +15,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { getBulletExamples } from "@/lib/resume/phrase-library";
 import { useAutosave } from "@/lib/resume/use-autosave";
 import { useUndoableRemove } from "@/lib/resume/use-undoable-remove";
 import {
@@ -63,6 +64,22 @@ export function EmploymentForm({
 
   const [rewritingIndex, setRewritingIndex] = useState<number | null>(null);
   const [rewriteError, setRewriteError] = useState<{ index: number; message: string } | null>(null);
+
+  // Static phrase library (PRD §3.8/§8.5/§17.8) — distinct from "Rewrite
+  // with AI" below, which needs existing text to work with. This targets
+  // the blank-field case: insert an example bullet, then edit it. Scoped by
+  // this entry's own Title field, since the same job title convention the
+  // original resume.io product used. Cycles per-entry (keyed by field.id)
+  // through the category's example list on repeated clicks.
+  const [exampleIndex, setExampleIndex] = useState<Record<string, number>>({});
+  function insertBulletExample(index: number, fieldId: string) {
+    const examples = getBulletExamples(getValues(`items.${index}.title`));
+    const current = exampleIndex[fieldId] ?? 0;
+    const next = current % examples.length;
+    setValue(`items.${index}.description`, examples[next], { shouldDirty: true });
+    onValuesChange(getValues("items"));
+    setExampleIndex((prev) => ({ ...prev, [fieldId]: next + 1 }));
+  }
 
   useEffect(() => {
     onValuesChange(items);
@@ -200,15 +217,25 @@ export function EmploymentForm({
               <div className="flex flex-col gap-1.5">
                 <div className="flex items-center justify-between">
                   <Label htmlFor={`employment-${index}-description`}>Description</Label>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    disabled={rewritingIndex === index}
-                    onClick={() => handleRewrite(index)}
-                  >
-                    {rewritingIndex === index ? "Rewriting…" : "Rewrite with AI"}
-                  </Button>
+                  <div className="flex gap-1">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => insertBulletExample(index, field.id)}
+                    >
+                      Insert example
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={rewritingIndex === index}
+                      onClick={() => handleRewrite(index)}
+                    >
+                      {rewritingIndex === index ? "Rewriting…" : "Rewrite with AI"}
+                    </Button>
+                  </div>
                 </div>
                 <Textarea
                   id={`employment-${index}-description`}
