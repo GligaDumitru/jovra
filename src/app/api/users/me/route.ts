@@ -28,10 +28,7 @@ export async function PATCH(request: Request) {
   const body = await request.json();
   const parsed = updateUserSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json(
-      { error: z.flattenError(parsed.error).fieldErrors },
-      { status: 400 },
-    );
+    return NextResponse.json({ error: z.flattenError(parsed.error).fieldErrors }, { status: 400 });
   }
 
   const profile = await updateProfile(user.id, parsed.data);

@@ -12,9 +12,5 @@ export const metadata: Metadata = {
 export default async function CoverLetterPage() {
   const resume = await getActiveResume();
 
-  return (
-    <CoverLetterShell
-      initialCoverLetter={resume?.coverLetter ?? defaultCoverLetter}
-    />
-  );
+  return <CoverLetterShell initialCoverLetter={resume?.coverLetter ?? defaultCoverLetter} />;
 }

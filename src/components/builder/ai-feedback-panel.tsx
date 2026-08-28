@@ -44,7 +44,12 @@ export function AiFeedbackPanel() {
 
   return (
     <div className="flex flex-col gap-3">
-      <Button type="button" variant="outline" size="sm" onClick={open ? () => setOpen(false) : handleOpen}>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={open ? () => setOpen(false) : handleOpen}
+      >
         {open ? "Hide AI feedback" : "Get AI feedback"}
       </Button>
       {open && (
@@ -53,9 +58,21 @@ export function AiFeedbackPanel() {
           {error && <p className="text-sm text-destructive">{error}</p>}
           {critique && (
             <>
-              <ScoreRow label="Clarity" score={critique.clarity.score} feedback={critique.clarity.feedback} />
-              <ScoreRow label="Impact" score={critique.impact.score} feedback={critique.impact.feedback} />
-              <ScoreRow label="Length" score={critique.length.score} feedback={critique.length.feedback} />
+              <ScoreRow
+                label="Clarity"
+                score={critique.clarity.score}
+                feedback={critique.clarity.feedback}
+              />
+              <ScoreRow
+                label="Impact"
+                score={critique.impact.score}
+                feedback={critique.impact.feedback}
+              />
+              <ScoreRow
+                label="Length"
+                score={critique.length.score}
+                feedback={critique.length.feedback}
+              />
               {critique.suggestions.length > 0 && (
                 <div>
                   <span className="text-sm font-medium">Suggestions</span>

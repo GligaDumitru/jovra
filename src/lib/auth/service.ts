@@ -3,11 +3,7 @@ import "server-only";
 import { connectToDatabase } from "@/lib/db";
 import { sendPasswordResetEmail, sendVerificationEmail } from "@/lib/email";
 import { env } from "@/lib/env";
-import type {
-  RegisterInput,
-  ResetPasswordInput,
-  UpdateUserInput,
-} from "@/lib/validations/auth";
+import type { RegisterInput, ResetPasswordInput, UpdateUserInput } from "@/lib/validations/auth";
 import { UserModel } from "@/models/User";
 
 import { hashPassword } from "./password";
@@ -128,9 +124,7 @@ export async function getProfile(userId: string) {
 
 export async function updateProfile(userId: string, input: UpdateUserInput) {
   await connectToDatabase();
-  return UserModel.findByIdAndUpdate(
-    userId,
-    { $set: { name: input.name } },
-    { new: true },
-  ).select(PROFILE_FIELDS);
+  return UserModel.findByIdAndUpdate(userId, { $set: { name: input.name } }, { new: true }).select(
+    PROFILE_FIELDS,
+  );
 }

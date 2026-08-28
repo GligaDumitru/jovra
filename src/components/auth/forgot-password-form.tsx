@@ -6,10 +6,7 @@ import { useForm } from "react-hook-form";
 
 import { forgotPasswordAction } from "@/app/actions/auth";
 import { Button } from "@/components/ui/button";
-import {
-  type ForgotPasswordInput,
-  forgotPasswordSchema,
-} from "@/lib/validations/auth";
+import { type ForgotPasswordInput, forgotPasswordSchema } from "@/lib/validations/auth";
 
 export function ForgotPasswordForm() {
   const [message, setMessage] = useState<string | null>(null);

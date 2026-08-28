@@ -47,9 +47,7 @@ export function EducationForm({
       {fields.map((field, index) => (
         <div key={field.id} className="flex flex-col gap-3 rounded-lg border border-border p-4">
           <div className="flex items-center justify-between">
-            <span className="text-sm font-medium text-muted-foreground">
-              Education {index + 1}
-            </span>
+            <span className="text-sm font-medium text-muted-foreground">Education {index + 1}</span>
             <div className="flex gap-1">
               <Button
                 type="button"
@@ -107,11 +105,7 @@ export function EducationForm({
             </div>
             <div className="flex flex-col gap-1.5">
               <label className="text-sm font-medium">End</label>
-              <input
-                type="month"
-                {...register(`items.${index}.endDate`)}
-                className={fieldClass}
-              />
+              <input type="month" {...register(`items.${index}.endDate`)} className={fieldClass} />
             </div>
           </div>
           <div className="flex flex-col gap-1.5">

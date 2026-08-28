@@ -1,5 +1,5 @@
-import "server-only";
 import Handlebars from "handlebars";
+import "server-only";
 
 // One shared structural template — sections all go through the same generic
 // {{#each}} block regardless of type (employment/education/custom sections

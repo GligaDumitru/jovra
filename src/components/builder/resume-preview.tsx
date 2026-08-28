@@ -217,7 +217,9 @@ export function ResumePreview({
         <p className="mt-4 text-sm whitespace-pre-line">{personalDetails.summary}</p>
       )}
 
-      <div className={cn("mt-6 flex flex-col gap-6", styles.divider && "divide-y *:pt-6 first:*:pt-0")}>
+      <div
+        className={cn("mt-6 flex flex-col gap-6", styles.divider && "divide-y *:pt-6 first:*:pt-0")}
+      >
         {orderedKeys.map((key) => {
           if (key === "employment") {
             return <EmploymentSection key={key} items={employment} styles={styles} />;

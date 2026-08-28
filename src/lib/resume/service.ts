@@ -1,6 +1,6 @@
-import "server-only";
-import { randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
+import { randomBytes } from "node:crypto";
+import "server-only";
 
 import { getSession } from "@/lib/auth/dal";
 import { connectToDatabase } from "@/lib/db";
@@ -87,11 +87,7 @@ export async function saveResumeSection(input: ResumeSectionUpdate) {
 
   const filter = userId ? { userId } : { anonId };
 
-  return ResumeModel.findOneAndUpdate(
-    filter,
-    { $set: input },
-    { upsert: true, new: true },
-  ).lean();
+  return ResumeModel.findOneAndUpdate(filter, { $set: input }, { upsert: true, new: true }).lean();
 }
 
 export async function setSharing(enabled: boolean) {

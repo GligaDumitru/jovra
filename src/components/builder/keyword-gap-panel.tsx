@@ -73,9 +73,7 @@ export function KeywordGapPanel() {
       {result && (
         <div className="flex flex-col gap-3">
           <div>
-            <p className="mb-1 text-xs font-medium text-muted-foreground">
-              Already on your resume
-            </p>
+            <p className="mb-1 text-xs font-medium text-muted-foreground">Already on your resume</p>
             <KeywordChips keywords={result.matchedKeywords} tone="matched" />
           </div>
           <div>

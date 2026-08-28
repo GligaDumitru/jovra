@@ -2,8 +2,8 @@ import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import GitHub from "next-auth/providers/github";
 
-import { connectToDatabase } from "@/lib/db";
 import { verifyPassword } from "@/lib/auth/password";
+import { connectToDatabase } from "@/lib/db";
 import { loginSchema } from "@/lib/validations/auth";
 import { UserModel } from "@/models/User";
 

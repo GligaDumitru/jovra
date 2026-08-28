@@ -1,5 +1,5 @@
-import "server-only";
 import type { Browser } from "puppeteer-core";
+import "server-only";
 
 // @sparticuz/chromium ships an Amazon-Linux binary meant for Vercel/Lambda —
 // it won't run on a local dev machine, so dev uses full "puppeteer" (bundled
