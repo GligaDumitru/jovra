@@ -7,8 +7,11 @@ import { z } from "zod";
 
 import { saveEducationAction } from "@/app/actions/resume";
 import { AutosaveStatusLabel } from "@/components/builder/autosave-status";
-import { fieldClass, textareaClass } from "@/components/builder/field-styles";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { useAutosave } from "@/lib/resume/use-autosave";
 import {
   defaultEducationEntry,
@@ -45,78 +48,74 @@ export function EducationForm({
   return (
     <div className="flex flex-col gap-6">
       {fields.map((field, index) => (
-        <div key={field.id} className="flex flex-col gap-3 rounded-lg border border-border p-4">
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-medium text-muted-foreground">Education {index + 1}</span>
-            <div className="flex gap-1">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                disabled={index === 0}
-                onClick={() => move(index, index - 1)}
-                aria-label="Move up"
-              >
-                ↑
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                disabled={index === fields.length - 1}
-                onClick={() => move(index, index + 1)}
-                aria-label="Move down"
-              >
-                ↓
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                onClick={() => remove(index)}
-                aria-label="Remove"
-              >
-                ✕
-              </Button>
+        <Card key={field.id}>
+          <CardContent className="flex flex-col gap-3">
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-medium text-muted-foreground">
+                Education {index + 1}
+              </span>
+              <div className="flex gap-1">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  disabled={index === 0}
+                  onClick={() => move(index, index - 1)}
+                  aria-label="Move up"
+                >
+                  ↑
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  disabled={index === fields.length - 1}
+                  onClick={() => move(index, index + 1)}
+                  aria-label="Move down"
+                >
+                  ↓
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={() => remove(index)}
+                  aria-label="Remove"
+                >
+                  ✕
+                </Button>
+              </div>
             </div>
-          </div>
-          <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div className="flex flex-col gap-1.5">
+                <Label>School</Label>
+                <Input {...register(`items.${index}.school`)} />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label>Degree</Label>
+                <Input {...register(`items.${index}.degree`)} />
+              </div>
+            </div>
+            <div className="grid grid-cols-3 gap-4">
+              <div className="flex flex-col gap-1.5">
+                <Label>Field of study</Label>
+                <Input {...register(`items.${index}.field`)} />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label>Start</Label>
+                <Input type="month" {...register(`items.${index}.startDate`)} />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label>End</Label>
+                <Input type="month" {...register(`items.${index}.endDate`)} />
+              </div>
+            </div>
             <div className="flex flex-col gap-1.5">
-              <label className="text-sm font-medium">School</label>
-              <input {...register(`items.${index}.school`)} className={fieldClass} />
+              <Label>Description</Label>
+              <Textarea rows={3} {...register(`items.${index}.description`)} />
             </div>
-            <div className="flex flex-col gap-1.5">
-              <label className="text-sm font-medium">Degree</label>
-              <input {...register(`items.${index}.degree`)} className={fieldClass} />
-            </div>
-          </div>
-          <div className="grid grid-cols-3 gap-4">
-            <div className="flex flex-col gap-1.5">
-              <label className="text-sm font-medium">Field of study</label>
-              <input {...register(`items.${index}.field`)} className={fieldClass} />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <label className="text-sm font-medium">Start</label>
-              <input
-                type="month"
-                {...register(`items.${index}.startDate`)}
-                className={fieldClass}
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <label className="text-sm font-medium">End</label>
-              <input type="month" {...register(`items.${index}.endDate`)} className={fieldClass} />
-            </div>
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <label className="text-sm font-medium">Description</label>
-            <textarea
-              rows={3}
-              {...register(`items.${index}.description`)}
-              className={textareaClass}
-            />
-          </div>
-        </div>
+          </CardContent>
+        </Card>
       ))}
       <Button
         type="button"

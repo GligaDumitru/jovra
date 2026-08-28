@@ -6,6 +6,8 @@ import { useForm } from "react-hook-form";
 
 import { resetPasswordAction } from "@/app/actions/auth";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { resetPasswordSchema } from "@/lib/validations/auth";
 
 const resetPasswordFormSchema = resetPasswordSchema.omit({ token: true });
@@ -37,16 +39,13 @@ export function ResetPasswordForm({ token }: { token: string }) {
       className="flex w-full max-w-sm flex-col gap-4"
     >
       <div className="flex flex-col gap-1.5">
-        <label htmlFor="password" className="text-sm font-medium">
-          New password
-        </label>
-        <input
+        <Label htmlFor="password">New password</Label>
+        <Input
           id="password"
           type="password"
           aria-invalid={!!errors.password}
           aria-describedby={errors.password ? "password-error" : undefined}
           {...register("password")}
-          className="h-9 rounded-lg border border-border bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
         />
         {errors.password && (
           <p id="password-error" className="text-sm text-destructive">

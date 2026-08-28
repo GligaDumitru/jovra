@@ -7,8 +7,8 @@ import { z } from "zod";
 
 import { saveSkillsAction } from "@/app/actions/resume";
 import { AutosaveStatusLabel } from "@/components/builder/autosave-status";
-import { fieldClass } from "@/components/builder/field-styles";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { useAutosave } from "@/lib/resume/use-autosave";
 import { type SkillEntryInput, skillsSchema } from "@/lib/validations/resume";
 
@@ -68,7 +68,7 @@ export function SkillsForm({
         ))}
       </div>
       <div className="flex gap-2">
-        <input
+        <Input
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={(event) => {
@@ -78,7 +78,7 @@ export function SkillsForm({
             }
           }}
           placeholder="e.g. TypeScript"
-          className={`${fieldClass} flex-1`}
+          className="flex-1"
         />
         <Button type="button" variant="outline" onClick={addSkill}>
           Add

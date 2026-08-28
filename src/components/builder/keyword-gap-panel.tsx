@@ -3,8 +3,10 @@
 import { useState } from "react";
 
 import { analyzeJobDescriptionAction } from "@/app/actions/ai";
-import { textareaClass } from "@/components/builder/field-styles";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import type { KeywordGap } from "@/lib/validations/ai";
 
 function KeywordChips({ keywords, tone }: { keywords: string[]; tone: "matched" | "missing" }) {
@@ -50,40 +52,43 @@ export function KeywordGapPanel() {
   }
 
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-border p-4">
-      <label className="text-sm font-medium">Job description keyword gap</label>
-      <textarea
-        rows={4}
-        value={jobDescription}
-        onChange={(event) => setJobDescription(event.target.value)}
-        placeholder="Paste a job description to compare against your resume…"
-        className={textareaClass}
-      />
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        disabled={loading}
-        onClick={handleAnalyze}
-        className="self-start"
-      >
-        {loading ? "Analyzing…" : "Analyze"}
-      </Button>
-      {error && <p className="text-xs text-destructive">{error}</p>}
-      {result && (
-        <div className="flex flex-col gap-3">
-          <div>
-            <p className="mb-1 text-xs font-medium text-muted-foreground">Already on your resume</p>
-            <KeywordChips keywords={result.matchedKeywords} tone="matched" />
+    <Card>
+      <CardContent className="flex flex-col gap-3">
+        <Label>Job description keyword gap</Label>
+        <Textarea
+          rows={4}
+          value={jobDescription}
+          onChange={(event) => setJobDescription(event.target.value)}
+          placeholder="Paste a job description to compare against your resume…"
+        />
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={loading}
+          onClick={handleAnalyze}
+          className="self-start"
+        >
+          {loading ? "Analyzing…" : "Analyze"}
+        </Button>
+        {error && <p className="text-xs text-destructive">{error}</p>}
+        {result && (
+          <div className="flex flex-col gap-3">
+            <div>
+              <p className="mb-1 text-xs font-medium text-muted-foreground">
+                Already on your resume
+              </p>
+              <KeywordChips keywords={result.matchedKeywords} tone="matched" />
+            </div>
+            <div>
+              <p className="mb-1 text-xs font-medium text-muted-foreground">
+                Missing from your resume
+              </p>
+              <KeywordChips keywords={result.missingKeywords} tone="missing" />
+            </div>
           </div>
-          <div>
-            <p className="mb-1 text-xs font-medium text-muted-foreground">
-              Missing from your resume
-            </p>
-            <KeywordChips keywords={result.missingKeywords} tone="missing" />
-          </div>
-        </div>
-      )}
-    </div>
+        )}
+      </CardContent>
+    </Card>
   );
 }
