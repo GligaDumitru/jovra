@@ -16,6 +16,10 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Design-handoff reference bundles, not app source — kept in the repo
+    // for backlog/handoff purposes only (see docs/brand-identity-backlog.md).
+    "Jovra Brand Identity System2/**",
+    "design_handoff_jovra_brand3/**",
   ]),
 ]);
 
