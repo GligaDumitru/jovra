@@ -21,11 +21,19 @@ export default defineConfig({
   // this project's earlier PDF-export chromium binary issue) were only ever
   // reproducible under an actual production build, never in dev.
   webServer: {
-    command: `pnpm build && npx next start -p ${E2E_PORT}`,
+    // Runs next start through a small wrapper that filters a short,
+    // explicit allowlist of known-expected error blocks out of what
+    // reaches the terminal (see run-filtered-server.mjs) — specs that
+    // trigger real errors on purpose (a placeholder email key, deliberately
+    // wrong login credentials) shouldn't make every other run's output
+    // suspect. Playwright's own webServer.stdout/stderr only supports
+    // "pipe"/"ignore", not selective filtering, hence the wrapper.
+    command: `pnpm build && node e2e/run-filtered-server.mjs`,
     url: E2E_BASE_URL,
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,
     env: {
+      E2E_PORT: String(E2E_PORT),
       MONGODB_URI: E2E_MONGODB_URI,
       // next start (production mode) validates the request Host header
       // against a trusted list; localhost:3100 isn't the app's normal
