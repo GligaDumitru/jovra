@@ -174,6 +174,17 @@ export const defaultCustomSectionItem: Omit<CustomSectionItemInput, "id"> = {
   description: "",
 };
 
+// Client-safe home for this type (service.ts is server-only) — shared by
+// the restore-tombstone flow's client components and server actions alike.
+export const DELETED_ENTRY_SECTIONS = [
+  "employment",
+  "education",
+  "skills",
+  "links",
+  "custom",
+] as const;
+export type DeletedEntrySection = (typeof DELETED_ENTRY_SECTIONS)[number];
+
 export const TEMPLATE_IDS = ["minimal", "modern", "classic"] as const;
 export type TemplateId = (typeof TEMPLATE_IDS)[number];
 export const templateIdSchema = z.enum(TEMPLATE_IDS);

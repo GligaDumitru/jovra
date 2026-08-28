@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 
-import { saveSkillsAction } from "@/app/actions/resume";
+import { recordDeletedEntryAction, saveSkillsAction } from "@/app/actions/resume";
 import { AutosaveStatusLabel } from "@/components/builder/autosave-status";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,12 +30,15 @@ export function SkillsForm({
   });
 
   const { fields, append, remove } = useFieldArray({ control, name: "items" });
-  const { pendingIds, requestRemove, undo } = useUndoableRemove(fields, remove);
 
   // useWatch, not the watch() method returned from useForm — see the same
   // comment in employment-form.tsx for why.
   const items = useWatch({ control, name: "items" });
   const status = useAutosave(items, saveSkillsAction);
+
+  const { pendingIds, requestRemove, undo } = useUndoableRemove(fields, remove, items, (entry) => {
+    void recordDeletedEntryAction("skills", entry);
+  });
 
   useEffect(() => {
     onValuesChange(items);

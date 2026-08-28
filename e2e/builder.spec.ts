@@ -18,6 +18,49 @@ test("editing personal details updates the live preview immediately", async ({ p
   await expect(page.getByRole("heading", { name: "Ada Lovelace" })).toBeVisible();
 });
 
+// Deliberately placed early in the file, right after the first test — every
+// other builder test in this file adds real entries to Employment/Education
+// with no cleanup (documented pattern throughout this file), and this test
+// genuinely needs those two sections to stay small: dnd-kit's keyboard
+// coordinate getter moves the virtual drag position by the *dragged
+// element's own rendered height* per arrow press, so once Employment's card
+// stack (each entry a full Card with a description Textarea) grows tall
+// enough, a single ArrowDown either overshoots every other section's rect
+// or, if the dragged item is instead small, doesn't move far enough to
+// leave its own rect — both produce `active.id === over.id` and silently no
+// reorder at all (confirmed directly by instrumenting handleDragEnd).
+// Running this before any entries exist sidesteps the whole class of
+// flake rather than fighting dnd-kit's geometry indirectly.
+test("section order can be reordered with the keyboard, not just drag", async ({ page }) => {
+  await page.waitForLoadState("networkidle");
+
+  // h2.text-xl also matches the "Template", "Personal details", and "Links"
+  // headings above the sortable list, so the sortable sections start at
+  // index 3.
+  const headings = page.locator("h2.text-xl");
+  await expect(headings.nth(3)).toHaveText("Experience");
+  await expect(headings.nth(4)).toHaveText("Education");
+
+  const dragHandle = page.getByRole("button", { name: "Drag to reorder" }).first();
+  // SortableBlock's own root div toggles an "opacity-50" class while
+  // isDragging is true — waiting on that (rather than a blind timeout)
+  // proves dnd-kit's keyboard sensor actually registered the pick-up
+  // before sending the move key, which a fixed 200ms doesn't guarantee
+  // right after this page's client bundle has just hydrated.
+  const draggedBlock = dragHandle.locator("../..");
+  await dragHandle.focus();
+  await expect(dragHandle).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(draggedBlock).toHaveClass(/opacity-50/, { timeout: 3_000 });
+  await page.keyboard.press("ArrowDown");
+  await page.waitForTimeout(200);
+  await page.keyboard.press("Space");
+  await expect(draggedBlock).not.toHaveClass(/opacity-50/, { timeout: 3_000 });
+
+  await expect(headings.nth(3)).toHaveText("Education");
+  await expect(headings.nth(4)).toHaveText("Experience");
+});
+
 test("a summary over the soft limit shows an advisory counter, not a blocking error", async ({
   page,
 }) => {
@@ -114,6 +157,34 @@ test("deleting a position shows an undo option that restores it", async ({ page 
   await expect(page.getByLabel("Company")).toHaveValue("Acme Corp");
 });
 
+test("a position deleted past the undo window can still be restored from Recently deleted", async ({
+  page,
+}) => {
+  await page.getByRole("button", { name: "Add position" }).click();
+  const company = crypto.randomUUID();
+  await page.getByLabel("Company").last().fill(company);
+  await page.getByRole("button", { name: "Remove position" }).last().click();
+
+  // Let the 5s client-side undo window actually elapse (don't click Undo) —
+  // that's what triggers the durable tombstone (recordDeletedEntryAction)
+  // this test exists to prove, not just the in-memory toast.
+  await page.waitForTimeout(5_500);
+
+  await page.getByRole("button", { name: "Recently deleted" }).click();
+  await page.getByText(company).waitFor();
+  await page.getByText(company).locator("..").getByRole("button", { name: "Restore" }).click();
+
+  await expect(page.getByText(company).first()).toBeVisible({ timeout: 10_000 });
+  // No cleanup here — same established pattern as every other test in this
+  // file (e.g. "adding a position with 'currently working here'" above):
+  // this shared seeded user's document has no per-test isolation, and every
+  // builder test leaves its own entries behind. The one test that genuinely
+  // needed a low-entry-count Employment section (keyboard section-reorder)
+  // is deliberately placed early in this file, before any of that
+  // accumulation happens, rather than having every other test defend
+  // against it individually.
+});
+
 test("a link URL without a scheme is auto-prefixed with https:// on save", async ({ page }) => {
   await page.getByRole("button", { name: "Add link" }).click();
   // .last(): this shared seeded user's document can already have link
@@ -145,29 +216,6 @@ test("adding a link with a type and label updates the live preview", async ({ pa
   await page.getByLabel("Label (optional)").last().fill("LinkedIn");
 
   await expect(page.getByText(`linkedin.com/in/${handle}`)).toBeVisible();
-});
-
-test("section order can be reordered with the keyboard, not just drag", async ({ page }) => {
-  await page.waitForLoadState("networkidle");
-
-  // h2.text-xl also matches the "Template", "Personal details", and "Links"
-  // headings above the sortable list, so the sortable sections start at
-  // index 3.
-  const headings = page.locator("h2.text-xl");
-  await expect(headings.nth(3)).toHaveText("Experience");
-  await expect(headings.nth(4)).toHaveText("Education");
-
-  const dragHandle = page.getByRole("button", { name: "Drag to reorder" }).first();
-  await dragHandle.focus();
-  await expect(dragHandle).toBeFocused();
-  await page.keyboard.press("Space");
-  await page.waitForTimeout(200);
-  await page.keyboard.press("ArrowDown");
-  await page.waitForTimeout(200);
-  await page.keyboard.press("Space");
-
-  await expect(headings.nth(3)).toHaveText("Education");
-  await expect(headings.nth(4)).toHaveText("Experience");
 });
 
 // No form-filling here — global-setup.ts already seeds a resume document

@@ -32,8 +32,8 @@ S = under a day, M = 1–3 days, L = 3+ days / needs its own breakdown when star
 
 ## Epic 4 — Durable soft-delete for entry removal (PRD §5.10, §17.6)
 
-- [ ] M — Extend the existing 5s client-side undo (`use-undoable-remove.ts`) into an actual server-recoverable window: persist a removed entry (or the pre-delete document snapshot) briefly server-side instead of purely in-memory, so closing the tab inside the undo window doesn't silently lose the recovery option.
-- [ ] S — Decide and document the actual retention window (PRD doesn't mandate a number — "some additional window," §17.6) and where it's enforced (TTL index vs. scheduled cleanup).
+- [x] M — Extend the existing 5s client-side undo (`use-undoable-remove.ts`) into an actual server-recoverable window: persist a removed entry (or the pre-delete document snapshot) briefly server-side instead of purely in-memory, so closing the tab inside the undo window doesn't silently lose the recovery option.
+- [x] S — Decide and document the actual retention window (PRD doesn't mandate a number — "some additional window," §17.6) and where it's enforced (TTL index vs. scheduled cleanup). **Decided: 24 hours, enforced by a MongoDB TTL index** on a new `DeletedResumeEntry` collection (`deletedAt` + `expireAfterSeconds`) — no cron job needed, documents self-purge.
 
 ## Epic 5 — One-page auto-compression engine (PRD §5.5, §5.6, §17.1) — largest, novel
 
