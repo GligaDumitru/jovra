@@ -2,14 +2,18 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useState } from "react";
-import { useFieldArray, useForm } from "react-hook-form";
+import { Controller, useFieldArray, useForm } from "react-hook-form";
 import { z } from "zod";
 
 import { rewriteBulletAction } from "@/app/actions/ai";
 import { saveEmploymentAction } from "@/app/actions/resume";
 import { AutosaveStatusLabel } from "@/components/builder/autosave-status";
-import { fieldClass, textareaClass } from "@/components/builder/field-styles";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { useAutosave } from "@/lib/resume/use-autosave";
 import {
   defaultEmploymentEntry,
@@ -64,101 +68,102 @@ export function EmploymentForm({
   return (
     <div className="flex flex-col gap-6">
       {fields.map((field, index) => (
-        <div key={field.id} className="flex flex-col gap-3 rounded-lg border border-border p-4">
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-medium text-muted-foreground">Position {index + 1}</span>
-            <div className="flex gap-1">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                disabled={index === 0}
-                onClick={() => move(index, index - 1)}
-                aria-label="Move up"
-              >
-                ↑
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                disabled={index === fields.length - 1}
-                onClick={() => move(index, index + 1)}
-                aria-label="Move down"
-              >
-                ↓
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                onClick={() => remove(index)}
-                aria-label="Remove"
-              >
-                ✕
-              </Button>
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div className="flex flex-col gap-1.5">
-              <label className="text-sm font-medium">Company</label>
-              <input {...register(`items.${index}.company`)} className={fieldClass} />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <label className="text-sm font-medium">Title</label>
-              <input {...register(`items.${index}.title`)} className={fieldClass} />
-            </div>
-          </div>
-          <div className="grid grid-cols-3 gap-4">
-            <div className="flex flex-col gap-1.5">
-              <label className="text-sm font-medium">Location</label>
-              <input {...register(`items.${index}.location`)} className={fieldClass} />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <label className="text-sm font-medium">Start</label>
-              <input
-                type="month"
-                {...register(`items.${index}.startDate`)}
-                className={fieldClass}
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <label className="text-sm font-medium">End</label>
-              <input
-                type="month"
-                disabled={watch(`items.${index}.current`)}
-                {...register(`items.${index}.endDate`)}
-                className={fieldClass}
-              />
-            </div>
-          </div>
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" {...register(`items.${index}.current`)} />
-            Currently working here
-          </label>
-          <div className="flex flex-col gap-1.5">
+        <Card key={field.id}>
+          <CardContent className="flex flex-col gap-3">
             <div className="flex items-center justify-between">
-              <label className="text-sm font-medium">Description</label>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                disabled={rewritingIndex === index}
-                onClick={() => handleRewrite(index)}
-              >
-                {rewritingIndex === index ? "Rewriting…" : "Rewrite with AI"}
-              </Button>
+              <span className="text-sm font-medium text-muted-foreground">
+                Position {index + 1}
+              </span>
+              <div className="flex gap-1">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  disabled={index === 0}
+                  onClick={() => move(index, index - 1)}
+                  aria-label="Move up"
+                >
+                  ↑
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  disabled={index === fields.length - 1}
+                  onClick={() => move(index, index + 1)}
+                  aria-label="Move down"
+                >
+                  ↓
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={() => remove(index)}
+                  aria-label="Remove"
+                >
+                  ✕
+                </Button>
+              </div>
             </div>
-            <textarea
-              rows={3}
-              {...register(`items.${index}.description`)}
-              className={textareaClass}
+            <div className="grid grid-cols-2 gap-4">
+              <div className="flex flex-col gap-1.5">
+                <Label>Company</Label>
+                <Input {...register(`items.${index}.company`)} />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label>Title</Label>
+                <Input {...register(`items.${index}.title`)} />
+              </div>
+            </div>
+            <div className="grid grid-cols-3 gap-4">
+              <div className="flex flex-col gap-1.5">
+                <Label>Location</Label>
+                <Input {...register(`items.${index}.location`)} />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label>Start</Label>
+                <Input type="month" {...register(`items.${index}.startDate`)} />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label>End</Label>
+                <Input
+                  type="month"
+                  disabled={watch(`items.${index}.current`)}
+                  {...register(`items.${index}.endDate`)}
+                />
+              </div>
+            </div>
+            <Controller
+              control={control}
+              name={`items.${index}.current`}
+              render={({ field: currentField }) => (
+                <Label className="gap-2 text-sm font-normal">
+                  <Checkbox checked={currentField.value} onCheckedChange={currentField.onChange} />
+                  Currently working here
+                </Label>
+              )}
             />
-            {rewriteError?.index === index && (
-              <p className="text-xs text-destructive">{rewriteError.message}</p>
-            )}
-          </div>
-        </div>
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between">
+                <Label>Description</Label>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={rewritingIndex === index}
+                  onClick={() => handleRewrite(index)}
+                >
+                  {rewritingIndex === index ? "Rewriting…" : "Rewrite with AI"}
+                </Button>
+              </div>
+              <Textarea rows={3} {...register(`items.${index}.description`)} />
+              {rewriteError?.index === index && (
+                <p className="text-xs text-destructive">{rewriteError.message}</p>
+              )}
+            </div>
+          </CardContent>
+        </Card>
       ))}
       <Button
         type="button"

@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { critiqueResumeAction } from "@/app/actions/ai";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import type { ResumeCritique } from "@/lib/validations/ai";
 
 function ScoreRow({ label, score, feedback }: { label: string; score: number; feedback: string }) {
@@ -53,39 +54,41 @@ export function AiFeedbackPanel() {
         {open ? "Hide AI feedback" : "Get AI feedback"}
       </Button>
       {open && (
-        <div className="flex flex-col gap-3 rounded-lg border border-border p-4">
-          {loading && <p className="text-sm text-muted-foreground">Reviewing your resume…</p>}
-          {error && <p className="text-sm text-destructive">{error}</p>}
-          {critique && (
-            <>
-              <ScoreRow
-                label="Clarity"
-                score={critique.clarity.score}
-                feedback={critique.clarity.feedback}
-              />
-              <ScoreRow
-                label="Impact"
-                score={critique.impact.score}
-                feedback={critique.impact.feedback}
-              />
-              <ScoreRow
-                label="Length"
-                score={critique.length.score}
-                feedback={critique.length.feedback}
-              />
-              {critique.suggestions.length > 0 && (
-                <div>
-                  <span className="text-sm font-medium">Suggestions</span>
-                  <ul className="mt-1 list-disc pl-5 text-xs text-muted-foreground">
-                    {critique.suggestions.map((suggestion) => (
-                      <li key={suggestion}>{suggestion}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </>
-          )}
-        </div>
+        <Card>
+          <CardContent className="flex flex-col gap-3">
+            {loading && <p className="text-sm text-muted-foreground">Reviewing your resume…</p>}
+            {error && <p className="text-sm text-destructive">{error}</p>}
+            {critique && (
+              <>
+                <ScoreRow
+                  label="Clarity"
+                  score={critique.clarity.score}
+                  feedback={critique.clarity.feedback}
+                />
+                <ScoreRow
+                  label="Impact"
+                  score={critique.impact.score}
+                  feedback={critique.impact.feedback}
+                />
+                <ScoreRow
+                  label="Length"
+                  score={critique.length.score}
+                  feedback={critique.length.feedback}
+                />
+                {critique.suggestions.length > 0 && (
+                  <div>
+                    <span className="text-sm font-medium">Suggestions</span>
+                    <ul className="mt-1 list-disc pl-5 text-xs text-muted-foreground">
+                      {critique.suggestions.map((suggestion) => (
+                        <li key={suggestion}>{suggestion}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </>
+            )}
+          </CardContent>
+        </Card>
       )}
     </div>
   );

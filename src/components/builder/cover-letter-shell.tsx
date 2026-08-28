@@ -8,8 +8,10 @@ import { saveCoverLetterAction } from "@/app/actions/resume";
 import { AutosaveStatusLabel } from "@/components/builder/autosave-status";
 import { CoverLetterEditor } from "@/components/builder/cover-letter-editor";
 import { CoverLetterPreview } from "@/components/builder/cover-letter-preview";
-import { textareaClass } from "@/components/builder/field-styles";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { useAutosave } from "@/lib/resume/use-autosave";
 import type { CoverLetterInput } from "@/lib/validations/resume";
 
@@ -49,27 +51,28 @@ export function CoverLetterShell({ initialCoverLetter }: { initialCoverLetter: C
           <Button variant="ghost" size="sm" render={<Link href="/builder">Back to resume</Link>} />
         </div>
 
-        <div className="flex flex-col gap-2 rounded-lg border border-border p-4">
-          <label className="text-sm font-medium">Generate from a job description</label>
-          <textarea
-            rows={4}
-            value={jobDescription}
-            onChange={(event) => setJobDescription(event.target.value)}
-            placeholder="Paste the job description here…"
-            className={textareaClass}
-          />
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={generating}
-            onClick={handleGenerate}
-            className="self-start"
-          >
-            {generating ? "Generating…" : "Generate draft"}
-          </Button>
-          {generateError && <p className="text-xs text-destructive">{generateError}</p>}
-        </div>
+        <Card>
+          <CardContent className="flex flex-col gap-2">
+            <Label>Generate from a job description</Label>
+            <Textarea
+              rows={4}
+              value={jobDescription}
+              onChange={(event) => setJobDescription(event.target.value)}
+              placeholder="Paste the job description here…"
+            />
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={generating}
+              onClick={handleGenerate}
+              className="self-start"
+            >
+              {generating ? "Generating…" : "Generate draft"}
+            </Button>
+            {generateError && <p className="text-xs text-destructive">{generateError}</p>}
+          </CardContent>
+        </Card>
 
         <CoverLetterEditor
           key={editorKey}
