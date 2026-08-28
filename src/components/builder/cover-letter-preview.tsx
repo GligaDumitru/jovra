@@ -1,5 +1,9 @@
 import { getCoverLetterCss } from "@/lib/pdf/template-styles";
-import type { CoverLetterTemplateId, PersonalDetailsInput } from "@/lib/validations/resume";
+import type {
+  CoverLetterTemplateId,
+  LinkEntryInput,
+  PersonalDetailsInput,
+} from "@/lib/validations/resume";
 
 // Shared with the PDF export the same way ResumePreview is (see that file's
 // comment, and app/api/resumes/export-cover-letter/route.ts) — one JSX tree,
@@ -7,10 +11,12 @@ import type { CoverLetterTemplateId, PersonalDetailsInput } from "@/lib/validati
 // getCoverLetterCss(templateId) string either way.
 export function CoverLetterPreview({
   personalDetails,
+  links,
   body,
   templateId,
 }: {
   personalDetails: PersonalDetailsInput;
+  links: LinkEntryInput[];
   body: string;
   templateId: CoverLetterTemplateId;
 }) {
@@ -18,7 +24,7 @@ export function CoverLetterPreview({
     personalDetails.email,
     personalDetails.phone,
     personalDetails.location,
-    personalDetails.website,
+    ...links.map((link) => link.url),
   ].filter(Boolean);
 
   const date = new Date().toLocaleDateString("en-US", {

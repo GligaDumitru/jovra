@@ -89,7 +89,7 @@ test("an end date before the start date is blocked with an inline error", async 
 test("deleting a position shows an undo option that restores it", async ({ page }) => {
   await page.getByRole("button", { name: "Add position" }).click();
   await page.getByLabel("Company").fill("Acme Corp");
-  await page.getByRole("button", { name: "Remove" }).first().click();
+  await page.getByRole("button", { name: "Remove position" }).first().click();
 
   await expect(page.getByText("Position removed.")).toBeVisible();
   await page.getByRole("button", { name: "Undo" }).click();
@@ -97,29 +97,48 @@ test("deleting a position shows an undo option that restores it", async ({ page 
   await expect(page.getByLabel("Company")).toHaveValue("Acme Corp");
 });
 
-test("a website URL without a scheme is auto-prefixed with https:// on save", async ({ page }) => {
-  await page.getByLabel("Website").fill("example.com");
+test("a link URL without a scheme is auto-prefixed with https:// on save", async ({ page }) => {
+  await page.getByRole("button", { name: "Add link" }).click();
+  // .last(): this shared seeded user's document can already have link
+  // entries from other tests' concurrent autosaves under fullyParallel —
+  // the entry this test's own click just appended is always the last one.
+  const url = crypto.randomUUID() + ".example.com";
+  await page.getByLabel("URL").last().fill(url);
   await page.getByLabel("Full name").click(); // blur to trigger autosave
   // Autosave debounces (~800ms) before the network write; the prefix itself
   // is applied server-side in the schema's transform, not reflected back
   // into this input until the next load — a generous, fixed wait here
   // rather than a text assertion, since "Saved" appears once per section
-  // (personal details, employment, education, skills all render their own
-  // status label) and isn't unique on the page.
+  // (personal details, links, employment, education, skills all render
+  // their own status label) and isn't unique on the page.
   await page.waitForTimeout(3_000);
 
   await page.reload();
-  await expect(page.getByLabel("Website")).toHaveValue("https://example.com", { timeout: 10_000 });
+  await expect(page.getByText(`https://${url}`)).toBeVisible({ timeout: 10_000 });
+});
+
+test("adding a link with a type and label updates the live preview", async ({ page }) => {
+  await page.getByRole("button", { name: "Add link" }).click();
+  await page.getByLabel("Type").last().selectOption("linkedin");
+  // The https:// prefix is a server-side transform (see the test above) —
+  // not reflected client-side until the next load, so the preview shows the
+  // raw value the user just typed.
+  const handle = crypto.randomUUID();
+  await page.getByLabel("URL").last().fill(`linkedin.com/in/${handle}`);
+  await page.getByLabel("Label (optional)").last().fill("LinkedIn");
+
+  await expect(page.getByText(`linkedin.com/in/${handle}`)).toBeVisible();
 });
 
 test("section order can be reordered with the keyboard, not just drag", async ({ page }) => {
   await page.waitForLoadState("networkidle");
 
-  // h2.text-xl also matches the "Template" and "Personal details" headings
-  // above the sortable list, so the sortable sections start at index 2.
+  // h2.text-xl also matches the "Template", "Personal details", and "Links"
+  // headings above the sortable list, so the sortable sections start at
+  // index 3.
   const headings = page.locator("h2.text-xl");
-  await expect(headings.nth(2)).toHaveText("Experience");
-  await expect(headings.nth(3)).toHaveText("Education");
+  await expect(headings.nth(3)).toHaveText("Experience");
+  await expect(headings.nth(4)).toHaveText("Education");
 
   const dragHandle = page.getByRole("button", { name: "Drag to reorder" }).first();
   await dragHandle.focus();
@@ -130,8 +149,8 @@ test("section order can be reordered with the keyboard, not just drag", async ({
   await page.waitForTimeout(200);
   await page.keyboard.press("Space");
 
-  await expect(headings.nth(2)).toHaveText("Education");
-  await expect(headings.nth(3)).toHaveText("Experience");
+  await expect(headings.nth(3)).toHaveText("Education");
+  await expect(headings.nth(4)).toHaveText("Experience");
 });
 
 // No form-filling here — global-setup.ts already seeds a resume document

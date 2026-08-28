@@ -107,7 +107,7 @@ export function EducationForm({
                     variant="ghost"
                     size="icon-sm"
                     onClick={() => requestRemove(field.id)}
-                    aria-label="Remove"
+                    aria-label="Remove education entry"
                   >
                     ✕
                   </Button>

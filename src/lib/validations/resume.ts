@@ -10,14 +10,6 @@ export const personalDetailsSchema = z.object({
   email: z.union([z.literal(""), z.email("Enter a valid email")]),
   phone: z.string().trim().max(40, "Keep it under 40 characters"),
   location: z.string().trim().max(120, "Keep it under 120 characters"),
-  // Auto-prefixes a missing scheme rather than rejecting the input — a
-  // resume with a dead, unclickable link is worse than one that got
-  // silently corrected.
-  website: z
-    .string()
-    .trim()
-    .max(200, "Keep it under 200 characters")
-    .transform((value) => (value && !/^https?:\/\//i.test(value) ? `https://${value}` : value)),
   summary: z.string().trim().max(2000, "Keep it under 2000 characters"),
 });
 
@@ -29,8 +21,39 @@ export const defaultPersonalDetails: PersonalDetailsInput = {
   email: "",
   phone: "",
   location: "",
-  website: "",
   summary: "",
+};
+
+// Auto-prefixes a missing scheme rather than rejecting the input — a link
+// that's dead/unclickable is worse than one that got silently corrected.
+function withHttpsPrefix(value: string) {
+  return value && !/^https?:\/\//i.test(value) ? `https://${value}` : value;
+}
+
+export const LINK_TYPES = ["linkedin", "portfolio", "other"] as const;
+export type LinkType = (typeof LINK_TYPES)[number];
+export const linkTypeSchema = z.enum(LINK_TYPES);
+export const LINK_TYPE_LABELS: Record<LinkType, string> = {
+  linkedin: "LinkedIn",
+  portfolio: "Portfolio",
+  other: "Website",
+};
+
+export const linkEntrySchema = z.object({
+  id: z.string(),
+  label: z.string().trim().max(60, "Keep it under 60 characters"),
+  url: z.string().trim().max(200, "Keep it under 200 characters").transform(withHttpsPrefix),
+  type: linkTypeSchema,
+});
+
+export type LinkEntryInput = z.infer<typeof linkEntrySchema>;
+
+export const linksSchema = z.array(linkEntrySchema);
+
+export const defaultLinkEntry: Omit<LinkEntryInput, "id"> = {
+  label: "",
+  url: "",
+  type: "other",
 };
 
 export const employmentEntrySchema = z

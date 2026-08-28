@@ -12,9 +12,9 @@ const SAMPLE_DATA = {
     email: "jordan@example.com",
     phone: "",
     location: "Remote",
-    website: "",
     summary: "",
   },
+  links: [],
   employment: [
     {
       id: "sample-1",

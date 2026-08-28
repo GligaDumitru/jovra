@@ -7,6 +7,7 @@ import {
   type CustomSectionInput,
   type EducationEntryInput,
   type EmploymentEntryInput,
+  type LinkEntryInput,
   type PersonalDetailsInput,
   type SkillEntryInput,
   type TemplateId,
@@ -14,6 +15,7 @@ import {
   customSectionsSchema,
   educationSchema,
   employmentSchema,
+  linksSchema,
   personalDetailsSchema,
   sectionOrderSchema,
   skillsSchema,
@@ -29,6 +31,15 @@ export async function savePersonalDetailsAction(input: PersonalDetailsInput): Pr
   }
 
   await saveResumeSection({ personalDetails: parsed.data });
+}
+
+export async function saveLinksAction(input: LinkEntryInput[]): Promise<SaveResult> {
+  const parsed = linksSchema.safeParse(input);
+  if (!parsed.success) {
+    return { error: "Check the form for errors." };
+  }
+
+  await saveResumeSection({ links: parsed.data });
 }
 
 export async function saveEmploymentAction(input: EmploymentEntryInput[]): Promise<SaveResult> {

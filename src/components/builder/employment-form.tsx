@@ -128,7 +128,7 @@ export function EmploymentForm({
                     variant="ghost"
                     size="icon-sm"
                     onClick={() => requestRemove(field.id)}
-                    aria-label="Remove"
+                    aria-label="Remove position"
                   >
                     ✕
                   </Button>
