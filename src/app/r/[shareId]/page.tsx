@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { cache, Suspense } from "react";
 
 import { ResumePreview } from "@/components/builder/resume-preview";
-import { getSharedResume } from "@/lib/resume/service";
+import { getSharedResume, resolveLinks } from "@/lib/resume/service";
 import { defaultSectionOrder } from "@/lib/validations/resume";
 
 // Shared between generateMetadata and the page component below — React's
@@ -58,6 +58,7 @@ async function SharedResumeContent({ params }: { params: ShareParams }) {
       <div className="w-full max-w-2xl">
         <ResumePreview
           personalDetails={resume.personalDetails}
+          links={resolveLinks(resume)}
           employment={resume.employment}
           education={resume.education}
           skills={resume.skills}

@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { CoverLetterPreview } from "@/components/builder/cover-letter-preview";
-import { getActiveResume } from "@/lib/resume/service";
+import { getActiveResume, resolveLinks } from "@/lib/resume/service";
 
 // Same reasoning as app/print/resume/page.tsx.
 export default function PrintCoverLetterPage() {
@@ -22,6 +22,7 @@ async function PrintCoverLetterData() {
   return (
     <CoverLetterPreview
       personalDetails={resume.personalDetails}
+      links={resolveLinks(resume)}
       body={resume.coverLetter?.body ?? ""}
       templateId={resume.coverLetter?.templateId ?? "formal"}
     />

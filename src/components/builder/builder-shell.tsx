@@ -24,6 +24,7 @@ import { CustomSectionEditor } from "@/components/builder/custom-section-editor"
 import { EducationForm } from "@/components/builder/education-form";
 import { EmploymentForm } from "@/components/builder/employment-form";
 import { KeywordGapPanel } from "@/components/builder/keyword-gap-panel";
+import { LinksForm } from "@/components/builder/links-form";
 import { PersonalDetailsForm } from "@/components/builder/personal-details-form";
 import { ResumePreview } from "@/components/builder/resume-preview";
 import { ShareToggle } from "@/components/builder/share-toggle";
@@ -36,6 +37,7 @@ import type {
   CustomSectionInput,
   EducationEntryInput,
   EmploymentEntryInput,
+  LinkEntryInput,
   PersonalDetailsInput,
   SkillEntryInput,
   TemplateId,
@@ -55,6 +57,7 @@ function deriveSectionOrder(baseOrder: string[], customSections: CustomSectionIn
 
 export function BuilderShell({
   initialPersonalDetails,
+  initialLinks,
   initialEmployment,
   initialEducation,
   initialSkills,
@@ -65,6 +68,7 @@ export function BuilderShell({
   initialSharingEnabled,
 }: {
   initialPersonalDetails: PersonalDetailsInput;
+  initialLinks: LinkEntryInput[];
   initialEmployment: EmploymentEntryInput[];
   initialEducation: EducationEntryInput[];
   initialSkills: SkillEntryInput[];
@@ -75,6 +79,7 @@ export function BuilderShell({
   initialSharingEnabled: boolean;
 }) {
   const [personalDetails, setPersonalDetails] = useState(initialPersonalDetails);
+  const [links, setLinks] = useState(initialLinks);
   const [employment, setEmployment] = useState(initialEmployment);
   const [education, setEducation] = useState(initialEducation);
   const [skills, setSkills] = useState(initialSkills);
@@ -138,6 +143,10 @@ export function BuilderShell({
             defaultValues={personalDetails}
             onValuesChange={setPersonalDetails}
           />
+        </section>
+        <section>
+          <h2 className="mb-6 text-xl font-semibold tracking-tight">Links</h2>
+          <LinksForm defaultValues={links} onValuesChange={setLinks} />
         </section>
 
         <DndContext
@@ -216,6 +225,7 @@ export function BuilderShell({
         <div className="rounded-lg border border-border bg-card text-card-foreground shadow-sm">
           <ResumePreview
             personalDetails={personalDetails}
+            links={links}
             employment={employment}
             education={education}
             skills={skills}

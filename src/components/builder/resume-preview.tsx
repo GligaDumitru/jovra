@@ -3,6 +3,7 @@ import type {
   CustomSectionInput,
   EducationEntryInput,
   EmploymentEntryInput,
+  LinkEntryInput,
   PersonalDetailsInput,
   SkillEntryInput,
   TemplateId,
@@ -118,6 +119,7 @@ function CustomSection({ section }: { section: CustomSectionInput }) {
 // else on screen.
 export function ResumePreview({
   personalDetails,
+  links,
   employment,
   education,
   skills,
@@ -126,6 +128,7 @@ export function ResumePreview({
   templateId,
 }: {
   personalDetails: PersonalDetailsInput;
+  links: LinkEntryInput[];
   employment: EmploymentEntryInput[];
   education: EducationEntryInput[];
   skills: SkillEntryInput[];
@@ -137,7 +140,7 @@ export function ResumePreview({
     personalDetails.email,
     personalDetails.phone,
     personalDetails.location,
-    personalDetails.website,
+    ...links.map((link) => link.url),
   ].filter(Boolean);
 
   const customSectionIds = new Set(customSections.map((section) => section.id));

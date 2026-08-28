@@ -99,35 +99,19 @@ export function PersonalDetailsForm({
           )}
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-4">
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="location">Location</Label>
-          <Input
-            id="location"
-            aria-invalid={!!errors.location}
-            aria-describedby={errors.location ? "location-error" : undefined}
-            {...register("location")}
-          />
-          {errors.location && (
-            <p id="location-error" className="text-sm text-destructive">
-              {errors.location.message}
-            </p>
-          )}
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="website">Website</Label>
-          <Input
-            id="website"
-            aria-invalid={!!errors.website}
-            aria-describedby={errors.website ? "website-error" : undefined}
-            {...register("website")}
-          />
-          {errors.website && (
-            <p id="website-error" className="text-sm text-destructive">
-              {errors.website.message}
-            </p>
-          )}
-        </div>
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="location">Location</Label>
+        <Input
+          id="location"
+          aria-invalid={!!errors.location}
+          aria-describedby={errors.location ? "location-error" : undefined}
+          {...register("location")}
+        />
+        {errors.location && (
+          <p id="location-error" className="text-sm text-destructive">
+            {errors.location.message}
+          </p>
+        )}
       </div>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="summary">Summary</Label>

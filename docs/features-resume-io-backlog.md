@@ -21,9 +21,9 @@ S = under a day, M = 1–3 days, L = 3+ days / needs its own breakdown when star
 
 ## Epic 2 — Links as a first-class section (PRD §3.3 item 6, §6.6, FR-2)
 
-- [ ] M — Replace the single `personalDetails.website` string with a repeatable `LinkEntry[]` (label, url, type: `linkedin | portfolio | other`), keeping the existing auto-`https://`-prefix rule per entry.
-- [ ] S — LinkedIn gets a first-class field/icon per the PRD's rationale (common enough to deserve one); everything else falls under a generic "Website/Portfolio" type.
-- [ ] S — Migrate existing `personalDetails.website` values into the new structure on read (no destructive schema migration needed — Mongo, additive field).
+- [x] M — Replace the single `personalDetails.website` string with a repeatable `LinkEntry[]` (label, url, type: `linkedin | portfolio | other`), keeping the existing auto-`https://`-prefix rule per entry.
+- [x] S — LinkedIn gets a first-class field/icon per the PRD's rationale (common enough to deserve one); everything else falls under a generic "Website/Portfolio" type.
+- [x] S — Migrate existing `personalDetails.website` values into the new structure on read (no destructive schema migration needed — Mongo, additive field).
 
 ## Epic 3 — Advisory-first validation (PRD §7 table, §18.5)
 

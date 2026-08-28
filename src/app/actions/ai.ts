@@ -4,7 +4,7 @@ import { generateObject, generateText } from "ai";
 
 import { AI_MODEL, isAiConfigured } from "@/lib/ai/client";
 import { summarizeResumeForPrompt } from "@/lib/ai/summarize-resume";
-import { getActiveResume } from "@/lib/resume/service";
+import { getActiveResume, resolveLinks } from "@/lib/resume/service";
 import {
   keywordGapSchema,
   resumeCritiqueSchema,
@@ -25,6 +25,7 @@ async function loadResumeData() {
   }
   return summarizeResumeForPrompt({
     personalDetails: resume.personalDetails,
+    links: resolveLinks(resume),
     employment: resume.employment,
     education: resume.education,
     skills: resume.skills,

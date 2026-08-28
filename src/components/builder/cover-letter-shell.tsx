@@ -13,14 +13,20 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useAutosave } from "@/lib/resume/use-autosave";
-import type { CoverLetterInput, PersonalDetailsInput } from "@/lib/validations/resume";
+import type {
+  CoverLetterInput,
+  LinkEntryInput,
+  PersonalDetailsInput,
+} from "@/lib/validations/resume";
 
 export function CoverLetterShell({
   initialCoverLetter,
   personalDetails,
+  links,
 }: {
   initialCoverLetter: CoverLetterInput;
   personalDetails: PersonalDetailsInput;
+  links: LinkEntryInput[];
 }) {
   const [coverLetter, setCoverLetter] = useState(initialCoverLetter);
   const status = useAutosave(coverLetter, saveCoverLetterAction);
@@ -102,6 +108,7 @@ export function CoverLetterShell({
         <div className="rounded-lg border border-border bg-card text-card-foreground shadow-sm">
           <CoverLetterPreview
             personalDetails={personalDetails}
+            links={links}
             body={coverLetter.body}
             templateId={coverLetter.templateId}
           />

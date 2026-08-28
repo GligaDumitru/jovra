@@ -9,6 +9,7 @@ import type {
   CustomSectionInput,
   EducationEntryInput,
   EmploymentEntryInput,
+  LinkEntryInput,
   PersonalDetailsInput,
   SkillEntryInput,
   TemplateId,
@@ -63,8 +64,29 @@ export async function getActiveResume() {
   return ResumeModel.findOne({ anonId }).lean();
 }
 
+// Read-time migration: personalDetails.website (removed from the Zod schema,
+// still present on the Mongoose schema for exactly this) becomes the seed of
+// a proper Links list the first time a resume is displayed, without needing
+// a write/backfill pass — the field is only ever read here, never written
+// back, and naturally stops mattering once the user's next personal-details
+// save replaces the subdocument without it.
+export function resolveLinks(resume: {
+  links?: LinkEntryInput[];
+  personalDetails?: { website?: string };
+}): LinkEntryInput[] {
+  if (resume.links && resume.links.length > 0) {
+    return resume.links;
+  }
+  const legacyWebsite = resume.personalDetails?.website;
+  if (!legacyWebsite) {
+    return [];
+  }
+  return [{ id: "legacy-website", label: "Website", url: legacyWebsite, type: "other" }];
+}
+
 export type ResumeSectionUpdate = {
   personalDetails?: PersonalDetailsInput;
+  links?: LinkEntryInput[];
   employment?: EmploymentEntryInput[];
   education?: EducationEntryInput[];
   skills?: SkillEntryInput[];

@@ -69,6 +69,16 @@ const customSectionSchema = new Schema(
   { _id: false },
 );
 
+const linkEntrySchema = new Schema(
+  {
+    id: { type: String, required: true },
+    label: { type: String, default: "" },
+    url: { type: String, required: true },
+    type: { type: String, enum: ["linkedin", "portfolio", "other"], default: "other" },
+  },
+  { _id: false },
+);
+
 const coverLetterSchema = new Schema(
   {
     templateId: { type: String, enum: ["formal", "modern"], default: "formal" },
@@ -88,6 +98,11 @@ const resumeSchema = new Schema(
     anonId: { type: String, default: null, index: true },
     templateId: { type: String, enum: ["minimal", "modern", "classic"], default: "minimal" },
     personalDetails: { type: personalDetailsSchema, default: () => ({}) },
+    // Superseded personalDetails.website (kept on that schema, unused going
+    // forward, for read-time migration only — see resolveLinks() in
+    // src/lib/resume/service.ts) with a proper repeatable list, since a
+    // resume legitimately has more than one professional link.
+    links: { type: [linkEntrySchema], default: [] },
     employment: { type: [employmentEntrySchema], default: [] },
     education: { type: [educationEntrySchema], default: [] },
     skills: { type: [skillEntrySchema], default: [] },

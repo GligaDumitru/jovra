@@ -2,6 +2,7 @@ import type {
   CustomSectionInput,
   EducationEntryInput,
   EmploymentEntryInput,
+  LinkEntryInput,
   PersonalDetailsInput,
   SkillEntryInput,
 } from "@/lib/validations/resume";
@@ -35,19 +36,21 @@ function formatDateRange(start: string, end: string, current: boolean) {
 
 export function summarizeResumeForPrompt(resume: {
   personalDetails: PersonalDetailsInput;
+  links: LinkEntryInput[];
   employment: EmploymentEntryInput[];
   education: EducationEntryInput[];
   skills: SkillEntryInput[];
   customSections: CustomSectionInput[];
   sectionOrder: string[];
 }): ResumeSummary {
-  const { personalDetails, employment, education, skills, customSections, sectionOrder } = resume;
+  const { personalDetails, links, employment, education, skills, customSections, sectionOrder } =
+    resume;
 
   const contactLine = [
     personalDetails.email,
     personalDetails.phone,
     personalDetails.location,
-    personalDetails.website,
+    ...links.map((link) => link.url),
   ]
     .filter(Boolean)
     .join(" · ");

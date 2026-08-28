@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { ResumePreview } from "@/components/builder/resume-preview";
-import { getActiveResume } from "@/lib/resume/service";
+import { getActiveResume, resolveLinks } from "@/lib/resume/service";
 import { defaultSectionOrder } from "@/lib/validations/resume";
 
 // A real Server Component page, not a hand-rendered HTML string — Next 16
@@ -31,6 +31,7 @@ async function PrintResumeData() {
   return (
     <ResumePreview
       personalDetails={resume.personalDetails}
+      links={resolveLinks(resume)}
       employment={resume.employment}
       education={resume.education}
       skills={resume.skills}
