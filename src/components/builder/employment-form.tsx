@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useState } from "react";
-import { Controller, useFieldArray, useForm } from "react-hook-form";
+import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 
 import { rewriteBulletAction } from "@/app/actions/ai";
@@ -31,7 +31,7 @@ export function EmploymentForm({
   defaultValues: EmploymentEntryInput[];
   onValuesChange: (value: EmploymentEntryInput[]) => void;
 }) {
-  const { register, watch, control, setValue, getValues } = useForm<FormValues>({
+  const { register, control, setValue, getValues } = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: { items: defaultValues },
     mode: "onTouched",
@@ -39,7 +39,13 @@ export function EmploymentForm({
 
   const { fields, append, remove, move } = useFieldArray({ control, name: "items" });
 
-  const items = watch("items");
+  // useWatch, not the watch() method returned from useForm — watch() doesn't
+  // reliably trigger re-renders in a production build once useFieldArray is
+  // also in play (confirmed via real E2E testing against a production
+  // build: register()-bound field edits landed in RHF's internal state, but
+  // never propagated to this component's re-render, so the live preview
+  // silently kept showing stale/default data indefinitely).
+  const items = useWatch({ control, name: "items" });
   const status = useAutosave(items, saveEmploymentAction);
 
   const [rewritingIndex, setRewritingIndex] = useState<number | null>(null);
@@ -108,28 +114,36 @@ export function EmploymentForm({
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="flex flex-col gap-1.5">
-                <Label>Company</Label>
-                <Input {...register(`items.${index}.company`)} />
+                <Label htmlFor={`employment-${index}-company`}>Company</Label>
+                <Input id={`employment-${index}-company`} {...register(`items.${index}.company`)} />
               </div>
               <div className="flex flex-col gap-1.5">
-                <Label>Title</Label>
-                <Input {...register(`items.${index}.title`)} />
+                <Label htmlFor={`employment-${index}-title`}>Title</Label>
+                <Input id={`employment-${index}-title`} {...register(`items.${index}.title`)} />
               </div>
             </div>
             <div className="grid grid-cols-3 gap-4">
               <div className="flex flex-col gap-1.5">
-                <Label>Location</Label>
-                <Input {...register(`items.${index}.location`)} />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <Label>Start</Label>
-                <Input type="month" {...register(`items.${index}.startDate`)} />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <Label>End</Label>
+                <Label htmlFor={`employment-${index}-location`}>Location</Label>
                 <Input
+                  id={`employment-${index}-location`}
+                  {...register(`items.${index}.location`)}
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor={`employment-${index}-start`}>Start</Label>
+                <Input
+                  id={`employment-${index}-start`}
                   type="month"
-                  disabled={watch(`items.${index}.current`)}
+                  {...register(`items.${index}.startDate`)}
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor={`employment-${index}-end`}>End</Label>
+                <Input
+                  id={`employment-${index}-end`}
+                  type="month"
+                  disabled={items[index]?.current}
                   {...register(`items.${index}.endDate`)}
                 />
               </div>
@@ -146,7 +160,7 @@ export function EmploymentForm({
             />
             <div className="flex flex-col gap-1.5">
               <div className="flex items-center justify-between">
-                <Label>Description</Label>
+                <Label htmlFor={`employment-${index}-description`}>Description</Label>
                 <Button
                   type="button"
                   variant="ghost"
@@ -157,7 +171,11 @@ export function EmploymentForm({
                   {rewritingIndex === index ? "Rewriting…" : "Rewrite with AI"}
                 </Button>
               </div>
-              <Textarea rows={3} {...register(`items.${index}.description`)} />
+              <Textarea
+                id={`employment-${index}-description`}
+                rows={3}
+                {...register(`items.${index}.description`)}
+              />
               {rewriteError?.index === index && (
                 <p className="text-xs text-destructive">{rewriteError.message}</p>
               )}

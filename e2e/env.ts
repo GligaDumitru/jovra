@@ -24,8 +24,23 @@ export const E2E_MONGODB_URI = process.env.CI
 export const E2E_PORT = 3100;
 export const E2E_BASE_URL = `http://localhost:${E2E_PORT}`;
 
+// Separate accounts per spec file that mutates resume data, so parallel
+// runs never race on the same document — this seeded set is idempotent and
+// reset to a known state on every global-setup run (see global-setup.ts).
 export const E2E_TEST_USER = {
-  email: "e2e-test@jovra.test",
+  email: "e2e-auth@jovra.test",
   password: "E2eTestPassw0rd!",
-  name: "E2E Test User",
+  name: "E2E Auth User",
+};
+
+export const E2E_BUILDER_USER = {
+  email: "e2e-builder@jovra.test",
+  password: "E2eTestPassw0rd!",
+  name: "E2E Builder User",
+};
+
+export const E2E_SHARE_USER = {
+  email: "e2e-share@jovra.test",
+  password: "E2eTestPassw0rd!",
+  name: "E2E Share User",
 };

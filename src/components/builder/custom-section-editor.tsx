@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect } from "react";
-import { useFieldArray, useForm } from "react-hook-form";
+import { useFieldArray, useForm, useWatch } from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -27,7 +27,7 @@ export function CustomSectionEditor({
   onValuesChange: (value: CustomSectionInput) => void;
   onRemove: () => void;
 }) {
-  const { register, watch, control } = useForm<CustomSectionInput>({
+  const { register, control } = useForm<CustomSectionInput>({
     resolver: zodResolver(customSectionSchema),
     defaultValues: value,
     mode: "onTouched",
@@ -35,7 +35,11 @@ export function CustomSectionEditor({
 
   const { fields, append, remove, move } = useFieldArray({ control, name: "items" });
 
-  const watched = watch();
+  // useWatch, not the watch() method returned from useForm — see the same
+  // comment in employment-form.tsx for why. Cast needed: useWatch with no
+  // `name` types its return as DeepPartial (RHF can't statically guarantee
+  // completeness), but defaultValues always fully populates it here.
+  const watched = useWatch({ control }) as CustomSectionInput;
 
   useEffect(() => {
     onValuesChange(watched);

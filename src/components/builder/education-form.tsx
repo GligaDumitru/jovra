@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect } from "react";
-import { useFieldArray, useForm } from "react-hook-form";
+import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 
 import { saveEducationAction } from "@/app/actions/resume";
@@ -29,7 +29,7 @@ export function EducationForm({
   defaultValues: EducationEntryInput[];
   onValuesChange: (value: EducationEntryInput[]) => void;
 }) {
-  const { register, watch, control } = useForm<FormValues>({
+  const { register, control } = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: { items: defaultValues },
     mode: "onTouched",
@@ -37,7 +37,13 @@ export function EducationForm({
 
   const { fields, append, remove, move } = useFieldArray({ control, name: "items" });
 
-  const items = watch("items");
+  // useWatch, not the watch() method returned from useForm — watch() doesn't
+  // reliably trigger re-renders in a production build once useFieldArray is
+  // also in play (confirmed via real E2E testing against a production
+  // build: register()-bound field edits landed in RHF's internal state, but
+  // never propagated to this component's re-render, so the live preview
+  // silently kept showing stale/default data indefinitely).
+  const items = useWatch({ control, name: "items" });
   const status = useAutosave(items, saveEducationAction);
 
   useEffect(() => {
@@ -88,31 +94,43 @@ export function EducationForm({
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="flex flex-col gap-1.5">
-                <Label>School</Label>
-                <Input {...register(`items.${index}.school`)} />
+                <Label htmlFor={`education-${index}-school`}>School</Label>
+                <Input id={`education-${index}-school`} {...register(`items.${index}.school`)} />
               </div>
               <div className="flex flex-col gap-1.5">
-                <Label>Degree</Label>
-                <Input {...register(`items.${index}.degree`)} />
+                <Label htmlFor={`education-${index}-degree`}>Degree</Label>
+                <Input id={`education-${index}-degree`} {...register(`items.${index}.degree`)} />
               </div>
             </div>
             <div className="grid grid-cols-3 gap-4">
               <div className="flex flex-col gap-1.5">
-                <Label>Field of study</Label>
-                <Input {...register(`items.${index}.field`)} />
+                <Label htmlFor={`education-${index}-field`}>Field of study</Label>
+                <Input id={`education-${index}-field`} {...register(`items.${index}.field`)} />
               </div>
               <div className="flex flex-col gap-1.5">
-                <Label>Start</Label>
-                <Input type="month" {...register(`items.${index}.startDate`)} />
+                <Label htmlFor={`education-${index}-start`}>Start</Label>
+                <Input
+                  id={`education-${index}-start`}
+                  type="month"
+                  {...register(`items.${index}.startDate`)}
+                />
               </div>
               <div className="flex flex-col gap-1.5">
-                <Label>End</Label>
-                <Input type="month" {...register(`items.${index}.endDate`)} />
+                <Label htmlFor={`education-${index}-end`}>End</Label>
+                <Input
+                  id={`education-${index}-end`}
+                  type="month"
+                  {...register(`items.${index}.endDate`)}
+                />
               </div>
             </div>
             <div className="flex flex-col gap-1.5">
-              <Label>Description</Label>
-              <Textarea rows={3} {...register(`items.${index}.description`)} />
+              <Label htmlFor={`education-${index}-description`}>Description</Label>
+              <Textarea
+                id={`education-${index}-description`}
+                rows={3}
+                {...register(`items.${index}.description`)}
+              />
             </div>
           </CardContent>
         </Card>
