@@ -1,4 +1,9 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+
 import { getTemplateCss } from "@/lib/pdf/template-styles";
+import { useOnePageFit } from "@/lib/pdf/use-one-page-fit";
 import type {
   CustomSectionInput,
   EducationEntryInput,
@@ -126,6 +131,7 @@ export function ResumePreview({
   customSections,
   sectionOrder,
   templateId,
+  onFitChange,
 }: {
   personalDetails: PersonalDetailsInput;
   links: LinkEntryInput[];
@@ -135,6 +141,12 @@ export function ResumePreview({
   customSections: CustomSectionInput[];
   sectionOrder: string[];
   templateId: TemplateId;
+  // Builder-only UI hook (the "your resume is now 2 pages" indicator, per
+  // PRD §6.9) — deliberately a callback, not something rendered inside this
+  // component itself, since this same tree also renders inside the exported
+  // PDF, the public share page, and the template-picker thumbnails, none of
+  // which should ever show that badge.
+  onFitChange?: (info: { level: number; overflowing: boolean }) => void;
 }) {
   const contactLine = [
     personalDetails.email,
@@ -149,8 +161,29 @@ export function ResumePreview({
     .filter((key) => !sectionOrder.includes(key));
   const orderedKeys = [...sectionOrder, ...missingCustomKeys];
 
+  const sheetRef = useRef<HTMLDivElement>(null);
+  // Deliberately excludes sectionOrder: reordering sections rearranges the
+  // same content, it never changes total rendered height, so re-running the
+  // measurement pass on an order-only change is both wasted work and (per a
+  // real E2E flake this caused) an unnecessary source of extra reflows
+  // racing against anything else happening on the page right after a drop.
+  const fitKey = JSON.stringify({
+    personalDetails,
+    links,
+    employment,
+    education,
+    skills,
+    customSections,
+    templateId,
+  });
+  const { level, overflowing } = useOnePageFit(sheetRef, fitKey);
+  useEffect(() => {
+    onFitChange?.({ level, overflowing });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [level, overflowing]);
+
   return (
-    <div className="resume-sheet">
+    <div className="resume-sheet" ref={sheetRef}>
       <style>{getTemplateCss(templateId)}</style>
       <h1>{personalDetails.fullName || "Your name"}</h1>
       {personalDetails.headline && <p className="headline">{personalDetails.headline}</p>}

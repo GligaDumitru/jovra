@@ -33,6 +33,14 @@ test("editing personal details updates the live preview immediately", async ({ p
 // flake rather than fighting dnd-kit's geometry indirectly.
 test("section order can be reordered with the keyboard, not just drag", async ({ page }) => {
   await page.waitForLoadState("networkidle");
+  // ResumePreview's one-page auto-fit (use-one-page-fit.ts) runs a
+  // synchronous measurement pass on mount for all 4 instances on this page
+  // (3 TemplatePicker thumbnails + the real live preview) — networkidle
+  // doesn't wait for that client-side work to settle, and the extra
+  // reflows right after hydration were enough to reintroduce timing flake
+  // into this test's keyboard interaction. Wait for the real preview's own
+  // data-fit-ready instead of a blind delay.
+  await page.locator('.resume-sheet[data-fit-ready="true"]').last().waitFor();
 
   // h2.text-xl also matches the "Template", "Personal details", and "Links"
   // headings above the sortable list, so the sortable sections start at
@@ -53,7 +61,13 @@ test("section order can be reordered with the keyboard, not just drag", async ({
   await page.keyboard.press("Space");
   await expect(draggedBlock).toHaveClass(/opacity-50/, { timeout: 3_000 });
   await page.keyboard.press("ArrowDown");
-  await page.waitForTimeout(200);
+  // dnd-kit's keyboard sensor computes the virtual drag position
+  // synchronously but doesn't expose a DOM signal for "move settled" the
+  // way pick-up/drop do via opacity-50 — a slightly more generous fixed
+  // wait here than pick-up/drop needed, since this specific step has shown
+  // occasional sensitivity to whatever else is happening on the page right
+  // after hydration (ResumePreview's one-page-fit measurement pass, etc.).
+  await page.waitForTimeout(500);
   await page.keyboard.press("Space");
   await expect(draggedBlock).not.toHaveClass(/opacity-50/, { timeout: 3_000 });
 
@@ -216,6 +230,22 @@ test("adding a link with a type and label updates the live preview", async ({ pa
   await page.getByLabel("Label (optional)").last().fill("LinkedIn");
 
   await expect(page.getByText(`linkedin.com/in/${handle}`)).toBeVisible();
+});
+
+test("content that overflows even at max compression shows a non-blocking 2-page indicator", async ({
+  page,
+}) => {
+  // Deliberately huge — enough to overflow one page regardless of whatever
+  // else this shared seeded document already has from other tests, and
+  // enough to still overflow even after every compression level
+  // (use-one-page-fit.ts) has been tried.
+  const hugeSummary = "This sentence exists purely to force page overflow in a test. ".repeat(120);
+  await page.getByLabel("Summary").fill(hugeSummary);
+  await page.getByLabel("Full name").click(); // blur to trigger autosave
+
+  await expect(page.getByText("Your resume is now 2 pages", { exact: false })).toBeVisible({
+    timeout: 10_000,
+  });
 });
 
 // No form-filling here — global-setup.ts already seeds a resume document

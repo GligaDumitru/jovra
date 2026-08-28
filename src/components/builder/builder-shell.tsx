@@ -87,6 +87,10 @@ export function BuilderShell({
   const [customSections, setCustomSections] = useState(initialCustomSections);
   const [baseOrder, setBaseOrder] = useState(initialSectionOrder);
   const [templateId, setTemplateId] = useState(initialTemplateId);
+  // Non-blocking "your resume is now 2 pages" indicator (PRD §6.9) — one
+  // page is a strong best practice, not a hard rule, so this only ever
+  // informs, never gates saving/exporting.
+  const [overflowingPage, setOverflowingPage] = useState(false);
 
   const sectionOrder = deriveSectionOrder(baseOrder, customSections);
   useAutosave(sectionOrder, saveSectionOrderAction);
@@ -126,7 +130,12 @@ export function BuilderShell({
 
   return (
     <main className="flex flex-1 flex-col gap-8 px-6 py-8 lg:flex-row lg:gap-12">
-      <div className="flex flex-1 flex-col gap-10">
+      {/* min-w-0: flex items default to min-width:auto, so unbroken-enough
+          content (a very long summary/description with no natural wrap
+          points nearby) can blow the whole row out horizontally instead of
+          wrapping inside its column — this resets that to the normal,
+          expected wrapping behavior. */}
+      <div className="flex min-w-0 flex-1 flex-col gap-10">
         <div className="flex justify-end">
           <Button
             variant="ghost"
@@ -208,7 +217,7 @@ export function BuilderShell({
         <RecentlyDeletedPanel />
       </div>
 
-      <div className="flex-1 lg:sticky lg:top-8 lg:self-start">
+      <div className="min-w-0 flex-1 lg:sticky lg:top-8 lg:self-start">
         <div className="mb-4 flex items-center justify-between gap-4">
           <ShareToggle
             initialShareId={initialShareId}
@@ -234,8 +243,15 @@ export function BuilderShell({
             customSections={customSections}
             sectionOrder={sectionOrder}
             templateId={templateId}
+            onFitChange={({ overflowing }) => setOverflowingPage(overflowing)}
           />
         </div>
+        {overflowingPage && (
+          <p className="mt-2 text-xs text-muted-foreground">
+            Your resume is now 2 pages — that&apos;s fine for senior or academic roles, but consider
+            trimming if you&apos;re aiming for one page.
+          </p>
+        )}
         <div className="mt-4 flex flex-col gap-4">
           <AiFeedbackPanel />
           <KeywordGapPanel />

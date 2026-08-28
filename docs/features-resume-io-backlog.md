@@ -37,9 +37,9 @@ S = under a day, M = 1–3 days, L = 3+ days / needs its own breakdown when star
 
 ## Epic 5 — One-page auto-compression engine (PRD §5.5, §5.6, §17.1) — largest, novel
 
-- [ ] L — Design the compression algorithm: fixed priority order per the PRD (line-height → paragraph/section spacing → font-size, in that order) before allowing a page break, tuned per template.
-- [ ] M — Implement as logic shared between the live preview (client-side CSS/layout) and the PDF export render path — both already go through the same `ResumePreview`/`CoverLetterPreview` components post-Epic-1, so this should hook into that shared path rather than diverge it again.
-- [ ] S — Non-blocking "your resume is now 2 pages" indicator once content exceeds the compression budget, per §6.9 — never truncate content to force a fit.
+- [x] L — Design the compression algorithm: fixed priority order per the PRD (line-height → paragraph/section spacing → font-size, in that order) before allowing a page break, tuned per template. **Scoped to `ResumePreview` only, not `CoverLetterPreview`** — the PRD's own framing (§5.5/§5.6/§17.1) is specifically a resume-formatting best practice, not something cover letters need the same way.
+- [x] M — Implement as logic shared between the live preview (client-side CSS/layout) and the PDF export render path — both already go through the same `ResumePreview` component post-Epic-1, so this hooks into that shared path (`useOnePageFit`) rather than diverging it again. A `data-fit-ready` DOM signal lets Puppeteer wait for the measurement pass to settle before calling `page.pdf()`.
+- [x] S — Non-blocking "your resume is now 2 pages" indicator once content exceeds the compression budget, per §6.9 — never truncate content to force a fit. Surfaced via an `onFitChange` callback prop so it only renders in the interactive builder, never leaking into the exported PDF, public share page, or template-picker thumbnails (all of which render the same `ResumePreview` component).
 
 ## Epic 6 — Static phrase/example library (PRD §3.8, §8.5, §17.8) — distinct from existing AI rewrite
 
