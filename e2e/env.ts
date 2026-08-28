@@ -1,0 +1,31 @@
+import { deriveE2eMongoUri } from "./mongo-uri";
+
+// Unlike `next build`/`next dev`, a plain Node process (this config, and
+// global-setup.ts) doesn't auto-load .env.local. CI doesn't have that file
+// at all — it sets MONGODB_URI directly — so this is a no-op there.
+if (!process.env.CI) {
+  try {
+    process.loadEnvFile(".env.local");
+  } catch {
+    // No .env.local present; nothing to load.
+  }
+}
+
+// CI sets MONGODB_URI directly to a throwaway service-container database.
+// Locally, prefer a dedicated E2E_MONGODB_URI (its own Atlas DB user,
+// scoped only to jovra_e2e — least-privilege, and doesn't require widening
+// the main app user's permissions). Falls back to deriving a jovra_e2e
+// database from the prod credentials if no dedicated user has been set up.
+export const E2E_MONGODB_URI = process.env.CI
+  ? process.env.MONGODB_URI!
+  : (process.env.E2E_MONGODB_URI ??
+    deriveE2eMongoUri(process.env.MONGODB_URI ?? "mongodb://127.0.0.1:27017/jovra_e2e"));
+
+export const E2E_PORT = 3100;
+export const E2E_BASE_URL = `http://localhost:${E2E_PORT}`;
+
+export const E2E_TEST_USER = {
+  email: "e2e-test@jovra.test",
+  password: "E2eTestPassw0rd!",
+  name: "E2E Test User",
+};
