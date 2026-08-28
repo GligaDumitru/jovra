@@ -79,12 +79,17 @@ export const educationEntrySchema = z
     field: z.string().trim().max(160, "Keep it under 160 characters"),
     startDate: z.string().trim().max(20),
     endDate: z.string().trim().max(20),
+    current: z.boolean(),
     description: z.string().trim().max(2000, "Keep it under 2000 characters"),
   })
-  .refine((entry) => !entry.startDate || !entry.endDate || entry.endDate >= entry.startDate, {
-    message: "End date can't be before the start date",
-    path: ["endDate"],
-  });
+  .refine(
+    (entry) =>
+      entry.current || !entry.startDate || !entry.endDate || entry.endDate >= entry.startDate,
+    {
+      message: "End date can't be before the start date",
+      path: ["endDate"],
+    },
+  );
 
 export type EducationEntryInput = z.infer<typeof educationEntrySchema>;
 
@@ -96,6 +101,7 @@ export const defaultEducationEntry: Omit<EducationEntryInput, "id"> = {
   field: "",
   startDate: "",
   endDate: "",
+  current: false,
   description: "",
 };
 

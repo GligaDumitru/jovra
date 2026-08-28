@@ -56,7 +56,9 @@ function EducationSection({ items }: { items: EducationEntryInput[] }) {
               {item.degree || "Untitled program"}
               {item.school && ` · ${item.school}`}
             </span>
-            <span className="entry-meta">{dateRange(item.startDate, item.endDate, false)}</span>
+            <span className="entry-meta">
+              {dateRange(item.startDate, item.endDate, item.current)}
+            </span>
           </div>
           {item.description && <p className="entry-desc">{item.description}</p>}
         </div>

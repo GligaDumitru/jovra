@@ -17,7 +17,7 @@ S = under a day, M = 1–3 days, L = 3+ days / needs its own breakdown when star
 
 ## Epic 1 — Education/employment parity (PRD §6.4, FR-17)
 
-- [ ] S — Add a "current/in-progress" toggle to Education entries, mirroring Employment's existing `current` boolean — schema (`Resume.ts`), validation (`validations/resume.ts`), and the education form all need the field; Employment's implementation is the reference pattern.
+- [x] S — Add a "current/in-progress" toggle to Education entries, mirroring Employment's existing `current` boolean — schema (`Resume.ts`), validation (`validations/resume.ts`), and the education form all need the field; Employment's implementation is the reference pattern.
 
 ## Epic 2 — Links as a first-class section (PRD §3.3 item 6, §6.6, FR-2)
 

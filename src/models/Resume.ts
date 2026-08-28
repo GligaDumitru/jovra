@@ -35,6 +35,7 @@ const educationEntrySchema = new Schema(
     field: { type: String, default: "" },
     startDate: { type: String, required: true },
     endDate: { type: String, default: "" },
+    current: { type: Boolean, default: false },
     description: { type: String, default: "" },
   },
   { _id: false },
