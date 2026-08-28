@@ -1,6 +1,12 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Enables Partial Prerendering: static shells (marketing/auth pages, and
+  // the shared site-header chrome) ship instantly from the CDN, while
+  // session/cookie/param-dependent slices stream in behind Suspense. See
+  // the per-page Suspense splits (builder, account, login, reset-password,
+  // r/[shareId]) this required.
+  cacheComponents: true,
   // Both are already on Next's default server-external-packages list, but
   // that didn't take effect under Turbopack in production (confirmed via a
   // real deploy: @sparticuz/chromium's bin/ directory got relocated by the
