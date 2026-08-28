@@ -10,6 +10,7 @@ import { AutosaveStatusLabel } from "@/components/builder/autosave-status";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAutosave } from "@/lib/resume/use-autosave";
+import { useUndoableRemove } from "@/lib/resume/use-undoable-remove";
 import { type SkillEntryInput, skillsSchema } from "@/lib/validations/resume";
 
 const formSchema = z.object({ items: skillsSchema });
@@ -29,6 +30,7 @@ export function SkillsForm({
   });
 
   const { fields, append, remove } = useFieldArray({ control, name: "items" });
+  const { pendingIds, requestRemove, undo } = useUndoableRemove(fields, remove);
 
   // useWatch, not the watch() method returned from useForm — see the same
   // comment in employment-form.tsx for why.
@@ -45,29 +47,52 @@ export function SkillsForm({
     if (!name) {
       return;
     }
-    append({ id: crypto.randomUUID(), name });
+    // Silent dedup, not a rejected-input error — a user typing "Python"
+    // after already having "python" shouldn't see a duplicate-name error
+    // message; they should just see it not create a second, careless-looking
+    // duplicate row.
+    const isDuplicate = fields.some((field) => field.name.toLowerCase() === name.toLowerCase());
+    if (!isDuplicate) {
+      append({ id: crypto.randomUUID(), name });
+    }
     setDraft("");
   }
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap gap-2">
-        {fields.map((field, index) => (
-          <span
-            key={field.id}
-            className="flex items-center gap-1.5 rounded-full border border-border bg-muted px-3 py-1 text-sm"
-          >
-            {field.name}
-            <button
-              type="button"
-              onClick={() => remove(index)}
-              aria-label={`Remove ${field.name}`}
-              className="text-muted-foreground hover:text-foreground"
+        {fields.map((field) =>
+          pendingIds.has(field.id) ? (
+            <span
+              key={field.id}
+              className="flex items-center gap-1.5 rounded-full border border-dashed border-border px-3 py-1 text-sm text-muted-foreground"
             >
-              ✕
-            </button>
-          </span>
-        ))}
+              Removed
+              <button
+                type="button"
+                onClick={() => undo(field.id)}
+                className="font-medium text-foreground hover:underline"
+              >
+                Undo
+              </button>
+            </span>
+          ) : (
+            <span
+              key={field.id}
+              className="flex items-center gap-1.5 rounded-full border border-border bg-muted px-3 py-1 text-sm"
+            >
+              {field.name}
+              <button
+                type="button"
+                onClick={() => requestRemove(field.id)}
+                aria-label={`Remove ${field.name}`}
+                className="text-muted-foreground hover:text-foreground"
+              >
+                ✕
+              </button>
+            </span>
+          ),
+        )}
       </div>
       <div className="flex gap-2">
         <Input

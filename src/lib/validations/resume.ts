@@ -10,7 +10,14 @@ export const personalDetailsSchema = z.object({
   email: z.union([z.literal(""), z.email("Enter a valid email")]),
   phone: z.string().trim().max(40, "Keep it under 40 characters"),
   location: z.string().trim().max(120, "Keep it under 120 characters"),
-  website: z.string().trim().max(200, "Keep it under 200 characters"),
+  // Auto-prefixes a missing scheme rather than rejecting the input — a
+  // resume with a dead, unclickable link is worse than one that got
+  // silently corrected.
+  website: z
+    .string()
+    .trim()
+    .max(200, "Keep it under 200 characters")
+    .transform((value) => (value && !/^https?:\/\//i.test(value) ? `https://${value}` : value)),
   summary: z.string().trim().max(2000, "Keep it under 2000 characters"),
 });
 
@@ -26,16 +33,29 @@ export const defaultPersonalDetails: PersonalDetailsInput = {
   summary: "",
 };
 
-export const employmentEntrySchema = z.object({
-  id: z.string(),
-  company: z.string().trim().max(160, "Keep it under 160 characters"),
-  title: z.string().trim().max(160, "Keep it under 160 characters"),
-  location: z.string().trim().max(120, "Keep it under 120 characters"),
-  startDate: z.string().trim().max(20),
-  endDate: z.string().trim().max(20),
-  current: z.boolean(),
-  description: z.string().trim().max(2000, "Keep it under 2000 characters"),
-});
+export const employmentEntrySchema = z
+  .object({
+    id: z.string(),
+    company: z.string().trim().max(160, "Keep it under 160 characters"),
+    title: z.string().trim().max(160, "Keep it under 160 characters"),
+    location: z.string().trim().max(120, "Keep it under 120 characters"),
+    startDate: z.string().trim().max(20),
+    endDate: z.string().trim().max(20),
+    current: z.boolean(),
+    description: z.string().trim().max(2000, "Keep it under 2000 characters"),
+  })
+  // Month inputs (YYYY-MM) sort lexicographically, so a plain string
+  // comparison is correct here. Blocking, not just a warning — an end date
+  // before the start date can only ever be a mistake, never a legitimate
+  // resume (unlike e.g. overlapping entries, which are real and allowed).
+  .refine(
+    (entry) =>
+      entry.current || !entry.startDate || !entry.endDate || entry.endDate >= entry.startDate,
+    {
+      message: "End date can't be before the start date",
+      path: ["endDate"],
+    },
+  );
 
 export type EmploymentEntryInput = z.infer<typeof employmentEntrySchema>;
 
@@ -51,15 +71,20 @@ export const defaultEmploymentEntry: Omit<EmploymentEntryInput, "id"> = {
   description: "",
 };
 
-export const educationEntrySchema = z.object({
-  id: z.string(),
-  school: z.string().trim().max(160, "Keep it under 160 characters"),
-  degree: z.string().trim().max(160, "Keep it under 160 characters"),
-  field: z.string().trim().max(160, "Keep it under 160 characters"),
-  startDate: z.string().trim().max(20),
-  endDate: z.string().trim().max(20),
-  description: z.string().trim().max(2000, "Keep it under 2000 characters"),
-});
+export const educationEntrySchema = z
+  .object({
+    id: z.string(),
+    school: z.string().trim().max(160, "Keep it under 160 characters"),
+    degree: z.string().trim().max(160, "Keep it under 160 characters"),
+    field: z.string().trim().max(160, "Keep it under 160 characters"),
+    startDate: z.string().trim().max(20),
+    endDate: z.string().trim().max(20),
+    description: z.string().trim().max(2000, "Keep it under 2000 characters"),
+  })
+  .refine((entry) => !entry.startDate || !entry.endDate || entry.endDate >= entry.startDate, {
+    message: "End date can't be before the start date",
+    path: ["endDate"],
+  });
 
 export type EducationEntryInput = z.infer<typeof educationEntrySchema>;
 

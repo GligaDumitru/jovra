@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { useUndoableRemove } from "@/lib/resume/use-undoable-remove";
 import {
   type CustomSectionInput,
   customSectionSchema,
@@ -34,6 +35,7 @@ export function CustomSectionEditor({
   });
 
   const { fields, append, remove, move } = useFieldArray({ control, name: "items" });
+  const { pendingIds, requestRemove, undo } = useUndoableRemove(fields, remove);
 
   // useWatch, not the watch() method returned from useForm — see the same
   // comment in employment-form.tsx for why. Cast needed: useWatch with no
@@ -65,59 +67,76 @@ export function CustomSectionEditor({
         </Button>
       </div>
       <div className="flex flex-col gap-3 pl-4">
-        {fields.map((field, index) => (
-          <Card key={field.id} size="sm">
-            <CardContent className="flex flex-col gap-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-muted-foreground">Item {index + 1}</span>
-                <div className="flex gap-1">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    disabled={index === 0}
-                    onClick={() => move(index, index - 1)}
-                    aria-label="Move up"
-                  >
-                    ↑
+        {fields.map((field, index) => {
+          if (pendingIds.has(field.id)) {
+            return (
+              <Card key={field.id} size="sm">
+                <CardContent className="flex flex-row items-center justify-between">
+                  <span className="text-xs text-muted-foreground">Item removed.</span>
+                  <Button type="button" variant="ghost" size="sm" onClick={() => undo(field.id)}>
+                    Undo
                   </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    disabled={index === fields.length - 1}
-                    onClick={() => move(index, index + 1)}
-                    aria-label="Move down"
-                  >
-                    ↓
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    onClick={() => remove(index)}
-                    aria-label="Remove item"
-                  >
-                    ✕
-                  </Button>
+                </CardContent>
+              </Card>
+            );
+          }
+
+          return (
+            <Card key={field.id} size="sm">
+              <CardContent className="flex flex-col gap-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-medium text-muted-foreground">
+                    Item {index + 1}
+                  </span>
+                  <div className="flex gap-1">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      disabled={index === 0}
+                      onClick={() => move(index, index - 1)}
+                      aria-label="Move up"
+                    >
+                      ↑
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      disabled={index === fields.length - 1}
+                      onClick={() => move(index, index + 1)}
+                      aria-label="Move down"
+                    >
+                      ↓
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      onClick={() => requestRemove(field.id)}
+                      aria-label="Remove item"
+                    >
+                      ✕
+                    </Button>
+                  </div>
                 </div>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <Input placeholder="Heading" {...register(`items.${index}.heading`)} />
-                <Input placeholder="Subheading" {...register(`items.${index}.subheading`)} />
-              </div>
-              <Input
-                placeholder="Date range (e.g. 2022 – 2023)"
-                {...register(`items.${index}.dateRange`)}
-              />
-              <Textarea
-                rows={2}
-                placeholder="Description"
-                {...register(`items.${index}.description`)}
-              />
-            </CardContent>
-          </Card>
-        ))}
+                <div className="grid grid-cols-2 gap-3">
+                  <Input placeholder="Heading" {...register(`items.${index}.heading`)} />
+                  <Input placeholder="Subheading" {...register(`items.${index}.subheading`)} />
+                </div>
+                <Input
+                  placeholder="Date range (e.g. 2022 – 2023)"
+                  {...register(`items.${index}.dateRange`)}
+                />
+                <Textarea
+                  rows={2}
+                  placeholder="Description"
+                  {...register(`items.${index}.description`)}
+                />
+              </CardContent>
+            </Card>
+          );
+        })}
         <Button
           type="button"
           variant="ghost"

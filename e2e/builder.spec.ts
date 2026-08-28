@@ -52,3 +52,70 @@ test("adding a custom section with an item updates the live preview", async ({ p
   await expect(page.getByText(/certifications/i)).toBeVisible();
   await expect(page.getByText("AWS Certified")).toBeVisible();
 });
+
+test("adding a duplicate skill (case-insensitive) is silently ignored", async ({ page }) => {
+  const skillInput = page.getByPlaceholder("e.g. TypeScript");
+  await skillInput.fill("TypeScript");
+  await skillInput.press("Enter");
+  await skillInput.fill("typescript");
+  await skillInput.press("Enter");
+
+  await expect(page.getByText("TypeScript", { exact: true })).toHaveCount(1);
+});
+
+test("an end date before the start date is blocked with an inline error", async ({ page }) => {
+  await page.getByRole("button", { name: "Add position" }).click();
+  await page.getByLabel("Start").fill("2022-01");
+  await page.getByLabel("End").fill("2020-01");
+  await page.getByLabel("Company").click(); // blur End to trigger validation
+
+  await expect(page.getByText("End date can't be before the start date")).toBeVisible();
+});
+
+test("deleting a position shows an undo option that restores it", async ({ page }) => {
+  await page.getByRole("button", { name: "Add position" }).click();
+  await page.getByLabel("Company").fill("Acme Corp");
+  await page.getByRole("button", { name: "Remove" }).first().click();
+
+  await expect(page.getByText("Position removed.")).toBeVisible();
+  await page.getByRole("button", { name: "Undo" }).click();
+
+  await expect(page.getByLabel("Company")).toHaveValue("Acme Corp");
+});
+
+test("a website URL without a scheme is auto-prefixed with https:// on save", async ({ page }) => {
+  await page.getByLabel("Website").fill("example.com");
+  await page.getByLabel("Full name").click(); // blur to trigger autosave
+  // Autosave debounces (~800ms) before the network write; the prefix itself
+  // is applied server-side in the schema's transform, not reflected back
+  // into this input until the next load — a generous, fixed wait here
+  // rather than a text assertion, since "Saved" appears once per section
+  // (personal details, employment, education, skills all render their own
+  // status label) and isn't unique on the page.
+  await page.waitForTimeout(3_000);
+
+  await page.reload();
+  await expect(page.getByLabel("Website")).toHaveValue("https://example.com", { timeout: 10_000 });
+});
+
+test("section order can be reordered with the keyboard, not just drag", async ({ page }) => {
+  await page.waitForLoadState("networkidle");
+
+  // h2.text-xl also matches the "Template" and "Personal details" headings
+  // above the sortable list, so the sortable sections start at index 2.
+  const headings = page.locator("h2.text-xl");
+  await expect(headings.nth(2)).toHaveText("Experience");
+  await expect(headings.nth(3)).toHaveText("Education");
+
+  const dragHandle = page.getByRole("button", { name: "Drag to reorder" }).first();
+  await dragHandle.focus();
+  await expect(dragHandle).toBeFocused();
+  await page.keyboard.press("Space");
+  await page.waitForTimeout(200);
+  await page.keyboard.press("ArrowDown");
+  await page.waitForTimeout(200);
+  await page.keyboard.press("Space");
+
+  await expect(headings.nth(2)).toHaveText("Education");
+  await expect(headings.nth(3)).toHaveText("Experience");
+});
