@@ -41,6 +41,20 @@ test("adding an education entry updates the live preview", async ({ page }) => {
   await expect(page.getByText("BSc Computer Science · MIT")).toBeVisible();
 });
 
+test("adding education with 'currently studying here' disables the end date", async ({ page }) => {
+  await page.getByRole("button", { name: "Add education" }).click();
+
+  await page.getByLabel("School").fill("MIT");
+  await page.getByLabel("Degree").fill("BSc Computer Science");
+  // getByLabel matches Base UI's Checkbox twice (the visible custom
+  // checkbox plus a hidden native input kept for form semantics) — getByRole
+  // correctly excludes the aria-hidden one.
+  await page.getByRole("checkbox", { name: "Currently studying here" }).check();
+
+  await expect(page.getByLabel("End")).toBeDisabled();
+  await expect(page.getByText("BSc Computer Science · MIT")).toBeVisible();
+});
+
 test("adding a custom section with an item updates the live preview", async ({ page }) => {
   await page.getByRole("button", { name: "Add custom section" }).click();
   await page.getByPlaceholder("Section title (e.g. Certifications)").fill("Certifications");

@@ -78,7 +78,7 @@ export function summarizeResumeForPrompt(resume: {
         title: "Education",
         items: education.map((item) => ({
           title: [item.degree || "Untitled program", item.school].filter(Boolean).join(" · "),
-          meta: formatDateRange(item.startDate, item.endDate, false),
+          meta: formatDateRange(item.startDate, item.endDate, item.current),
           description: item.description,
         })),
       });

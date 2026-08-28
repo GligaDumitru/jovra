@@ -2,13 +2,14 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect } from "react";
-import { useFieldArray, useForm, useWatch } from "react-hook-form";
+import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 
 import { saveEducationAction } from "@/app/actions/resume";
 import { AutosaveStatusLabel } from "@/components/builder/autosave-status";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -140,6 +141,7 @@ export function EducationForm({
                   <Input
                     id={`education-${index}-end`}
                     type="month"
+                    disabled={items[index]?.current}
                     aria-invalid={!!errors.items?.[index]?.endDate}
                     {...register(`items.${index}.endDate`)}
                   />
@@ -150,6 +152,19 @@ export function EducationForm({
                   )}
                 </div>
               </div>
+              <Controller
+                control={control}
+                name={`items.${index}.current`}
+                render={({ field: currentField }) => (
+                  <Label className="gap-2 text-sm font-normal">
+                    <Checkbox
+                      checked={currentField.value}
+                      onCheckedChange={currentField.onChange}
+                    />
+                    Currently studying here
+                  </Label>
+                )}
+              />
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor={`education-${index}-description`}>Description</Label>
                 <Textarea
