@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 
 import { CoverLetterShell } from "@/components/builder/cover-letter-shell";
 import { getActiveResume } from "@/lib/resume/service";
@@ -9,8 +10,25 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
-export default async function CoverLetterPage() {
+export default function CoverLetterPage() {
+  return (
+    <Suspense fallback={<CoverLetterSkeleton />}>
+      <CoverLetterData />
+    </Suspense>
+  );
+}
+
+async function CoverLetterData() {
   const resume = await getActiveResume();
 
   return <CoverLetterShell initialCoverLetter={resume?.coverLetter ?? defaultCoverLetter} />;
+}
+
+function CoverLetterSkeleton() {
+  return (
+    <div className="flex flex-1 flex-col gap-8 px-6 py-8 lg:flex-row lg:gap-12">
+      <div className="h-96 flex-1 animate-pulse rounded-lg bg-muted/50" />
+      <div className="h-96 flex-1 animate-pulse rounded-lg bg-muted/50" />
+    </div>
+  );
 }

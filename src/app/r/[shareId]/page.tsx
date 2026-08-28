@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { cache } from "react";
+import { cache, Suspense } from "react";
 
 import { ResumePreview } from "@/components/builder/resume-preview";
 import { getSharedResume } from "@/lib/resume/service";
@@ -10,6 +10,8 @@ import { defaultSectionOrder } from "@/lib/validations/resume";
 // Shared between generateMetadata and the page component below — React's
 // cache() dedupes it to a single DB read per request instead of two.
 const loadSharedResume = cache((shareId: string) => getSharedResume(shareId));
+
+type ShareParams = Promise<{ shareId: string }>;
 
 export async function generateMetadata({
   params,
@@ -33,11 +35,17 @@ export async function generateMetadata({
   };
 }
 
-export default async function SharedResumePage({
-  params,
-}: {
-  params: Promise<{ shareId: string }>;
-}) {
+// shareId isn't known at build time (no generateStaticParams), so the whole
+// page is inside a Suspense boundary and serves as its own App Shell.
+export default function SharedResumePage({ params }: { params: ShareParams }) {
+  return (
+    <Suspense fallback={<SharedResumeSkeleton />}>
+      <SharedResumeContent params={params} />
+    </Suspense>
+  );
+}
+
+async function SharedResumeContent({ params }: { params: ShareParams }) {
   const { shareId } = await params;
   const resume = await loadSharedResume(shareId);
 
@@ -64,6 +72,14 @@ export default async function SharedResumePage({
           Jovra
         </Link>
       </p>
+    </main>
+  );
+}
+
+function SharedResumeSkeleton() {
+  return (
+    <main className="flex flex-1 flex-col items-center gap-6 px-6 py-12">
+      <div className="h-[600px] w-full max-w-2xl animate-pulse rounded-lg bg-muted/50" />
     </main>
   );
 }
