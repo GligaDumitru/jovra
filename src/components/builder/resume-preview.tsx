@@ -1,4 +1,4 @@
-import { cn } from "@/lib/utils";
+import { getTemplateCss } from "@/lib/pdf/template-styles";
 import type {
   CustomSectionInput,
   EducationEntryInput,
@@ -15,158 +15,105 @@ function dateRange(start: string, end: string, current: boolean) {
   return `${start || "?"} – ${current ? "Present" : end || "?"}`;
 }
 
-type TemplateStyles = {
-  container: string;
-  name: string;
-  heading: string;
-  divider: boolean;
-};
-
-const TEMPLATE_STYLES: Record<TemplateId, TemplateStyles> = {
-  minimal: {
-    container: "",
-    name: "text-2xl font-semibold",
-    heading: "text-sm font-semibold tracking-wide text-muted-foreground uppercase",
-    divider: false,
-  },
-  modern: {
-    container: "",
-    name: "text-2xl font-semibold text-primary",
-    heading:
-      "border-l-2 border-primary pl-2 text-sm font-semibold tracking-wide text-primary uppercase",
-    divider: false,
-  },
-  classic: {
-    container: "text-center [&_section]:text-left",
-    name: "text-2xl font-semibold tracking-wide uppercase font-serif",
-    heading: "text-sm font-semibold tracking-widest text-foreground uppercase font-serif",
-    divider: true,
-  },
-};
-
-function EmploymentSection({
-  items,
-  styles,
-}: {
-  items: EmploymentEntryInput[];
-  styles: TemplateStyles;
-}) {
+function EmploymentSection({ items }: { items: EmploymentEntryInput[] }) {
   if (items.length === 0) {
     return null;
   }
 
   return (
     <section>
-      <h3 className={cn("mb-2", styles.heading)}>Experience</h3>
-      <div className="flex flex-col gap-4">
-        {items.map((item) => (
-          <div key={item.id}>
-            <div className="flex items-baseline justify-between gap-4">
-              <p className="font-medium">
-                {item.title || "Untitled role"}
-                {item.company && ` · ${item.company}`}
-              </p>
-              <p className="shrink-0 text-xs text-muted-foreground">
-                {dateRange(item.startDate, item.endDate, item.current)}
-              </p>
-            </div>
-            {item.location && <p className="text-xs text-muted-foreground">{item.location}</p>}
-            {item.description && (
-              <p className="mt-1 text-sm whitespace-pre-line">{item.description}</p>
-            )}
+      <h3>Experience</h3>
+      {items.map((item) => (
+        <div key={item.id} className="entry">
+          <div className="entry-row">
+            <span className="entry-title">
+              {item.title || "Untitled role"}
+              {item.company && ` · ${item.company}`}
+            </span>
+            <span className="entry-meta">
+              {dateRange(item.startDate, item.endDate, item.current)}
+            </span>
           </div>
-        ))}
-      </div>
+          {item.description && <p className="entry-desc">{item.description}</p>}
+        </div>
+      ))}
     </section>
   );
 }
 
-function EducationSection({
-  items,
-  styles,
-}: {
-  items: EducationEntryInput[];
-  styles: TemplateStyles;
-}) {
+function EducationSection({ items }: { items: EducationEntryInput[] }) {
   if (items.length === 0) {
     return null;
   }
 
   return (
     <section>
-      <h3 className={cn("mb-2", styles.heading)}>Education</h3>
-      <div className="flex flex-col gap-4">
-        {items.map((item) => (
-          <div key={item.id}>
-            <div className="flex items-baseline justify-between gap-4">
-              <p className="font-medium">
-                {item.degree || "Untitled program"}
-                {item.school && ` · ${item.school}`}
-              </p>
-              <p className="shrink-0 text-xs text-muted-foreground">
-                {dateRange(item.startDate, item.endDate, false)}
-              </p>
-            </div>
-            {item.field && <p className="text-xs text-muted-foreground">{item.field}</p>}
-            {item.description && (
-              <p className="mt-1 text-sm whitespace-pre-line">{item.description}</p>
-            )}
+      <h3>Education</h3>
+      {items.map((item) => (
+        <div key={item.id} className="entry">
+          <div className="entry-row">
+            <span className="entry-title">
+              {item.degree || "Untitled program"}
+              {item.school && ` · ${item.school}`}
+            </span>
+            <span className="entry-meta">{dateRange(item.startDate, item.endDate, false)}</span>
           </div>
-        ))}
-      </div>
+          {item.description && <p className="entry-desc">{item.description}</p>}
+        </div>
+      ))}
     </section>
   );
 }
 
-function SkillsSection({ items, styles }: { items: SkillEntryInput[]; styles: TemplateStyles }) {
+function SkillsSection({ items }: { items: SkillEntryInput[] }) {
   if (items.length === 0) {
     return null;
   }
 
   return (
     <section>
-      <h3 className={cn("mb-2", styles.heading)}>Skills</h3>
-      <p className="text-sm">{items.map((item) => item.name).join(" · ")}</p>
+      <h3>Skills</h3>
+      <p className="text">{items.map((item) => item.name).join(" · ")}</p>
     </section>
   );
 }
 
-function CustomSection({
-  section,
-  styles,
-}: {
-  section: CustomSectionInput;
-  styles: TemplateStyles;
-}) {
+function CustomSection({ section }: { section: CustomSectionInput }) {
   if (section.items.length === 0) {
     return null;
   }
 
   return (
     <section>
-      <h3 className={cn("mb-2", styles.heading)}>{section.title || "Section"}</h3>
-      <div className="flex flex-col gap-4">
-        {section.items.map((item) => (
-          <div key={item.id}>
-            <div className="flex items-baseline justify-between gap-4">
-              <p className="font-medium">
-                {item.heading || "Untitled"}
-                {item.subheading && ` · ${item.subheading}`}
-              </p>
-              {item.dateRange && (
-                <p className="shrink-0 text-xs text-muted-foreground">{item.dateRange}</p>
-              )}
-            </div>
-            {item.description && (
-              <p className="mt-1 text-sm whitespace-pre-line">{item.description}</p>
-            )}
+      <h3>{section.title || "Section"}</h3>
+      {section.items.map((item) => (
+        <div key={item.id} className="entry">
+          <div className="entry-row">
+            <span className="entry-title">
+              {item.heading || "Untitled"}
+              {item.subheading && ` · ${item.subheading}`}
+            </span>
+            {item.dateRange && <span className="entry-meta">{item.dateRange}</span>}
           </div>
-        ))}
-      </div>
+          {item.description && <p className="entry-desc">{item.description}</p>}
+        </div>
+      ))}
     </section>
   );
 }
 
+// The single component both the live browser preview and the PDF export
+// render — export server-renders this exact tree to static HTML (see
+// app/api/resumes/export/route.ts) and styles it with the same
+// getTemplateCss(templateId) string injected here as a <style> tag, so the
+// two can never structurally drift the way a hand-maintained parallel
+// template would. Every class name here (.entry, .entry-row, .entry-title,
+// .entry-meta, .entry-desc, .headline, .contact, .summary, .text) is plain
+// semantic CSS, not Tailwind utilities — Tailwind's compiled output isn't
+// available to the standalone HTML document Puppeteer renders, so the look
+// has to live in getTemplateCss instead, scoped under .resume-sheet so it's
+// also safe to inject into the live app page without leaking onto anything
+// else on screen.
 export function ResumePreview({
   personalDetails,
   employment,
@@ -184,8 +131,6 @@ export function ResumePreview({
   sectionOrder: string[];
   templateId: TemplateId;
 }) {
-  const styles = TEMPLATE_STYLES[templateId];
-
   const contactLine = [
     personalDetails.email,
     personalDetails.phone,
@@ -200,47 +145,33 @@ export function ResumePreview({
   const orderedKeys = [...sectionOrder, ...missingCustomKeys];
 
   return (
-    <div
-      className={cn(
-        "rounded-lg border border-border bg-card p-8 text-card-foreground shadow-sm",
-        styles.container,
-      )}
-    >
-      <h2 className={styles.name}>{personalDetails.fullName || "Your name"}</h2>
-      {personalDetails.headline && (
-        <p className="text-muted-foreground">{personalDetails.headline}</p>
-      )}
-      {contactLine.length > 0 && (
-        <p className="mt-2 text-sm text-muted-foreground">{contactLine.join(" · ")}</p>
-      )}
-      {personalDetails.summary && (
-        <p className="mt-4 text-sm whitespace-pre-line">{personalDetails.summary}</p>
-      )}
+    <div className="resume-sheet">
+      <style>{getTemplateCss(templateId)}</style>
+      <h1>{personalDetails.fullName || "Your name"}</h1>
+      {personalDetails.headline && <p className="headline">{personalDetails.headline}</p>}
+      {contactLine.length > 0 && <p className="contact">{contactLine.join(" · ")}</p>}
+      {personalDetails.summary && <p className="summary">{personalDetails.summary}</p>}
 
-      <div
-        className={cn("mt-6 flex flex-col gap-6", styles.divider && "divide-y *:pt-6 first:*:pt-0")}
-      >
-        {orderedKeys.map((key) => {
-          if (key === "employment") {
-            return <EmploymentSection key={key} items={employment} styles={styles} />;
+      {orderedKeys.map((key) => {
+        if (key === "employment") {
+          return <EmploymentSection key={key} items={employment} />;
+        }
+        if (key === "education") {
+          return <EducationSection key={key} items={education} />;
+        }
+        if (key === "skills") {
+          return <SkillsSection key={key} items={skills} />;
+        }
+        if (key.startsWith("custom:")) {
+          const id = key.slice("custom:".length);
+          if (!customSectionIds.has(id)) {
+            return null;
           }
-          if (key === "education") {
-            return <EducationSection key={key} items={education} styles={styles} />;
-          }
-          if (key === "skills") {
-            return <SkillsSection key={key} items={skills} styles={styles} />;
-          }
-          if (key.startsWith("custom:")) {
-            const id = key.slice("custom:".length);
-            if (!customSectionIds.has(id)) {
-              return null;
-            }
-            const section = customSections.find((candidate) => candidate.id === id);
-            return section ? <CustomSection key={key} section={section} styles={styles} /> : null;
-          }
-          return null;
-        })}
-      </div>
+          const section = customSections.find((candidate) => candidate.id === id);
+          return section ? <CustomSection key={key} section={section} /> : null;
+        }
+        return null;
+      })}
     </div>
   );
 }

@@ -3,7 +3,7 @@ import { Suspense } from "react";
 
 import { CoverLetterShell } from "@/components/builder/cover-letter-shell";
 import { getActiveResume } from "@/lib/resume/service";
-import { defaultCoverLetter } from "@/lib/validations/resume";
+import { defaultCoverLetter, defaultPersonalDetails } from "@/lib/validations/resume";
 
 export const metadata: Metadata = {
   title: "Cover letter",
@@ -21,7 +21,12 @@ export default function CoverLetterPage() {
 async function CoverLetterData() {
   const resume = await getActiveResume();
 
-  return <CoverLetterShell initialCoverLetter={resume?.coverLetter ?? defaultCoverLetter} />;
+  return (
+    <CoverLetterShell
+      initialCoverLetter={resume?.coverLetter ?? defaultCoverLetter}
+      personalDetails={resume?.personalDetails ?? defaultPersonalDetails}
+    />
+  );
 }
 
 function CoverLetterSkeleton() {

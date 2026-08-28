@@ -119,3 +119,26 @@ test("section order can be reordered with the keyboard, not just drag", async ({
   await expect(headings.nth(2)).toHaveText("Education");
   await expect(headings.nth(3)).toHaveText("Experience");
 });
+
+// No form-filling here — global-setup.ts already seeds a resume document
+// for this user before the suite runs, which is all export needs (a 404
+// happens only when no resume exists at all). Writing personalDetails here
+// would race the other builder tests' autosave writes on the same shared
+// user's document under fullyParallel.
+test("exporting the resume returns a real PDF", async ({ page }) => {
+  const response = await page.request.get("/api/resumes/export");
+  expect(response.status()).toBe(200);
+  expect(response.headers()["content-type"]).toBe("application/pdf");
+
+  const body = await response.body();
+  expect(body.subarray(0, 5).toString("ascii")).toBe("%PDF-");
+});
+
+test("exporting the cover letter returns a real PDF", async ({ page }) => {
+  const response = await page.request.get("/api/resumes/export-cover-letter");
+  expect(response.status()).toBe(200);
+  expect(response.headers()["content-type"]).toBe("application/pdf");
+
+  const body = await response.body();
+  expect(body.subarray(0, 5).toString("ascii")).toBe("%PDF-");
+});

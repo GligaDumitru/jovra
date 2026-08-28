@@ -213,15 +213,17 @@ export function BuilderShell({
             }
           />
         </div>
-        <ResumePreview
-          personalDetails={personalDetails}
-          employment={employment}
-          education={education}
-          skills={skills}
-          customSections={customSections}
-          sectionOrder={sectionOrder}
-          templateId={templateId}
-        />
+        <div className="rounded-lg border border-border bg-card text-card-foreground shadow-sm">
+          <ResumePreview
+            personalDetails={personalDetails}
+            employment={employment}
+            education={education}
+            skills={skills}
+            customSections={customSections}
+            sectionOrder={sectionOrder}
+            templateId={templateId}
+          />
+        </div>
         <div className="mt-4 flex flex-col gap-4">
           <AiFeedbackPanel />
           <KeywordGapPanel />
