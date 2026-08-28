@@ -18,6 +18,23 @@ test("editing personal details updates the live preview immediately", async ({ p
   await expect(page.getByRole("heading", { name: "Ada Lovelace" })).toBeVisible();
 });
 
+test("a summary over the soft limit shows an advisory counter, not a blocking error", async ({
+  page,
+}) => {
+  const longSummary = "x".repeat(2050);
+  await page.getByLabel("Summary").fill(longSummary);
+  await page.getByLabel("Full name").click(); // blur to trigger autosave
+
+  // Advisory only — no destructive-styled error text anywhere near the field.
+  await expect(page.getByText("2050 / 2000 characters")).toBeVisible();
+  await expect(page.locator("p.text-destructive")).toHaveCount(0);
+
+  // And it actually persisted (not silently rejected server-side either).
+  await page.waitForTimeout(3_000);
+  await page.reload();
+  await expect(page.getByLabel("Summary")).toHaveValue(longSummary, { timeout: 10_000 });
+});
+
 test("adding a position with 'currently working here' disables the end date", async ({ page }) => {
   await page.getByRole("button", { name: "Add position" }).click();
 

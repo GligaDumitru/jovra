@@ -6,11 +6,16 @@ import { useForm } from "react-hook-form";
 
 import { savePersonalDetailsAction } from "@/app/actions/resume";
 import { AutosaveStatusLabel } from "@/components/builder/autosave-status";
+import { CharacterCounter } from "@/components/builder/character-counter";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useAutosave } from "@/lib/resume/use-autosave";
-import { type PersonalDetailsInput, personalDetailsSchema } from "@/lib/validations/resume";
+import {
+  type PersonalDetailsInput,
+  SOFT_TEXT_LIMIT,
+  personalDetailsSchema,
+} from "@/lib/validations/resume";
 
 export function PersonalDetailsForm({
   defaultValues,
@@ -115,18 +120,8 @@ export function PersonalDetailsForm({
       </div>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="summary">Summary</Label>
-        <Textarea
-          id="summary"
-          rows={5}
-          aria-invalid={!!errors.summary}
-          aria-describedby={errors.summary ? "summary-error" : undefined}
-          {...register("summary")}
-        />
-        {errors.summary && (
-          <p id="summary-error" className="text-sm text-destructive">
-            {errors.summary.message}
-          </p>
-        )}
+        <Textarea id="summary" rows={5} {...register("summary")} />
+        <CharacterCounter value={watch("summary")} max={SOFT_TEXT_LIMIT} />
       </div>
       <AutosaveStatusLabel status={status} />
     </div>

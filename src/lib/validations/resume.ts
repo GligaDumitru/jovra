@@ -4,13 +4,23 @@ import { z } from "zod";
 // stay lenient (no "required") so saving mid-fill-out never blocks on an
 // empty field the user hasn't gotten to yet. Format checks (email, url) still
 // apply when a value is present.
+//
+// Bullet/summary-style free text (the fields a user actually writes prose
+// into, as opposed to short identity fields) is deliberately NOT
+// length-capped in Zod — the PRD's own validation table (§7) calls this out
+// as "Warning only, with live counter", not blocking, and a resume builder
+// whose only real competitor is an unconstrained Word document shouldn't be
+// stricter than Word. SOFT_TEXT_LIMIT is a display-only figure the UI shows
+// as a counter (see CharacterCounter) — it never rejects a save.
+export const SOFT_TEXT_LIMIT = 2000;
+
 export const personalDetailsSchema = z.object({
   fullName: z.string().trim().max(120, "Keep it under 120 characters"),
   headline: z.string().trim().max(160, "Keep it under 160 characters"),
   email: z.union([z.literal(""), z.email("Enter a valid email")]),
   phone: z.string().trim().max(40, "Keep it under 40 characters"),
   location: z.string().trim().max(120, "Keep it under 120 characters"),
-  summary: z.string().trim().max(2000, "Keep it under 2000 characters"),
+  summary: z.string().trim(),
 });
 
 export type PersonalDetailsInput = z.infer<typeof personalDetailsSchema>;
@@ -65,7 +75,7 @@ export const employmentEntrySchema = z
     startDate: z.string().trim().max(20),
     endDate: z.string().trim().max(20),
     current: z.boolean(),
-    description: z.string().trim().max(2000, "Keep it under 2000 characters"),
+    description: z.string().trim(),
   })
   // Month inputs (YYYY-MM) sort lexicographically, so a plain string
   // comparison is correct here. Blocking, not just a warning — an end date
@@ -103,7 +113,7 @@ export const educationEntrySchema = z
     startDate: z.string().trim().max(20),
     endDate: z.string().trim().max(20),
     current: z.boolean(),
-    description: z.string().trim().max(2000, "Keep it under 2000 characters"),
+    description: z.string().trim(),
   })
   .refine(
     (entry) =>
@@ -142,7 +152,7 @@ export const customSectionItemSchema = z.object({
   heading: z.string().trim().max(160, "Keep it under 160 characters"),
   subheading: z.string().trim().max(160, "Keep it under 160 characters"),
   dateRange: z.string().trim().max(60, "Keep it under 60 characters"),
-  description: z.string().trim().max(2000, "Keep it under 2000 characters"),
+  description: z.string().trim(),
 });
 
 export type CustomSectionItemInput = z.infer<typeof customSectionItemSchema>;

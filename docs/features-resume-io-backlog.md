@@ -27,8 +27,8 @@ S = under a day, M = 1–3 days, L = 3+ days / needs its own breakdown when star
 
 ## Epic 3 — Advisory-first validation (PRD §7 table, §18.5)
 
-- [ ] M — Convert hard Zod `max()` blocking errors on free-text fields (summary, descriptions, bullet-equivalents) to warning-only UI with a live character counter, matching the PRD's explicit "block only what breaks rendering, warn on everything else" rule — this project already follows that principle for every _other_ validation rule (email format, date ranges, skill dedup); length caps are the one place it doesn't yet.
-- [ ] S — Keep genuinely blocking rules blocking: email format-if-present, date-range ordering, skill non-empty/dedup — no change there.
+- [x] M — Convert hard Zod `max()` blocking errors on free-text fields (summary, descriptions, bullet-equivalents) to warning-only UI with a live character counter, matching the PRD's explicit "block only what breaks rendering, warn on everything else" rule — this project already follows that principle for every _other_ validation rule (email format, date ranges, skill dedup); length caps are the one place it doesn't yet.
+- [x] S — Keep genuinely blocking rules blocking: email format-if-present, date-range ordering, skill non-empty/dedup — no change there.
 
 ## Epic 4 — Durable soft-delete for entry removal (PRD §5.10, §17.6)
 

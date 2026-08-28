@@ -1,0 +1,15 @@
+// Advisory, never blocking — see SOFT_TEXT_LIMIT's comment in
+// validations/resume.ts. Purely a courtesy readout; going over `max` never
+// prevents autosave, it just nudges with a color change.
+export function CharacterCounter({ value, max }: { value: string; max: number }) {
+  const over = value.length > max;
+  return (
+    <p
+      className={
+        over ? "text-xs text-amber-600 dark:text-amber-500" : "text-xs text-muted-foreground"
+      }
+    >
+      {value.length} / {max} characters
+    </p>
+  );
+}

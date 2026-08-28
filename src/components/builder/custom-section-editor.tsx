@@ -4,15 +4,17 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect } from "react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 
+import { CharacterCounter } from "@/components/builder/character-counter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useUndoableRemove } from "@/lib/resume/use-undoable-remove";
 import {
-  type CustomSectionInput,
   customSectionSchema,
   defaultCustomSectionItem,
+  SOFT_TEXT_LIMIT,
+  type CustomSectionInput,
 } from "@/lib/validations/resume";
 
 // One custom section (title + its items). Kept independent of the other
@@ -132,6 +134,10 @@ export function CustomSectionEditor({
                   rows={2}
                   placeholder="Description"
                   {...register(`items.${index}.description`)}
+                />
+                <CharacterCounter
+                  value={watched.items?.[index]?.description ?? ""}
+                  max={SOFT_TEXT_LIMIT}
                 />
               </CardContent>
             </Card>
