@@ -1,15 +1,17 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 
 import { savePersonalDetailsAction } from "@/app/actions/resume";
 import { AutosaveStatusLabel } from "@/components/builder/autosave-status";
 import { CharacterCounter } from "@/components/builder/character-counter";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { getSummaryExamples } from "@/lib/resume/phrase-library";
 import { useAutosave } from "@/lib/resume/use-autosave";
 import {
   type PersonalDetailsInput,
@@ -27,6 +29,7 @@ export function PersonalDetailsForm({
   const {
     register,
     watch,
+    setValue,
     formState: { errors },
   } = useForm<PersonalDetailsInput>({
     resolver: zodResolver(personalDetailsSchema),
@@ -41,6 +44,21 @@ export function PersonalDetailsForm({
     onValuesChange(values);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [JSON.stringify(values)]);
+
+  // Static phrase library (PRD §3.8/§8.5/§17.8) — distinct from the AI
+  // rewrite feature, which needs existing text to work with. This one
+  // targets the blank-page case: insert an example, then edit it, rather
+  // than write from nothing. Cycles to the next example on repeated clicks
+  // (there's only ever one summary example per category right now, so this
+  // mostly matters once the library grows) — never auto-applied, only ever
+  // on explicit click.
+  const [exampleIndex, setExampleIndex] = useState(0);
+  function insertSummaryExample() {
+    const examples = getSummaryExamples(values.headline);
+    const next = exampleIndex % examples.length;
+    setValue("summary", examples[next], { shouldDirty: true });
+    setExampleIndex(next + 1);
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -119,7 +137,12 @@ export function PersonalDetailsForm({
         )}
       </div>
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="summary">Summary</Label>
+        <div className="flex items-center justify-between">
+          <Label htmlFor="summary">Summary</Label>
+          <Button type="button" variant="ghost" size="sm" onClick={insertSummaryExample}>
+            Insert example
+          </Button>
+        </div>
         <Textarea id="summary" rows={5} {...register("summary")} />
         <CharacterCounter value={watch("summary")} max={SOFT_TEXT_LIMIT} />
       </div>

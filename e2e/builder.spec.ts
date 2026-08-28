@@ -248,6 +248,33 @@ test("content that overflows even at max compression shows a non-blocking 2-page
   });
 });
 
+test("Insert example fills the summary with a category-matched example, never auto-applied", async ({
+  page,
+}) => {
+  await page.getByLabel("Headline").fill("Senior Software Engineer");
+
+  // .first(): Employment entries (from other tests in this shared document)
+  // also render their own "Insert example" button — the summary one is the
+  // first in DOM order (Personal Details renders before the sortable list).
+  await page.getByRole("button", { name: "Insert example" }).first().click();
+
+  await expect(page.getByLabel("Summary")).toHaveValue(/software engineer/i);
+});
+
+test("Insert example fills an employment description with a category-matched bullet", async ({
+  page,
+}) => {
+  await page.getByRole("button", { name: "Add position" }).click();
+  await page.getByLabel("Title").last().fill("Software Engineer");
+  await expect(page.getByLabel("Description").last()).toHaveValue("");
+
+  await page.getByRole("button", { name: "Insert example" }).last().click();
+
+  await expect(page.getByLabel("Description").last()).toHaveValue(
+    /feature|migration|CI\/CD|pipeline/i,
+  );
+});
+
 // No form-filling here — global-setup.ts already seeds a resume document
 // for this user before the suite runs, which is all export needs (a 404
 // happens only when no resume exists at all). Writing personalDetails here
