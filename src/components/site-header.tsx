@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { JovraMark } from "@/components/brand/jovra-mark";
 import { HeaderAuthSection } from "@/components/header-auth-section";
 import { ThemeToggle } from "@/components/theme-toggle";
 
@@ -11,7 +12,8 @@ import { ThemeToggle } from "@/components/theme-toggle";
 export function SiteHeader() {
   return (
     <header className="flex items-center justify-between border-b px-6 py-4">
-      <Link href="/" className="text-lg font-semibold tracking-tight">
+      <Link href="/" className="flex items-center gap-2 text-lg font-semibold tracking-tight">
+        <JovraMark size={22} />
         Jovra
       </Link>
       <div className="flex items-center gap-3">
