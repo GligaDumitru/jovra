@@ -18,10 +18,10 @@ export function CoverLetterPreview({
   return (
     <div className="rounded-lg border border-border bg-card p-8 text-card-foreground shadow-sm">
       {body ? (
-        // Trusted, self-authored content (the signed-in/anon-draft owner's
-        // own cover letter, rendered back to only them) — not user-generated
-        // content from a third party. Revisit if this is ever rendered on a
-        // public share page (Epic 6) without the same trust boundary.
+        // Sanitized via DOMPurify at write time (saveCoverLetterAction), not
+        // just trusted because it's self-authored — safe even if this is
+        // ever rendered somewhere other users can see (e.g. a future
+        // cover-letter share feature).
         <div
           className={cn("text-sm", TEMPLATE_CLASSES[templateId])}
           dangerouslySetInnerHTML={{ __html: body }}
