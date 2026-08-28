@@ -6,9 +6,9 @@ import { AI_MODEL, isAiConfigured } from "@/lib/ai/client";
 import { prepareTemplateData } from "@/lib/pdf/prepare-data";
 import { getActiveResume } from "@/lib/resume/service";
 import {
-  type KeywordGap,
   keywordGapSchema,
   resumeCritiqueSchema,
+  type KeywordGap,
   type ResumeCritique,
 } from "@/lib/validations/ai";
 import { defaultSectionOrder } from "@/lib/validations/resume";
@@ -33,7 +33,9 @@ async function loadResumeData() {
   });
 }
 
-export async function rewriteBulletAction(text: string): Promise<AiResult<string>> {
+export async function rewriteBulletAction(
+  text: string,
+): Promise<AiResult<string>> {
   if (!isAiConfigured()) {
     return { error: NOT_CONFIGURED_ERROR };
   }
@@ -54,7 +56,9 @@ export async function rewriteBulletAction(text: string): Promise<AiResult<string
   }
 }
 
-export async function critiqueResumeAction(): Promise<AiResult<ResumeCritique>> {
+export async function critiqueResumeAction(): Promise<
+  AiResult<ResumeCritique>
+> {
   if (!isAiConfigured()) {
     return { error: NOT_CONFIGURED_ERROR };
   }
@@ -107,7 +111,9 @@ export async function analyzeJobDescriptionAction(
   }
 }
 
-export async function generateCoverLetterAction(jobDescription: string): Promise<AiResult<string>> {
+export async function generateCoverLetterAction(
+  jobDescription: string,
+): Promise<AiResult<string>> {
   if (!isAiConfigured()) {
     return { error: NOT_CONFIGURED_ERROR };
   }

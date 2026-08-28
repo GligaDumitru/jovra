@@ -1,8 +1,11 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 
 import { githubSignInAction } from "@/app/actions/auth";
 import { LoginForm } from "@/components/auth/login-form";
 import { Button } from "@/components/ui/button";
+
+export const metadata: Metadata = { title: "Sign in" };
 
 export default async function LoginPage({
   searchParams,

@@ -1,6 +1,16 @@
+import type { Metadata } from "next";
+
 import { BuilderShell } from "@/components/builder/builder-shell";
 import { getActiveResume } from "@/lib/resume/service";
-import { defaultPersonalDetails, defaultSectionOrder } from "@/lib/validations/resume";
+import {
+  defaultPersonalDetails,
+  defaultSectionOrder,
+} from "@/lib/validations/resume";
+
+export const metadata: Metadata = {
+  title: "Builder",
+  robots: { index: false },
+};
 
 export default async function BuilderPage() {
   const resume = await getActiveResume();
