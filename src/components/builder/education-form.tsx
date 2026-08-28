@@ -7,6 +7,7 @@ import { z } from "zod";
 
 import { saveEducationAction } from "@/app/actions/resume";
 import { AutosaveStatusLabel } from "@/components/builder/autosave-status";
+import { CharacterCounter } from "@/components/builder/character-counter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -16,9 +17,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { useAutosave } from "@/lib/resume/use-autosave";
 import { useUndoableRemove } from "@/lib/resume/use-undoable-remove";
 import {
+  SOFT_TEXT_LIMIT,
   defaultEducationEntry,
-  type EducationEntryInput,
   educationSchema,
+  type EducationEntryInput,
 } from "@/lib/validations/resume";
 
 const formSchema = z.object({ items: educationSchema });
@@ -172,6 +174,7 @@ export function EducationForm({
                   rows={3}
                   {...register(`items.${index}.description`)}
                 />
+                <CharacterCounter value={items[index]?.description ?? ""} max={SOFT_TEXT_LIMIT} />
               </div>
             </CardContent>
           </Card>
