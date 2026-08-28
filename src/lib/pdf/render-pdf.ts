@@ -20,7 +20,12 @@ async function launchBrowser(): Promise<Browser> {
   }
 
   const puppeteer = await import("puppeteer");
-  const browser = await puppeteer.launch({ headless: true });
+  const browser = await puppeteer.launch({
+    headless: true,
+    ...(process.env.CI && process.platform === "linux"
+      ? { args: ["--no-sandbox", "--disable-setuid-sandbox"] }
+      : {}),
+  });
   return browser as unknown as Browser;
 }
 
