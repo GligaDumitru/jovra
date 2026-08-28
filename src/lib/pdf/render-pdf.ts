@@ -51,6 +51,16 @@ export async function renderPdf({
     // (single shared layout.tsx, site-wide header) — hide the chrome that
     // belongs to the browsable app, not the exported document.
     await page.addStyleTag({ content: "header { display: none !important; }" });
+    // ResumePreview's one-page auto-fit (use-one-page-fit.ts) runs a
+    // client-side measurement pass after hydration and marks itself ready
+    // via data-fit-ready — wait for that specifically so the PDF captures
+    // the settled, compressed layout rather than whatever pre-compression
+    // state happened to be on screen at networkidle0. CoverLetterPreview has
+    // no such pass (cover letters don't get the same auto-fit, see
+    // template-styles.ts), so this selector matches immediately there.
+    await page.waitForSelector('.resume-sheet[data-fit-ready="true"], .cover-letter-sheet', {
+      timeout: 10_000,
+    });
     const pdf = await page.pdf({ format: "a4", printBackground: true });
     return Buffer.from(pdf);
   } finally {
