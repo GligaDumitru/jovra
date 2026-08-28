@@ -7,6 +7,7 @@ import { connectToDatabase } from "@/lib/db";
 import type {
   CoverLetterInput,
   CustomSectionInput,
+  DeletedEntrySection,
   EducationEntryInput,
   EmploymentEntryInput,
   LinkEntryInput,
@@ -14,9 +15,17 @@ import type {
   SkillEntryInput,
   TemplateId,
 } from "@/lib/validations/resume";
+import { DeletedResumeEntryModel } from "@/models/DeletedResumeEntry";
 import { ResumeModel } from "@/models/Resume";
 
 import { ANON_DRAFT_COOKIE } from "./anon-cookie";
+
+async function resolveIdentity() {
+  const session = await getSession();
+  const userId = session?.user?.id;
+  const anonId = userId ? undefined : (await cookies()).get(ANON_DRAFT_COOKIE)?.value;
+  return { userId, anonId };
+}
 
 async function claimAnonDraftIfPresent(userId: string) {
   const anonId = (await cookies()).get(ANON_DRAFT_COOKIE)?.value;
@@ -144,4 +153,74 @@ export async function setSharing(enabled: boolean) {
 export async function getSharedResume(shareId: string) {
   await connectToDatabase();
   return ResumeModel.findOne({ shareId, sharingEnabled: true }).lean();
+}
+
+// Durable half of the undo story — see DeletedResumeEntry's own comment for
+// why this exists as a separate, self-purging (TTL-indexed) collection
+// rather than a field on the resume document itself. Fire-and-forget by
+// design: a failure to record a tombstone should never be allowed to block
+// the deletion the user actually asked for, so callers don't await this on
+// the critical path of the delete itself (see the "current" callers in
+// each *-form.tsx component).
+export async function recordDeletedEntry(params: {
+  section: DeletedEntrySection;
+  data: unknown;
+  customSectionId?: string;
+}) {
+  const { userId, anonId } = await resolveIdentity();
+  if (!userId && !anonId) {
+    return;
+  }
+  await connectToDatabase();
+  await DeletedResumeEntryModel.create({
+    userId: userId ?? null,
+    anonId: anonId ?? null,
+    section: params.section,
+    customSectionId: params.customSectionId ?? null,
+    data: params.data,
+  });
+}
+
+export async function getRecentlyDeletedEntries() {
+  const { userId, anonId } = await resolveIdentity();
+  if (!userId && !anonId) {
+    return [];
+  }
+  await connectToDatabase();
+  const filter = userId ? { userId } : { anonId };
+  return DeletedResumeEntryModel.find(filter).sort({ deletedAt: -1 }).lean();
+}
+
+// Deletes the tombstone and re-appends its data to the resume's matching
+// array in one step — restoring is meant to be a one-shot action, not a
+// two-step "peek then confirm" flow, matching how the 5s client-side undo
+// itself feels instant.
+export async function restoreDeletedEntry(id: string) {
+  const { userId, anonId } = await resolveIdentity();
+  if (!userId && !anonId) {
+    throw new Error("No resume identity available to restore against");
+  }
+  await connectToDatabase();
+
+  const filter = userId ? { userId } : { anonId };
+  const tombstone = await DeletedResumeEntryModel.findOneAndDelete({ _id: id, ...filter });
+  if (!tombstone) {
+    return null;
+  }
+
+  if (tombstone.section === "custom") {
+    if (tombstone.customSectionId) {
+      await ResumeModel.updateOne(
+        { ...filter, "customSections.id": tombstone.customSectionId },
+        { $push: { "customSections.$.items": tombstone.data } },
+      );
+    }
+    // customSectionId missing/no-longer-matching: the parent section was
+    // itself removed since — documented no-op rather than reviving an
+    // orphaned item into nothing.
+  } else {
+    await ResumeModel.updateOne(filter, { $push: { [tombstone.section]: tombstone.data } });
+  }
+
+  return tombstone;
 }

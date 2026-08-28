@@ -26,6 +26,7 @@ import { EmploymentForm } from "@/components/builder/employment-form";
 import { KeywordGapPanel } from "@/components/builder/keyword-gap-panel";
 import { LinksForm } from "@/components/builder/links-form";
 import { PersonalDetailsForm } from "@/components/builder/personal-details-form";
+import { RecentlyDeletedPanel } from "@/components/builder/recently-deleted-panel";
 import { ResumePreview } from "@/components/builder/resume-preview";
 import { ShareToggle } from "@/components/builder/share-toggle";
 import { SkillsForm } from "@/components/builder/skills-form";
@@ -204,6 +205,7 @@ export function BuilderShell({
         <Button type="button" variant="outline" onClick={addCustomSection}>
           Add custom section
         </Button>
+        <RecentlyDeletedPanel />
       </div>
 
       <div className="flex-1 lg:sticky lg:top-8 lg:self-start">

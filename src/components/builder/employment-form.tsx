@@ -6,7 +6,7 @@ import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 
 import { rewriteBulletAction } from "@/app/actions/ai";
-import { saveEmploymentAction } from "@/app/actions/resume";
+import { recordDeletedEntryAction, saveEmploymentAction } from "@/app/actions/resume";
 import { AutosaveStatusLabel } from "@/components/builder/autosave-status";
 import { CharacterCounter } from "@/components/builder/character-counter";
 import { Button } from "@/components/ui/button";
@@ -47,7 +47,6 @@ export function EmploymentForm({
   });
 
   const { fields, append, remove, move } = useFieldArray({ control, name: "items" });
-  const { pendingIds, requestRemove, undo } = useUndoableRemove(fields, remove);
 
   // useWatch, not the watch() method returned from useForm — watch() doesn't
   // reliably trigger re-renders in a production build once useFieldArray is
@@ -57,6 +56,10 @@ export function EmploymentForm({
   // silently kept showing stale/default data indefinitely).
   const items = useWatch({ control, name: "items" });
   const status = useAutosave(items, saveEmploymentAction);
+
+  const { pendingIds, requestRemove, undo } = useUndoableRemove(fields, remove, items, (entry) => {
+    void recordDeletedEntryAction("employment", entry);
+  });
 
   const [rewritingIndex, setRewritingIndex] = useState<number | null>(null);
   const [rewriteError, setRewriteError] = useState<{ index: number; message: string } | null>(null);

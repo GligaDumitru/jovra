@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect } from "react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 
+import { recordDeletedEntryAction } from "@/app/actions/resume";
 import { CharacterCounter } from "@/components/builder/character-counter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -37,13 +38,21 @@ export function CustomSectionEditor({
   });
 
   const { fields, append, remove, move } = useFieldArray({ control, name: "items" });
-  const { pendingIds, requestRemove, undo } = useUndoableRemove(fields, remove);
 
   // useWatch, not the watch() method returned from useForm — see the same
   // comment in employment-form.tsx for why. Cast needed: useWatch with no
   // `name` types its return as DeepPartial (RHF can't statically guarantee
   // completeness), but defaultValues always fully populates it here.
   const watched = useWatch({ control }) as CustomSectionInput;
+
+  const { pendingIds, requestRemove, undo } = useUndoableRemove(
+    fields,
+    remove,
+    watched.items,
+    (entry) => {
+      void recordDeletedEntryAction("custom", entry, value.id);
+    },
+  );
 
   useEffect(() => {
     onValuesChange(watched);

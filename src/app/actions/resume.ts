@@ -1,10 +1,19 @@
 "use server";
 
-import { saveResumeSection, setSharing } from "@/lib/resume/service";
+import { z } from "zod";
+
+import {
+  getRecentlyDeletedEntries,
+  recordDeletedEntry,
+  restoreDeletedEntry,
+  saveResumeSection,
+  setSharing,
+} from "@/lib/resume/service";
 import { sanitizeHtml } from "@/lib/sanitize-html";
 import {
   type CoverLetterInput,
   type CustomSectionInput,
+  type DeletedEntrySection,
   type EducationEntryInput,
   type EmploymentEntryInput,
   type LinkEntryInput,
@@ -12,12 +21,17 @@ import {
   type SkillEntryInput,
   type TemplateId,
   coverLetterSchema,
+  customSectionItemSchema,
   customSectionsSchema,
+  educationEntrySchema,
   educationSchema,
+  employmentEntrySchema,
   employmentSchema,
+  linkEntrySchema,
   linksSchema,
   personalDetailsSchema,
   sectionOrderSchema,
+  skillEntrySchema,
   skillsSchema,
   templateIdSchema,
 } from "@/lib/validations/resume";
@@ -115,5 +129,50 @@ export async function setSharingAction(
   } catch (error) {
     console.error(error);
     return { shareId: null, sharingEnabled: false, error: "Couldn't update sharing." };
+  }
+}
+
+const deletedEntryDataSchemas: Record<DeletedEntrySection, z.ZodTypeAny> = {
+  employment: employmentEntrySchema,
+  education: educationEntrySchema,
+  skills: skillEntrySchema,
+  links: linkEntrySchema,
+  custom: customSectionItemSchema,
+};
+
+// Fire-and-forget from the caller's side (see use-undoable-remove.ts's
+// onExpire) — recording the tombstone must never block or fail the actual
+// deletion the user asked for, so this deliberately has no error return
+// path a form component could act on.
+export async function recordDeletedEntryAction(
+  section: DeletedEntrySection,
+  data: unknown,
+  customSectionId?: string,
+): Promise<void> {
+  const parsed = deletedEntryDataSchemas[section].safeParse(data);
+  if (!parsed.success) {
+    return;
+  }
+  await recordDeletedEntry({ section, data: parsed.data, customSectionId });
+}
+
+export async function getRecentlyDeletedEntriesAction() {
+  const entries = await getRecentlyDeletedEntries();
+  // Normalized to plain JSON-safe shapes before crossing the Server Action
+  // boundary — Mongoose's lean() _id is an ObjectId instance, which isn't a
+  // serializable React Server Action return type.
+  return entries.map((entry) => ({
+    id: String(entry._id),
+    section: entry.section as DeletedEntrySection,
+    customSectionId: entry.customSectionId ?? null,
+    data: entry.data,
+    deletedAt: entry.deletedAt,
+  }));
+}
+
+export async function restoreDeletedEntryAction(id: string): Promise<SaveResult> {
+  const restored = await restoreDeletedEntry(id);
+  if (!restored) {
+    return { error: "That item can no longer be restored." };
   }
 }

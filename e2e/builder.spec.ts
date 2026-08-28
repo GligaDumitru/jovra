@@ -114,6 +114,26 @@ test("deleting a position shows an undo option that restores it", async ({ page 
   await expect(page.getByLabel("Company")).toHaveValue("Acme Corp");
 });
 
+test("a position deleted past the undo window can still be restored from Recently deleted", async ({
+  page,
+}) => {
+  await page.getByRole("button", { name: "Add position" }).click();
+  const company = crypto.randomUUID();
+  await page.getByLabel("Company").last().fill(company);
+  await page.getByRole("button", { name: "Remove position" }).last().click();
+
+  // Let the 5s client-side undo window actually elapse (don't click Undo) —
+  // that's what triggers the durable tombstone (recordDeletedEntryAction)
+  // this test exists to prove, not just the in-memory toast.
+  await page.waitForTimeout(5_500);
+
+  await page.getByRole("button", { name: "Recently deleted" }).click();
+  await page.getByText(company).waitFor();
+  await page.getByText(company).locator("..").getByRole("button", { name: "Restore" }).click();
+
+  await expect(page.getByText(company).first()).toBeVisible({ timeout: 10_000 });
+});
+
 test("a link URL without a scheme is auto-prefixed with https:// on save", async ({ page }) => {
   await page.getByRole("button", { name: "Add link" }).click();
   // .last(): this shared seeded user's document can already have link
