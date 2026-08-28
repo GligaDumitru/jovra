@@ -129,7 +129,12 @@ export function BuilderShell({
           />
         </section>
 
-        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+        <DndContext
+          id="builder-section-order"
+          sensors={sensors}
+          collisionDetection={closestCenter}
+          onDragEnd={handleDragEnd}
+        >
           <SortableContext items={sectionOrder} strategy={verticalListSortingStrategy}>
             <div className="flex flex-col gap-10">
               {sectionOrder.map((key) => {

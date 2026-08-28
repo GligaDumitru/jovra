@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useState } from "react";
-import { useFieldArray, useForm } from "react-hook-form";
+import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 
 import { saveSkillsAction } from "@/app/actions/resume";
@@ -23,14 +23,16 @@ export function SkillsForm({
   onValuesChange: (value: SkillEntryInput[]) => void;
 }) {
   const [draft, setDraft] = useState("");
-  const { watch, control } = useForm<FormValues>({
+  const { control } = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: { items: defaultValues },
   });
 
   const { fields, append, remove } = useFieldArray({ control, name: "items" });
 
-  const items = watch("items");
+  // useWatch, not the watch() method returned from useForm — see the same
+  // comment in employment-form.tsx for why.
+  const items = useWatch({ control, name: "items" });
   const status = useAutosave(items, saveSkillsAction);
 
   useEffect(() => {
