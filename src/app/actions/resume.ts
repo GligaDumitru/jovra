@@ -101,7 +101,8 @@ export async function setSharingAction(
 ): Promise<{ shareId: string | null; sharingEnabled: boolean; error?: string }> {
   try {
     return await setSharing(enabled);
-  } catch {
+  } catch (error) {
+    console.error(error);
     return { shareId: null, sharingEnabled: false, error: "Couldn't update sharing." };
   }
 }

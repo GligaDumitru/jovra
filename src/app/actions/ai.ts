@@ -49,7 +49,8 @@ export async function rewriteBulletAction(text: string): Promise<AiResult<string
       prompt: text,
     });
     return { data: rewritten.trim() };
-  } catch {
+  } catch (error) {
+    console.error(error);
     return { error: "Couldn't reach the AI provider. Try again in a moment." };
   }
 }
@@ -73,7 +74,8 @@ export async function critiqueResumeAction(): Promise<AiResult<ResumeCritique>> 
       prompt: JSON.stringify(data),
     });
     return { data: object };
-  } catch {
+  } catch (error) {
+    console.error(error);
     return { error: "Couldn't reach the AI provider. Try again in a moment." };
   }
 }
@@ -102,7 +104,8 @@ export async function analyzeJobDescriptionAction(
       prompt: `Resume:\n${JSON.stringify(data)}\n\nJob description:\n${jobDescription}`,
     });
     return { data: object };
-  } catch {
+  } catch (error) {
+    console.error(error);
     return { error: "Couldn't reach the AI provider. Try again in a moment." };
   }
 }
@@ -128,7 +131,8 @@ export async function generateCoverLetterAction(jobDescription: string): Promise
       prompt: `Resume:\n${JSON.stringify(data)}\n\nJob description:\n${jobDescription}`,
     });
     return { data: text.trim() };
-  } catch {
+  } catch (error) {
+    console.error(error);
     return { error: "Couldn't reach the AI provider. Try again in a moment." };
   }
 }
