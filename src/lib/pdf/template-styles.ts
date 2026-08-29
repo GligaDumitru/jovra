@@ -51,21 +51,31 @@ const FIT_LEVEL_CSS = `
 // sets it as a plain inline `fontFamily` style, which already outranks
 // any class-based rule's `font-family` declaration by CSS's normal
 // cascade, without this file needing to know about font choices at all.
+//
+// Layout customization (Epic 8c) — --margin-tb/--margin-lr (page padding,
+// inches) and --section-gap/--title-gap/--entry-gap/--content-gap
+// (internal spacing, pt) follow the identical override-as-fallback
+// pattern as --user-line-height/--user-font-scale above: each one is the
+// *fallback* inside the property that already existed (page padding, or a
+// `calc(<default>px * var(--fit-spacing-scale, 1))` expression), so a
+// manual value becomes the new uncompressed baseline auto-fit's own
+// spacing-scale level still multiplies down from when compression is
+// active, rather than a second, competing spacing mechanism.
 
 const TEMPLATE_CSS: Record<TemplateId, string> = {
   minimal: `
-    .resume-sheet { font-family: Helvetica, Arial, sans-serif; color: #18181b; padding: 48px; line-height: var(--fit-line-height, var(--user-line-height, 1.4)); overflow-wrap: break-word; word-break: break-word; }
+    .resume-sheet { font-family: Helvetica, Arial, sans-serif; color: #18181b; padding: var(--margin-tb, 48px) var(--margin-lr, 48px); line-height: var(--fit-line-height, var(--user-line-height, 1.4)); overflow-wrap: break-word; word-break: break-word; }
     .resume-sheet h1 { font-size: calc(24px * var(--fit-font-scale, var(--user-font-scale, 1))); font-weight: 600; margin: 0; }
     .resume-sheet .headline { color: #52525b; margin: 2px 0 0; }
     .resume-sheet .contact { color: #71717a; font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: calc(8px * var(--fit-spacing-scale, 1)) 0 0; }
     .resume-sheet .summary { font-size: calc(13px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: calc(16px * var(--fit-spacing-scale, 1)) 0 0; white-space: pre-line; }
-    .resume-sheet section { margin-top: calc(24px * var(--fit-spacing-scale, 1)); }
-    .resume-sheet h3 { font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--accent-color, #71717a); margin: 0 0 8px; }
-    .resume-sheet .entry { margin-bottom: calc(12px * var(--fit-spacing-scale, 1)); }
+    .resume-sheet section { margin-top: calc(var(--section-gap, 24px) * var(--fit-spacing-scale, 1)); }
+    .resume-sheet h3 { font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--accent-color, #71717a); margin: 0 0 var(--title-gap, 8px); }
+    .resume-sheet .entry { margin-bottom: calc(var(--entry-gap, 12px) * var(--fit-spacing-scale, 1)); }
     .resume-sheet .entry-row { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
     .resume-sheet .entry-title { font-weight: 500; font-size: calc(13px * var(--fit-font-scale, var(--user-font-scale, 1))); }
     .resume-sheet .entry-meta { font-size: calc(11px * var(--fit-font-scale, var(--user-font-scale, 1))); color: #71717a; white-space: nowrap; }
-    .resume-sheet .entry-desc { font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: 4px 0 0; }
+    .resume-sheet .entry-desc { font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: var(--content-gap, 4px) 0 0; }
     .resume-sheet .entry-desc p { margin: 0 0 4px; }
     .resume-sheet .entry-desc p:last-child { margin-bottom: 0; }
     .resume-sheet .entry-desc ul, .resume-sheet .entry-desc ol { margin: 4px 0 0; padding-left: 18px; }
@@ -73,18 +83,18 @@ const TEMPLATE_CSS: Record<TemplateId, string> = {
     .resume-sheet .text { font-size: calc(13px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: 0; }
   `,
   modern: `
-    .resume-sheet { font-family: Helvetica, Arial, sans-serif; color: #18181b; padding: 48px; line-height: var(--fit-line-height, var(--user-line-height, 1.4)); overflow-wrap: break-word; word-break: break-word; }
+    .resume-sheet { font-family: Helvetica, Arial, sans-serif; color: #18181b; padding: var(--margin-tb, 48px) var(--margin-lr, 48px); line-height: var(--fit-line-height, var(--user-line-height, 1.4)); overflow-wrap: break-word; word-break: break-word; }
     .resume-sheet h1 { font-size: calc(24px * var(--fit-font-scale, var(--user-font-scale, 1))); font-weight: 600; margin: 0; color: var(--accent-color, #2563eb); }
     .resume-sheet .headline { color: #52525b; margin: 2px 0 0; }
     .resume-sheet .contact { color: #71717a; font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: calc(8px * var(--fit-spacing-scale, 1)) 0 0; }
     .resume-sheet .summary { font-size: calc(13px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: calc(16px * var(--fit-spacing-scale, 1)) 0 0; white-space: pre-line; }
-    .resume-sheet section { margin-top: calc(24px * var(--fit-spacing-scale, 1)); }
-    .resume-sheet h3 { font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--accent-color, #2563eb); margin: 0 0 8px; border-left: 2px solid var(--accent-color, #2563eb); padding-left: 8px; }
-    .resume-sheet .entry { margin-bottom: calc(12px * var(--fit-spacing-scale, 1)); }
+    .resume-sheet section { margin-top: calc(var(--section-gap, 24px) * var(--fit-spacing-scale, 1)); }
+    .resume-sheet h3 { font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--accent-color, #2563eb); margin: 0 0 var(--title-gap, 8px); border-left: 2px solid var(--accent-color, #2563eb); padding-left: 8px; }
+    .resume-sheet .entry { margin-bottom: calc(var(--entry-gap, 12px) * var(--fit-spacing-scale, 1)); }
     .resume-sheet .entry-row { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
     .resume-sheet .entry-title { font-weight: 500; font-size: calc(13px * var(--fit-font-scale, var(--user-font-scale, 1))); }
     .resume-sheet .entry-meta { font-size: calc(11px * var(--fit-font-scale, var(--user-font-scale, 1))); color: #71717a; white-space: nowrap; }
-    .resume-sheet .entry-desc { font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: 4px 0 0; }
+    .resume-sheet .entry-desc { font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: var(--content-gap, 4px) 0 0; }
     .resume-sheet .entry-desc p { margin: 0 0 4px; }
     .resume-sheet .entry-desc p:last-child { margin-bottom: 0; }
     .resume-sheet .entry-desc ul, .resume-sheet .entry-desc ol { margin: 4px 0 0; padding-left: 18px; }
@@ -92,18 +102,18 @@ const TEMPLATE_CSS: Record<TemplateId, string> = {
     .resume-sheet .text { font-size: calc(13px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: 0; }
   `,
   classic: `
-    .resume-sheet { font-family: Georgia, "Times New Roman", serif; color: #18181b; padding: 48px; text-align: center; line-height: var(--fit-line-height, var(--user-line-height, 1.4)); overflow-wrap: break-word; word-break: break-word; }
+    .resume-sheet { font-family: Georgia, "Times New Roman", serif; color: #18181b; padding: var(--margin-tb, 48px) var(--margin-lr, 48px); text-align: center; line-height: var(--fit-line-height, var(--user-line-height, 1.4)); overflow-wrap: break-word; word-break: break-word; }
     .resume-sheet h1 { font-size: calc(24px * var(--fit-font-scale, var(--user-font-scale, 1))); font-weight: 600; margin: 0; text-transform: uppercase; letter-spacing: 0.05em; }
     .resume-sheet .headline { color: #52525b; margin: 2px 0 0; }
     .resume-sheet .contact { color: #71717a; font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: calc(8px * var(--fit-spacing-scale, 1)) 0 0; }
     .resume-sheet .summary { font-size: calc(13px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: calc(16px * var(--fit-spacing-scale, 1)) 0 0; white-space: pre-line; text-align: left; }
-    .resume-sheet section { margin-top: calc(24px * var(--fit-spacing-scale, 1)); text-align: left; border-top: 1px solid #e4e4e7; padding-top: 16px; }
-    .resume-sheet h3 { font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-color, #18181b); margin: 0 0 8px; }
-    .resume-sheet .entry { margin-bottom: calc(12px * var(--fit-spacing-scale, 1)); }
+    .resume-sheet section { margin-top: calc(var(--section-gap, 24px) * var(--fit-spacing-scale, 1)); text-align: left; border-top: 1px solid #e4e4e7; padding-top: 16px; }
+    .resume-sheet h3 { font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-color, #18181b); margin: 0 0 var(--title-gap, 8px); }
+    .resume-sheet .entry { margin-bottom: calc(var(--entry-gap, 12px) * var(--fit-spacing-scale, 1)); }
     .resume-sheet .entry-row { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
     .resume-sheet .entry-title { font-weight: 500; font-size: calc(13px * var(--fit-font-scale, var(--user-font-scale, 1))); }
     .resume-sheet .entry-meta { font-size: calc(11px * var(--fit-font-scale, var(--user-font-scale, 1))); color: #71717a; white-space: nowrap; }
-    .resume-sheet .entry-desc { font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: 4px 0 0; }
+    .resume-sheet .entry-desc { font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: var(--content-gap, 4px) 0 0; }
     .resume-sheet .entry-desc p { margin: 0 0 4px; }
     .resume-sheet .entry-desc p:last-child { margin-bottom: 0; }
     .resume-sheet .entry-desc ul, .resume-sheet .entry-desc ol { margin: 4px 0 0; padding-left: 18px; }

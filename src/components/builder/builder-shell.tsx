@@ -21,6 +21,7 @@ import { useState } from "react";
 
 import {
   saveCustomSectionsAction,
+  saveLayoutSettingsAction,
   saveSectionOrderAction,
   saveTextSettingsAction,
 } from "@/app/actions/resume";
@@ -45,6 +46,7 @@ import type {
   CustomSectionInput,
   EducationEntryInput,
   EmploymentEntryInput,
+  LayoutSettingsInput,
   LinkEntryInput,
   PersonalDetailsInput,
   SkillEntryInput,
@@ -90,6 +92,7 @@ export function BuilderShell({
   initialTemplateId,
   initialAccentColor,
   initialTextSettings,
+  initialLayoutSettings,
   initialShareId,
   initialSharingEnabled,
 }: {
@@ -104,6 +107,7 @@ export function BuilderShell({
   initialTemplateId: TemplateId;
   initialAccentColor: string | null;
   initialTextSettings: TextSettingsInput;
+  initialLayoutSettings: LayoutSettingsInput;
   initialShareId: string | null;
   initialSharingEnabled: boolean;
 }) {
@@ -117,6 +121,7 @@ export function BuilderShell({
   const [templateId, setTemplateId] = useState(initialTemplateId);
   const [accentColor, setAccentColor] = useState(initialAccentColor);
   const [textSettings, setTextSettings] = useState(initialTextSettings);
+  const [layoutSettings, setLayoutSettings] = useState(initialLayoutSettings);
   // Non-blocking "your resume is now 2 pages" indicator (PRD §6.9) — one
   // page is a strong best practice, not a hard rule, so this only ever
   // informs, never gates saving/exporting.
@@ -128,8 +133,8 @@ export function BuilderShell({
   // component state — a reload or a shared /builder?tab=customize link
   // shouldn't silently drop back to Edit. The right column (preview) is
   // unaffected by this either way; only the left column's content swaps.
-  // Customize renders CustomizePanel (Epic 8): Template & Colors is real
-  // (8a); Text/Layout (8b/8c) still ship their own placeholders within it.
+  // Customize renders CustomizePanel (Epic 8) — Template & Colors (8a),
+  // Text (8b), and Layout (8c) are all real now.
   const searchParams = useSearchParams();
   const activeTab = searchParams.get("tab") === "customize" ? "customize" : "edit";
 
@@ -164,6 +169,10 @@ export function BuilderShell({
   // (TemplatePicker) — textSettings includes a continuous line-height
   // slider, which would otherwise fire a save per pixel of drag.
   useAutosave(textSettings, saveTextSettingsAction);
+  // Debounced too, for consistency with the rest of this file's numeric
+  // fields, even though layoutSettings' own controls are plain number
+  // inputs rather than a slider.
+  useAutosave(layoutSettings, saveLayoutSettingsAction);
 
   // KeyboardSensor gives section reordering a non-drag path — Tab to the
   // drag handle, Space to pick up, arrow keys to move, Space again to drop.
@@ -237,6 +246,8 @@ export function BuilderShell({
               onAccentColorChange={setAccentColor}
               textSettings={textSettings}
               onTextSettingsChange={setTextSettings}
+              layoutSettings={layoutSettings}
+              onLayoutSettingsChange={setLayoutSettings}
             />
           )}
           {activeTab === "edit" && (
@@ -404,6 +415,7 @@ export function BuilderShell({
               templateId={templateId}
               accentColor={accentColor}
               textSettings={textSettings}
+              layoutSettings={layoutSettings}
               onFitChange={({ overflowing }) => setOverflowingPage(overflowing)}
             />
           </div>

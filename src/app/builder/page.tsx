@@ -5,6 +5,7 @@ import { BuilderShell } from "@/components/builder/builder-shell";
 import { getActiveResume, resolveLinks, resolvePersonalDetails } from "@/lib/resume/service";
 import {
   DEFAULT_RESUME_NAME,
+  defaultLayoutSettings,
   defaultSectionOrder,
   defaultTextSettings,
 } from "@/lib/validations/resume";
@@ -41,6 +42,7 @@ async function BuilderData() {
       initialTemplateId={resume?.templateId ?? "minimal"}
       initialAccentColor={resume?.accentColor ?? null}
       initialTextSettings={resume?.textSettings ?? defaultTextSettings}
+      initialLayoutSettings={resume?.layoutSettings ?? defaultLayoutSettings}
       initialShareId={resume?.shareId ?? null}
       initialSharingEnabled={resume?.sharingEnabled ?? false}
     />

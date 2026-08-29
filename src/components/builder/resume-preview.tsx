@@ -7,9 +7,12 @@ import { useOnePageFit } from "@/lib/pdf/use-one-page-fit";
 import { FONT_FAMILY_CSS } from "@/lib/resume/fonts";
 import type {
   CustomSectionInput,
+  DateFormat,
   EducationEntryInput,
   EmploymentEntryInput,
+  LayoutSettingsInput,
   LinkEntryInput,
+  PageFormat,
   PersonalDetailsInput,
   SkillEntryInput,
   TemplateId,
@@ -27,14 +30,56 @@ const FONT_SIZE_SCALE: Record<NonNullable<TextSettingsInput["fontSize"]>, number
   l: 1.1,
 };
 
-function dateRange(start: string, end: string, current: boolean) {
+// Reformats a raw <input type="month"> value (always "YYYY-MM") per Epic
+// 8c's date-format setting — "iso" is a genuine no-op formatter (returns
+// the value unchanged), matching what every resume rendered before this
+// setting existed already showed, not just "the default" by convention.
+function formatMonthYear(value: string, format: DateFormat): string {
+  const match = /^(\d{4})-(\d{2})$/.exec(value);
+  if (!match) {
+    return value;
+  }
+  const [, year, month] = match;
+  if (format === "numeric-slash") {
+    return `${month}/${year}`;
+  }
+  if (format === "short-month-year") {
+    const monthNames = [
+      "Jan",
+      "Feb",
+      "Mar",
+      "Apr",
+      "May",
+      "Jun",
+      "Jul",
+      "Aug",
+      "Sep",
+      "Oct",
+      "Nov",
+      "Dec",
+    ];
+    const index = Number(month) - 1;
+    return index >= 0 && index < 12 ? `${monthNames[index]} ${year}` : value;
+  }
+  return value;
+}
+
+function dateRange(start: string, end: string, current: boolean, format: DateFormat) {
   if (!start && !end && !current) {
     return "";
   }
-  return `${start || "?"} – ${current ? "Present" : end || "?"}`;
+  const formattedStart = start ? formatMonthYear(start, format) : "?";
+  const formattedEnd = current ? "Present" : end ? formatMonthYear(end, format) : "?";
+  return `${formattedStart} – ${formattedEnd}`;
 }
 
-function EmploymentSection({ items }: { items: EmploymentEntryInput[] }) {
+function EmploymentSection({
+  items,
+  dateFormat,
+}: {
+  items: EmploymentEntryInput[];
+  dateFormat: DateFormat;
+}) {
   if (items.length === 0) {
     return null;
   }
@@ -50,7 +95,7 @@ function EmploymentSection({ items }: { items: EmploymentEntryInput[] }) {
               {item.company && ` · ${item.company}`}
             </span>
             <span className="entry-meta">
-              {dateRange(item.startDate, item.endDate, item.current)}
+              {dateRange(item.startDate, item.endDate, item.current, dateFormat)}
             </span>
           </div>
           {/* Real Tiptap HTML now (Epic 17c), sanitized at write time
@@ -66,7 +111,13 @@ function EmploymentSection({ items }: { items: EmploymentEntryInput[] }) {
   );
 }
 
-function EducationSection({ items }: { items: EducationEntryInput[] }) {
+function EducationSection({
+  items,
+  dateFormat,
+}: {
+  items: EducationEntryInput[];
+  dateFormat: DateFormat;
+}) {
   if (items.length === 0) {
     return null;
   }
@@ -82,7 +133,7 @@ function EducationSection({ items }: { items: EducationEntryInput[] }) {
               {item.school && ` · ${item.school}`}
             </span>
             <span className="entry-meta">
-              {dateRange(item.startDate, item.endDate, item.current)}
+              {dateRange(item.startDate, item.endDate, item.current, dateFormat)}
             </span>
           </div>
           {item.description && (
@@ -156,6 +207,7 @@ export function ResumePreview({
   templateId,
   accentColor,
   textSettings,
+  layoutSettings,
   onFitChange,
 }: {
   personalDetails: PersonalDetailsInput;
@@ -173,6 +225,9 @@ export function ResumePreview({
   // Epic 8b — same override-vs-fallback shape as accentColor, one level
   // per field (font/line-height/font-size can each be set independently).
   textSettings?: TextSettingsInput | null;
+  // Epic 8c — same shape again: page format/date format/margins/spacing,
+  // each independently nullable.
+  layoutSettings?: LayoutSettingsInput | null;
   // Builder-only UI hook (the "your resume is now 2 pages" indicator, per
   // PRD §6.9) — deliberately a callback, not something rendered inside this
   // component itself, since this same tree also renders inside the exported
@@ -213,8 +268,11 @@ export function ResumePreview({
     customSections,
     templateId,
     textSettings,
+    layoutSettings,
   });
-  const { level, overflowing } = useOnePageFit(sheetRef, fitKey);
+  const pageFormat: PageFormat = layoutSettings?.pageFormat ?? "a4";
+  const dateFormat: DateFormat = layoutSettings?.dateFormat ?? "iso";
+  const { level, overflowing } = useOnePageFit(sheetRef, fitKey, pageFormat);
   useEffect(() => {
     onFitChange?.({ level, overflowing });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -237,6 +295,24 @@ export function ResumePreview({
   if (textSettings?.fontFamily) {
     sheetStyle.fontFamily = FONT_FAMILY_CSS[textSettings.fontFamily];
   }
+  if (layoutSettings?.marginTopBottom) {
+    (sheetStyle as Record<string, string>)["--margin-tb"] = `${layoutSettings.marginTopBottom}in`;
+  }
+  if (layoutSettings?.marginLeftRight) {
+    (sheetStyle as Record<string, string>)["--margin-lr"] = `${layoutSettings.marginLeftRight}in`;
+  }
+  if (layoutSettings?.sectionGap) {
+    (sheetStyle as Record<string, string>)["--section-gap"] = `${layoutSettings.sectionGap}pt`;
+  }
+  if (layoutSettings?.titleGap) {
+    (sheetStyle as Record<string, string>)["--title-gap"] = `${layoutSettings.titleGap}pt`;
+  }
+  if (layoutSettings?.entryGap) {
+    (sheetStyle as Record<string, string>)["--entry-gap"] = `${layoutSettings.entryGap}pt`;
+  }
+  if (layoutSettings?.contentGap) {
+    (sheetStyle as Record<string, string>)["--content-gap"] = `${layoutSettings.contentGap}pt`;
+  }
 
   return (
     <div
@@ -258,10 +334,10 @@ export function ResumePreview({
 
       {orderedKeys.map((key) => {
         if (key === "employment") {
-          return <EmploymentSection key={key} items={employment} />;
+          return <EmploymentSection key={key} items={employment} dateFormat={dateFormat} />;
         }
         if (key === "education") {
-          return <EducationSection key={key} items={education} />;
+          return <EducationSection key={key} items={education} dateFormat={dateFormat} />;
         }
         if (key === "skills") {
           return <SkillsSection key={key} items={skills} />;

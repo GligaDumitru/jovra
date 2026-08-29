@@ -272,6 +272,56 @@ export const defaultTextSettings: TextSettingsInput = {
   fontSize: null,
 };
 
+// Layout customization (Epic 8c).
+export const PAGE_FORMATS = ["a4", "letter"] as const;
+export type PageFormat = (typeof PAGE_FORMATS)[number];
+export const pageFormatSchema = z.enum(PAGE_FORMATS).nullable();
+
+// "Mar 2022" / "03/2022" / "2022-03" — swaps resume-preview.tsx's own
+// month-formatting function; the third option matches the raw <input
+// type="month"> value already stored, so it's a genuine no-op formatter,
+// not just "the default."
+export const DATE_FORMATS = ["short-month-year", "numeric-slash", "iso"] as const;
+export type DateFormat = (typeof DATE_FORMATS)[number];
+export const dateFormatSchema = z.enum(DATE_FORMATS).nullable();
+
+// Page margins, in inches — matches the reference's own unit for these
+// two controls. Reference also shows a third, separate "Header & Footer"
+// inches control; not built here, since Jovra's templates have no running
+// header/footer region distinct from ordinary top/bottom page padding —
+// there'd be nothing for a third control to actually move.
+export const PAGE_MARGIN_MIN = 0.25;
+export const PAGE_MARGIN_MAX = 1.5;
+export const pageMarginSchema = z.number().min(PAGE_MARGIN_MIN).max(PAGE_MARGIN_MAX).nullable();
+
+// Internal spacing, in pt — matches the reference's own unit for these
+// four controls.
+export const SPACING_PT_MIN = 0;
+export const SPACING_PT_MAX = 36;
+export const spacingPtSchema = z.number().min(SPACING_PT_MIN).max(SPACING_PT_MAX).nullable();
+
+export const layoutSettingsSchema = z.object({
+  pageFormat: pageFormatSchema,
+  dateFormat: dateFormatSchema,
+  marginTopBottom: pageMarginSchema,
+  marginLeftRight: pageMarginSchema,
+  sectionGap: spacingPtSchema,
+  titleGap: spacingPtSchema,
+  entryGap: spacingPtSchema,
+  contentGap: spacingPtSchema,
+});
+export type LayoutSettingsInput = z.infer<typeof layoutSettingsSchema>;
+export const defaultLayoutSettings: LayoutSettingsInput = {
+  pageFormat: null,
+  dateFormat: null,
+  marginTopBottom: null,
+  marginLeftRight: null,
+  sectionGap: null,
+  titleGap: null,
+  entryGap: null,
+  contentGap: null,
+};
+
 // Document rename (Epic 15) — trimmed, non-empty (an empty name would make
 // a future document list unusable), same 120-char ceiling as other
 // identity-ish short fields (fullName, headline).
