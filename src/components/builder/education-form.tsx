@@ -6,7 +6,6 @@ import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 
 import { recordDeletedEntryAction, saveEducationAction } from "@/app/actions/resume";
-import { AutosaveStatusLabel } from "@/components/builder/autosave-status";
 import { CharacterCounter } from "@/components/builder/character-counter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -52,7 +51,7 @@ export function EducationForm({
   // never propagated to this component's re-render, so the live preview
   // silently kept showing stale/default data indefinitely).
   const items = useWatch({ control, name: "items" });
-  const status = useAutosave(items, saveEducationAction);
+  useAutosave(items, saveEducationAction);
 
   const { pendingIds, requestRemove, undo } = useUndoableRemove(fields, remove, items, (entry) => {
     void recordDeletedEntryAction("education", entry);
@@ -190,7 +189,6 @@ export function EducationForm({
       >
         Add education
       </Button>
-      <AutosaveStatusLabel status={status} />
     </div>
   );
 }
