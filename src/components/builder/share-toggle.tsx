@@ -1,9 +1,24 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useSyncExternalStore, useTransition } from "react";
 
 import { setSharingAction } from "@/app/actions/resume";
 import { Button } from "@/components/ui/button";
+
+// window.location.origin doesn't exist during SSR and never changes once
+// the page has loaded, so there's nothing to subscribe to — this only
+// exists to give useSyncExternalStore an SSR-safe (null) snapshot for the
+// server/first-client-render pass, matching React's own guidance against
+// branching render output on `typeof window !== "undefined"` directly.
+function subscribeToNothing() {
+  return () => {};
+}
+function getOrigin() {
+  return window.location.origin;
+}
+function getServerOrigin() {
+  return null;
+}
 
 export function ShareToggle({
   initialShareId,
@@ -17,6 +32,8 @@ export function ShareToggle({
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+
+  const origin = useSyncExternalStore(subscribeToNothing, getOrigin, getServerOrigin);
 
   function toggle() {
     const next = !sharingEnabled;
@@ -32,10 +49,7 @@ export function ShareToggle({
     });
   }
 
-  const shareUrl =
-    sharingEnabled && shareId && typeof window !== "undefined"
-      ? `${window.location.origin}/r/${shareId}`
-      : null;
+  const shareUrl = sharingEnabled && shareId && origin ? `${origin}/r/${shareId}` : null;
 
   async function copyLink() {
     if (!shareUrl) {
