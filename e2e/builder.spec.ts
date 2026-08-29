@@ -18,6 +18,33 @@ test("editing personal details updates the live preview immediately", async ({ p
   await expect(page.getByRole("heading", { name: "Ada Lovelace" })).toBeVisible();
 });
 
+// Collapsing conditionally un-renders a section's form rather than hiding
+// it with CSS (collapsible-section.tsx) — every form already pushes
+// committed values up on each change, not just on blur, so this should be
+// safe, but that's exactly the kind of assumption this project has been
+// burned by before (the watch()-vs-useWatch() production bug). Proving it
+// with a real test, not trusting it on faith.
+test("collapsing a section doesn't lose in-progress typing", async ({ page }) => {
+  await page.getByLabel("Headline").fill("Collapse Survives");
+
+  await page.getByRole("button", { name: "Personal details" }).click();
+  await expect(page.getByLabel("Headline")).toBeHidden();
+
+  await page.getByRole("button", { name: "Personal details" }).click();
+  await expect(page.getByLabel("Headline")).toHaveValue("Collapse Survives");
+});
+
+test("collapse all / expand all toggles every section at once", async ({ page }) => {
+  const toggleAll = page.getByRole("button", { name: "Collapse all" });
+  await toggleAll.click();
+
+  await expect(page.getByLabel("Headline")).toBeHidden();
+  await expect(page.getByRole("button", { name: "Expand all" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Expand all" }).click();
+  await expect(page.getByLabel("Headline")).toBeVisible();
+});
+
 // Deliberately placed early in the file, right after the first test — every
 // other builder test in this file adds real entries to Employment/Education
 // with no cleanup (documented pattern throughout this file), and this test
@@ -297,6 +324,38 @@ test("selecting a target country suggests visibility defaults, always overridabl
 
   await showMarital.uncheck();
   await expect(sheet).not.toContainText("Married");
+});
+
+// Placed near the end deliberately: by this point in the shared seeded
+// document, many earlier tests have added real Employment/Education/Links
+// entries, so the edit column reliably has more content than fits in one
+// viewport — exactly the condition this fix needs to prove itself against.
+// Real regression coverage for two bugs found only through manual Chrome
+// verification, not from CSS spec-reading: a malformed calc() (Tailwind's
+// bracket syntax needs underscores where a real space would go) and
+// flex-1's flex-basis:0% silently overriding an explicit height on the
+// same element (fixed with lg:flex-none) — see builder-shell.tsx's own
+// comments for the full story.
+test("the builder page itself doesn't scroll — edit and preview columns scroll independently", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  // Wait for a real settle signal, not just navigation — the same
+  // data-fit-ready attribute Epic 5's one-page-fit already uses to prove
+  // the layout has actually finished a real pass, not just started one.
+  await page.locator('.resume-sheet[data-fit-ready="true"]').last().waitFor();
+
+  const { bodyScrollable, leftHasOverflow } = await page.evaluate(() => {
+    const main = document.querySelector("main");
+    const left = main?.children[0] as HTMLElement;
+    return {
+      bodyScrollable: document.documentElement.scrollHeight > window.innerHeight + 1,
+      leftHasOverflow: left.scrollHeight > left.clientHeight,
+    };
+  });
+
+  expect(bodyScrollable).toBe(false);
+  expect(leftHasOverflow).toBe(true);
 });
 
 // No form-filling here — global-setup.ts already seeds a resume document

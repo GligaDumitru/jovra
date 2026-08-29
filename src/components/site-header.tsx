@@ -11,7 +11,10 @@ import { ThemeToggle } from "@/components/theme-toggle";
 // whole app being forced dynamic by a global layout-level session read.
 export function SiteHeader() {
   return (
-    <header className="flex items-center justify-between border-b px-6 py-4">
+    // h-16 (not auto-height from padding): gives the builder page's
+    // independent-scroll layout (Epic 16a) a known, fixed height to
+    // subtract via calc() instead of measuring this element with JS.
+    <header className="flex h-16 items-center justify-between border-b px-6">
       <Link href="/" className="flex items-center gap-2 text-lg font-semibold tracking-tight">
         <JovraMark size={22} />
         Jovra
