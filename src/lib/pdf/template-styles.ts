@@ -28,6 +28,49 @@ const FIT_LEVEL_CSS = `
   .resume-sheet[data-fit-level="3"] { --fit-line-height: 1.15; --fit-spacing-scale: 0.75; --fit-font-scale: 0.92; }
 `;
 
+// True paginated preview (Epic 13) — layered on top of Epic 5's
+// compression above, never a replacement for it: compression still
+// decides *how much* to shrink; this only decides how to *browse*
+// whatever content is left afterward. `data-paginated="true"` is set by
+// resume-preview.tsx only in the interactive builder preview (an opt-in
+// prop, same pattern as data-fit-level/onFitChange) — PDF export, the
+// public share page, and template-picker thumbnails never get it, so they
+// keep the plain vertical flow they always have (PDF export already
+// paginates natively via Puppeteer). `--page-column-width`/`--page-height`
+// are set imperatively by use-paged-preview.ts, not part of any React
+// `style` prop — see that hook for why turning this element into a CSS
+// multi-column container is what makes the browser do the actual
+// height-based page-splitting, no custom pagination algorithm needed.
+// Left/right padding is zeroed here deliberately — see that same hook's
+// comment for why the scroll stride and column-width must be numerically
+// equal to avoid bleeding a sliver of the adjacent page into view, and why
+// that means page margins can't also live on this box's left/right edges
+// in this specific view.
+const PAGINATION_CSS = `
+  .resume-sheet[data-paginated="true"] {
+    height: var(--page-height);
+    padding-left: 0;
+    padding-right: 0;
+    column-width: var(--page-column-width);
+    column-gap: 0;
+    column-fill: auto;
+    overflow: hidden;
+  }
+`;
+
+// So the column engine's automatic page-splitting never strands a single
+// Employment/Education/custom entry half on one page and half on the
+// next, or leaves a section heading orphaned at the very bottom of a page
+// with none of its content following. Applied unconditionally (not only
+// under [data-paginated="true"]) — it's a free improvement for the real
+// PDF export's own native pagination too, which has the identical
+// don't-split-an-entry concern and shares this exact CSS via the same
+// render path (Epic 1).
+const PAGE_BREAK_CSS = `
+  .resume-sheet .entry { break-inside: avoid-column; }
+  .resume-sheet h3 { break-after: avoid-column; }
+`;
+
 // Accent color (Epic 8a) — `--accent-color` is deliberately NOT set here.
 // resume-preview.tsx sets it as an inline style on `.resume-sheet` itself,
 // only when the resume has a real accentColor override; every `var(
@@ -140,7 +183,7 @@ export function getTemplateCss(templateId: TemplateId) {
     ".resume-sheet",
     `.resume-sheet[data-template="${templateId}"]`,
   );
-  return scoped + FIT_LEVEL_CSS;
+  return scoped + FIT_LEVEL_CSS + PAGE_BREAK_CSS + PAGINATION_CSS;
 }
 
 // Same reasoning as TEMPLATE_CSS above, for CoverLetterPreview /

@@ -494,20 +494,40 @@ test("adding a link with a type and label updates the live preview", async ({ pa
   await expect(page.getByText(`linkedin.com/in/${handle}`)).toBeVisible();
 });
 
-test("content that overflows even at max compression shows a non-blocking 2-page indicator", async ({
+test("content that overflows even at max compression shows a page pager, not a single tall scroll", async ({
   page,
 }) => {
   // Deliberately huge — enough to overflow one page regardless of whatever
   // else this shared seeded document already has from other tests, and
   // enough to still overflow even after every compression level
-  // (use-one-page-fit.ts) has been tried.
+  // (use-one-page-fit.ts) has been tried. Epic 13 replaces the old "your
+  // resume is now 2 pages" text banner with a real page-flip pager once
+  // this happens — see resume-pager.tsx.
   const hugeSummary = "This sentence exists purely to force page overflow in a test. ".repeat(120);
   await page.getByLabel("Summary").fill(hugeSummary);
   await page.getByLabel("Full name").click(); // blur to trigger autosave
 
-  await expect(page.getByText("Your resume is now 2 pages", { exact: false })).toBeVisible({
-    timeout: 10_000,
-  });
+  const nextPageButton = page.getByRole("button", { name: "Next page" });
+  await expect(nextPageButton).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText(/^1 \/ \d+$/)).toBeVisible();
+
+  // The multi-column layout keeps every page's content in the DOM at
+  // once — only scrollLeft changes between pages, not innerText (all
+  // pages' text is always "present", just clipped by overflow:hidden) —
+  // so scrollLeft is what actually proves the pager moved, not a text
+  // diff. Regression guard for a real bug found during manual
+  // verification: scrollTo({behavior:"smooth"}) silently never reaches
+  // its target on this overflow:hidden element, leaving the "n / N"
+  // label and the actual visible page out of sync.
+  const preview = page.locator(".resume-sheet[data-paginated]").last();
+  const scrollLeftBefore = await preview.evaluate((el) => el.scrollLeft);
+
+  await nextPageButton.click();
+  await expect(page.getByText(/^2 \/ \d+$/)).toBeVisible();
+  await expect(async () => {
+    const scrollLeftAfter = await preview.evaluate((el) => el.scrollLeft);
+    expect(scrollLeftAfter).toBeGreaterThan(scrollLeftBefore);
+  }).toPass({ timeout: 5_000 });
 });
 
 test("Insert example fills the summary with a category-matched example, never auto-applied", async ({

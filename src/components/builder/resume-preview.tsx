@@ -4,6 +4,7 @@ import { type CSSProperties, useEffect, useRef } from "react";
 
 import { getTemplateCss } from "@/lib/pdf/template-styles";
 import { useOnePageFit } from "@/lib/pdf/use-one-page-fit";
+import { usePagedPreview } from "@/lib/pdf/use-paged-preview";
 import { FONT_FAMILY_CSS } from "@/lib/resume/fonts";
 import type {
   CustomSectionInput,
@@ -209,6 +210,8 @@ export function ResumePreview({
   textSettings,
   layoutSettings,
   onFitChange,
+  paginated,
+  onPageChange,
 }: {
   personalDetails: PersonalDetailsInput;
   links: LinkEntryInput[];
@@ -234,6 +237,17 @@ export function ResumePreview({
   // PDF, the public share page, and the template-picker thumbnails, none of
   // which should ever show that badge.
   onFitChange?: (info: { level: number; overflowing: boolean }) => void;
+  // Epic 13 — opt-in true paginated preview (CSS multi-column page-
+  // browsing, layered on top of the compression above). Same opt-in-prop
+  // shape as onFitChange: only the interactive builder preview passes
+  // `paginated`/`onPageChange`, since PDF export/share page/thumbnails
+  // must keep rendering the plain vertical flow they already use.
+  paginated?: boolean;
+  onPageChange?: (info: {
+    page: number;
+    totalPages: number;
+    goToPage: (page: number) => void;
+  }) => void;
 }) {
   const contactLine = [
     personalDetails.email,
@@ -277,6 +291,23 @@ export function ResumePreview({
     onFitChange?.({ level, overflowing });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [level, overflowing]);
+
+  // Must be called after useOnePageFit above — React fires effects in
+  // declaration order, and this hook's own measurement needs the DOM
+  // already reflecting the settled, compressed layout from that hook's
+  // effect, not the pre-compression one.
+  const { page, totalPages, goToPage } = usePagedPreview(
+    sheetRef,
+    Boolean(paginated),
+    fitKey,
+    pageFormat,
+  );
+  useEffect(() => {
+    if (paginated) {
+      onPageChange?.({ page, totalPages, goToPage });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paginated, page, totalPages]);
 
   const sheetStyle: CSSProperties = {};
   if (accentColor) {
@@ -323,6 +354,7 @@ export function ResumePreview({
       // function's own comment for the cross-contamination bug this
       // fixes.
       data-template={templateId}
+      data-paginated={paginated ? "true" : undefined}
       ref={sheetRef}
       style={sheetStyle}
     >
