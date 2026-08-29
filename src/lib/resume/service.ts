@@ -4,16 +4,17 @@ import "server-only";
 
 import { getSession } from "@/lib/auth/dal";
 import { connectToDatabase } from "@/lib/db";
-import type {
-  CoverLetterInput,
-  CustomSectionInput,
-  DeletedEntrySection,
-  EducationEntryInput,
-  EmploymentEntryInput,
-  LinkEntryInput,
-  PersonalDetailsInput,
-  SkillEntryInput,
-  TemplateId,
+import {
+  defaultPersonalDetails,
+  type CoverLetterInput,
+  type CustomSectionInput,
+  type DeletedEntrySection,
+  type EducationEntryInput,
+  type EmploymentEntryInput,
+  type LinkEntryInput,
+  type PersonalDetailsInput,
+  type SkillEntryInput,
+  type TemplateId,
 } from "@/lib/validations/resume";
 import { DeletedResumeEntryModel } from "@/models/DeletedResumeEntry";
 import { ResumeModel } from "@/models/Resume";
@@ -71,6 +72,25 @@ export async function getActiveResume() {
   }
 
   return ResumeModel.findOne({ anonId }).lean();
+}
+
+// Read-time migration, same reasoning as resolveLinks below: any resume
+// created before a personalDetails field existed (locale/dateOfBirth/
+// showDateOfBirth/maritalStatus/showMaritalStatus, added for Epic 9) has
+// that field genuinely absent from its stored document — .lean() reads
+// return the raw DB document and do NOT backfill Mongoose schema defaults
+// the way a full document instantiation would. Spreading the DB value over
+// defaultPersonalDetails (not the other way around) fills exactly those
+// gaps without touching any field the document actually has. Skipping this
+// doesn't just mis-render — it breaks autosave outright: the missing field
+// stays `undefined` in the form, and the server action's own
+// personalDetailsSchema.safeParse() rejects `undefined` for a union/boolean
+// field, so every save silently fails until the user happens to touch that
+// exact field themselves.
+export function resolvePersonalDetails(
+  personalDetails: Partial<PersonalDetailsInput> | undefined,
+): PersonalDetailsInput {
+  return { ...defaultPersonalDetails, ...personalDetails };
 }
 
 // Read-time migration: personalDetails.website (removed from the Zod schema,

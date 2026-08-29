@@ -152,6 +152,11 @@ export function ResumePreview({
     personalDetails.email,
     personalDetails.phone,
     personalDetails.location,
+    // Gated on the per-field show* flags (PRD §5.4/§8.8) — never rendered
+    // just because a value exists, only when the user has actually chosen
+    // to surface it (default suggested by locale, always overridable).
+    personalDetails.showDateOfBirth ? personalDetails.dateOfBirth : "",
+    personalDetails.showMaritalStatus ? personalDetails.maritalStatus : "",
     ...links.map((link) => link.url),
   ].filter(Boolean);
 

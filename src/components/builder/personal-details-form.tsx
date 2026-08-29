@@ -2,22 +2,42 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useState } from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 
 import { savePersonalDetailsAction } from "@/app/actions/resume";
 import { AutosaveStatusLabel } from "@/components/builder/autosave-status";
 import { CharacterCounter } from "@/components/builder/character-counter";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { getLocaleVisibilityDefaults } from "@/lib/resume/locale-visibility";
 import { getSummaryExamples } from "@/lib/resume/phrase-library";
 import { useAutosave } from "@/lib/resume/use-autosave";
 import {
   type PersonalDetailsInput,
   SOFT_TEXT_LIMIT,
+  TARGET_LOCALES,
   personalDetailsSchema,
 } from "@/lib/validations/resume";
+
+const LOCALE_LABELS: Record<(typeof TARGET_LOCALES)[number], string> = {
+  US: "United States",
+  UK: "United Kingdom",
+  CA: "Canada",
+  DE: "Germany",
+  AT: "Austria",
+  CH: "Switzerland",
+  FR: "France",
+};
 
 export function PersonalDetailsForm({
   defaultValues,
@@ -30,6 +50,7 @@ export function PersonalDetailsForm({
     register,
     watch,
     setValue,
+    control,
     formState: { errors },
   } = useForm<PersonalDetailsInput>({
     resolver: zodResolver(personalDetailsSchema),
@@ -58,6 +79,18 @@ export function PersonalDetailsForm({
     const next = exampleIndex % examples.length;
     setValue("summary", examples[next], { shouldDirty: true });
     setExampleIndex(next + 1);
+  }
+
+  // Re-applies the target locale's suggested visibility defaults every time
+  // it changes (PRD §5.4/§8.8) — simpler than tracking "has the user
+  // manually overridden this field" as separate state, and still fully
+  // overridable afterward via the checkboxes below; changing locale again
+  // later just re-suggests, it never locks a choice in.
+  function handleLocaleChange(locale: PersonalDetailsInput["locale"]) {
+    setValue("locale", locale, { shouldDirty: true });
+    const defaults = getLocaleVisibilityDefaults(locale);
+    setValue("showDateOfBirth", defaults.showDateOfBirth, { shouldDirty: true });
+    setValue("showMaritalStatus", defaults.showMaritalStatus, { shouldDirty: true });
   }
 
   return (
@@ -135,6 +168,68 @@ export function PersonalDetailsForm({
             {errors.location.message}
           </p>
         )}
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="locale">Target country</Label>
+        <Controller
+          control={control}
+          name="locale"
+          render={({ field }) => (
+            <Select
+              value={field.value}
+              onValueChange={(next) => handleLocaleChange(next as PersonalDetailsInput["locale"])}
+            >
+              <SelectTrigger id="locale" className="w-full">
+                <SelectValue placeholder="Not set">
+                  {(value: PersonalDetailsInput["locale"]) =>
+                    value ? LOCALE_LABELS[value] : "Not set"
+                  }
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {TARGET_LOCALES.map((locale) => (
+                  <SelectItem key={locale} value={locale}>
+                    {LOCALE_LABELS[locale]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+        />
+        <p className="text-xs text-muted-foreground">
+          Suggests whether date of birth / marital status show on your resume by default — hiring
+          norms vary by country. Always overridable below, either way.
+        </p>
+      </div>
+      <div className="grid grid-cols-2 gap-4">
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="dateOfBirth">Date of birth</Label>
+          <Input id="dateOfBirth" type="date" {...register("dateOfBirth")} />
+          <Controller
+            control={control}
+            name="showDateOfBirth"
+            render={({ field }) => (
+              <Label className="gap-2 text-sm font-normal">
+                <Checkbox checked={field.value} onCheckedChange={field.onChange} />
+                Show on resume
+              </Label>
+            )}
+          />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="maritalStatus">Marital status</Label>
+          <Input id="maritalStatus" {...register("maritalStatus")} />
+          <Controller
+            control={control}
+            name="showMaritalStatus"
+            render={({ field }) => (
+              <Label className="gap-2 text-sm font-normal">
+                <Checkbox checked={field.value} onCheckedChange={field.onChange} />
+                Show on resume
+              </Label>
+            )}
+          />
+        </div>
       </div>
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between">

@@ -14,6 +14,15 @@ import { z } from "zod";
 // as a counter (see CharacterCounter) — it never rejects a save.
 export const SOFT_TEXT_LIMIT = 2000;
 
+// Target-country list backing locale-aware default visibility (PRD §5.4/§8.8)
+// — kept small and explicit rather than a full ISO country list, since only
+// these actually drive a different default (see getLocaleVisibilityDefaults,
+// src/lib/resume/locale-visibility.ts). "" means "not set" and defaults
+// hidden, same as any locale not in this list.
+export const TARGET_LOCALES = ["US", "UK", "CA", "DE", "AT", "CH", "FR"] as const;
+export type TargetLocale = (typeof TARGET_LOCALES)[number];
+export const targetLocaleSchema = z.union([z.literal(""), z.enum(TARGET_LOCALES)]);
+
 export const personalDetailsSchema = z.object({
   fullName: z.string().trim().max(120, "Keep it under 120 characters"),
   headline: z.string().trim().max(160, "Keep it under 160 characters"),
@@ -21,6 +30,11 @@ export const personalDetailsSchema = z.object({
   phone: z.string().trim().max(40, "Keep it under 40 characters"),
   location: z.string().trim().max(120, "Keep it under 120 characters"),
   summary: z.string().trim(),
+  locale: targetLocaleSchema,
+  dateOfBirth: z.string().trim().max(40, "Keep it under 40 characters"),
+  showDateOfBirth: z.boolean(),
+  maritalStatus: z.string().trim().max(40, "Keep it under 40 characters"),
+  showMaritalStatus: z.boolean(),
 });
 
 export type PersonalDetailsInput = z.infer<typeof personalDetailsSchema>;
@@ -32,6 +46,11 @@ export const defaultPersonalDetails: PersonalDetailsInput = {
   phone: "",
   location: "",
   summary: "",
+  locale: "",
+  dateOfBirth: "",
+  showDateOfBirth: false,
+  maritalStatus: "",
+  showMaritalStatus: false,
 };
 
 // Auto-prefixes a missing scheme rather than rejecting the input — a link

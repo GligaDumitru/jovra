@@ -9,6 +9,15 @@ const personalDetailsSchema = new Schema(
     location: { type: String, default: "" },
     website: { type: String, default: "" },
     summary: { type: String, default: "" },
+    // Target-country selector (PRD §3.13/§5.4/§8.8) — drives the default
+    // visibility of dateOfBirth/maritalStatus below, never their content.
+    // "" (unset) intentionally defaults to hidden, the privacy-conservative
+    // choice, same reasoning the PRD gives for the US/UK/Canada case.
+    locale: { type: String, default: "" },
+    dateOfBirth: { type: String, default: "" },
+    showDateOfBirth: { type: Boolean, default: false },
+    maritalStatus: { type: String, default: "" },
+    showMaritalStatus: { type: Boolean, default: false },
   },
   { _id: false },
 );

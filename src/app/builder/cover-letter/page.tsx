@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { CoverLetterShell } from "@/components/builder/cover-letter-shell";
-import { getActiveResume, resolveLinks } from "@/lib/resume/service";
-import { defaultCoverLetter, defaultPersonalDetails } from "@/lib/validations/resume";
+import { getActiveResume, resolveLinks, resolvePersonalDetails } from "@/lib/resume/service";
+import { defaultCoverLetter } from "@/lib/validations/resume";
 
 export const metadata: Metadata = {
   title: "Cover letter",
@@ -24,7 +24,7 @@ async function CoverLetterData() {
   return (
     <CoverLetterShell
       initialCoverLetter={resume?.coverLetter ?? defaultCoverLetter}
-      personalDetails={resume?.personalDetails ?? defaultPersonalDetails}
+      personalDetails={resolvePersonalDetails(resume?.personalDetails)}
       links={resume ? resolveLinks(resume) : []}
     />
   );

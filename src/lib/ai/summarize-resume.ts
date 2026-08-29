@@ -46,6 +46,11 @@ export function summarizeResumeForPrompt(resume: {
   const { personalDetails, links, employment, education, skills, customSections, sectionOrder } =
     resume;
 
+  // Deliberately excludes dateOfBirth/maritalStatus even when shown on the
+  // resume — these are exactly the culturally-sensitive fields PRD §5.4/§8.8
+  // exists to protect, and an AI prompt has no legitimate need for them
+  // regardless of the user's own display choice. Don't widen this to a
+  // blanket personalDetails spread without checking this comment first.
   const contactLine = [
     personalDetails.email,
     personalDetails.phone,
