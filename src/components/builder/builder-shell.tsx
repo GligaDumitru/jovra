@@ -140,6 +140,7 @@ export function BuilderShell({
           <Button
             variant="ghost"
             size="sm"
+            nativeButton={false}
             render={<Link href="/builder/cover-letter">Cover letter</Link>}
           />
         </div>
