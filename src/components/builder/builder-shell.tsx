@@ -227,6 +227,7 @@ export function BuilderShell({
           <Button
             variant="outline"
             size="sm"
+            nativeButton={false}
             render={
               <a href="/api/resumes/export" download>
                 Export PDF
