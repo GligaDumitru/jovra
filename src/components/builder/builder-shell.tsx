@@ -36,6 +36,7 @@ import { KeywordGapPanel } from "@/components/builder/keyword-gap-panel";
 import { LinksForm } from "@/components/builder/links-form";
 import { PersonalDetailsForm } from "@/components/builder/personal-details-form";
 import { RecentlyDeletedPanel } from "@/components/builder/recently-deleted-panel";
+import { ResumePager } from "@/components/builder/resume-pager";
 import { ResumePreview } from "@/components/builder/resume-preview";
 import { ShareToggle } from "@/components/builder/share-toggle";
 import { SkillsForm } from "@/components/builder/skills-form";
@@ -122,10 +123,17 @@ export function BuilderShell({
   const [accentColor, setAccentColor] = useState(initialAccentColor);
   const [textSettings, setTextSettings] = useState(initialTextSettings);
   const [layoutSettings, setLayoutSettings] = useState(initialLayoutSettings);
-  // Non-blocking "your resume is now 2 pages" indicator (PRD §6.9) — one
-  // page is a strong best practice, not a hard rule, so this only ever
-  // informs, never gates saving/exporting.
-  const [overflowingPage, setOverflowingPage] = useState(false);
+  // True paginated preview (Epic 13) — layered on top of Epic 5's
+  // compression: once content still doesn't fit one page after
+  // compressing, browse it page-by-page (resume.io-style) instead of
+  // scrolling one long sheet. Supersedes the old "your resume is now 2
+  // pages" text banner, which this pager now communicates visually
+  // instead.
+  const [pagerInfo, setPagerInfo] = useState<{
+    page: number;
+    totalPages: number;
+    goToPage: (page: number) => void;
+  } | null>(null);
 
   const sectionOrder = deriveSectionOrder(baseOrder, customSections);
 
@@ -403,7 +411,7 @@ export function BuilderShell({
               }
             />
           </div>
-          <div className="rounded-lg border border-border bg-card text-card-foreground shadow-sm">
+          <div className="relative rounded-lg border border-border bg-card text-card-foreground shadow-sm">
             <ResumePreview
               personalDetails={personalDetails}
               links={links}
@@ -416,15 +424,15 @@ export function BuilderShell({
               accentColor={accentColor}
               textSettings={textSettings}
               layoutSettings={layoutSettings}
-              onFitChange={({ overflowing }) => setOverflowingPage(overflowing)}
+              paginated
+              onPageChange={setPagerInfo}
+            />
+            <ResumePager
+              page={pagerInfo?.page ?? 0}
+              totalPages={pagerInfo?.totalPages ?? 1}
+              onNavigate={(page) => pagerInfo?.goToPage(page)}
             />
           </div>
-          {overflowingPage && (
-            <p className="mt-2 text-xs text-muted-foreground">
-              Your resume is now 2 pages — that&apos;s fine for senior or academic roles, but
-              consider trimming if you&apos;re aiming for one page.
-            </p>
-          )}
           <div className="mt-4 flex flex-col gap-4">
             <AiFeedbackPanel />
             <KeywordGapPanel />
