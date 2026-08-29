@@ -46,6 +46,22 @@ export const TEMPLATE_METADATA: Record<TemplateId, TemplateCapabilities> = {
     atsFriendly: true,
     supportsDocxExport: false,
   },
+  // Epic 14 — the first template with a genuinely different arrangement
+  // (a sidebar), not just different colors/fonts. supportsPhoto is true
+  // even though Epic 10 (photo upload) hasn't shipped yet: this reflects
+  // the template's own structural capability (it has a real photo slot),
+  // matching the PRD's own Template aggregate meaning — the slot renders
+  // an initials-avatar fallback until there's real photo data to show.
+  essential: {
+    label: "Essential",
+    supportsPhoto: true,
+    columns: 2,
+    // A sidebar changes reading order in a way a real ATS parser could
+    // misread — the same reasoning atsFriendly already uses for the other
+    // three templates, just landing on the opposite answer here.
+    atsFriendly: false,
+    supportsDocxExport: false,
+  },
 };
 
 // "Experts"/"Customizable"/"Free" from the reference's filter-chip row

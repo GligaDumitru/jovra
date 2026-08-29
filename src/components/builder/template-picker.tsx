@@ -27,6 +27,7 @@ const SAMPLE_DATA = {
     showDateOfBirth: false,
     maritalStatus: "",
     showMaritalStatus: false,
+    nationality: "",
   },
   links: [],
   employment: [
@@ -42,9 +43,10 @@ const SAMPLE_DATA = {
     },
   ],
   education: [],
-  skills: [{ id: "sample-1", name: "Figma" }],
+  skills: [{ id: "sample-1", name: "Figma", level: null }],
+  languages: [],
   customSections: [],
-  sectionOrder: ["employment", "education", "skills"],
+  sectionOrder: ["employment", "education", "skills", "languages"],
 };
 
 // Epic 8a's "Template & Colors" panel: template gallery (with filter chips

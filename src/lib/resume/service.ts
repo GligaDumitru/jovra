@@ -11,6 +11,7 @@ import {
   type DeletedEntrySection,
   type EducationEntryInput,
   type EmploymentEntryInput,
+  type LanguageEntryInput,
   type LayoutSettingsInput,
   type LinkEntryInput,
   type PersonalDetailsInput,
@@ -122,6 +123,7 @@ export type ResumeSectionUpdate = {
   employment?: EmploymentEntryInput[];
   education?: EducationEntryInput[];
   skills?: SkillEntryInput[];
+  languages?: LanguageEntryInput[];
   customSections?: CustomSectionInput[];
   sectionOrder?: string[];
   templateId?: TemplateId;

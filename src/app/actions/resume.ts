@@ -16,6 +16,7 @@ import {
   type DeletedEntrySection,
   type EducationEntryInput,
   type EmploymentEntryInput,
+  type LanguageEntryInput,
   type LayoutSettingsInput,
   type LinkEntryInput,
   type PersonalDetailsInput,
@@ -30,6 +31,8 @@ import {
   educationSchema,
   employmentEntrySchema,
   employmentSchema,
+  languageEntrySchema,
+  languagesSchema,
   layoutSettingsSchema,
   linkEntrySchema,
   linksSchema,
@@ -98,6 +101,15 @@ export async function saveSkillsAction(input: SkillEntryInput[]): Promise<SaveRe
   }
 
   await saveResumeSection({ skills: parsed.data });
+}
+
+export async function saveLanguagesAction(input: LanguageEntryInput[]): Promise<SaveResult> {
+  const parsed = languagesSchema.safeParse(input);
+  if (!parsed.success) {
+    return { error: "Check the form for errors." };
+  }
+
+  await saveResumeSection({ languages: parsed.data });
 }
 
 export async function saveCustomSectionsAction(input: CustomSectionInput[]): Promise<SaveResult> {
@@ -193,6 +205,7 @@ const deletedEntryDataSchemas: Record<DeletedEntrySection, z.ZodTypeAny> = {
   employment: employmentEntrySchema,
   education: educationEntrySchema,
   skills: skillEntrySchema,
+  languages: languageEntrySchema,
   links: linkEntrySchema,
   custom: customSectionItemSchema,
 };

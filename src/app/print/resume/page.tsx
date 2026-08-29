@@ -39,6 +39,7 @@ async function PrintResumeData() {
       employment={resume.employment}
       education={resume.education}
       skills={resume.skills}
+      languages={resume.languages ?? []}
       customSections={resume.customSections}
       sectionOrder={resume.sectionOrder ?? defaultSectionOrder}
       templateId={resume.templateId ?? "minimal"}

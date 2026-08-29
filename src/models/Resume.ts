@@ -18,6 +18,10 @@ const personalDetailsSchema = new Schema(
     showDateOfBirth: { type: Boolean, default: false },
     maritalStatus: { type: String, default: "" },
     showMaritalStatus: { type: Boolean, default: false },
+    // Epic 14 — separate from locale above (target country vs. the
+    // candidate's own nationality), rendered in the Essential template's
+    // sidebar Details block.
+    nationality: { type: String, default: "" },
   },
   { _id: false },
 );
@@ -77,10 +81,24 @@ const educationEntrySchema = new Schema(
   { _id: false },
 );
 
+// Proficiency level (Epic 14) — shared shape between skills and the new
+// languageEntrySchema below, null by default (no bar rendered).
+const proficiencyLevel = { type: Number, default: null };
+
 const skillEntrySchema = new Schema(
   {
     id: { type: String, required: true },
     name: { type: String, required: true },
+    level: proficiencyLevel,
+  },
+  { _id: false },
+);
+
+const languageEntrySchema = new Schema(
+  {
+    id: { type: String, required: true },
+    name: { type: String, required: true },
+    level: proficiencyLevel,
   },
   { _id: false },
 );
@@ -137,7 +155,11 @@ const resumeSchema = new Schema(
     // dashboard to exist; if that ships later, this same field is exactly
     // what it would list documents by.
     name: { type: String, default: "Resume" },
-    templateId: { type: String, enum: ["minimal", "modern", "classic"], default: "minimal" },
+    templateId: {
+      type: String,
+      enum: ["minimal", "modern", "classic", "essential"],
+      default: "minimal",
+    },
     // Accent color override (Epic 8a) — null means "use the selected
     // template's own built-in default," not "unset/broken."
     accentColor: { type: String, default: null },
@@ -152,10 +174,11 @@ const resumeSchema = new Schema(
     employment: { type: [employmentEntrySchema], default: [] },
     education: { type: [educationEntrySchema], default: [] },
     skills: { type: [skillEntrySchema], default: [] },
+    languages: { type: [languageEntrySchema], default: [] },
     customSections: { type: [customSectionSchema], default: [] },
     sectionOrder: {
       type: [String],
-      default: ["employment", "education", "skills"],
+      default: ["employment", "education", "skills", "languages"],
     },
     // Reuses this same document (one per user/anon-draft) rather than a
     // separate model+draft-cookie-claim system — the cover letter belongs

@@ -6,6 +6,7 @@ import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 
 import { recordDeletedEntryAction, saveSkillsAction } from "@/app/actions/resume";
+import { ProficiencyDots } from "@/components/builder/proficiency-dots";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAutosave } from "@/lib/resume/use-autosave";
@@ -28,7 +29,7 @@ export function SkillsForm({
     defaultValues: { items: defaultValues },
   });
 
-  const { fields, append, remove } = useFieldArray({ control, name: "items" });
+  const { fields, append, remove, update } = useFieldArray({ control, name: "items" });
 
   // useWatch, not the watch() method returned from useForm — see the same
   // comment in employment-form.tsx for why.
@@ -55,7 +56,7 @@ export function SkillsForm({
     // duplicate row.
     const isDuplicate = fields.some((field) => field.name.toLowerCase() === name.toLowerCase());
     if (!isDuplicate) {
-      append({ id: crypto.randomUUID(), name });
+      append({ id: crypto.randomUUID(), name, level: null });
     }
     setDraft("");
   }
@@ -63,8 +64,12 @@ export function SkillsForm({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap gap-2">
-        {fields.map((field) =>
-          pendingIds.has(field.id) ? (
+        {fields.map((field, index) => {
+          // useFieldArray's own `fields` only reflects each entry's shape at
+          // append()/update()-time, not live edits — `items` (useWatch) is
+          // the live source of truth for what's actually selected right now.
+          const value = items?.[index] ?? field;
+          return pendingIds.has(field.id) ? (
             <span
               key={field.id}
               className="flex items-center gap-1.5 rounded-full border border-dashed border-border px-3 py-1 text-sm text-muted-foreground"
@@ -83,18 +88,22 @@ export function SkillsForm({
               key={field.id}
               className="flex items-center gap-1.5 rounded-full border border-border bg-muted px-3 py-1 text-sm"
             >
-              {field.name}
+              {value.name}
+              <ProficiencyDots
+                level={value.level}
+                onChange={(level) => update(index, { ...value, level })}
+              />
               <button
                 type="button"
                 onClick={() => requestRemove(field.id)}
-                aria-label={`Remove ${field.name}`}
+                aria-label={`Remove ${value.name}`}
                 className="text-muted-foreground hover:text-foreground"
               >
                 ✕
               </button>
             </span>
-          ),
-        )}
+          );
+        })}
       </div>
       <div className="flex gap-2">
         <Input
