@@ -44,6 +44,7 @@ import { SkillsForm } from "@/components/builder/skills-form";
 import { SortableBlock } from "@/components/builder/sortable-block";
 import { Button } from "@/components/ui/button";
 import { ResumeIdProvider } from "@/lib/resume/resume-id-context";
+import { TEMPLATE_METADATA } from "@/lib/resume/template-metadata";
 import { useAutosave } from "@/lib/resume/use-autosave";
 import type {
   CustomSectionInput,
@@ -236,6 +237,9 @@ export function BuilderShell({
 
   const coverLetterHref = resumeId ? `/builder/${resumeId}/cover-letter` : "/builder/cover-letter";
   const exportHref = resumeId ? `/api/resumes/export?resumeId=${resumeId}` : "/api/resumes/export";
+  const exportDocxHref = resumeId
+    ? `/api/resumes/export-docx?resumeId=${resumeId}`
+    : "/api/resumes/export-docx";
 
   return (
     <ResumeIdProvider resumeId={resumeId}>
@@ -450,6 +454,22 @@ export function BuilderShell({
                 </a>
               }
             />
+            {/* Epic 11 — DOCX export is per-template, not universal (see
+            template-metadata.ts's own comment on why): only shown once
+            the selected template has actually earned supportsDocxExport,
+            rather than linking to a route that would just 404. */}
+            {TEMPLATE_METADATA[templateId].supportsDocxExport && (
+              <Button
+                variant="outline"
+                size="sm"
+                nativeButton={false}
+                render={
+                  <a href={exportDocxHref} download>
+                    Export DOCX
+                  </a>
+                }
+              />
+            )}
           </div>
           <div className="relative rounded-lg border border-border bg-card text-card-foreground shadow-sm">
             <ResumePreview
