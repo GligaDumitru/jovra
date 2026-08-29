@@ -52,6 +52,21 @@ import type {
 // appends new ones at the end, drops stale ones. Kept as a pure derived
 // value rather than synced via effect (see the git history on this file for
 // why: a setState-in-effect version of this tripped the hooks linter).
+
+// Static help copy shown under each built-in section's heading (Epic 17a) —
+// chrome explaining the section, not user content, so there's exactly one
+// string per built-in section type. Custom sections have no canonical copy
+// to write (they're user-labeled), so they're simply not in this map.
+const SECTION_DESCRIPTIONS: Record<string, string> = {
+  template: "Pick a layout and color scheme — you can change this anytime without losing content.",
+  "personal-details": "How employers reach you and the first impression your resume makes.",
+  links: "Add your LinkedIn, portfolio, or any other link worth a click.",
+  employment: "Your work history sums up the value your experience will bring to a new job.",
+  education:
+    "A varied education on your resume sums up the value that your learnings and background will bring to job.",
+  skills: "The skills employers scan for first — keep it specific to the role you're targeting.",
+};
+
 function deriveSectionOrder(baseOrder: string[], customSections: CustomSectionInput[]) {
   const customKeys = customSections.map((section) => `custom:${section.id}`);
   const kept = baseOrder.filter((key) => !key.startsWith("custom:") || customKeys.includes(key));
@@ -223,6 +238,7 @@ export function BuilderShell({
               </div>
               <CollapsibleSection
                 title="Template"
+                description={SECTION_DESCRIPTIONS.template}
                 collapsed={collapsedSections.has("template")}
                 onToggleCollapsed={() => toggleSectionCollapsed("template")}
               >
@@ -230,6 +246,7 @@ export function BuilderShell({
               </CollapsibleSection>
               <CollapsibleSection
                 title="Personal details"
+                description={SECTION_DESCRIPTIONS["personal-details"]}
                 collapsed={collapsedSections.has("personal-details")}
                 onToggleCollapsed={() => toggleSectionCollapsed("personal-details")}
               >
@@ -240,6 +257,7 @@ export function BuilderShell({
               </CollapsibleSection>
               <CollapsibleSection
                 title="Links"
+                description={SECTION_DESCRIPTIONS.links}
                 collapsed={collapsedSections.has("links")}
                 onToggleCollapsed={() => toggleSectionCollapsed("links")}
               >
@@ -264,6 +282,7 @@ export function BuilderShell({
                             key={key}
                             id={key}
                             title="Experience"
+                            description={SECTION_DESCRIPTIONS.employment}
                             collapsed={collapsed}
                             onToggleCollapsed={onToggleCollapsed}
                           >
@@ -280,6 +299,7 @@ export function BuilderShell({
                             key={key}
                             id={key}
                             title="Education"
+                            description={SECTION_DESCRIPTIONS.education}
                             collapsed={collapsed}
                             onToggleCollapsed={onToggleCollapsed}
                           >
@@ -296,6 +316,7 @@ export function BuilderShell({
                             key={key}
                             id={key}
                             title="Skills"
+                            description={SECTION_DESCRIPTIONS.skills}
                             collapsed={collapsed}
                             onToggleCollapsed={onToggleCollapsed}
                           >

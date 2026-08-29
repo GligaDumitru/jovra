@@ -1,22 +1,48 @@
 "use client";
 
+import {
+  closestCenter,
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  sortableKeyboardCoordinates,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect } from "react";
-import { useFieldArray, useForm, useWatch } from "react-hook-form";
+import { useEffect, useState } from "react";
+import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 
 import { recordDeletedEntryAction } from "@/app/actions/resume";
 import { CharacterCounter } from "@/components/builder/character-counter";
+import { DescriptionEditor } from "@/components/builder/description-editor";
+import { SortableBlock } from "@/components/builder/sortable-block";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { useUndoableRemove } from "@/lib/resume/use-undoable-remove";
+import { htmlToPlainText } from "@/lib/rich-text";
 import {
   customSectionSchema,
   defaultCustomSectionItem,
   SOFT_TEXT_LIMIT,
   type CustomSectionInput,
+  type CustomSectionItemInput,
 } from "@/lib/validations/resume";
+
+// Collapsed-row summary (Epic 17b) — Custom items are free-form (heading +
+// optional subheading/date range, no fixed "title at company" shape like
+// Employment/Education), so this is simpler: heading, or a placeholder for
+// a freshly `append()`-ed blank item.
+function summarizeItem(item: CustomSectionItemInput) {
+  const heading = item.heading || "New item";
+  return item.dateRange ? `${heading} · ${item.dateRange}` : heading;
+}
 
 // One custom section (title + its items). Kept independent of the other
 // custom sections so each can be its own draggable block in the section
@@ -38,6 +64,39 @@ export function CustomSectionEditor({
   });
 
   const { fields, append, remove, move } = useFieldArray({ control, name: "items" });
+
+  const [collapsedIds, setCollapsedIds] = useState<Set<string>>(new Set());
+  function toggleCollapsed(id: string) {
+    setCollapsedIds((current) => {
+      const next = new Set(current);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  }
+
+  // Own independent DndContext, scoped to this section's own items — see
+  // the matching comment in employment-form.tsx for why not nested inside
+  // the outer top-level-section DndContext.
+  const entrySensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+  function handleEntryDragEnd(event: DragEndEvent) {
+    const { active, over } = event;
+    if (!over || active.id === over.id) {
+      return;
+    }
+    const oldIndex = fields.findIndex((field) => field.id === active.id);
+    const newIndex = fields.findIndex((field) => field.id === over.id);
+    if (oldIndex === -1 || newIndex === -1) {
+      return;
+    }
+    move(oldIndex, newIndex);
+  }
 
   // useWatch, not the watch() method returned from useForm — see the same
   // comment in employment-form.tsx for why. Cast needed: useWatch with no
@@ -78,48 +137,44 @@ export function CustomSectionEditor({
         </Button>
       </div>
       <div className="flex flex-col gap-3 pl-4">
-        {fields.map((field, index) => {
-          if (pendingIds.has(field.id)) {
-            return (
-              <Card key={field.id} size="sm">
-                <CardContent className="flex flex-row items-center justify-between">
-                  <span className="text-xs text-muted-foreground">Item removed.</span>
-                  <Button type="button" variant="ghost" size="sm" onClick={() => undo(field.id)}>
-                    Undo
-                  </Button>
-                </CardContent>
-              </Card>
-            );
-          }
+        <DndContext
+          id={`custom-section-${value.id}-item-order`}
+          sensors={entrySensors}
+          collisionDetection={closestCenter}
+          onDragEnd={handleEntryDragEnd}
+        >
+          <SortableContext
+            items={fields.map((field) => field.id)}
+            strategy={verticalListSortingStrategy}
+          >
+            {fields.map((field, index) => {
+              if (pendingIds.has(field.id)) {
+                return (
+                  <Card key={field.id} size="sm">
+                    <CardContent className="flex flex-row items-center justify-between">
+                      <span className="text-xs text-muted-foreground">Item removed.</span>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => undo(field.id)}
+                      >
+                        Undo
+                      </Button>
+                    </CardContent>
+                  </Card>
+                );
+              }
 
-          return (
-            <Card key={field.id} size="sm">
-              <CardContent className="flex flex-col gap-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium text-muted-foreground">
-                    Item {index + 1}
-                  </span>
-                  <div className="flex gap-1">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      disabled={index === 0}
-                      onClick={() => move(index, index - 1)}
-                      aria-label="Move up"
-                    >
-                      ↑
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      disabled={index === fields.length - 1}
-                      onClick={() => move(index, index + 1)}
-                      aria-label="Move down"
-                    >
-                      ↓
-                    </Button>
+              return (
+                <SortableBlock
+                  key={field.id}
+                  id={field.id}
+                  title={summarizeItem(watched.items?.[index] ?? field)}
+                  compact
+                  collapsed={collapsedIds.has(field.id)}
+                  onToggleCollapsed={() => toggleCollapsed(field.id)}
+                  actions={
                     <Button
                       type="button"
                       variant="ghost"
@@ -129,29 +184,44 @@ export function CustomSectionEditor({
                     >
                       ✕
                     </Button>
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <Input placeholder="Heading" {...register(`items.${index}.heading`)} />
-                  <Input placeholder="Subheading" {...register(`items.${index}.subheading`)} />
-                </div>
-                <Input
-                  placeholder="Date range (e.g. 2022 – 2023)"
-                  {...register(`items.${index}.dateRange`)}
-                />
-                <Textarea
-                  rows={2}
-                  placeholder="Description"
-                  {...register(`items.${index}.description`)}
-                />
-                <CharacterCounter
-                  value={watched.items?.[index]?.description ?? ""}
-                  max={SOFT_TEXT_LIMIT}
-                />
-              </CardContent>
-            </Card>
-          );
-        })}
+                  }
+                >
+                  <Card size="sm">
+                    <CardContent className="flex flex-col gap-2">
+                      <div className="grid grid-cols-2 gap-3">
+                        <Input placeholder="Heading" {...register(`items.${index}.heading`)} />
+                        <Input
+                          placeholder="Subheading"
+                          {...register(`items.${index}.subheading`)}
+                        />
+                      </div>
+                      <Input
+                        placeholder="Date range (e.g. 2022 – 2023)"
+                        {...register(`items.${index}.dateRange`)}
+                      />
+                      <Controller
+                        control={control}
+                        name={`items.${index}.description`}
+                        render={({ field: descriptionField }) => (
+                          <DescriptionEditor
+                            label="Description"
+                            placeholder="Description"
+                            defaultValue={descriptionField.value}
+                            onChange={descriptionField.onChange}
+                          />
+                        )}
+                      />
+                      <CharacterCounter
+                        value={htmlToPlainText(watched.items?.[index]?.description ?? "")}
+                        max={SOFT_TEXT_LIMIT}
+                      />
+                    </CardContent>
+                  </Card>
+                </SortableBlock>
+              );
+            })}
+          </SortableContext>
+        </DndContext>
         <Button
           type="button"
           variant="ghost"

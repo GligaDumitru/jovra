@@ -1,5 +1,19 @@
 "use client";
 
+import {
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  sortableKeyboardCoordinates,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useState } from "react";
 import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
@@ -8,15 +22,17 @@ import { z } from "zod";
 import { rewriteBulletAction } from "@/app/actions/ai";
 import { recordDeletedEntryAction, saveEmploymentAction } from "@/app/actions/resume";
 import { CharacterCounter } from "@/components/builder/character-counter";
+import { DescriptionEditor } from "@/components/builder/description-editor";
+import { SortableBlock } from "@/components/builder/sortable-block";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { getBulletExamples } from "@/lib/resume/phrase-library";
 import { useAutosave } from "@/lib/resume/use-autosave";
 import { useUndoableRemove } from "@/lib/resume/use-undoable-remove";
+import { htmlToPlainText } from "@/lib/rich-text";
 import {
   SOFT_TEXT_LIMIT,
   defaultEmploymentEntry,
@@ -26,6 +42,22 @@ import {
 
 const formSchema = z.object({ items: employmentSchema });
 type FormValues = z.infer<typeof formSchema>;
+
+function dateRange(start: string, end: string, current: boolean) {
+  if (!start && !end && !current) {
+    return "";
+  }
+  return `${start || "?"} – ${current ? "Present" : end || "?"}`;
+}
+
+// Collapsed-row summary (Epic 17b) — computed from fields that already
+// exist, no new data needed. Falls back to a placeholder for a freshly
+// `append()`-ed blank entry so the row never renders as just " · ".
+function summarizePosition(entry: EmploymentEntryInput) {
+  const heading = [entry.title, entry.company].filter(Boolean).join(" at ") || "New position";
+  const range = dateRange(entry.startDate, entry.endDate, entry.current);
+  return range ? `${heading} · ${range}` : heading;
+}
 
 export function EmploymentForm({
   defaultValues,
@@ -47,6 +79,46 @@ export function EmploymentForm({
   });
 
   const { fields, append, remove, move } = useFieldArray({ control, name: "items" });
+
+  // Entry-level collapse (Epic 17b), keyed by field.id (stable across
+  // reorders/removals, unlike index) — reuses Epic 16b's CollapsibleSection
+  // primitive one level down rather than a second parallel implementation.
+  const [collapsedIds, setCollapsedIds] = useState<Set<string>>(new Set());
+  function toggleCollapsed(id: string) {
+    setCollapsedIds((current) => {
+      const next = new Set(current);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  }
+
+  // Own independent DndContext, scoped entirely to this section's own
+  // entries — deliberately not nested inside the outer top-level-section
+  // DndContext in builder-shell.tsx. dnd-kit supports multiple independent
+  // contexts on one page cleanly; entry-reordering-within-a-section and
+  // section-reordering-within-the-page are genuinely independent
+  // operations, so true nesting would only invite id-collision edge cases
+  // for no real benefit here.
+  const entrySensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+  function handleEntryDragEnd(event: DragEndEvent) {
+    const { active, over } = event;
+    if (!over || active.id === over.id) {
+      return;
+    }
+    const oldIndex = fields.findIndex((field) => field.id === active.id);
+    const newIndex = fields.findIndex((field) => field.id === over.id);
+    if (oldIndex === -1 || newIndex === -1) {
+      return;
+    }
+    move(oldIndex, newIndex);
+  }
 
   // useWatch, not the watch() method returned from useForm — watch() doesn't
   // reliably trigger re-renders in a production build once useFieldArray is
@@ -71,6 +143,17 @@ export function EmploymentForm({
   // original resume.io product used. Cycles per-entry (keyed by field.id)
   // through the category's example list on repeated clicks.
   const [exampleIndex, setExampleIndex] = useState<Record<string, number>>({});
+  // DescriptionEditor is uncontrolled (Tiptap doesn't re-render on every
+  // keystroke by design) — it only reads its initial content once, at
+  // mount. When something *outside* the editor sets a fresh value (insert
+  // example, AI rewrite), bumping this per-field key forces a remount so
+  // the editor actually picks it up, the same forced-remount pattern
+  // cover-letter-shell.tsx already uses for its own AI-generated content.
+  const [descriptionEditorKey, setDescriptionEditorKey] = useState<Record<string, number>>({});
+  function remountDescriptionEditor(fieldId: string) {
+    setDescriptionEditorKey((prev) => ({ ...prev, [fieldId]: (prev[fieldId] ?? 0) + 1 }));
+  }
+
   function insertBulletExample(index: number, fieldId: string) {
     const examples = getBulletExamples(getValues(`items.${index}.title`));
     const current = exampleIndex[fieldId] ?? 0;
@@ -78,6 +161,7 @@ export function EmploymentForm({
     setValue(`items.${index}.description`, examples[next], { shouldDirty: true });
     onValuesChange(getValues("items"));
     setExampleIndex((prev) => ({ ...prev, [fieldId]: next + 1 }));
+    remountDescriptionEditor(fieldId);
   }
 
   useEffect(() => {
@@ -85,10 +169,16 @@ export function EmploymentForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [JSON.stringify(items)]);
 
-  async function handleRewrite(index: number) {
+  // Rewrite (like insert-example) operates on plain text, not HTML —
+  // sends/receives the visible words only, and a rewrite replaces existing
+  // rich formatting with fresh plain text rather than trying to preserve
+  // it (documented trade-off, not a silently-broken edge case).
+  async function handleRewrite(index: number, fieldId: string) {
     setRewriteError(null);
     setRewritingIndex(index);
-    const result = await rewriteBulletAction(getValues(`items.${index}.description`));
+    const result = await rewriteBulletAction(
+      htmlToPlainText(getValues(`items.${index}.description`)),
+    );
     setRewritingIndex(null);
     if (result.error) {
       setRewriteError({ index, message: result.error });
@@ -97,53 +187,45 @@ export function EmploymentForm({
     if (result.data) {
       setValue(`items.${index}.description`, result.data, { shouldDirty: true });
       onValuesChange(getValues("items"));
+      remountDescriptionEditor(fieldId);
     }
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      {fields.map((field, index) => {
-        if (pendingIds.has(field.id)) {
-          return (
-            <Card key={field.id}>
-              <CardContent className="flex flex-row items-center justify-between">
-                <span className="text-sm text-muted-foreground">Position removed.</span>
-                <Button type="button" variant="ghost" size="sm" onClick={() => undo(field.id)}>
-                  Undo
-                </Button>
-              </CardContent>
-            </Card>
-          );
-        }
+    <div className="flex flex-col gap-4">
+      <DndContext
+        id="employment-entry-order"
+        sensors={entrySensors}
+        collisionDetection={closestCenter}
+        onDragEnd={handleEntryDragEnd}
+      >
+        <SortableContext
+          items={fields.map((field) => field.id)}
+          strategy={verticalListSortingStrategy}
+        >
+          {fields.map((field, index) => {
+            if (pendingIds.has(field.id)) {
+              return (
+                <Card key={field.id}>
+                  <CardContent className="flex flex-row items-center justify-between">
+                    <span className="text-sm text-muted-foreground">Position removed.</span>
+                    <Button type="button" variant="ghost" size="sm" onClick={() => undo(field.id)}>
+                      Undo
+                    </Button>
+                  </CardContent>
+                </Card>
+              );
+            }
 
-        return (
-          <Card key={field.id}>
-            <CardContent className="flex flex-col gap-3">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-medium text-muted-foreground">
-                  Position {index + 1}
-                </span>
-                <div className="flex gap-1">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    disabled={index === 0}
-                    onClick={() => move(index, index - 1)}
-                    aria-label="Move up"
-                  >
-                    ↑
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    disabled={index === fields.length - 1}
-                    onClick={() => move(index, index + 1)}
-                    aria-label="Move down"
-                  >
-                    ↓
-                  </Button>
+            return (
+              <SortableBlock
+                key={field.id}
+                id={field.id}
+                title={summarizePosition(items[index] ?? field)}
+                compact
+                collapsed={collapsedIds.has(field.id)}
+                onToggleCollapsed={() => toggleCollapsed(field.id)}
+                actions={
                   <Button
                     type="button"
                     variant="ghost"
@@ -153,103 +235,122 @@ export function EmploymentForm({
                   >
                     ✕
                   </Button>
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor={`employment-${index}-company`}>Company</Label>
-                  <Input
-                    id={`employment-${index}-company`}
-                    {...register(`items.${index}.company`)}
-                  />
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor={`employment-${index}-title`}>Title</Label>
-                  <Input id={`employment-${index}-title`} {...register(`items.${index}.title`)} />
-                </div>
-              </div>
-              <div className="grid grid-cols-3 gap-4">
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor={`employment-${index}-location`}>Location</Label>
-                  <Input
-                    id={`employment-${index}-location`}
-                    {...register(`items.${index}.location`)}
-                  />
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor={`employment-${index}-start`}>Start</Label>
-                  <Input
-                    id={`employment-${index}-start`}
-                    type="month"
-                    {...register(`items.${index}.startDate`)}
-                  />
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor={`employment-${index}-end`}>End</Label>
-                  <Input
-                    id={`employment-${index}-end`}
-                    type="month"
-                    disabled={items[index]?.current}
-                    aria-invalid={!!errors.items?.[index]?.endDate}
-                    {...register(`items.${index}.endDate`)}
-                  />
-                  {errors.items?.[index]?.endDate && (
-                    <p className="text-xs text-destructive">
-                      {errors.items[index]?.endDate?.message}
-                    </p>
-                  )}
-                </div>
-              </div>
-              <Controller
-                control={control}
-                name={`items.${index}.current`}
-                render={({ field: currentField }) => (
-                  <Label className="gap-2 text-sm font-normal">
-                    <Checkbox
-                      checked={currentField.value}
-                      onCheckedChange={currentField.onChange}
+                }
+              >
+                <Card>
+                  <CardContent className="flex flex-col gap-3">
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="flex flex-col gap-1.5">
+                        <Label htmlFor={`employment-${index}-company`}>Company</Label>
+                        <Input
+                          id={`employment-${index}-company`}
+                          {...register(`items.${index}.company`)}
+                        />
+                      </div>
+                      <div className="flex flex-col gap-1.5">
+                        <Label htmlFor={`employment-${index}-title`}>Title</Label>
+                        <Input
+                          id={`employment-${index}-title`}
+                          {...register(`items.${index}.title`)}
+                        />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-3 gap-4">
+                      <div className="flex flex-col gap-1.5">
+                        <Label htmlFor={`employment-${index}-location`}>Location</Label>
+                        <Input
+                          id={`employment-${index}-location`}
+                          {...register(`items.${index}.location`)}
+                        />
+                      </div>
+                      <div className="flex flex-col gap-1.5">
+                        <Label htmlFor={`employment-${index}-start`}>Start</Label>
+                        <Input
+                          id={`employment-${index}-start`}
+                          type="month"
+                          {...register(`items.${index}.startDate`)}
+                        />
+                      </div>
+                      <div className="flex flex-col gap-1.5">
+                        <Label htmlFor={`employment-${index}-end`}>End</Label>
+                        <Input
+                          id={`employment-${index}-end`}
+                          type="month"
+                          disabled={items[index]?.current}
+                          aria-invalid={!!errors.items?.[index]?.endDate}
+                          {...register(`items.${index}.endDate`)}
+                        />
+                        {errors.items?.[index]?.endDate && (
+                          <p className="text-xs text-destructive">
+                            {errors.items[index]?.endDate?.message}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                    <Controller
+                      control={control}
+                      name={`items.${index}.current`}
+                      render={({ field: currentField }) => (
+                        <Label className="gap-2 text-sm font-normal">
+                          <Checkbox
+                            checked={currentField.value}
+                            onCheckedChange={currentField.onChange}
+                          />
+                          Currently working here
+                        </Label>
+                      )}
                     />
-                    Currently working here
-                  </Label>
-                )}
-              />
-              <div className="flex flex-col gap-1.5">
-                <div className="flex items-center justify-between">
-                  <Label htmlFor={`employment-${index}-description`}>Description</Label>
-                  <div className="flex gap-1">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => insertBulletExample(index, field.id)}
-                    >
-                      Insert example
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      disabled={rewritingIndex === index}
-                      onClick={() => handleRewrite(index)}
-                    >
-                      {rewritingIndex === index ? "Rewriting…" : "Rewrite with AI"}
-                    </Button>
-                  </div>
-                </div>
-                <Textarea
-                  id={`employment-${index}-description`}
-                  rows={3}
-                  {...register(`items.${index}.description`)}
-                />
-                <CharacterCounter value={items[index]?.description ?? ""} max={SOFT_TEXT_LIMIT} />
-                {rewriteError?.index === index && (
-                  <p className="text-xs text-destructive">{rewriteError.message}</p>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-        );
-      })}
+                    <div className="flex flex-col gap-1.5">
+                      <div className="flex items-center justify-between">
+                        <Label htmlFor={`employment-${index}-description`}>Description</Label>
+                        <div className="flex gap-1">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => insertBulletExample(index, field.id)}
+                          >
+                            Insert example
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            disabled={rewritingIndex === index}
+                            onClick={() => handleRewrite(index, field.id)}
+                          >
+                            {rewritingIndex === index ? "Rewriting…" : "Rewrite with AI"}
+                          </Button>
+                        </div>
+                      </div>
+                      <Controller
+                        control={control}
+                        name={`items.${index}.description`}
+                        render={({ field: descriptionField }) => (
+                          <DescriptionEditor
+                            key={`${field.id}-${descriptionEditorKey[field.id] ?? 0}`}
+                            id={`employment-${index}-description`}
+                            label="Description"
+                            defaultValue={descriptionField.value}
+                            onChange={descriptionField.onChange}
+                          />
+                        )}
+                      />
+                      <CharacterCounter
+                        value={htmlToPlainText(items[index]?.description ?? "")}
+                        max={SOFT_TEXT_LIMIT}
+                      />
+                      {rewriteError?.index === index && (
+                        <p className="text-xs text-destructive">{rewriteError.message}</p>
+                      )}
+                    </div>
+                  </CardContent>
+                </Card>
+              </SortableBlock>
+            );
+          })}
+        </SortableContext>
+      </DndContext>
       <Button
         type="button"
         variant="outline"
