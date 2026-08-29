@@ -169,6 +169,20 @@ export function PersonalDetailsForm({
         )}
       </div>
       <div className="flex flex-col gap-1.5">
+        <Label htmlFor="nationality">Nationality</Label>
+        <Input
+          id="nationality"
+          aria-invalid={!!errors.nationality}
+          aria-describedby={errors.nationality ? "nationality-error" : undefined}
+          {...register("nationality")}
+        />
+        {errors.nationality && (
+          <p id="nationality-error" className="text-sm text-destructive">
+            {errors.nationality.message}
+          </p>
+        )}
+      </div>
+      <div className="flex flex-col gap-1.5">
         <Label htmlFor="locale">Target country</Label>
         <Controller
           control={control}

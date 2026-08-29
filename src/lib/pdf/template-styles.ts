@@ -71,6 +71,16 @@ const PAGE_BREAK_CSS = `
   .resume-sheet h3 { break-after: avoid-column; }
 `;
 
+// Epic 14 — hidden by default so a template with no photo/proficiency-bar
+// concept at all (minimal/modern/classic) never shows these elements;
+// resume-preview.tsx renders them unconditionally in the one shared JSX
+// tree (per this file's own "template = CSS only" invariant), only
+// Essential's own TEMPLATE_CSS block below turns them visible.
+const HIDDEN_BY_DEFAULT_CSS = `
+  .resume-sheet .avatar { display: none; }
+  .resume-sheet .level-bar { display: none; }
+`;
+
 // Accent color (Epic 8a) — `--accent-color` is deliberately NOT set here.
 // resume-preview.tsx sets it as an inline style on `.resume-sheet` itself,
 // only when the resume has a real accentColor override; every `var(
@@ -123,7 +133,9 @@ const TEMPLATE_CSS: Record<TemplateId, string> = {
     .resume-sheet .entry-desc p:last-child { margin-bottom: 0; }
     .resume-sheet .entry-desc ul, .resume-sheet .entry-desc ol { margin: 4px 0 0; padding-left: 18px; }
     .resume-sheet .entry-desc a { color: inherit; }
-    .resume-sheet .text { font-size: calc(13px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: 0; }
+    .resume-sheet .proficiency-list { display: block; font-size: calc(13px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: 0; padding: 0; list-style: none; }
+    .resume-sheet .proficiency-item { display: inline; }
+    .resume-sheet .proficiency-item:not(:last-child)::after { content: " · "; }
   `,
   modern: `
     .resume-sheet { font-family: Helvetica, Arial, sans-serif; color: #18181b; padding: var(--margin-tb, 48px) var(--margin-lr, 48px); line-height: var(--fit-line-height, var(--user-line-height, 1.4)); overflow-wrap: break-word; word-break: break-word; }
@@ -142,7 +154,9 @@ const TEMPLATE_CSS: Record<TemplateId, string> = {
     .resume-sheet .entry-desc p:last-child { margin-bottom: 0; }
     .resume-sheet .entry-desc ul, .resume-sheet .entry-desc ol { margin: 4px 0 0; padding-left: 18px; }
     .resume-sheet .entry-desc a { color: inherit; }
-    .resume-sheet .text { font-size: calc(13px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: 0; }
+    .resume-sheet .proficiency-list { display: block; font-size: calc(13px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: 0; padding: 0; list-style: none; }
+    .resume-sheet .proficiency-item { display: inline; }
+    .resume-sheet .proficiency-item:not(:last-child)::after { content: " · "; }
   `,
   classic: `
     .resume-sheet { font-family: Georgia, "Times New Roman", serif; color: #18181b; padding: var(--margin-tb, 48px) var(--margin-lr, 48px); text-align: center; line-height: var(--fit-line-height, var(--user-line-height, 1.4)); overflow-wrap: break-word; word-break: break-word; }
@@ -161,7 +175,81 @@ const TEMPLATE_CSS: Record<TemplateId, string> = {
     .resume-sheet .entry-desc p:last-child { margin-bottom: 0; }
     .resume-sheet .entry-desc ul, .resume-sheet .entry-desc ol { margin: 4px 0 0; padding-left: 18px; }
     .resume-sheet .entry-desc a { color: inherit; }
-    .resume-sheet .text { font-size: calc(13px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: 0; }
+    .resume-sheet .proficiency-list { display: block; font-size: calc(13px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: 0; padding: 0; list-style: none; }
+    .resume-sheet .proficiency-item { display: inline; }
+    .resume-sheet .proficiency-item:not(:last-child)::after { content: " · "; }
+  `,
+  // Epic 14 — the first template with a genuinely different *arrangement*
+  // (a main column + a right-hand sidebar), not just different colors or
+  // fonts. Preserves the "one shared JSX tree, template = CSS only"
+  // invariant every other template already relies on: resume-preview.tsx
+  // never branches on templateId, it just tags every top-level piece with
+  // data-section, and these rules alone route each one to grid-column 1
+  // (main) or 2 (sidebar) via CSS Grid's own auto-placement, with no
+  // wrapper element grouping either column in the DOM.
+  //
+  // grid-auto-flow: dense is load-bearing, not decorative — confirmed by
+  // removing it and watching the bug it fixes, not assumed from the spec.
+  // Sparse placement (the default) advances a single shared row cursor in
+  // document order regardless of column: since Employment/Education
+  // (column 1) appear before Skills/Languages (column 2) in the DOM, a
+  // long Experience section pushes the cursor many rows down before
+  // Skills is ever placed, and sparse placement never backtracks — Skills
+  // ends up stranded at whatever row Education happened to reach, not
+  // at the top of its own column. `dense` makes later items backfill the
+  // earliest open cell in their own column instead, which is what gives
+  // main and sidebar their own genuinely independent top-to-bottom flow.
+  essential: `
+    .resume-sheet { font-family: Helvetica, Arial, sans-serif; color: #18181b; padding: var(--margin-tb, 48px) var(--margin-lr, 48px); line-height: var(--fit-line-height, var(--user-line-height, 1.4)); overflow-wrap: break-word; word-break: break-word; display: grid; grid-template-columns: 2fr 1fr; grid-auto-flow: dense; column-gap: 32px; align-content: start; }
+    .resume-sheet [data-section="name"] { grid-column: 1; }
+    .resume-sheet [data-section="details"] { grid-column: 2; }
+    .resume-sheet [data-section="summary"] { grid-column: 1; }
+    .resume-sheet [data-section="employment"] { grid-column: 1; }
+    .resume-sheet [data-section="education"] { grid-column: 1; }
+    .resume-sheet [data-section="skills"] { grid-column: 2; }
+    .resume-sheet [data-section="languages"] { grid-column: 2; }
+    .resume-sheet [data-section="custom"] { grid-column: 2; }
+    .resume-sheet .avatar { display: flex; align-items: center; justify-content: center; width: 56px; height: 56px; border-radius: 999px; background: var(--accent-color, #2563eb); color: #fff; font-size: 18px; font-weight: 600; margin: 0 0 8px; }
+    .resume-sheet h1 { font-size: calc(22px * var(--fit-font-scale, var(--user-font-scale, 1))); font-weight: 700; margin: 0; }
+    .resume-sheet .headline { color: #52525b; margin: 2px 0 0; }
+    .resume-sheet .contact { color: #52525b; font-size: calc(11px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: 0 0 calc(16px * var(--fit-spacing-scale, 1)); }
+    .resume-sheet .summary { font-size: calc(13px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: calc(16px * var(--fit-spacing-scale, 1)) 0 0; white-space: pre-line; }
+    .resume-sheet section { margin-top: calc(var(--section-gap, 24px) * var(--fit-spacing-scale, 1)); }
+    .resume-sheet h3 { font-size: calc(11px * var(--fit-font-scale, var(--user-font-scale, 1))); font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--accent-color, #2563eb); margin: 0 0 var(--title-gap, 8px); }
+    .resume-sheet .entry { margin-bottom: calc(var(--entry-gap, 12px) * var(--fit-spacing-scale, 1)); }
+    .resume-sheet .entry-row { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
+    .resume-sheet .entry-title { font-weight: 500; font-size: calc(13px * var(--fit-font-scale, var(--user-font-scale, 1))); }
+    .resume-sheet .entry-meta { font-size: calc(11px * var(--fit-font-scale, var(--user-font-scale, 1))); color: #71717a; white-space: nowrap; }
+    .resume-sheet .entry-desc { font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: var(--content-gap, 4px) 0 0; }
+    .resume-sheet .entry-desc p { margin: 0 0 4px; }
+    .resume-sheet .entry-desc p:last-child { margin-bottom: 0; }
+    .resume-sheet .entry-desc ul, .resume-sheet .entry-desc ol { margin: 4px 0 0; padding-left: 18px; }
+    .resume-sheet .entry-desc a { color: inherit; }
+    .resume-sheet [data-section="skills"] .proficiency-list,
+    .resume-sheet [data-section="languages"] .proficiency-list,
+    .resume-sheet [data-section="custom"] .proficiency-list { display: block; margin: 0; padding: 0; list-style: none; }
+    .resume-sheet [data-section="skills"] .proficiency-item,
+    .resume-sheet [data-section="languages"] .proficiency-item { display: block; font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); margin-bottom: calc(8px * var(--fit-spacing-scale, 1)); }
+    .resume-sheet .level-bar { display: block; height: 4px; width: 100%; margin-top: 3px; border-radius: 2px; background: #e4e4e7; position: relative; overflow: hidden; }
+    .resume-sheet .level-bar::after { content: ""; position: absolute; inset: 0; background: var(--accent-color, #2563eb); border-radius: 2px; }
+    .resume-sheet .level-bar[data-level="1"]::after { width: 20%; }
+    .resume-sheet .level-bar[data-level="2"]::after { width: 40%; }
+    .resume-sheet .level-bar[data-level="3"]::after { width: 60%; }
+    .resume-sheet .level-bar[data-level="4"]::after { width: 80%; }
+    .resume-sheet .level-bar[data-level="5"]::after { width: 100%; }
+    /* CSS multi-column pagination (Epic 13) fundamentally can't combine
+    with this template's CSS Grid layout — a box can't be a multicol
+    formatting context and a grid container at once, and grid wins here
+    (this rule sits earlier in the cascade than PAGINATION_CSS, but a
+    3-selector specificity beats that block's 2-selector one regardless
+    of order). Rather than let the pagination's own height/overflow:hidden
+    silently clip content that would have paginated cleanly on every
+    other template, Essential opts back out of the fixed-page-height
+    clip in the interactive builder and grows naturally instead — a real,
+    known scope limit: Essential doesn't get the page-flip pager, but it
+    never silently truncates a resume either. PDF export is unaffected
+    either way, since it never sets data-paginated at all. */
+    .resume-sheet[data-paginated="true"] { height: auto; overflow: visible; }
   `,
 };
 
@@ -183,7 +271,7 @@ export function getTemplateCss(templateId: TemplateId) {
     ".resume-sheet",
     `.resume-sheet[data-template="${templateId}"]`,
   );
-  return scoped + FIT_LEVEL_CSS + PAGE_BREAK_CSS + PAGINATION_CSS;
+  return scoped + FIT_LEVEL_CSS + PAGE_BREAK_CSS + HIDDEN_BY_DEFAULT_CSS + PAGINATION_CSS;
 }
 
 // Same reasoning as TEMPLATE_CSS above, for CoverLetterPreview /

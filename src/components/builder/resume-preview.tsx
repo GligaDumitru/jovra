@@ -11,6 +11,7 @@ import type {
   DateFormat,
   EducationEntryInput,
   EmploymentEntryInput,
+  LanguageEntryInput,
   LayoutSettingsInput,
   LinkEntryInput,
   PageFormat,
@@ -65,6 +66,18 @@ function formatMonthYear(value: string, format: DateFormat): string {
   return value;
 }
 
+// Photo-less avatar fallback (Epic 14) — Essential is the first template
+// with a real photo slot, but Epic 10 (photo upload) hasn't shipped yet;
+// initials keep the slot looking intentional rather than empty until
+// there's real photo data to render into it.
+function initials(fullName: string): string {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) {
+    return "";
+  }
+  return (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase();
+}
+
 function dateRange(start: string, end: string, current: boolean, format: DateFormat) {
   if (!start && !end && !current) {
     return "";
@@ -74,6 +87,10 @@ function dateRange(start: string, end: string, current: boolean, format: DateFor
   return `${formattedStart} – ${formattedEnd}`;
 }
 
+// Every top-level <section> below carries data-section — inert for
+// minimal/modern/classic (their CSS never references it), but what lets
+// the Essential template's CSS route each section to its own grid column
+// (template-styles.ts) without any per-template branching in this JSX.
 function EmploymentSection({
   items,
   dateFormat,
@@ -86,7 +103,7 @@ function EmploymentSection({
   }
 
   return (
-    <section>
+    <section data-section="employment">
       <h3>Experience</h3>
       {items.map((item) => (
         <div key={item.id} className="entry">
@@ -124,7 +141,7 @@ function EducationSection({
   }
 
   return (
-    <section>
+    <section data-section="education">
       <h3>Education</h3>
       {items.map((item) => (
         <div key={item.id} className="entry">
@@ -146,15 +163,57 @@ function EducationSection({
   );
 }
 
+// Each skill/language is its own list item rather than one joined string —
+// needed so the optional proficiency-level (Epic 14) can render as a bar
+// per item. minimal/modern/classic's CSS renders this list inline with a
+// " · " separator, visually identical to the old joined-string version;
+// only Essential's CSS shows .level-bar and stacks items one per line.
+function ProficiencyList({
+  items,
+}: {
+  items: { id: string; name: string; level?: number | null }[];
+}) {
+  return (
+    <ul className="proficiency-list">
+      {items.map((item) => (
+        <li key={item.id} className="proficiency-item">
+          <span className="proficiency-name">{item.name}</span>
+          {item.level != null && (
+            <span
+              className="level-bar"
+              data-level={item.level}
+              role="img"
+              aria-label={`Proficiency: ${item.level} of 5`}
+            />
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function SkillsSection({ items }: { items: SkillEntryInput[] }) {
   if (items.length === 0) {
     return null;
   }
 
   return (
-    <section>
+    <section data-section="skills">
       <h3>Skills</h3>
-      <p className="text">{items.map((item) => item.name).join(" · ")}</p>
+      <ProficiencyList items={items} />
+    </section>
+  );
+}
+
+function LanguagesSection({ items }: { items: LanguageEntryInput[] }) {
+  if (items.length === 0) {
+    return null;
+  }
+
+  return (
+    <section data-section="languages">
+      <h3>Languages</h3>
+      <ProficiencyList items={items} />
     </section>
   );
 }
@@ -165,7 +224,7 @@ function CustomSection({ section }: { section: CustomSectionInput }) {
   }
 
   return (
-    <section>
+    <section data-section="custom">
       <h3>{section.title || "Section"}</h3>
       {section.items.map((item) => (
         <div key={item.id} className="entry">
@@ -203,6 +262,7 @@ export function ResumePreview({
   employment,
   education,
   skills,
+  languages,
   customSections,
   sectionOrder,
   templateId,
@@ -218,6 +278,9 @@ export function ResumePreview({
   employment: EmploymentEntryInput[];
   education: EducationEntryInput[];
   skills: SkillEntryInput[];
+  // Epic 14 — same nullable-per-item proficiency shape as skills, its own
+  // section (only ever non-empty once a resume has real language entries).
+  languages: LanguageEntryInput[];
   customSections: CustomSectionInput[];
   sectionOrder: string[];
   templateId: TemplateId;
@@ -258,6 +321,10 @@ export function ResumePreview({
     // to surface it (default suggested by locale, always overridable).
     personalDetails.showDateOfBirth ? personalDetails.dateOfBirth : "",
     personalDetails.showMaritalStatus ? personalDetails.maritalStatus : "",
+    // Epic 14 — nationality, same flat contact line every template
+    // already renders; Essential's CSS just moves this whole line into
+    // the sidebar rather than pulling it apart into a separate list.
+    personalDetails.nationality,
     ...links.map((link) => link.url),
   ].filter(Boolean);
 
@@ -265,7 +332,16 @@ export function ResumePreview({
   const missingCustomKeys = customSections
     .map((section) => `custom:${section.id}`)
     .filter((key) => !sectionOrder.includes(key));
-  const orderedKeys = [...sectionOrder, ...missingCustomKeys];
+  // Same missing-key-append reasoning as missingCustomKeys above, for the
+  // same reason: a resume's stored sectionOrder may predate the
+  // "languages" key entirely (Epic 14), and unlike the builder's own
+  // client-side deriveSectionOrder, every other consumer of this
+  // component (PDF export, the share page, thumbnails) reads whatever
+  // order is actually stored — this keeps languages visible everywhere
+  // once a resume has any, without needing a DB migration.
+  const missingLanguagesKey =
+    languages.length > 0 && !sectionOrder.includes("languages") ? ["languages"] : [];
+  const orderedKeys = [...sectionOrder, ...missingLanguagesKey, ...missingCustomKeys];
 
   const sheetRef = useRef<HTMLDivElement>(null);
   // Deliberately excludes sectionOrder: reordering sections rearranges the
@@ -279,6 +355,7 @@ export function ResumePreview({
     employment,
     education,
     skills,
+    languages,
     customSections,
     templateId,
     textSettings,
@@ -359,10 +436,28 @@ export function ResumePreview({
       style={sheetStyle}
     >
       <style>{getTemplateCss(templateId)}</style>
-      <h1>{personalDetails.fullName || "Your name"}</h1>
-      {personalDetails.headline && <p className="headline">{personalDetails.headline}</p>}
-      {contactLine.length > 0 && <p className="contact">{contactLine.join(" · ")}</p>}
-      {personalDetails.summary && <p className="summary">{personalDetails.summary}</p>}
+      {/* Hidden by default (template-styles.ts's shared rules) — only
+      Essential's own CSS gives this real size/shape, so a template with
+      no photo concept at all just never shows it. */}
+      <div className="avatar" data-section="name" aria-hidden="true">
+        {initials(personalDetails.fullName)}
+      </div>
+      <h1 data-section="name">{personalDetails.fullName || "Your name"}</h1>
+      {personalDetails.headline && (
+        <p className="headline" data-section="name">
+          {personalDetails.headline}
+        </p>
+      )}
+      {contactLine.length > 0 && (
+        <p className="contact" data-section="details">
+          {contactLine.join(" · ")}
+        </p>
+      )}
+      {personalDetails.summary && (
+        <p className="summary" data-section="summary">
+          {personalDetails.summary}
+        </p>
+      )}
 
       {orderedKeys.map((key) => {
         if (key === "employment") {
@@ -373,6 +468,9 @@ export function ResumePreview({
         }
         if (key === "skills") {
           return <SkillsSection key={key} items={skills} />;
+        }
+        if (key === "languages") {
+          return <LanguagesSection key={key} items={languages} />;
         }
         if (key.startsWith("custom:")) {
           const id = key.slice("custom:".length);

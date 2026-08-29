@@ -37,6 +37,7 @@ async function BuilderData() {
       initialEmployment={resume?.employment ?? []}
       initialEducation={resume?.education ?? []}
       initialSkills={resume?.skills ?? []}
+      initialLanguages={resume?.languages ?? []}
       initialCustomSections={resume?.customSections ?? []}
       initialSectionOrder={resume?.sectionOrder ?? defaultSectionOrder}
       initialTemplateId={resume?.templateId ?? "minimal"}

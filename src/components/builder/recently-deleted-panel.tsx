@@ -85,6 +85,8 @@ function describeEntry(entry: Entry): string {
         "Education entry") as string;
     case "skills":
       return (data.name as string) || "Skill";
+    case "languages":
+      return (data.name as string) || "Language";
     case "links":
       return (data.label as string) || (data.url as string) || "Link";
     case "custom":

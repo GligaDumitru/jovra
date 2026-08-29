@@ -88,19 +88,79 @@ test("picking an accent color and a template both persist across reload", async 
 });
 
 // Filter chips are real capability filters (template-metadata.ts), not
-// decorative — "With photo" matches zero of today's templates (Epic 10
-// hasn't shipped yet), so it should genuinely empty the gallery rather
-// than silently showing everything regardless of the selected chip.
+// decorative. "DOCX" matches zero of today's templates (Epic 11 hasn't
+// shipped yet), so it should genuinely empty the gallery rather than
+// silently showing everything regardless of the selected chip. "With
+// photo" matches exactly Essential (Epic 14) now, and only Essential.
 test("template filter chips actually filter the gallery", async ({ page }) => {
   await page.getByRole("link", { name: "Customize" }).click();
   await expect(page.getByRole("button", { name: "Minimal" })).toBeVisible();
 
   await page.getByRole("button", { name: "With photo", exact: true }).click();
-  await expect(page.getByText("No templates match this filter yet.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Essential" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Minimal" })).toBeHidden();
+
+  await page.getByRole("button", { name: "DOCX", exact: true }).click();
+  await expect(page.getByText("No templates match this filter yet.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Essential" })).toBeHidden();
 
   await page.getByRole("button", { name: "All", exact: true }).click();
   await expect(page.getByRole("button", { name: "Minimal" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Essential" })).toBeVisible();
+});
+
+// Epic 14 — the Essential template's own two-column CSS Grid layout (no
+// per-template JSX branching, per resume-preview.tsx's own invariant —
+// see template-styles.ts) plus the new Languages section and per-skill
+// proficiency bar, all of which are shared across every template's data
+// model even though only Essential ever renders a visible bar.
+test("selecting Essential applies its two-column layout, and a language's proficiency level persists", async ({
+  page,
+}) => {
+  await page.getByRole("link", { name: "Customize" }).click();
+  const templateSaved = page.waitForResponse(
+    (response) => response.request().method() === "POST" && response.status() === 200,
+  );
+  await page.getByRole("button", { name: "Essential" }).click();
+  await templateSaved;
+
+  const preview = page.locator('.resume-sheet[data-template="essential"]').last();
+  await expect(preview).toBeVisible();
+  await expect
+    .poll(() => preview.evaluate((el) => getComputedStyle(el).gridTemplateColumns))
+    .toMatch(/\S+ \S+/);
+
+  // Randomized name — this is a shared, unisolated seeded document
+  // (see this file's other tests), and a fixed name would collide with a
+  // leftover entry (and its already-set level) from a prior run.
+  const languageName = `Lang-${crypto.randomUUID().slice(0, 8)}`;
+  await page.getByRole("link", { name: "Edit" }).click();
+  await page.getByPlaceholder("e.g. Spanish").fill(languageName);
+  await page.getByPlaceholder("e.g. Spanish").press("Enter");
+
+  // The pill's own <span> has no exact-matchable text (name + hidden dots
+  // + a "✕" remove button all concatenate into its text content) — its
+  // Remove button's aria-label is exact and unique, so locate the pill via
+  // that button's parent rather than a fuzzy text match.
+  const pill = page.getByRole("button", { name: `Remove ${languageName}` }).locator("..");
+  const levelButton = pill.getByRole("button", { name: "Set proficiency to 4 of 5" });
+  const languageSaved = page.waitForResponse(
+    (response) => response.request().method() === "POST" && response.status() === 200,
+  );
+  await levelButton.click();
+  await languageSaved;
+  await expect(levelButton).toHaveAttribute("aria-pressed", "true");
+
+  await expect(preview.getByText(languageName)).toBeVisible();
+  await expect(preview.locator('.level-bar[data-level="4"]')).toBeVisible();
+
+  await page.reload();
+  const pillAfterReload = page
+    .getByRole("button", { name: `Remove ${languageName}` })
+    .locator("..");
+  await expect(
+    pillAfterReload.getByRole("button", { name: "Set proficiency to 4 of 5" }),
+  ).toHaveAttribute("aria-pressed", "true");
 });
 
 // Epic 8b: font/line-height/font-size all live under Customize > Text,
@@ -497,6 +557,15 @@ test("adding a link with a type and label updates the live preview", async ({ pa
 test("content that overflows even at max compression shows a page pager, not a single tall scroll", async ({
   page,
 }) => {
+  // Explicit, not whatever template a prior test in this shared,
+  // unisolated document happened to leave selected — Essential (Epic 14)
+  // deliberately never shows this pager (its CSS Grid layout can't
+  // combine with multi-column pagination, see template-styles.ts), so
+  // this test would flake against it specifically if left implicit.
+  await page.getByRole("link", { name: "Customize" }).click();
+  await page.getByRole("button", { name: "Minimal" }).click();
+  await page.getByRole("link", { name: "Edit" }).click();
+
   // Deliberately huge — enough to overflow one page regardless of whatever
   // else this shared seeded document already has from other tests, and
   // enough to still overflow even after every compression level

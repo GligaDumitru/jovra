@@ -35,6 +35,12 @@ export const personalDetailsSchema = z.object({
   showDateOfBirth: z.boolean(),
   maritalStatus: z.string().trim().max(40, "Keep it under 40 characters"),
   showMaritalStatus: z.boolean(),
+  // Epic 14 — separate from `locale` (the target-country selector driving
+  // default field visibility, Epic 9): nationality is the candidate's own
+  // identity, locale is which market's hiring norms they're targeting.
+  // Genuinely different fields, deliberately not conflated even though
+  // they're adjacent concepts.
+  nationality: z.string().trim().max(80, "Keep it under 80 characters"),
 });
 
 export type PersonalDetailsInput = z.infer<typeof personalDetailsSchema>;
@@ -51,6 +57,7 @@ export const defaultPersonalDetails: PersonalDetailsInput = {
   showDateOfBirth: false,
   maritalStatus: "",
   showMaritalStatus: false,
+  nationality: "",
 };
 
 // Auto-prefixes a missing scheme rather than rejecting the input — a link
@@ -157,14 +164,46 @@ export const defaultEducationEntry: Omit<EducationEntryInput, "id"> = {
   description: "",
 };
 
+// Proficiency level (Epic 14, "Essential" template's skill/language bars)
+// — a real, deliberate reopening of a trade-off the PRD itself argues
+// against project-wide (§18.7: self-rated proficiency is "unverifiable,
+// often inflated"), decided explicitly rather than silently: scoped to
+// this one optional field per skill/language, nullable so every other
+// template keeps rendering exactly as it always has (no bar without a
+// level) — not a blanket reversal of that stance. `.optional()` alongside
+// `.nullable()` so a skill entry saved before this field existed (missing
+// the key entirely, not `null`) still validates — the same class of bug
+// Epic 9's dateOfBirth/maritalStatus hit, avoided here since there's no
+// read-time migration helper for entries nested inside an array.
+export const PROFICIENCY_LEVEL_MIN = 1;
+export const PROFICIENCY_LEVEL_MAX = 5;
+export const proficiencyLevelSchema = z
+  .number()
+  .int()
+  .min(PROFICIENCY_LEVEL_MIN)
+  .max(PROFICIENCY_LEVEL_MAX)
+  .nullable()
+  .optional();
+
 export const skillEntrySchema = z.object({
   id: z.string(),
   name: z.string().trim().max(60, "Keep it under 60 characters"),
+  level: proficiencyLevelSchema,
 });
 
 export type SkillEntryInput = z.infer<typeof skillEntrySchema>;
 
 export const skillsSchema = z.array(skillEntrySchema);
+
+export const languageEntrySchema = z.object({
+  id: z.string(),
+  name: z.string().trim().max(60, "Keep it under 60 characters"),
+  level: proficiencyLevelSchema,
+});
+
+export type LanguageEntryInput = z.infer<typeof languageEntrySchema>;
+
+export const languagesSchema = z.array(languageEntrySchema);
 
 export const customSectionItemSchema = z.object({
   id: z.string(),
@@ -199,12 +238,13 @@ export const DELETED_ENTRY_SECTIONS = [
   "employment",
   "education",
   "skills",
+  "languages",
   "links",
   "custom",
 ] as const;
 export type DeletedEntrySection = (typeof DELETED_ENTRY_SECTIONS)[number];
 
-export const TEMPLATE_IDS = ["minimal", "modern", "classic"] as const;
+export const TEMPLATE_IDS = ["minimal", "modern", "classic", "essential"] as const;
 export type TemplateId = (typeof TEMPLATE_IDS)[number];
 export const templateIdSchema = z.enum(TEMPLATE_IDS);
 
@@ -332,13 +372,19 @@ export const resumeNameSchema = z
   .min(1, "Give it a name")
   .max(120, "Keep it under 120 characters");
 
-export const BUILT_IN_SECTIONS = ["employment", "education", "skills"] as const;
+// "languages" added for Epic 14 — a real, always-present built-in section
+// like the other three (shown in the edit form even with zero entries),
+// not gated behind having a language yet. Existing resumes predating
+// this field get it appended at read time in resume-preview.tsx and
+// builder-shell.tsx's own section-order derivation, the same
+// missing-key-append pattern already used there for custom sections.
+export const BUILT_IN_SECTIONS = ["employment", "education", "skills", "languages"] as const;
 export type BuiltInSection = (typeof BUILT_IN_SECTIONS)[number];
 
 // Order entries are either a built-in section key or "custom:<sectionId>".
 export const sectionOrderSchema = z.array(z.string());
 
-export const defaultSectionOrder: string[] = ["employment", "education", "skills"];
+export const defaultSectionOrder: string[] = ["employment", "education", "skills", "languages"];
 
 export const COVER_LETTER_TEMPLATE_IDS = ["formal", "modern"] as const;
 export type CoverLetterTemplateId = (typeof COVER_LETTER_TEMPLATE_IDS)[number];

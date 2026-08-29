@@ -33,6 +33,7 @@ import { CustomizePanel } from "@/components/builder/customize-panel";
 import { EducationForm } from "@/components/builder/education-form";
 import { EmploymentForm } from "@/components/builder/employment-form";
 import { KeywordGapPanel } from "@/components/builder/keyword-gap-panel";
+import { LanguagesForm } from "@/components/builder/languages-form";
 import { LinksForm } from "@/components/builder/links-form";
 import { PersonalDetailsForm } from "@/components/builder/personal-details-form";
 import { RecentlyDeletedPanel } from "@/components/builder/recently-deleted-panel";
@@ -47,6 +48,7 @@ import type {
   CustomSectionInput,
   EducationEntryInput,
   EmploymentEntryInput,
+  LanguageEntryInput,
   LayoutSettingsInput,
   LinkEntryInput,
   PersonalDetailsInput,
@@ -72,13 +74,20 @@ const SECTION_DESCRIPTIONS: Record<string, string> = {
   education:
     "A varied education on your resume sums up the value that your learnings and background will bring to job.",
   skills: "The skills employers scan for first — keep it specific to the role you're targeting.",
+  languages: "Languages you speak — shown with a proficiency bar on the Essential template.",
 };
 
 function deriveSectionOrder(baseOrder: string[], customSections: CustomSectionInput[]) {
   const customKeys = customSections.map((section) => `custom:${section.id}`);
   const kept = baseOrder.filter((key) => !key.startsWith("custom:") || customKeys.includes(key));
-  const missing = customKeys.filter((key) => !kept.includes(key));
-  return [...kept, ...missing];
+  // "languages" (Epic 14) is a real always-present built-in section, same
+  // as employment/education/skills — shown in the edit form even before
+  // the resume has any language entries. Existing resumes saved before
+  // this field existed won't have it in their stored order yet; append it
+  // rather than requiring a migration script.
+  const withLanguages = kept.includes("languages") ? kept : [...kept, "languages"];
+  const missing = customKeys.filter((key) => !withLanguages.includes(key));
+  return [...withLanguages, ...missing];
 }
 
 export function BuilderShell({
@@ -88,6 +97,7 @@ export function BuilderShell({
   initialEmployment,
   initialEducation,
   initialSkills,
+  initialLanguages,
   initialCustomSections,
   initialSectionOrder,
   initialTemplateId,
@@ -103,6 +113,7 @@ export function BuilderShell({
   initialEmployment: EmploymentEntryInput[];
   initialEducation: EducationEntryInput[];
   initialSkills: SkillEntryInput[];
+  initialLanguages: LanguageEntryInput[];
   initialCustomSections: CustomSectionInput[];
   initialSectionOrder: string[];
   initialTemplateId: TemplateId;
@@ -117,6 +128,7 @@ export function BuilderShell({
   const [employment, setEmployment] = useState(initialEmployment);
   const [education, setEducation] = useState(initialEducation);
   const [skills, setSkills] = useState(initialSkills);
+  const [languages, setLanguages] = useState(initialLanguages);
   const [customSections, setCustomSections] = useState(initialCustomSections);
   const [baseOrder, setBaseOrder] = useState(initialSectionOrder);
   const [templateId, setTemplateId] = useState(initialTemplateId);
@@ -351,6 +363,23 @@ export function BuilderShell({
                           </SortableBlock>
                         );
                       }
+                      if (key === "languages") {
+                        return (
+                          <SortableBlock
+                            key={key}
+                            id={key}
+                            title="Languages"
+                            description={SECTION_DESCRIPTIONS.languages}
+                            collapsed={collapsed}
+                            onToggleCollapsed={onToggleCollapsed}
+                          >
+                            <LanguagesForm
+                              defaultValues={languages}
+                              onValuesChange={setLanguages}
+                            />
+                          </SortableBlock>
+                        );
+                      }
                       if (key.startsWith("custom:")) {
                         const id = key.slice("custom:".length);
                         const section = customSections.find((candidate) => candidate.id === id);
@@ -418,6 +447,7 @@ export function BuilderShell({
               employment={employment}
               education={education}
               skills={skills}
+              languages={languages}
               customSections={customSections}
               sectionOrder={sectionOrder}
               templateId={templateId}
