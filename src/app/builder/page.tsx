@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { BuilderShell } from "@/components/builder/builder-shell";
-import { getActiveResume, resolveLinks } from "@/lib/resume/service";
-import { defaultPersonalDetails, defaultSectionOrder } from "@/lib/validations/resume";
+import { getActiveResume, resolveLinks, resolvePersonalDetails } from "@/lib/resume/service";
+import { defaultSectionOrder } from "@/lib/validations/resume";
 
 export const metadata: Metadata = {
   title: "Builder",
@@ -26,7 +26,7 @@ async function BuilderData() {
 
   return (
     <BuilderShell
-      initialPersonalDetails={resume?.personalDetails ?? defaultPersonalDetails}
+      initialPersonalDetails={resolvePersonalDetails(resume?.personalDetails)}
       initialLinks={resume ? resolveLinks(resume) : []}
       initialEmployment={resume?.employment ?? []}
       initialEducation={resume?.education ?? []}

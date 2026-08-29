@@ -275,6 +275,32 @@ test("Insert example fills an employment description with a category-matched bul
   );
 });
 
+test("selecting a target country suggests visibility defaults, always overridable", async ({
+  page,
+}) => {
+  await page.getByLabel("Target country").click();
+  await page.getByRole("option", { name: "Germany" }).click();
+
+  // .first()/.last(): both the date-of-birth and marital-status fields
+  // render an identically-labeled "Show on resume" checkbox — DOB's comes
+  // first in DOM order. getByRole("checkbox", ...), not getByLabel: Base
+  // UI's Checkbox exposes the real (checkable, but visually hidden)
+  // <input> only via its accessible role, same pattern already used above
+  // for "Currently working here".
+  const showDob = page.getByRole("checkbox", { name: "Show on resume" }).first();
+  const showMarital = page.getByRole("checkbox", { name: "Show on resume" }).last();
+  await expect(showDob).toBeChecked();
+  await expect(showMarital).toBeChecked();
+
+  await page.getByLabel("Marital status").fill("Married");
+  const sheet = page.locator('.resume-sheet[data-fit-ready="true"]').last();
+  await sheet.waitFor();
+  await expect(sheet).toContainText("Married");
+
+  await showMarital.uncheck();
+  await expect(sheet).not.toContainText("Married");
+});
+
 // No form-filling here — global-setup.ts already seeds a resume document
 // for this user before the suite runs, which is all export needs (a 404
 // happens only when no resume exists at all). Writing personalDetails here

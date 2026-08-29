@@ -13,6 +13,11 @@ const SAMPLE_DATA = {
     phone: "",
     location: "Remote",
     summary: "",
+    locale: "" as const,
+    dateOfBirth: "",
+    showDateOfBirth: false,
+    maritalStatus: "",
+    showMaritalStatus: false,
   },
   links: [],
   employment: [
