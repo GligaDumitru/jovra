@@ -20,6 +20,7 @@ import {
   type PersonalDetailsInput,
   type SkillEntryInput,
   type TemplateId,
+  accentColorSchema,
   coverLetterSchema,
   customSectionItemSchema,
   customSectionsSchema,
@@ -124,6 +125,15 @@ export async function saveResumeNameAction(input: string): Promise<SaveResult> {
   }
 
   await saveResumeSection({ name: parsed.data });
+}
+
+export async function saveAccentColorAction(input: string | null): Promise<SaveResult> {
+  const parsed = accentColorSchema.safeParse(input);
+  if (!parsed.success) {
+    return { error: "Use a hex color like #2563eb." };
+  }
+
+  await saveResumeSection({ accentColor: parsed.data });
 }
 
 export async function saveTemplateAction(input: TemplateId): Promise<SaveResult> {

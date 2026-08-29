@@ -24,6 +24,7 @@ import { AiFeedbackPanel } from "@/components/builder/ai-feedback-panel";
 import { BuilderHeaderBar } from "@/components/builder/builder-header-bar";
 import { CollapsibleSection } from "@/components/builder/collapsible-section";
 import { CustomSectionEditor } from "@/components/builder/custom-section-editor";
+import { CustomizePanel } from "@/components/builder/customize-panel";
 import { EducationForm } from "@/components/builder/education-form";
 import { EmploymentForm } from "@/components/builder/employment-form";
 import { KeywordGapPanel } from "@/components/builder/keyword-gap-panel";
@@ -34,7 +35,6 @@ import { ResumePreview } from "@/components/builder/resume-preview";
 import { ShareToggle } from "@/components/builder/share-toggle";
 import { SkillsForm } from "@/components/builder/skills-form";
 import { SortableBlock } from "@/components/builder/sortable-block";
-import { TemplatePicker } from "@/components/builder/template-picker";
 import { Button } from "@/components/ui/button";
 import { useAutosave } from "@/lib/resume/use-autosave";
 import type {
@@ -58,7 +58,6 @@ import type {
 // string per built-in section type. Custom sections have no canonical copy
 // to write (they're user-labeled), so they're simply not in this map.
 const SECTION_DESCRIPTIONS: Record<string, string> = {
-  template: "Pick a layout and color scheme — you can change this anytime without losing content.",
   "personal-details": "How employers reach you and the first impression your resume makes.",
   links: "Add your LinkedIn, portfolio, or any other link worth a click.",
   employment: "Your work history sums up the value your experience will bring to a new job.",
@@ -84,6 +83,7 @@ export function BuilderShell({
   initialCustomSections,
   initialSectionOrder,
   initialTemplateId,
+  initialAccentColor,
   initialShareId,
   initialSharingEnabled,
 }: {
@@ -96,6 +96,7 @@ export function BuilderShell({
   initialCustomSections: CustomSectionInput[];
   initialSectionOrder: string[];
   initialTemplateId: TemplateId;
+  initialAccentColor: string | null;
   initialShareId: string | null;
   initialSharingEnabled: boolean;
 }) {
@@ -107,6 +108,7 @@ export function BuilderShell({
   const [customSections, setCustomSections] = useState(initialCustomSections);
   const [baseOrder, setBaseOrder] = useState(initialSectionOrder);
   const [templateId, setTemplateId] = useState(initialTemplateId);
+  const [accentColor, setAccentColor] = useState(initialAccentColor);
   // Non-blocking "your resume is now 2 pages" indicator (PRD §6.9) — one
   // page is a strong best practice, not a hard rule, so this only ever
   // informs, never gates saving/exporting.
@@ -118,18 +120,19 @@ export function BuilderShell({
   // component state — a reload or a shared /builder?tab=customize link
   // shouldn't silently drop back to Edit. The right column (preview) is
   // unaffected by this either way; only the left column's content swaps.
-  // Customize's real content is Epic 8's job — this ships a placeholder
-  // rather than guessing at it.
+  // Customize renders CustomizePanel (Epic 8): Template & Colors is real
+  // (8a); Text/Layout (8b/8c) still ship their own placeholders within it.
   const searchParams = useSearchParams();
   const activeTab = searchParams.get("tab") === "customize" ? "customize" : "edit";
 
   // Collapse state (Epic 16b), lifted here rather than owned per-section —
   // that's what lets a single "Collapse all" toggle control every section
-  // at once. Fixed sections (Template/Personal details/Links) use their
-  // own literal keys since they're not part of sectionOrder; reorderable
-  // ones share theirs with sectionOrder's own keys.
+  // at once. Fixed sections (Personal details/Links) use their own literal
+  // keys since they're not part of sectionOrder; reorderable ones share
+  // theirs with sectionOrder's own keys. Template moved to the Customize
+  // tab (Epic 8a) — it's no longer one of these Edit-tab sections at all.
   const [collapsedSections, setCollapsedSections] = useState<Set<string>>(new Set());
-  const allSectionKeys = ["template", "personal-details", "links", ...sectionOrder];
+  const allSectionKeys = ["personal-details", "links", ...sectionOrder];
   const allCollapsed = allSectionKeys.every((key) => collapsedSections.has(key));
 
   function toggleSectionCollapsed(key: string) {
@@ -215,13 +218,12 @@ export function BuilderShell({
           bounded height instead of scrolling internally. */}
         <div className="flex min-w-0 flex-1 flex-col gap-10 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pr-2">
           {activeTab === "customize" && (
-            // Placeholder — Epic 8's job to design the real Template &
-            // Colors / Text / Layout panel; this just proves the tab
-            // mechanism works without guessing at content that isn't
-            // scoped to this epic.
-            <p className="text-sm text-muted-foreground">
-              Template, color, and layout customization is on the way.
-            </p>
+            <CustomizePanel
+              templateId={templateId}
+              onTemplateChange={setTemplateId}
+              accentColor={accentColor}
+              onAccentColorChange={setAccentColor}
+            />
           )}
           {activeTab === "edit" && (
             <>
@@ -236,14 +238,6 @@ export function BuilderShell({
                   render={<Link href="/builder/cover-letter">Cover letter</Link>}
                 />
               </div>
-              <CollapsibleSection
-                title="Template"
-                description={SECTION_DESCRIPTIONS.template}
-                collapsed={collapsedSections.has("template")}
-                onToggleCollapsed={() => toggleSectionCollapsed("template")}
-              >
-                <TemplatePicker value={templateId} onValueChange={setTemplateId} />
-              </CollapsibleSection>
               <CollapsibleSection
                 title="Personal details"
                 description={SECTION_DESCRIPTIONS["personal-details"]}
@@ -394,6 +388,7 @@ export function BuilderShell({
               customSections={customSections}
               sectionOrder={sectionOrder}
               templateId={templateId}
+              accentColor={accentColor}
               onFitChange={({ overflowing }) => setOverflowingPage(overflowing)}
             />
           </div>

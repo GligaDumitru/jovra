@@ -37,9 +37,9 @@ test("renaming the document persists, and Customize is reachable via the tab swi
 
   await page.getByRole("link", { name: "Customize" }).click();
   await expect(page).toHaveURL(/tab=customize/);
-  await expect(
-    page.getByText("Template, color, and layout customization is on the way."),
-  ).toBeVisible();
+  // Epic 8a: Customize's "Template & Colors" sub-tab is real content now,
+  // not the placeholder this test originally asserted on.
+  await expect(page.getByRole("button", { name: "Template & Colors" })).toBeVisible();
   // Edit tab's content (including Personal Details) is unmounted, not
   // hidden, while Customize is active.
   await expect(page.getByLabel("Full name")).toBeHidden();
@@ -54,6 +54,53 @@ test("renaming the document persists, and Customize is reachable via the tab swi
   await expect(page.getByLabel("Document name")).toHaveValue("My Custom Resume", {
     timeout: 10_000,
   });
+});
+
+// Epic 8a: accent color picking, filter chips, and template selection all
+// live under Customize > Template & Colors now, not the Edit tab.
+test("picking an accent color and a template both persist across reload", async ({ page }) => {
+  await page.getByRole("link", { name: "Customize" }).click();
+  await expect(page.getByRole("button", { name: "Template & Colors" })).toBeVisible();
+
+  const colorSaved = page.waitForResponse(
+    (response) => response.request().method() === "POST" && response.status() === 200,
+  );
+  await page.getByRole("button", { name: "Accent color #2563eb" }).click();
+  await colorSaved;
+  await expect(page.getByRole("button", { name: "Accent color #2563eb" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+
+  const templateSaved = page.waitForResponse(
+    (response) => response.request().method() === "POST" && response.status() === 200,
+  );
+  await page.getByRole("button", { name: "Classic" }).click();
+  await templateSaved;
+
+  await page.reload();
+  await page.getByRole("link", { name: "Customize" }).click();
+  await expect(page.getByRole("button", { name: "Accent color #2563eb" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(page.getByRole("button", { name: "Classic" })).toHaveClass(/border-primary/);
+});
+
+// Filter chips are real capability filters (template-metadata.ts), not
+// decorative — "With photo" matches zero of today's templates (Epic 10
+// hasn't shipped yet), so it should genuinely empty the gallery rather
+// than silently showing everything regardless of the selected chip.
+test("template filter chips actually filter the gallery", async ({ page }) => {
+  await page.getByRole("link", { name: "Customize" }).click();
+  await expect(page.getByRole("button", { name: "Minimal" })).toBeVisible();
+
+  await page.getByRole("button", { name: "With photo", exact: true }).click();
+  await expect(page.getByText("No templates match this filter yet.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Minimal" })).toBeHidden();
+
+  await page.getByRole("button", { name: "All", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Minimal" })).toBeVisible();
 });
 
 // Collapsing conditionally un-renders a section's form rather than hiding
@@ -159,20 +206,22 @@ test("collapse all / expand all toggles every section at once", async ({ page })
 test("section order can be reordered with the keyboard, not just drag", async ({ page }) => {
   await page.waitForLoadState("networkidle");
   // ResumePreview's one-page auto-fit (use-one-page-fit.ts) runs a
-  // synchronous measurement pass on mount for all 4 instances on this page
-  // (3 TemplatePicker thumbnails + the real live preview) — networkidle
-  // doesn't wait for that client-side work to settle, and the extra
-  // reflows right after hydration were enough to reintroduce timing flake
-  // into this test's keyboard interaction. Wait for the real preview's own
-  // data-fit-ready instead of a blind delay.
+  // synchronous measurement pass on mount — networkidle doesn't wait for
+  // that client-side work to settle, and the extra reflows right after
+  // hydration were enough to reintroduce timing flake into this test's
+  // keyboard interaction. Wait for the real preview's own data-fit-ready
+  // instead of a blind delay. (TemplatePicker's own thumbnail instances,
+  // also ResumePreview, aren't mounted here — they live under the
+  // Customize tab, Epic 8a, not the Edit tab this test stays on.)
   await page.locator('.resume-sheet[data-fit-ready="true"]').last().waitFor();
 
-  // h2.text-xl also matches the "Template", "Personal details", and "Links"
-  // headings above the sortable list, so the sortable sections start at
-  // index 3.
+  // h2.text-xl also matches the "Personal details" and "Links" headings
+  // above the sortable list (Template moved to the Customize tab in Epic
+  // 8a, so it's no longer one of these), so the sortable sections start at
+  // index 2.
   const headings = page.locator("h2.text-xl");
-  await expect(headings.nth(3)).toHaveText("Experience");
-  await expect(headings.nth(4)).toHaveText("Education");
+  await expect(headings.nth(2)).toHaveText("Experience");
+  await expect(headings.nth(3)).toHaveText("Education");
 
   const dragHandle = page.getByRole("button", { name: "Drag to reorder" }).first();
   // SortableBlock's own root div toggles an "opacity-50" class while
@@ -196,8 +245,8 @@ test("section order can be reordered with the keyboard, not just drag", async ({
   await page.keyboard.press("Space");
   await expect(draggedBlock).not.toHaveClass(/opacity-50/, { timeout: 3_000 });
 
-  await expect(headings.nth(3)).toHaveText("Education");
-  await expect(headings.nth(4)).toHaveText("Experience");
+  await expect(headings.nth(2)).toHaveText("Education");
+  await expect(headings.nth(3)).toHaveText("Experience");
 });
 
 test("a summary over the soft limit shows an advisory counter, not a blocking error", async ({

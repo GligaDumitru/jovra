@@ -65,6 +65,7 @@ async function SharedResumeContent({ params }: { params: ShareParams }) {
           customSections={resume.customSections}
           sectionOrder={resume.sectionOrder ?? defaultSectionOrder}
           templateId={resume.templateId ?? "minimal"}
+          accentColor={resume.accentColor ?? null}
         />
       </div>
       <p className="text-xs text-muted-foreground">

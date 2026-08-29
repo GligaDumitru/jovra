@@ -38,6 +38,7 @@ async function PrintResumeData() {
       customSections={resume.customSections}
       sectionOrder={resume.sectionOrder ?? defaultSectionOrder}
       templateId={resume.templateId ?? "minimal"}
+      accentColor={resume.accentColor ?? null}
     />
   );
 }

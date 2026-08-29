@@ -123,6 +123,7 @@ export type ResumeSectionUpdate = {
   customSections?: CustomSectionInput[];
   sectionOrder?: string[];
   templateId?: TemplateId;
+  accentColor?: string | null;
   coverLetter?: CoverLetterInput;
 };
 
