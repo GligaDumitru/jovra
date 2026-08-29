@@ -42,6 +42,7 @@ export default async function globalSetup() {
     { userId: builderUser._id },
     {
       userId: builderUser._id,
+      name: "Resume",
       personalDetails: {},
       employment: [],
       education: [],

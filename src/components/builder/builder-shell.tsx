@@ -16,10 +16,12 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 
 import { saveCustomSectionsAction, saveSectionOrderAction } from "@/app/actions/resume";
 import { AiFeedbackPanel } from "@/components/builder/ai-feedback-panel";
+import { BuilderHeaderBar } from "@/components/builder/builder-header-bar";
 import { CollapsibleSection } from "@/components/builder/collapsible-section";
 import { CustomSectionEditor } from "@/components/builder/custom-section-editor";
 import { EducationForm } from "@/components/builder/education-form";
@@ -58,6 +60,7 @@ function deriveSectionOrder(baseOrder: string[], customSections: CustomSectionIn
 }
 
 export function BuilderShell({
+  initialName,
   initialPersonalDetails,
   initialLinks,
   initialEmployment,
@@ -69,6 +72,7 @@ export function BuilderShell({
   initialShareId,
   initialSharingEnabled,
 }: {
+  initialName: string;
   initialPersonalDetails: PersonalDetailsInput;
   initialLinks: LinkEntryInput[];
   initialEmployment: EmploymentEntryInput[];
@@ -94,6 +98,15 @@ export function BuilderShell({
   const [overflowingPage, setOverflowingPage] = useState(false);
 
   const sectionOrder = deriveSectionOrder(baseOrder, customSections);
+
+  // Edit/Customize tab (Epic 15), query-param-backed rather than plain
+  // component state — a reload or a shared /builder?tab=customize link
+  // shouldn't silently drop back to Edit. The right column (preview) is
+  // unaffected by this either way; only the left column's content swaps.
+  // Customize's real content is Epic 8's job — this ships a placeholder
+  // rather than guessing at it.
+  const searchParams = useSearchParams();
+  const activeTab = searchParams.get("tab") === "customize" ? "customize" : "edit";
 
   // Collapse state (Epic 16b), lifted here rather than owned per-section —
   // that's what lets a single "Collapse all" toggle control every section
@@ -155,24 +168,28 @@ export function BuilderShell({
   }
 
   return (
-    // lg:h-[calc(100dvh_-_4rem)] lg:overflow-hidden: locks the row to
-    // exactly the viewport space below SiteHeader (h-16 = 4rem, see its
-    // own comment) so the *page* never scrolls — each column below scrolls
-    // independently instead. Below lg, none of this applies: the builder
-    // keeps its existing natural single-column stacked scroll, since two
-    // independent panes make no sense stacked vertically on a phone.
-    // Underscores, not spaces, inside the arbitrary value: Tailwind's
-    // bracket syntax requires them (a literal space would be parsed as
-    // ending the class), and calc()'s +/- operators are invalid CSS
-    // without whitespace on both sides either way. lg:flex-none is load
-    // -bearing, not cosmetic: flex-1 sets flex-basis:0%, which overrides
-    // an explicit height for sizing purposes on a flex container's main
-    // axis (body here is flex-col) — with flex-1 still active, the
-    // explicit height above is silently ignored and main just grows to
-    // fit its content again, the exact bug this is fixing. Confirmed by
-    // testing both ways directly, not assumed from CSS spec-reading alone.
-    <main className="flex flex-1 flex-col gap-8 px-6 py-8 lg:h-[calc(100dvh_-_4rem)] lg:flex-none lg:flex-row lg:gap-12 lg:overflow-hidden">
-      {/* min-w-0: flex items default to min-width:auto, so unbroken-enough
+    <>
+      <BuilderHeaderBar initialName={initialName} />
+      {/* lg:h-[calc(100dvh_-_7.5rem)] lg:overflow-hidden: locks the row to
+      exactly the viewport space below SiteHeader (h-16 = 4rem) +
+      BuilderHeaderBar (h-14 = 3.5rem, together 7.5rem) so the *page*
+      never scrolls — each column below scrolls independently instead.
+      Below lg, none of this applies: the builder keeps its existing
+      natural single-column stacked scroll, since two independent panes
+      make no sense stacked vertically on a phone. Underscores, not
+      spaces, inside the arbitrary value: Tailwind's bracket syntax
+      requires them (a literal space would be parsed as ending the
+      class), and calc()'s +/- operators are invalid CSS without
+      whitespace on both sides either way. lg:flex-none is load-bearing,
+      not cosmetic: flex-1 sets flex-basis:0%, which overrides an
+      explicit height for sizing purposes on a flex container's main
+      axis (body here is flex-col) — with flex-1 still active, the
+      explicit height above is silently ignored and main just grows to
+      fit its content again, the exact bug this is fixing. Confirmed by
+      testing both ways directly, not assumed from CSS spec-reading
+      alone. */}
+      <main className="flex flex-1 flex-col gap-8 px-6 py-8 lg:h-[calc(100dvh_-_7.5rem)] lg:flex-none lg:flex-row lg:gap-12 lg:overflow-hidden">
+        {/* min-w-0: flex items default to min-width:auto, so unbroken-enough
           content (a very long summary/description with no natural wrap
           points nearby) can blow the whole row out horizontally instead of
           wrapping inside its column — this resets that to the normal,
@@ -181,176 +198,196 @@ export function BuilderShell({
           content's height, so lg:overflow-y-auto below would never
           actually kick in — the column would just grow past the row's
           bounded height instead of scrolling internally. */}
-      <div className="flex min-w-0 flex-1 flex-col gap-10 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pr-2">
-        <div className="flex items-center justify-between">
-          <Button type="button" variant="ghost" size="sm" onClick={toggleAllCollapsed}>
-            {allCollapsed ? "Expand all" : "Collapse all"}
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            nativeButton={false}
-            render={<Link href="/builder/cover-letter">Cover letter</Link>}
-          />
+        <div className="flex min-w-0 flex-1 flex-col gap-10 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pr-2">
+          {activeTab === "customize" && (
+            // Placeholder — Epic 8's job to design the real Template &
+            // Colors / Text / Layout panel; this just proves the tab
+            // mechanism works without guessing at content that isn't
+            // scoped to this epic.
+            <p className="text-sm text-muted-foreground">
+              Template, color, and layout customization is on the way.
+            </p>
+          )}
+          {activeTab === "edit" && (
+            <>
+              <div className="flex items-center justify-between">
+                <Button type="button" variant="ghost" size="sm" onClick={toggleAllCollapsed}>
+                  {allCollapsed ? "Expand all" : "Collapse all"}
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  nativeButton={false}
+                  render={<Link href="/builder/cover-letter">Cover letter</Link>}
+                />
+              </div>
+              <CollapsibleSection
+                title="Template"
+                collapsed={collapsedSections.has("template")}
+                onToggleCollapsed={() => toggleSectionCollapsed("template")}
+              >
+                <TemplatePicker value={templateId} onValueChange={setTemplateId} />
+              </CollapsibleSection>
+              <CollapsibleSection
+                title="Personal details"
+                collapsed={collapsedSections.has("personal-details")}
+                onToggleCollapsed={() => toggleSectionCollapsed("personal-details")}
+              >
+                <PersonalDetailsForm
+                  defaultValues={personalDetails}
+                  onValuesChange={setPersonalDetails}
+                />
+              </CollapsibleSection>
+              <CollapsibleSection
+                title="Links"
+                collapsed={collapsedSections.has("links")}
+                onToggleCollapsed={() => toggleSectionCollapsed("links")}
+              >
+                <LinksForm defaultValues={links} onValuesChange={setLinks} />
+              </CollapsibleSection>
+
+              <DndContext
+                id="builder-section-order"
+                sensors={sensors}
+                collisionDetection={closestCenter}
+                onDragEnd={handleDragEnd}
+              >
+                <SortableContext items={sectionOrder} strategy={verticalListSortingStrategy}>
+                  <div className="flex flex-col gap-10">
+                    {sectionOrder.map((key) => {
+                      const collapsed = collapsedSections.has(key);
+                      const onToggleCollapsed = () => toggleSectionCollapsed(key);
+
+                      if (key === "employment") {
+                        return (
+                          <SortableBlock
+                            key={key}
+                            id={key}
+                            title="Experience"
+                            collapsed={collapsed}
+                            onToggleCollapsed={onToggleCollapsed}
+                          >
+                            <EmploymentForm
+                              defaultValues={employment}
+                              onValuesChange={setEmployment}
+                            />
+                          </SortableBlock>
+                        );
+                      }
+                      if (key === "education") {
+                        return (
+                          <SortableBlock
+                            key={key}
+                            id={key}
+                            title="Education"
+                            collapsed={collapsed}
+                            onToggleCollapsed={onToggleCollapsed}
+                          >
+                            <EducationForm
+                              defaultValues={education}
+                              onValuesChange={setEducation}
+                            />
+                          </SortableBlock>
+                        );
+                      }
+                      if (key === "skills") {
+                        return (
+                          <SortableBlock
+                            key={key}
+                            id={key}
+                            title="Skills"
+                            collapsed={collapsed}
+                            onToggleCollapsed={onToggleCollapsed}
+                          >
+                            <SkillsForm defaultValues={skills} onValuesChange={setSkills} />
+                          </SortableBlock>
+                        );
+                      }
+                      if (key.startsWith("custom:")) {
+                        const id = key.slice("custom:".length);
+                        const section = customSections.find((candidate) => candidate.id === id);
+                        if (!section) {
+                          return null;
+                        }
+                        return (
+                          <SortableBlock
+                            key={key}
+                            id={key}
+                            title="Custom section"
+                            collapsed={collapsed}
+                            onToggleCollapsed={onToggleCollapsed}
+                          >
+                            <CustomSectionEditor
+                              value={section}
+                              onValuesChange={(value) => updateCustomSection(id, value)}
+                              onRemove={() => removeCustomSection(id)}
+                            />
+                          </SortableBlock>
+                        );
+                      }
+                      return null;
+                    })}
+                  </div>
+                </SortableContext>
+              </DndContext>
+
+              <Button type="button" variant="outline" onClick={addCustomSection}>
+                Add custom section
+              </Button>
+              <RecentlyDeletedPanel />
+            </>
+          )}
         </div>
-        <CollapsibleSection
-          title="Template"
-          collapsed={collapsedSections.has("template")}
-          onToggleCollapsed={() => toggleSectionCollapsed("template")}
-        >
-          <TemplatePicker value={templateId} onValueChange={setTemplateId} />
-        </CollapsibleSection>
-        <CollapsibleSection
-          title="Personal details"
-          collapsed={collapsedSections.has("personal-details")}
-          onToggleCollapsed={() => toggleSectionCollapsed("personal-details")}
-        >
-          <PersonalDetailsForm
-            defaultValues={personalDetails}
-            onValuesChange={setPersonalDetails}
-          />
-        </CollapsibleSection>
-        <CollapsibleSection
-          title="Links"
-          collapsed={collapsedSections.has("links")}
-          onToggleCollapsed={() => toggleSectionCollapsed("links")}
-        >
-          <LinksForm defaultValues={links} onValuesChange={setLinks} />
-        </CollapsibleSection>
 
-        <DndContext
-          id="builder-section-order"
-          sensors={sensors}
-          collisionDetection={closestCenter}
-          onDragEnd={handleDragEnd}
-        >
-          <SortableContext items={sectionOrder} strategy={verticalListSortingStrategy}>
-            <div className="flex flex-col gap-10">
-              {sectionOrder.map((key) => {
-                const collapsed = collapsedSections.has(key);
-                const onToggleCollapsed = () => toggleSectionCollapsed(key);
-
-                if (key === "employment") {
-                  return (
-                    <SortableBlock
-                      key={key}
-                      id={key}
-                      title="Experience"
-                      collapsed={collapsed}
-                      onToggleCollapsed={onToggleCollapsed}
-                    >
-                      <EmploymentForm defaultValues={employment} onValuesChange={setEmployment} />
-                    </SortableBlock>
-                  );
-                }
-                if (key === "education") {
-                  return (
-                    <SortableBlock
-                      key={key}
-                      id={key}
-                      title="Education"
-                      collapsed={collapsed}
-                      onToggleCollapsed={onToggleCollapsed}
-                    >
-                      <EducationForm defaultValues={education} onValuesChange={setEducation} />
-                    </SortableBlock>
-                  );
-                }
-                if (key === "skills") {
-                  return (
-                    <SortableBlock
-                      key={key}
-                      id={key}
-                      title="Skills"
-                      collapsed={collapsed}
-                      onToggleCollapsed={onToggleCollapsed}
-                    >
-                      <SkillsForm defaultValues={skills} onValuesChange={setSkills} />
-                    </SortableBlock>
-                  );
-                }
-                if (key.startsWith("custom:")) {
-                  const id = key.slice("custom:".length);
-                  const section = customSections.find((candidate) => candidate.id === id);
-                  if (!section) {
-                    return null;
-                  }
-                  return (
-                    <SortableBlock
-                      key={key}
-                      id={key}
-                      title="Custom section"
-                      collapsed={collapsed}
-                      onToggleCollapsed={onToggleCollapsed}
-                    >
-                      <CustomSectionEditor
-                        value={section}
-                        onValuesChange={(value) => updateCustomSection(id, value)}
-                        onRemove={() => removeCustomSection(id)}
-                      />
-                    </SortableBlock>
-                  );
-                }
-                return null;
-              })}
-            </div>
-          </SortableContext>
-        </DndContext>
-
-        <Button type="button" variant="outline" onClick={addCustomSection}>
-          Add custom section
-        </Button>
-        <RecentlyDeletedPanel />
-      </div>
-
-      {/* Replaces the old lg:sticky lg:top-8 lg:self-start: sticky only
+        {/* Replaces the old lg:sticky lg:top-8 lg:self-start: sticky only
           holds until this column's shared-row container scrolls past it,
           which happens the moment the left column's content (many more,
           taller sections) makes the row taller than the left column's own
           height — at that point sticky just lets go and this column
           scrolls with the page after all. A genuinely independent
           overflow-y-auto region doesn't have that failure mode. */}
-      <div className="min-w-0 flex-1 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pl-2">
-        <div className="mb-4 flex items-center justify-between gap-4">
-          <ShareToggle
-            initialShareId={initialShareId}
-            initialSharingEnabled={initialSharingEnabled}
-          />
-          <Button
-            variant="outline"
-            size="sm"
-            nativeButton={false}
-            render={
-              <a href="/api/resumes/export" download>
-                Export PDF
-              </a>
-            }
-          />
+        <div className="min-w-0 flex-1 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pl-2">
+          <div className="mb-4 flex items-center justify-between gap-4">
+            <ShareToggle
+              initialShareId={initialShareId}
+              initialSharingEnabled={initialSharingEnabled}
+            />
+            <Button
+              variant="outline"
+              size="sm"
+              nativeButton={false}
+              render={
+                <a href="/api/resumes/export" download>
+                  Export PDF
+                </a>
+              }
+            />
+          </div>
+          <div className="rounded-lg border border-border bg-card text-card-foreground shadow-sm">
+            <ResumePreview
+              personalDetails={personalDetails}
+              links={links}
+              employment={employment}
+              education={education}
+              skills={skills}
+              customSections={customSections}
+              sectionOrder={sectionOrder}
+              templateId={templateId}
+              onFitChange={({ overflowing }) => setOverflowingPage(overflowing)}
+            />
+          </div>
+          {overflowingPage && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              Your resume is now 2 pages — that&apos;s fine for senior or academic roles, but
+              consider trimming if you&apos;re aiming for one page.
+            </p>
+          )}
+          <div className="mt-4 flex flex-col gap-4">
+            <AiFeedbackPanel />
+            <KeywordGapPanel />
+          </div>
         </div>
-        <div className="rounded-lg border border-border bg-card text-card-foreground shadow-sm">
-          <ResumePreview
-            personalDetails={personalDetails}
-            links={links}
-            employment={employment}
-            education={education}
-            skills={skills}
-            customSections={customSections}
-            sectionOrder={sectionOrder}
-            templateId={templateId}
-            onFitChange={({ overflowing }) => setOverflowingPage(overflowing)}
-          />
-        </div>
-        {overflowingPage && (
-          <p className="mt-2 text-xs text-muted-foreground">
-            Your resume is now 2 pages — that&apos;s fine for senior or academic roles, but consider
-            trimming if you&apos;re aiming for one page.
-          </p>
-        )}
-        <div className="mt-4 flex flex-col gap-4">
-          <AiFeedbackPanel />
-          <KeywordGapPanel />
-        </div>
-      </div>
-    </main>
+      </main>
+    </>
   );
 }

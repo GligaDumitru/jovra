@@ -18,6 +18,44 @@ test("editing personal details updates the live preview immediately", async ({ p
   await expect(page.getByRole("heading", { name: "Ada Lovelace" })).toBeVisible();
 });
 
+test("renaming the document persists, and Customize is reachable via the tab switcher", async ({
+  page,
+}) => {
+  // Wait on the actual Server Action network round-trip landing, not the
+  // "Saved" toast text — that toast is shared across every autosave call
+  // site on the page (Epic 18) and auto-dismisses after 1.5s, so polling
+  // for its text is a race against both other fields' saves and its own
+  // exit animation. The POST response is the one signal that unambiguously
+  // means *this* save reached the server before we reload.
+  const nameSaved = page.waitForResponse(
+    (response) => response.request().method() === "POST" && response.status() === 200,
+    { timeout: 10_000 },
+  );
+  await page.getByLabel("Document name").fill("My Custom Resume");
+  await page.getByLabel("Document name").blur();
+  await nameSaved;
+
+  await page.getByRole("link", { name: "Customize" }).click();
+  await expect(page).toHaveURL(/tab=customize/);
+  await expect(
+    page.getByText("Template, color, and layout customization is on the way."),
+  ).toBeVisible();
+  // Edit tab's content (including Personal Details) is unmounted, not
+  // hidden, while Customize is active.
+  await expect(page.getByLabel("Full name")).toBeHidden();
+
+  await page.getByRole("link", { name: "Edit" }).click();
+  await expect(page).toHaveURL(/tab=edit/);
+  await expect(page.getByLabel("Full name")).toBeVisible();
+
+  // Query-param-backed, not plain component state — a reload shouldn't
+  // silently drop the rename back to the default.
+  await page.reload();
+  await expect(page.getByLabel("Document name")).toHaveValue("My Custom Resume", {
+    timeout: 10_000,
+  });
+});
+
 // Collapsing conditionally un-renders a section's form rather than hiding
 // it with CSS (collapsible-section.tsx) — every form already pushes
 // committed values up on each change, not just on blur, so this should be

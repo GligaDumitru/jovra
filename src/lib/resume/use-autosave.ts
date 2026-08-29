@@ -28,17 +28,28 @@ export function useAutosave<T>(
 ): AutosaveStatus {
   const [status, setStatus] = useState<AutosaveStatus>("idle");
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const isFirstRun = useRef(true);
   const saveRef = useRef(save);
   const serialized = JSON.stringify(value);
+  // Captured during this component instance's very first render call, not
+  // its first effect flush — those aren't the same moment. If a user (or a
+  // fast automated test) edits the field quickly enough that React
+  // coalesces the mount render and the edit's render before the browser's
+  // first paint, the effect only ever fires once, already reflecting the
+  // edited value — a boolean "has the effect run yet" ref would then wrongly
+  // treat that real edit as the initial hydration value and skip saving it
+  // entirely (a genuine data-loss bug this project got burned by once
+  // already; see resolvePersonalDetails()'s comment for the sibling
+  // incident). Comparing against the value snapshotted at first render is
+  // immune to that race: renders are always synchronous with mount, only
+  // effects can lag behind it.
+  const initialSerializedRef = useRef(serialized);
 
   useEffect(() => {
     saveRef.current = save;
   }, [save]);
 
   useEffect(() => {
-    if (isFirstRun.current) {
-      isFirstRun.current = false;
+    if (serialized === initialSerializedRef.current) {
       return;
     }
 
