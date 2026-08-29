@@ -3,7 +3,11 @@ import { Suspense } from "react";
 
 import { ResumePreview } from "@/components/builder/resume-preview";
 import { getActiveResume, resolveLinks } from "@/lib/resume/service";
-import { defaultSectionOrder, defaultTextSettings } from "@/lib/validations/resume";
+import {
+  defaultLayoutSettings,
+  defaultSectionOrder,
+  defaultTextSettings,
+} from "@/lib/validations/resume";
 
 // A real Server Component page, not a hand-rendered HTML string — Next 16
 // blocks react-dom/server inside anything reachable from a Route Handler,
@@ -40,6 +44,7 @@ async function PrintResumeData() {
       templateId={resume.templateId ?? "minimal"}
       accentColor={resume.accentColor ?? null}
       textSettings={resume.textSettings ?? defaultTextSettings}
+      layoutSettings={resume.layoutSettings ?? defaultLayoutSettings}
     />
   );
 }

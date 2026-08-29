@@ -34,6 +34,21 @@ const textSettingsSchema = new Schema(
   { _id: false },
 );
 
+// Layout customization (Epic 8c) — same null-means-template-default shape.
+const layoutSettingsSchema = new Schema(
+  {
+    pageFormat: { type: String, default: null },
+    dateFormat: { type: String, default: null },
+    marginTopBottom: { type: Number, default: null },
+    marginLeftRight: { type: Number, default: null },
+    sectionGap: { type: Number, default: null },
+    titleGap: { type: Number, default: null },
+    entryGap: { type: Number, default: null },
+    contentGap: { type: Number, default: null },
+  },
+  { _id: false },
+);
+
 const employmentEntrySchema = new Schema(
   {
     id: { type: String, required: true },
@@ -127,6 +142,7 @@ const resumeSchema = new Schema(
     // template's own built-in default," not "unset/broken."
     accentColor: { type: String, default: null },
     textSettings: { type: textSettingsSchema, default: () => ({}) },
+    layoutSettings: { type: layoutSettingsSchema, default: () => ({}) },
     personalDetails: { type: personalDetailsSchema, default: () => ({}) },
     // Superseded personalDetails.website (kept on that schema, unused going
     // forward, for read-time migration only — see resolveLinks() in

@@ -36,9 +36,15 @@ async function launchBrowser(): Promise<Browser> {
 export async function renderPdf({
   url,
   cookieHeader,
+  format = "a4",
 }: {
   url: string;
   cookieHeader?: string | null;
+  // Epic 8c — cover letters don't get this control (Epic 5's auto-fit was
+  // already scoped to resumes only, same reasoning), so this defaults to
+  // "a4" and only the resume export route ever passes a resume's own
+  // pageFormat through.
+  format?: "a4" | "letter";
 }): Promise<Buffer> {
   const browser = await launchBrowser();
   try {
@@ -61,7 +67,7 @@ export async function renderPdf({
     await page.waitForSelector('.resume-sheet[data-fit-ready="true"], .cover-letter-sheet', {
       timeout: 10_000,
     });
-    const pdf = await page.pdf({ format: "a4", printBackground: true });
+    const pdf = await page.pdf({ format, printBackground: true });
     return Buffer.from(pdf);
   } finally {
     await browser.close();

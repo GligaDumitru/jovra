@@ -2,17 +2,16 @@
 
 import { useState } from "react";
 
+import { LayoutSettingsPanel } from "@/components/builder/layout-settings-panel";
 import { TemplatePicker } from "@/components/builder/template-picker";
 import { TextSettingsPanel } from "@/components/builder/text-settings-panel";
 import { cn } from "@/lib/utils";
-import type { TemplateId, TextSettingsInput } from "@/lib/validations/resume";
+import type { LayoutSettingsInput, TemplateId, TextSettingsInput } from "@/lib/validations/resume";
 
 // The three sub-panels resume.io's own "Customize" tab shows (reference:
-// design-reference/resume-io-shell/image{5,6,7}.png) — Epic 8 ships them
-// one PR at a time. Template & Colors (8a) is real; Text (8b) and Layout
-// (8c) render the same kind of "on the way" placeholder Epic 15 shipped
-// for this whole tab before this epic existed, now scoped one level
-// deeper instead of removed outright.
+// design-reference/resume-io-shell/image{5,6,7}.png) — Epic 8 shipped
+// across three PRs (8a/8b/8c), all now real. This panel just switches
+// between them.
 type CustomizeTab = "template" | "text" | "layout";
 
 const TABS: { id: CustomizeTab; label: string }[] = [
@@ -28,6 +27,8 @@ export function CustomizePanel({
   onAccentColorChange,
   textSettings,
   onTextSettingsChange,
+  layoutSettings,
+  onLayoutSettingsChange,
 }: {
   templateId: TemplateId;
   onTemplateChange: (value: TemplateId) => void;
@@ -35,6 +36,8 @@ export function CustomizePanel({
   onAccentColorChange: (value: string | null) => void;
   textSettings: TextSettingsInput;
   onTextSettingsChange: (value: TextSettingsInput) => void;
+  layoutSettings: LayoutSettingsInput;
+  onLayoutSettingsChange: (value: LayoutSettingsInput) => void;
 }) {
   const [tab, setTab] = useState<CustomizeTab>("template");
 
@@ -69,9 +72,7 @@ export function CustomizePanel({
       )}
       {tab === "text" && <TextSettingsPanel value={textSettings} onChange={onTextSettingsChange} />}
       {tab === "layout" && (
-        <p className="text-sm text-muted-foreground">
-          Page format, margins, and date-format controls are on the way.
-        </p>
+        <LayoutSettingsPanel value={layoutSettings} onChange={onLayoutSettingsChange} />
       )}
     </div>
   );

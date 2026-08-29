@@ -24,7 +24,11 @@ export async function GET() {
   }
 
   const cookieHeader = (await headers()).get("cookie");
-  const pdf = await renderPdf({ url: `${env.APP_URL}/print/resume`, cookieHeader });
+  const pdf = await renderPdf({
+    url: `${env.APP_URL}/print/resume`,
+    cookieHeader,
+    format: resume.layoutSettings?.pageFormat ?? "a4",
+  });
 
   const fullName = resume.personalDetails.fullName || "resume";
   return new Response(new Uint8Array(pdf), {

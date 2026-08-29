@@ -16,6 +16,7 @@ import {
   type DeletedEntrySection,
   type EducationEntryInput,
   type EmploymentEntryInput,
+  type LayoutSettingsInput,
   type LinkEntryInput,
   type PersonalDetailsInput,
   type SkillEntryInput,
@@ -29,6 +30,7 @@ import {
   educationSchema,
   employmentEntrySchema,
   employmentSchema,
+  layoutSettingsSchema,
   linkEntrySchema,
   linksSchema,
   personalDetailsSchema,
@@ -145,6 +147,15 @@ export async function saveTextSettingsAction(input: TextSettingsInput): Promise<
   }
 
   await saveResumeSection({ textSettings: parsed.data });
+}
+
+export async function saveLayoutSettingsAction(input: LayoutSettingsInput): Promise<SaveResult> {
+  const parsed = layoutSettingsSchema.safeParse(input);
+  if (!parsed.success) {
+    return { error: "Check the layout settings." };
+  }
+
+  await saveResumeSection({ layoutSettings: parsed.data });
 }
 
 export async function saveTemplateAction(input: TemplateId): Promise<SaveResult> {

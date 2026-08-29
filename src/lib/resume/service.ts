@@ -11,6 +11,7 @@ import {
   type DeletedEntrySection,
   type EducationEntryInput,
   type EmploymentEntryInput,
+  type LayoutSettingsInput,
   type LinkEntryInput,
   type PersonalDetailsInput,
   type SkillEntryInput,
@@ -126,6 +127,7 @@ export type ResumeSectionUpdate = {
   templateId?: TemplateId;
   accentColor?: string | null;
   textSettings?: TextSettingsInput;
+  layoutSettings?: LayoutSettingsInput;
   coverLetter?: CoverLetterInput;
 };
 

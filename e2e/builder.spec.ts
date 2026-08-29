@@ -147,6 +147,47 @@ test("text settings (font, line height, font size) persist and affect the live p
   await expect(page.getByRole("button", { name: "L", exact: true })).toHaveClass(/secondary/);
 });
 
+// Epic 8c: page format, date format, and margins/spacing all live under
+// Customize > Layout, same debounced-autosave pattern as Text (8b).
+test("layout settings (date format, margins) persist and affect the live preview", async ({
+  page,
+}) => {
+  // A fresh entry with a known start date makes the date-format assertion
+  // below deterministic, independent of whatever other tests have already
+  // left in this shared seeded document.
+  await page.getByRole("button", { name: "Add position" }).click();
+  await page.getByLabel("Title").last().fill("Date Format Test");
+  await page.getByLabel("Start").last().fill("2023-05");
+  await page.getByRole("checkbox", { name: "Currently working here" }).last().check();
+
+  await page.getByRole("link", { name: "Customize" }).click();
+  await page.getByRole("button", { name: "Layout", exact: true }).click();
+
+  await page.getByLabel("Format", { exact: true }).click();
+  await page.getByRole("option", { name: "US Letter" }).click();
+
+  await page.getByLabel("Date format").click();
+  await page.getByRole("option", { name: "Mar 2022" }).click();
+
+  await page.getByLabel("Top & bottom margin").fill("1");
+
+  const saved = page.waitForResponse(
+    (response) => response.request().method() === "POST" && response.status() === 200,
+  );
+  await page.getByLabel("Top & bottom margin").blur();
+  await saved;
+
+  const preview = page.locator(".resume-sheet").last();
+  await expect(preview).toContainText("May 2023 – Present");
+
+  await page.reload();
+  await page.getByRole("link", { name: "Customize" }).click();
+  await page.getByRole("button", { name: "Layout", exact: true }).click();
+  await expect(page.getByLabel("Format", { exact: true })).toContainText("US Letter");
+  await expect(page.getByLabel("Date format")).toContainText("Mar 2022");
+  await expect(page.getByLabel("Top & bottom margin")).toHaveValue("1");
+});
+
 // Collapsing conditionally un-renders a section's form rather than hiding
 // it with CSS (collapsible-section.tsx) — every form already pushes
 // committed values up on each change, not just on blur, so this should be
