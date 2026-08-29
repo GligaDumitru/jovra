@@ -5,7 +5,7 @@ import { cache, Suspense } from "react";
 
 import { ResumePreview } from "@/components/builder/resume-preview";
 import { getSharedResume, resolveLinks } from "@/lib/resume/service";
-import { defaultSectionOrder } from "@/lib/validations/resume";
+import { defaultSectionOrder, defaultTextSettings } from "@/lib/validations/resume";
 
 // Shared between generateMetadata and the page component below — React's
 // cache() dedupes it to a single DB read per request instead of two.
@@ -66,6 +66,7 @@ async function SharedResumeContent({ params }: { params: ShareParams }) {
           sectionOrder={resume.sectionOrder ?? defaultSectionOrder}
           templateId={resume.templateId ?? "minimal"}
           accentColor={resume.accentColor ?? null}
+          textSettings={resume.textSettings ?? defaultTextSettings}
         />
       </div>
       <p className="text-xs text-muted-foreground">

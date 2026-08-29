@@ -45,6 +45,7 @@ export default async function globalSetup() {
       name: "Resume",
       templateId: "minimal",
       accentColor: null,
+      textSettings: { fontFamily: null, lineHeight: null, fontSize: null },
       personalDetails: {},
       employment: [],
       education: [],

@@ -20,6 +20,7 @@ import {
   type PersonalDetailsInput,
   type SkillEntryInput,
   type TemplateId,
+  type TextSettingsInput,
   accentColorSchema,
   coverLetterSchema,
   customSectionItemSchema,
@@ -36,6 +37,7 @@ import {
   skillEntrySchema,
   skillsSchema,
   templateIdSchema,
+  textSettingsSchema,
 } from "@/lib/validations/resume";
 
 export type SaveResult = { error?: string } | undefined;
@@ -134,6 +136,15 @@ export async function saveAccentColorAction(input: string | null): Promise<SaveR
   }
 
   await saveResumeSection({ accentColor: parsed.data });
+}
+
+export async function saveTextSettingsAction(input: TextSettingsInput): Promise<SaveResult> {
+  const parsed = textSettingsSchema.safeParse(input);
+  if (!parsed.success) {
+    return { error: "Check the text settings." };
+  }
+
+  await saveResumeSection({ textSettings: parsed.data });
 }
 
 export async function saveTemplateAction(input: TemplateId): Promise<SaveResult> {

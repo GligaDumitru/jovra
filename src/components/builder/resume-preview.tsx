@@ -4,6 +4,7 @@ import { type CSSProperties, useEffect, useRef } from "react";
 
 import { getTemplateCss } from "@/lib/pdf/template-styles";
 import { useOnePageFit } from "@/lib/pdf/use-one-page-fit";
+import { FONT_FAMILY_CSS } from "@/lib/resume/fonts";
 import type {
   CustomSectionInput,
   EducationEntryInput,
@@ -12,7 +13,19 @@ import type {
   PersonalDetailsInput,
   SkillEntryInput,
   TemplateId,
+  TextSettingsInput,
 } from "@/lib/validations/resume";
+
+// Discrete font-size steps (Epic 8b) map to a --user-font-scale multiplier
+// — the same custom property useOnePageFit's own compression levels
+// already scale font-size by, so a manual "L" choice and an auto-fit
+// compression step compose through the same var() chain rather than two
+// unrelated mechanisms.
+const FONT_SIZE_SCALE: Record<NonNullable<TextSettingsInput["fontSize"]>, number> = {
+  s: 0.9,
+  m: 1,
+  l: 1.1,
+};
 
 function dateRange(start: string, end: string, current: boolean) {
   if (!start && !end && !current) {
@@ -142,6 +155,7 @@ export function ResumePreview({
   sectionOrder,
   templateId,
   accentColor,
+  textSettings,
   onFitChange,
 }: {
   personalDetails: PersonalDetailsInput;
@@ -156,6 +170,9 @@ export function ResumePreview({
   // template's own built-in accent," per template-styles.ts's
   // var(--accent-color, <default>) fallback on every rule that reads it.
   accentColor?: string | null;
+  // Epic 8b — same override-vs-fallback shape as accentColor, one level
+  // per field (font/line-height/font-size can each be set independently).
+  textSettings?: TextSettingsInput | null;
   // Builder-only UI hook (the "your resume is now 2 pages" indicator, per
   // PRD §6.9) — deliberately a callback, not something rendered inside this
   // component itself, since this same tree also renders inside the exported
@@ -195,12 +212,31 @@ export function ResumePreview({
     skills,
     customSections,
     templateId,
+    textSettings,
   });
   const { level, overflowing } = useOnePageFit(sheetRef, fitKey);
   useEffect(() => {
     onFitChange?.({ level, overflowing });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [level, overflowing]);
+
+  const sheetStyle: CSSProperties = {};
+  if (accentColor) {
+    (sheetStyle as Record<string, string>)["--accent-color"] = accentColor;
+  }
+  if (textSettings?.lineHeight) {
+    (sheetStyle as Record<string, string>)["--user-line-height"] = String(
+      textSettings.lineHeight / 100,
+    );
+  }
+  if (textSettings?.fontSize) {
+    (sheetStyle as Record<string, string>)["--user-font-scale"] = String(
+      FONT_SIZE_SCALE[textSettings.fontSize],
+    );
+  }
+  if (textSettings?.fontFamily) {
+    sheetStyle.fontFamily = FONT_FAMILY_CSS[textSettings.fontFamily];
+  }
 
   return (
     <div
@@ -212,7 +248,7 @@ export function ResumePreview({
       // fixes.
       data-template={templateId}
       ref={sheetRef}
-      style={accentColor ? ({ "--accent-color": accentColor } as CSSProperties) : undefined}
+      style={sheetStyle}
     >
       <style>{getTemplateCss(templateId)}</style>
       <h1>{personalDetails.fullName || "Your name"}</h1>

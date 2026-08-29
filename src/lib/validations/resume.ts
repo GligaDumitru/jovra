@@ -228,6 +228,50 @@ export const PRESET_ACCENT_COLORS = [
   "#7c3aed",
 ] as const;
 
+// Text customization (Epic 8b) — a deliberately small, curated font list
+// (not "any Google Font"), matching this project's existing next/font
+// loading pattern (Geist Sans/Mono in layout.tsx) to keep FOUT/bundle risk
+// bounded. "system-sans"/"system-serif" reuse whichever built-in stack the
+// selected template already ships (zero extra load); "inter"/"lora" are
+// real next/font/google-loaded alternatives, one modern sans + one modern
+// serif. All three fields are independently nullable — unset means "use
+// the template's own default," the same override-vs-fallback shape
+// accentColor already established.
+export const FONT_IDS = ["system-sans", "system-serif", "inter", "lora"] as const;
+export type FontId = (typeof FONT_IDS)[number];
+export const fontIdSchema = z.enum(FONT_IDS).nullable();
+
+// Percentage-based (100 = a template's own default 1.4 line-height), not a
+// raw CSS line-height number — keeps the slider's displayed value legible
+// ("120%") without the UI needing to know each template's own base figure.
+export const LINE_HEIGHT_MIN = 80;
+export const LINE_HEIGHT_MAX = 160;
+export const lineHeightPercentSchema = z
+  .number()
+  .min(LINE_HEIGHT_MIN)
+  .max(LINE_HEIGHT_MAX)
+  .nullable();
+
+// Discrete stops (PRD reference shows a named readout, e.g. "S"), not a
+// free continuous value — simpler data model, and it avoids a user
+// dragging into an unreadably tiny/huge extreme the way a raw px input
+// would allow.
+export const FONT_SIZE_STEPS = ["s", "m", "l"] as const;
+export type FontSizeStep = (typeof FONT_SIZE_STEPS)[number];
+export const fontSizeStepSchema = z.enum(FONT_SIZE_STEPS).nullable();
+
+export const textSettingsSchema = z.object({
+  fontFamily: fontIdSchema,
+  lineHeight: lineHeightPercentSchema,
+  fontSize: fontSizeStepSchema,
+});
+export type TextSettingsInput = z.infer<typeof textSettingsSchema>;
+export const defaultTextSettings: TextSettingsInput = {
+  fontFamily: null,
+  lineHeight: null,
+  fontSize: null,
+};
+
 // Document rename (Epic 15) — trimmed, non-empty (an empty name would make
 // a future document list unusable), same 120-char ceiling as other
 // identity-ish short fields (fullName, headline).

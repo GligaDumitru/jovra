@@ -3,7 +3,11 @@ import { Suspense } from "react";
 
 import { BuilderShell } from "@/components/builder/builder-shell";
 import { getActiveResume, resolveLinks, resolvePersonalDetails } from "@/lib/resume/service";
-import { DEFAULT_RESUME_NAME, defaultSectionOrder } from "@/lib/validations/resume";
+import {
+  DEFAULT_RESUME_NAME,
+  defaultSectionOrder,
+  defaultTextSettings,
+} from "@/lib/validations/resume";
 
 export const metadata: Metadata = {
   title: "Builder",
@@ -36,6 +40,7 @@ async function BuilderData() {
       initialSectionOrder={resume?.sectionOrder ?? defaultSectionOrder}
       initialTemplateId={resume?.templateId ?? "minimal"}
       initialAccentColor={resume?.accentColor ?? null}
+      initialTextSettings={resume?.textSettings ?? defaultTextSettings}
       initialShareId={resume?.shareId ?? null}
       initialSharingEnabled={resume?.sharingEnabled ?? false}
     />

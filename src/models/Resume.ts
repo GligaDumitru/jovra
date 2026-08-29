@@ -22,6 +22,18 @@ const personalDetailsSchema = new Schema(
   { _id: false },
 );
 
+// Text customization (Epic 8b) — every field null by default, meaning
+// "use the selected template's own built-in value," same override-vs-
+// fallback shape as accentColor below.
+const textSettingsSchema = new Schema(
+  {
+    fontFamily: { type: String, default: null },
+    lineHeight: { type: Number, default: null },
+    fontSize: { type: String, default: null },
+  },
+  { _id: false },
+);
+
 const employmentEntrySchema = new Schema(
   {
     id: { type: String, required: true },
@@ -114,6 +126,7 @@ const resumeSchema = new Schema(
     // Accent color override (Epic 8a) — null means "use the selected
     // template's own built-in default," not "unset/broken."
     accentColor: { type: String, default: null },
+    textSettings: { type: textSettingsSchema, default: () => ({}) },
     personalDetails: { type: personalDetailsSchema, default: () => ({}) },
     // Superseded personalDetails.website (kept on that schema, unused going
     // forward, for read-time migration only — see resolveLinks() in

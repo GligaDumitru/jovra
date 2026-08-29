@@ -3,8 +3,9 @@
 import { useState } from "react";
 
 import { TemplatePicker } from "@/components/builder/template-picker";
+import { TextSettingsPanel } from "@/components/builder/text-settings-panel";
 import { cn } from "@/lib/utils";
-import type { TemplateId } from "@/lib/validations/resume";
+import type { TemplateId, TextSettingsInput } from "@/lib/validations/resume";
 
 // The three sub-panels resume.io's own "Customize" tab shows (reference:
 // design-reference/resume-io-shell/image{5,6,7}.png) — Epic 8 ships them
@@ -25,11 +26,15 @@ export function CustomizePanel({
   onTemplateChange,
   accentColor,
   onAccentColorChange,
+  textSettings,
+  onTextSettingsChange,
 }: {
   templateId: TemplateId;
   onTemplateChange: (value: TemplateId) => void;
   accentColor: string | null;
   onAccentColorChange: (value: string | null) => void;
+  textSettings: TextSettingsInput;
+  onTextSettingsChange: (value: TextSettingsInput) => void;
 }) {
   const [tab, setTab] = useState<CustomizeTab>("template");
 
@@ -62,11 +67,7 @@ export function CustomizePanel({
           onAccentColorChange={onAccentColorChange}
         />
       )}
-      {tab === "text" && (
-        <p className="text-sm text-muted-foreground">
-          Font, line height, and font size controls are on the way.
-        </p>
-      )}
+      {tab === "text" && <TextSettingsPanel value={textSettings} onChange={onTextSettingsChange} />}
       {tab === "layout" && (
         <p className="text-sm text-muted-foreground">
           Page format, margins, and date-format controls are on the way.
