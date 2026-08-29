@@ -30,6 +30,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getBulletExamples } from "@/lib/resume/phrase-library";
+import { useResumeId } from "@/lib/resume/resume-id-context";
 import { useAutosave } from "@/lib/resume/use-autosave";
 import { useUndoableRemove } from "@/lib/resume/use-undoable-remove";
 import { htmlToPlainText } from "@/lib/rich-text";
@@ -127,10 +128,11 @@ export function EmploymentForm({
   // never propagated to this component's re-render, so the live preview
   // silently kept showing stale/default data indefinitely).
   const items = useWatch({ control, name: "items" });
-  useAutosave(items, saveEmploymentAction);
+  const resumeId = useResumeId();
+  useAutosave(items, (value) => saveEmploymentAction(value, resumeId));
 
   const { pendingIds, requestRemove, undo } = useUndoableRemove(fields, remove, items, (entry) => {
-    void recordDeletedEntryAction("employment", entry);
+    void recordDeletedEntryAction("employment", entry, undefined, resumeId);
   });
 
   const [rewritingIndex, setRewritingIndex] = useState<number | null>(null);

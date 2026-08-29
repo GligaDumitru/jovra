@@ -9,6 +9,7 @@ import { recordDeletedEntryAction, saveSkillsAction } from "@/app/actions/resume
 import { ProficiencyDots } from "@/components/builder/proficiency-dots";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useResumeId } from "@/lib/resume/resume-id-context";
 import { useAutosave } from "@/lib/resume/use-autosave";
 import { useUndoableRemove } from "@/lib/resume/use-undoable-remove";
 import { type SkillEntryInput, skillsSchema } from "@/lib/validations/resume";
@@ -34,10 +35,11 @@ export function SkillsForm({
   // useWatch, not the watch() method returned from useForm — see the same
   // comment in employment-form.tsx for why.
   const items = useWatch({ control, name: "items" });
-  useAutosave(items, saveSkillsAction);
+  const resumeId = useResumeId();
+  useAutosave(items, (value) => saveSkillsAction(value, resumeId));
 
   const { pendingIds, requestRemove, undo } = useUndoableRemove(fields, remove, items, (entry) => {
-    void recordDeletedEntryAction("skills", entry);
+    void recordDeletedEntryAction("skills", entry, undefined, resumeId);
   });
 
   useEffect(() => {

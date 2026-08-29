@@ -1,0 +1,309 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+
+import {
+  archiveResumeAction,
+  createResumeAction,
+  duplicateResumeAction,
+  listArchivedResumesAction,
+  renameResumeAction,
+  restoreArchivedResumeAction,
+  type ResumeSummary,
+} from "@/app/actions/resume";
+import { ResumePreview } from "@/components/builder/resume-preview";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import type {
+  CustomSectionInput,
+  EducationEntryInput,
+  EmploymentEntryInput,
+  LanguageEntryInput,
+  LayoutSettingsInput,
+  LinkEntryInput,
+  PersonalDetailsInput,
+  SkillEntryInput,
+  TemplateId,
+  TextSettingsInput,
+} from "@/lib/validations/resume";
+
+export type DashboardResumeItem = {
+  id: string;
+  name: string;
+  templateId: TemplateId;
+  accentColor: string | null;
+  updatedAt: Date;
+  lastExportedAt: Date | null;
+  personalDetails: PersonalDetailsInput;
+  links: LinkEntryInput[];
+  employment: EmploymentEntryInput[];
+  education: EducationEntryInput[];
+  skills: SkillEntryInput[];
+  languages: LanguageEntryInput[];
+  customSections: CustomSectionInput[];
+  sectionOrder: string[];
+  textSettings: TextSettingsInput;
+  layoutSettings: LayoutSettingsInput;
+};
+
+function formatDate(date: Date) {
+  return new Date(date).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+// The scaled-preview thumbnail technique TemplatePicker already
+// established (Epic 8a) — a real, live-rendered ResumePreview at a fixed
+// pixel size shrunk with CSS scale, not a separate static-image render
+// path. Same "one shared render, N presentations" reasoning as the rest
+// of this app.
+function ResumeThumbnail({ resume }: { resume: DashboardResumeItem }) {
+  return (
+    <div className="h-40 w-full overflow-hidden rounded-md border border-border bg-background">
+      <div className="w-[310%] origin-top-left scale-[0.32]">
+        <ResumePreview
+          personalDetails={resume.personalDetails}
+          links={resume.links}
+          employment={resume.employment}
+          education={resume.education}
+          skills={resume.skills}
+          languages={resume.languages}
+          customSections={resume.customSections}
+          sectionOrder={resume.sectionOrder}
+          templateId={resume.templateId}
+          accentColor={resume.accentColor}
+          textSettings={resume.textSettings}
+          layoutSettings={resume.layoutSettings}
+        />
+      </div>
+    </div>
+  );
+}
+
+function ResumeCard({
+  resume,
+  onRename,
+  onDuplicate,
+  onDelete,
+}: {
+  resume: DashboardResumeItem;
+  onRename: (id: string, name: string) => void;
+  onDuplicate: (id: string) => void;
+  onDelete: (id: string) => void;
+}) {
+  const [name, setName] = useState(resume.name);
+  const [busy, setBusy] = useState(false);
+
+  function commitRename() {
+    const trimmed = name.trim();
+    if (!trimmed || trimmed === resume.name) {
+      setName(resume.name);
+      return;
+    }
+    onRename(resume.id, trimmed);
+  }
+
+  return (
+    <div className="flex flex-col gap-2 rounded-lg border border-border p-3">
+      <Link href={`/builder/${resume.id}`}>
+        <ResumeThumbnail resume={resume} />
+      </Link>
+      <Input
+        value={name}
+        onChange={(event) => setName(event.target.value)}
+        onBlur={commitRename}
+        aria-label={`Rename ${resume.name}`}
+        className="h-8"
+      />
+      <p className="text-xs text-muted-foreground">
+        Edited {formatDate(resume.updatedAt)}
+        {resume.lastExportedAt && ` · Exported ${formatDate(resume.lastExportedAt)}`}
+      </p>
+      <div className="flex items-center gap-2">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            await onDuplicate(resume.id);
+            setBusy(false);
+          }}
+        >
+          Duplicate
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            await onDelete(resume.id);
+            setBusy(false);
+          }}
+        >
+          Delete
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+// Deliberately low-key, same as RecentlyDeletedPanel (Epic 4) — an
+// insurance policy against a misclick, not a marketed feature. Archived
+// resumes self-purge after 30 days (Resume.ts's own TTL index) regardless
+// of whether anyone ever opens this panel.
+function RecentlyDeletedResumes({ onRestore }: { onRestore: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [entries, setEntries] = useState<ResumeSummary[] | null>(null);
+  const [restoringId, setRestoringId] = useState<string | null>(null);
+
+  async function handleOpen() {
+    setOpen(true);
+    if (entries !== null) {
+      return;
+    }
+    setLoading(true);
+    const result = await listArchivedResumesAction();
+    setEntries(result);
+    setLoading(false);
+  }
+
+  async function handleRestore(id: string) {
+    setRestoringId(id);
+    await restoreArchivedResumeAction(id);
+    setEntries((current) => current?.filter((entry) => entry.id !== id) ?? null);
+    setRestoringId(null);
+    onRestore();
+  }
+
+  if (!open) {
+    return (
+      <Button type="button" variant="ghost" size="sm" onClick={handleOpen} className="self-start">
+        Recently deleted
+      </Button>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-2 rounded-lg border border-dashed border-border p-3">
+      <span className="text-sm font-medium text-muted-foreground">Recently deleted</span>
+      {loading && <p className="text-xs text-muted-foreground">Loading…</p>}
+      {!loading && entries?.length === 0 && (
+        <p className="text-xs text-muted-foreground">Nothing deleted in the last 30 days.</p>
+      )}
+      {entries?.map((entry) => (
+        <div key={entry.id} className="flex items-center justify-between gap-2 text-sm">
+          <span className="text-muted-foreground">{entry.name}</span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={restoringId === entry.id}
+            onClick={() => handleRestore(entry.id)}
+          >
+            {restoringId === entry.id ? "Restoring…" : "Restore"}
+          </Button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// Epic 7 — the dashboard: list, thumbnail, rename, duplicate, delete
+// (soft, 30-day recoverable), and create new. Rename is optimistic local
+// state (same debounce-free pattern as everywhere else autosave doesn't
+// apply); duplicate/delete/restore all re-fetch the server list afterward
+// via router.refresh() rather than hand-reconstructing a full
+// thumbnail-ready resume shape client-side from a bare {id} action
+// result — simpler, and this list is never large enough for the extra
+// round trip to matter.
+export function DashboardShell({ initialResumes }: { initialResumes: DashboardResumeItem[] }) {
+  const [resumes, setResumes] = useState(initialResumes);
+  const [creating, setCreating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const router = useRouter();
+
+  // useState's initial value is only consulted on mount — router.refresh()
+  // re-runs the server tree and hands this client component a fresh
+  // `initialResumes` array, but that would never reach already-mounted
+  // local state without this. React's own "adjusting state during
+  // rendering" pattern (a render-phase setState guarded by a reference
+  // comparison, not an effect) is what duplicate/restore rely on to bring a
+  // server-created row into view after their refresh.
+  const [prevInitialResumes, setPrevInitialResumes] = useState(initialResumes);
+  if (initialResumes !== prevInitialResumes) {
+    setPrevInitialResumes(initialResumes);
+    setResumes(initialResumes);
+  }
+
+  async function handleCreate() {
+    setCreating(true);
+    setError(null);
+    const result = await createResumeAction();
+    setCreating(false);
+    if ("error" in result) {
+      setError(result.error);
+      return;
+    }
+    router.push(`/builder/${result.id}`);
+  }
+
+  function handleRename(id: string, name: string) {
+    setResumes((current) =>
+      current.map((resume) => (resume.id === id ? { ...resume, name } : resume)),
+    );
+    void renameResumeAction(id, name);
+  }
+
+  async function handleDuplicate(id: string) {
+    const result = await duplicateResumeAction(id);
+    if ("error" in result) {
+      setError(result.error);
+      return;
+    }
+    router.refresh();
+  }
+
+  async function handleDelete(id: string) {
+    setResumes((current) => current.filter((resume) => resume.id !== id));
+    const result = await archiveResumeAction(id);
+    if (result?.error) {
+      setError(result.error);
+      router.refresh();
+    }
+  }
+
+  return (
+    <main className="flex flex-1 flex-col gap-6 px-6 py-8">
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-semibold tracking-tight">My resumes</h1>
+        <Button type="button" onClick={handleCreate} disabled={creating}>
+          {creating ? "Creating…" : "New resume"}
+        </Button>
+      </div>
+      {error && <p className="text-sm text-destructive">{error}</p>}
+      {resumes.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          No resumes yet — click New resume to get started.
+        </p>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {resumes.map((resume) => (
+            <ResumeCard
+              key={resume.id}
+              resume={resume}
+              onRename={handleRename}
+              onDuplicate={handleDuplicate}
+              onDelete={handleDelete}
+            />
+          ))}
+        </div>
+      )}
+      <RecentlyDeletedResumes onRestore={() => router.refresh()} />
+    </main>
+  );
+}

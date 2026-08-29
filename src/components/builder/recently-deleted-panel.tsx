@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { getRecentlyDeletedEntriesAction, restoreDeletedEntryAction } from "@/app/actions/resume";
 import { Button } from "@/components/ui/button";
+import { useResumeId } from "@/lib/resume/resume-id-context";
 import type { DeletedEntrySection } from "@/lib/validations/resume";
 
 type Entry = {
@@ -24,6 +25,7 @@ export function RecentlyDeletedPanel() {
   const [loading, setLoading] = useState(false);
   const [entries, setEntries] = useState<Entry[] | null>(null);
   const [restoringId, setRestoringId] = useState<string | null>(null);
+  const resumeId = useResumeId();
 
   async function handleOpen() {
     setOpen(true);
@@ -31,14 +33,14 @@ export function RecentlyDeletedPanel() {
       return;
     }
     setLoading(true);
-    const result = await getRecentlyDeletedEntriesAction();
+    const result = await getRecentlyDeletedEntriesAction(resumeId);
     setEntries(result);
     setLoading(false);
   }
 
   async function handleRestore(id: string) {
     setRestoringId(id);
-    await restoreDeletedEntryAction(id);
+    await restoreDeletedEntryAction(id, resumeId);
     window.location.reload();
   }
 

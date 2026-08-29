@@ -43,6 +43,7 @@ import { ShareToggle } from "@/components/builder/share-toggle";
 import { SkillsForm } from "@/components/builder/skills-form";
 import { SortableBlock } from "@/components/builder/sortable-block";
 import { Button } from "@/components/ui/button";
+import { ResumeIdProvider } from "@/lib/resume/resume-id-context";
 import { useAutosave } from "@/lib/resume/use-autosave";
 import type {
   CustomSectionInput,
@@ -91,6 +92,7 @@ function deriveSectionOrder(baseOrder: string[], customSections: CustomSectionIn
 }
 
 export function BuilderShell({
+  resumeId,
   initialName,
   initialPersonalDetails,
   initialLinks,
@@ -107,6 +109,12 @@ export function BuilderShell({
   initialShareId,
   initialSharingEnabled,
 }: {
+  // Epic 7 — undefined on the legacy anon-draft /builder route (single
+  // document, identity resolved from the anon cookie alone); a real id on
+  // the signed-in /builder/[resumeId] route. Provided to every descendant
+  // via ResumeIdProvider below rather than threaded as a prop through each
+  // one individually.
+  resumeId?: string;
   initialName: string;
   initialPersonalDetails: PersonalDetailsInput;
   initialLinks: LinkEntryInput[];
@@ -183,16 +191,16 @@ export function BuilderShell({
   function toggleAllCollapsed() {
     setCollapsedSections(allCollapsed ? new Set() : new Set(allSectionKeys));
   }
-  useAutosave(sectionOrder, saveSectionOrderAction);
-  useAutosave(customSections, saveCustomSectionsAction);
+  useAutosave(sectionOrder, (value) => saveSectionOrderAction(value, resumeId));
+  useAutosave(customSections, (value) => saveCustomSectionsAction(value, resumeId));
   // Debounced, unlike accentColor/templateId's direct per-click save
   // (TemplatePicker) — textSettings includes a continuous line-height
   // slider, which would otherwise fire a save per pixel of drag.
-  useAutosave(textSettings, saveTextSettingsAction);
+  useAutosave(textSettings, (value) => saveTextSettingsAction(value, resumeId));
   // Debounced too, for consistency with the rest of this file's numeric
   // fields, even though layoutSettings' own controls are plain number
   // inputs rather than a slider.
-  useAutosave(layoutSettings, saveLayoutSettingsAction);
+  useAutosave(layoutSettings, (value) => saveLayoutSettingsAction(value, resumeId));
 
   // KeyboardSensor gives section reordering a non-drag path — Tab to the
   // drag handle, Space to pick up, arrow keys to move, Space again to drop.
@@ -226,8 +234,11 @@ export function BuilderShell({
     setCustomSections((current) => [...current, { id: crypto.randomUUID(), title: "", items: [] }]);
   }
 
+  const coverLetterHref = resumeId ? `/builder/${resumeId}/cover-letter` : "/builder/cover-letter";
+  const exportHref = resumeId ? `/api/resumes/export?resumeId=${resumeId}` : "/api/resumes/export";
+
   return (
-    <>
+    <ResumeIdProvider resumeId={resumeId}>
       <BuilderHeaderBar initialName={initialName} />
       {/* lg:h-[calc(100dvh_-_7.5rem)] lg:overflow-hidden: locks the row to
       exactly the viewport space below SiteHeader (h-16 = 4rem) +
@@ -280,7 +291,7 @@ export function BuilderShell({
                   variant="ghost"
                   size="sm"
                   nativeButton={false}
-                  render={<Link href="/builder/cover-letter">Cover letter</Link>}
+                  render={<Link href={coverLetterHref}>Cover letter</Link>}
                 />
               </div>
               <CollapsibleSection
@@ -434,7 +445,7 @@ export function BuilderShell({
               size="sm"
               nativeButton={false}
               render={
-                <a href="/api/resumes/export" download>
+                <a href={exportHref} download>
                   Export PDF
                 </a>
               }
@@ -469,6 +480,6 @@ export function BuilderShell({
           </div>
         </div>
       </main>
-    </>
+    </ResumeIdProvider>
   );
 }

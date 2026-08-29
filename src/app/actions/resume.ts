@@ -1,10 +1,18 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import {
+  archiveResume,
+  createResume,
+  duplicateResume,
   getRecentlyDeletedEntries,
+  listArchivedResumes,
+  listUserResumes,
   recordDeletedEntry,
+  renameResume,
+  restoreArchivedResume,
   restoreDeletedEntry,
   saveResumeSection,
   setSharing,
@@ -47,25 +55,47 @@ import {
 
 export type SaveResult = { error?: string } | undefined;
 
-export async function savePersonalDetailsAction(input: PersonalDetailsInput): Promise<SaveResult> {
+// Epic 7 — every save action below takes an optional trailing `resumeId`,
+// threaded through from useResumeId() at each call site (see
+// resume-id-context.tsx). Omitted, it's the legacy single-document
+// behavior every one of these already had; when a resumeId is present but
+// doesn't resolve to a resume the caller actually owns, saveResumeSection
+// returns null (no upsert on that path) and these surface that as a real
+// error rather than silently no-op'ing.
+export async function savePersonalDetailsAction(
+  input: PersonalDetailsInput,
+  resumeId?: string,
+): Promise<SaveResult> {
   const parsed = personalDetailsSchema.safeParse(input);
   if (!parsed.success) {
     return { error: "Check the form for errors." };
   }
 
-  await saveResumeSection({ personalDetails: parsed.data });
+  const saved = await saveResumeSection({ personalDetails: parsed.data }, resumeId);
+  if (!saved) {
+    return { error: "That resume could no longer be found." };
+  }
 }
 
-export async function saveLinksAction(input: LinkEntryInput[]): Promise<SaveResult> {
+export async function saveLinksAction(
+  input: LinkEntryInput[],
+  resumeId?: string,
+): Promise<SaveResult> {
   const parsed = linksSchema.safeParse(input);
   if (!parsed.success) {
     return { error: "Check the form for errors." };
   }
 
-  await saveResumeSection({ links: parsed.data });
+  const saved = await saveResumeSection({ links: parsed.data }, resumeId);
+  if (!saved) {
+    return { error: "That resume could no longer be found." };
+  }
 }
 
-export async function saveEmploymentAction(input: EmploymentEntryInput[]): Promise<SaveResult> {
+export async function saveEmploymentAction(
+  input: EmploymentEntryInput[],
+  resumeId?: string,
+): Promise<SaveResult> {
   const parsed = employmentSchema.safeParse(input);
   if (!parsed.success) {
     return { error: "Check the form for errors." };
@@ -78,10 +108,16 @@ export async function saveEmploymentAction(input: EmploymentEntryInput[]): Promi
     ...entry,
     description: sanitizeHtml(entry.description),
   }));
-  await saveResumeSection({ employment });
+  const saved = await saveResumeSection({ employment }, resumeId);
+  if (!saved) {
+    return { error: "That resume could no longer be found." };
+  }
 }
 
-export async function saveEducationAction(input: EducationEntryInput[]): Promise<SaveResult> {
+export async function saveEducationAction(
+  input: EducationEntryInput[],
+  resumeId?: string,
+): Promise<SaveResult> {
   const parsed = educationSchema.safeParse(input);
   if (!parsed.success) {
     return { error: "Check the form for errors." };
@@ -91,28 +127,46 @@ export async function saveEducationAction(input: EducationEntryInput[]): Promise
     ...entry,
     description: sanitizeHtml(entry.description),
   }));
-  await saveResumeSection({ education });
+  const saved = await saveResumeSection({ education }, resumeId);
+  if (!saved) {
+    return { error: "That resume could no longer be found." };
+  }
 }
 
-export async function saveSkillsAction(input: SkillEntryInput[]): Promise<SaveResult> {
+export async function saveSkillsAction(
+  input: SkillEntryInput[],
+  resumeId?: string,
+): Promise<SaveResult> {
   const parsed = skillsSchema.safeParse(input);
   if (!parsed.success) {
     return { error: "Check the form for errors." };
   }
 
-  await saveResumeSection({ skills: parsed.data });
+  const saved = await saveResumeSection({ skills: parsed.data }, resumeId);
+  if (!saved) {
+    return { error: "That resume could no longer be found." };
+  }
 }
 
-export async function saveLanguagesAction(input: LanguageEntryInput[]): Promise<SaveResult> {
+export async function saveLanguagesAction(
+  input: LanguageEntryInput[],
+  resumeId?: string,
+): Promise<SaveResult> {
   const parsed = languagesSchema.safeParse(input);
   if (!parsed.success) {
     return { error: "Check the form for errors." };
   }
 
-  await saveResumeSection({ languages: parsed.data });
+  const saved = await saveResumeSection({ languages: parsed.data }, resumeId);
+  if (!saved) {
+    return { error: "That resume could no longer be found." };
+  }
 }
 
-export async function saveCustomSectionsAction(input: CustomSectionInput[]): Promise<SaveResult> {
+export async function saveCustomSectionsAction(
+  input: CustomSectionInput[],
+  resumeId?: string,
+): Promise<SaveResult> {
   const parsed = customSectionsSchema.safeParse(input);
   if (!parsed.success) {
     return { error: "Check the form for errors." };
@@ -122,79 +176,123 @@ export async function saveCustomSectionsAction(input: CustomSectionInput[]): Pro
     ...section,
     items: section.items.map((item) => ({ ...item, description: sanitizeHtml(item.description) })),
   }));
-  await saveResumeSection({ customSections });
+  const saved = await saveResumeSection({ customSections }, resumeId);
+  if (!saved) {
+    return { error: "That resume could no longer be found." };
+  }
 }
 
-export async function saveSectionOrderAction(input: string[]): Promise<SaveResult> {
+export async function saveSectionOrderAction(
+  input: string[],
+  resumeId?: string,
+): Promise<SaveResult> {
   const parsed = sectionOrderSchema.safeParse(input);
   if (!parsed.success) {
     return { error: "Check the section order." };
   }
 
-  await saveResumeSection({ sectionOrder: parsed.data });
+  const saved = await saveResumeSection({ sectionOrder: parsed.data }, resumeId);
+  if (!saved) {
+    return { error: "That resume could no longer be found." };
+  }
 }
 
-export async function saveResumeNameAction(input: string): Promise<SaveResult> {
+export async function saveResumeNameAction(input: string, resumeId?: string): Promise<SaveResult> {
   const parsed = resumeNameSchema.safeParse(input);
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Invalid name." };
   }
 
-  await saveResumeSection({ name: parsed.data });
+  const saved = await saveResumeSection({ name: parsed.data }, resumeId);
+  if (!saved) {
+    return { error: "That resume could no longer be found." };
+  }
 }
 
-export async function saveAccentColorAction(input: string | null): Promise<SaveResult> {
+export async function saveAccentColorAction(
+  input: string | null,
+  resumeId?: string,
+): Promise<SaveResult> {
   const parsed = accentColorSchema.safeParse(input);
   if (!parsed.success) {
     return { error: "Use a hex color like #2563eb." };
   }
 
-  await saveResumeSection({ accentColor: parsed.data });
+  const saved = await saveResumeSection({ accentColor: parsed.data }, resumeId);
+  if (!saved) {
+    return { error: "That resume could no longer be found." };
+  }
 }
 
-export async function saveTextSettingsAction(input: TextSettingsInput): Promise<SaveResult> {
+export async function saveTextSettingsAction(
+  input: TextSettingsInput,
+  resumeId?: string,
+): Promise<SaveResult> {
   const parsed = textSettingsSchema.safeParse(input);
   if (!parsed.success) {
     return { error: "Check the text settings." };
   }
 
-  await saveResumeSection({ textSettings: parsed.data });
+  const saved = await saveResumeSection({ textSettings: parsed.data }, resumeId);
+  if (!saved) {
+    return { error: "That resume could no longer be found." };
+  }
 }
 
-export async function saveLayoutSettingsAction(input: LayoutSettingsInput): Promise<SaveResult> {
+export async function saveLayoutSettingsAction(
+  input: LayoutSettingsInput,
+  resumeId?: string,
+): Promise<SaveResult> {
   const parsed = layoutSettingsSchema.safeParse(input);
   if (!parsed.success) {
     return { error: "Check the layout settings." };
   }
 
-  await saveResumeSection({ layoutSettings: parsed.data });
+  const saved = await saveResumeSection({ layoutSettings: parsed.data }, resumeId);
+  if (!saved) {
+    return { error: "That resume could no longer be found." };
+  }
 }
 
-export async function saveTemplateAction(input: TemplateId): Promise<SaveResult> {
+export async function saveTemplateAction(
+  input: TemplateId,
+  resumeId?: string,
+): Promise<SaveResult> {
   const parsed = templateIdSchema.safeParse(input);
   if (!parsed.success) {
     return { error: "Invalid template." };
   }
 
-  await saveResumeSection({ templateId: parsed.data });
+  const saved = await saveResumeSection({ templateId: parsed.data }, resumeId);
+  if (!saved) {
+    return { error: "That resume could no longer be found." };
+  }
 }
 
-export async function saveCoverLetterAction(input: CoverLetterInput): Promise<SaveResult> {
+export async function saveCoverLetterAction(
+  input: CoverLetterInput,
+  resumeId?: string,
+): Promise<SaveResult> {
   const parsed = coverLetterSchema.safeParse(input);
   if (!parsed.success) {
     return { error: "Check the cover letter for errors." };
   }
 
-  await saveResumeSection({
-    coverLetter: { ...parsed.data, body: sanitizeHtml(parsed.data.body) },
-  });
+  const saved = await saveResumeSection(
+    { coverLetter: { ...parsed.data, body: sanitizeHtml(parsed.data.body) } },
+    resumeId,
+  );
+  if (!saved) {
+    return { error: "That resume could no longer be found." };
+  }
 }
 
 export async function setSharingAction(
   enabled: boolean,
+  resumeId?: string,
 ): Promise<{ shareId: string | null; sharingEnabled: boolean; error?: string }> {
   try {
-    return await setSharing(enabled);
+    return await setSharing(enabled, resumeId);
   } catch (error) {
     console.error(error);
     return { shareId: null, sharingEnabled: false, error: "Couldn't update sharing." };
@@ -218,16 +316,17 @@ export async function recordDeletedEntryAction(
   section: DeletedEntrySection,
   data: unknown,
   customSectionId?: string,
+  resumeId?: string,
 ): Promise<void> {
   const parsed = deletedEntryDataSchemas[section].safeParse(data);
   if (!parsed.success) {
     return;
   }
-  await recordDeletedEntry({ section, data: parsed.data, customSectionId });
+  await recordDeletedEntry({ section, data: parsed.data, customSectionId, resumeId });
 }
 
-export async function getRecentlyDeletedEntriesAction() {
-  const entries = await getRecentlyDeletedEntries();
+export async function getRecentlyDeletedEntriesAction(resumeId?: string) {
+  const entries = await getRecentlyDeletedEntries(resumeId);
   // Normalized to plain JSON-safe shapes before crossing the Server Action
   // boundary — Mongoose's lean() _id is an ObjectId instance, which isn't a
   // serializable React Server Action return type.
@@ -240,9 +339,106 @@ export async function getRecentlyDeletedEntriesAction() {
   }));
 }
 
-export async function restoreDeletedEntryAction(id: string): Promise<SaveResult> {
-  const restored = await restoreDeletedEntry(id);
+export async function restoreDeletedEntryAction(
+  id: string,
+  resumeId?: string,
+): Promise<SaveResult> {
+  const restored = await restoreDeletedEntry(id, resumeId);
   if (!restored) {
     return { error: "That item can no longer be restored." };
+  }
+}
+
+// --- Multi-document dashboard (Epic 7) ---
+
+export type ResumeSummary = {
+  id: string;
+  name: string;
+  templateId: TemplateId;
+  updatedAt: Date;
+  lastExportedAt: Date | null;
+};
+
+function toSummary(resume: {
+  _id: unknown;
+  name?: string;
+  templateId?: TemplateId;
+  updatedAt?: Date;
+  lastExportedAt?: Date | null;
+}): ResumeSummary {
+  return {
+    id: String(resume._id),
+    name: resume.name || "Resume",
+    templateId: resume.templateId ?? "minimal",
+    updatedAt: resume.updatedAt ?? new Date(),
+    lastExportedAt: resume.lastExportedAt ?? null,
+  };
+}
+
+export async function listResumesAction(): Promise<ResumeSummary[]> {
+  const resumes = await listUserResumes();
+  return resumes.map(toSummary);
+}
+
+export async function listArchivedResumesAction(): Promise<ResumeSummary[]> {
+  const resumes = await listArchivedResumes();
+  return resumes.map(toSummary);
+}
+
+export async function createResumeAction(): Promise<{ id: string } | { error: string }> {
+  try {
+    const id = await createResume();
+    revalidatePath("/dashboard");
+    return { id };
+  } catch (error) {
+    console.error(error);
+    return { error: "Couldn't create a new resume." };
+  }
+}
+
+export async function duplicateResumeAction(
+  resumeId: string,
+): Promise<{ id: string } | { error: string }> {
+  try {
+    const id = await duplicateResume(resumeId);
+    revalidatePath("/dashboard");
+    return { id };
+  } catch (error) {
+    console.error(error);
+    return { error: "Couldn't duplicate that resume." };
+  }
+}
+
+export async function renameResumeAction(resumeId: string, name: string): Promise<SaveResult> {
+  const parsed = resumeNameSchema.safeParse(name);
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Invalid name." };
+  }
+  try {
+    await renameResume(resumeId, parsed.data);
+    revalidatePath("/dashboard");
+  } catch (error) {
+    console.error(error);
+    return { error: "Couldn't rename that resume." };
+  }
+}
+
+export async function archiveResumeAction(resumeId: string): Promise<SaveResult> {
+  try {
+    await archiveResume(resumeId);
+    revalidatePath("/dashboard");
+  } catch (error) {
+    console.error(error);
+    return { error: "Couldn't delete that resume." };
+  }
+}
+
+export async function restoreArchivedResumeAction(resumeId: string): Promise<SaveResult> {
+  try {
+    await restoreArchivedResume(resumeId);
+    revalidatePath("/dashboard");
+  } catch (error) {
+    console.error(error);
+    return { error: "Couldn't restore that resume." };
   }
 }

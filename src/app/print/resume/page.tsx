@@ -18,16 +18,21 @@ import {
 // exporting request's Cookie header, see export/route.ts. Suspense boundary
 // for the same reason as builder/page.tsx: the cookie read can't join the
 // static shell under Cache Components.
-export default function PrintResumePage() {
+export default function PrintResumePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ resumeId?: string }>;
+}) {
   return (
     <Suspense fallback={null}>
-      <PrintResumeData />
+      <PrintResumeData searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function PrintResumeData() {
-  const resume = await getActiveResume();
+async function PrintResumeData({ searchParams }: { searchParams: Promise<{ resumeId?: string }> }) {
+  const { resumeId } = await searchParams;
+  const resume = await getActiveResume(resumeId);
   if (!resume) {
     notFound();
   }

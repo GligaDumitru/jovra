@@ -11,9 +11,19 @@ const RETENTION_SECONDS = 60 * 60 * 24; // 24h — long enough for "wait, I didn
 const deletedResumeEntrySchema = new Schema({
   userId: { type: Schema.Types.ObjectId, ref: "User", default: null, index: true },
   anonId: { type: String, default: null, index: true },
+  // Epic 7 — scopes a tombstone to the specific resume document it was
+  // deleted from, so a signed-in user with multiple resumes never sees an
+  // entry from resume A's "Recently deleted" panel while editing resume B.
+  // `null` for anon-draft users (still single-document, no id to scope by)
+  // and for any tombstone recorded before this field existed.
+  resumeId: { type: Schema.Types.ObjectId, ref: "Resume", default: null, index: true },
   section: {
     type: String,
-    enum: ["employment", "education", "skills", "links", "custom"],
+    // "languages" added for Epic 14 — was missing here even though it was
+    // added everywhere else that epic touched (validations/resume.ts,
+    // actions/resume.ts), so a deleted language's tombstone silently
+    // failed this enum check and was never recorded. Real bug, fixed here.
+    enum: ["employment", "education", "skills", "languages", "links", "custom"],
     required: true,
   },
   // Only set when section === "custom" — which custom section's items array

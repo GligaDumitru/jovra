@@ -3,7 +3,13 @@ import mongoose from "mongoose";
 
 import { ResumeModel } from "../src/models/Resume";
 import { UserModel } from "../src/models/User";
-import { E2E_BUILDER_USER, E2E_MONGODB_URI, E2E_SHARE_USER, E2E_TEST_USER } from "./env";
+import {
+  E2E_BUILDER_USER,
+  E2E_DASHBOARD_USER,
+  E2E_MONGODB_URI,
+  E2E_SHARE_USER,
+  E2E_TEST_USER,
+} from "./env";
 
 // Hashes inline rather than importing src/lib/auth/password.ts: that module
 // (correctly) imports "server-only", which throws when loaded outside
@@ -30,10 +36,11 @@ async function seedUser(user: { email: string; password: string; name: string })
 export default async function globalSetup() {
   await mongoose.connect(E2E_MONGODB_URI);
 
-  const [, builderUser, shareUser] = await Promise.all([
+  const [, builderUser, shareUser, dashboardUser] = await Promise.all([
     seedUser(E2E_TEST_USER),
     seedUser(E2E_BUILDER_USER),
     seedUser(E2E_SHARE_USER),
+    seedUser(E2E_DASHBOARD_USER),
   ]);
 
   // Builder spec starts from a clean slate every run — no leftover
@@ -65,6 +72,7 @@ export default async function globalSetup() {
       customSections: [],
       sectionOrder: ["employment", "education", "skills", "languages"],
       sharingEnabled: false,
+      archivedAt: null,
     },
     { upsert: true },
   );
@@ -80,6 +88,19 @@ export default async function globalSetup() {
     },
     { upsert: true, setDefaultsOnInsert: true },
   );
+
+  // Dashboard spec (Epic 7) gets a clean slate too: exactly one resume,
+  // nothing archived from a prior run left lingering in "Recently
+  // deleted," and any extra resumes a prior run's "New resume"/Duplicate
+  // clicks created are removed outright — deleteMany here, not
+  // archiveMany, since a stray archived-but-not-yet-expired resume from a
+  // previous run would otherwise still count toward this user's resume
+  // list and break a test asserting an exact count.
+  await ResumeModel.deleteMany({ userId: dashboardUser._id });
+  await ResumeModel.create({
+    userId: dashboardUser._id,
+    name: "Dashboard Test Resume",
+  });
 
   await mongoose.disconnect();
 }

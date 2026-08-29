@@ -44,3 +44,13 @@ export const E2E_SHARE_USER = {
   password: "E2eTestPassw0rd!",
   name: "E2E Share User",
 };
+
+// Epic 7 — dashboard tests create/duplicate/delete resumes under this
+// account, which would otherwise make the builder-user's own single
+// resume ambiguous (resolveDefaultResumeId() would no longer know which
+// of several resumes /builder should redirect to) if they shared one.
+export const E2E_DASHBOARD_USER = {
+  email: "e2e-dashboard@jovra.test",
+  password: "E2eTestPassw0rd!",
+  name: "E2E Dashboard User",
+};

@@ -28,6 +28,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useResumeId } from "@/lib/resume/resume-id-context";
 import { useAutosave } from "@/lib/resume/use-autosave";
 import { useUndoableRemove } from "@/lib/resume/use-undoable-remove";
 import { htmlToPlainText } from "@/lib/rich-text";
@@ -114,10 +115,11 @@ export function EducationForm({
   // never propagated to this component's re-render, so the live preview
   // silently kept showing stale/default data indefinitely).
   const items = useWatch({ control, name: "items" });
-  useAutosave(items, saveEducationAction);
+  const resumeId = useResumeId();
+  useAutosave(items, (value) => saveEducationAction(value, resumeId));
 
   const { pendingIds, requestRemove, undo } = useUndoableRemove(fields, remove, items, (entry) => {
-    void recordDeletedEntryAction("education", entry);
+    void recordDeletedEntryAction("education", entry, undefined, resumeId);
   });
 
   useEffect(() => {

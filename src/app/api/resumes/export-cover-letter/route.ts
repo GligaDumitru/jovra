@@ -3,18 +3,24 @@ import { NextResponse } from "next/server";
 
 import { env } from "@/lib/env";
 import { renderPdf } from "@/lib/pdf/render-pdf";
-import { getActiveResume } from "@/lib/resume/service";
+import { getActiveResume, markResumeExported } from "@/lib/resume/service";
 
 // Same reasoning as app/api/resumes/export/route.ts — navigates Puppeteer to
 // a real Server Component page instead of hand-building HTML.
-export async function GET() {
-  const resume = await getActiveResume();
+export async function GET(request: Request) {
+  const resumeId = new URL(request.url).searchParams.get("resumeId") ?? undefined;
+  const resume = await getActiveResume(resumeId);
   if (!resume) {
     return NextResponse.json({ error: "No cover letter to export yet" }, { status: 404 });
   }
 
   const cookieHeader = (await headers()).get("cookie");
-  const pdf = await renderPdf({ url: `${env.APP_URL}/print/cover-letter`, cookieHeader });
+  const printUrl = new URL(`${env.APP_URL}/print/cover-letter`);
+  if (resumeId) {
+    printUrl.searchParams.set("resumeId", resumeId);
+  }
+  const pdf = await renderPdf({ url: printUrl.toString(), cookieHeader });
+  await markResumeExported(resumeId).catch((error: unknown) => console.error(error));
 
   const fullName = resume.personalDetails.fullName || "cover-letter";
   return new Response(new Uint8Array(pdf), {

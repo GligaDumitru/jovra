@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { useResumeId } from "@/lib/resume/resume-id-context";
 import type { KeywordGap } from "@/lib/validations/ai";
 
 function KeywordChips({ keywords, tone }: { keywords: string[]; tone: "matched" | "missing" }) {
@@ -36,11 +37,12 @@ export function KeywordGapPanel() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<KeywordGap | null>(null);
+  const resumeId = useResumeId();
 
   async function handleAnalyze() {
     setLoading(true);
     setError(null);
-    const response = await analyzeJobDescriptionAction(jobDescription);
+    const response = await analyzeJobDescriptionAction(jobDescription, resumeId);
     setLoading(false);
     if (response.error) {
       setError(response.error);
