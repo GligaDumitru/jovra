@@ -86,10 +86,10 @@ Three sub-panels, each independently shippable:
 
 ### 8b. Text
 
-- [ ] S — Primary Font: a dropdown over a small **curated** list of web fonts (not "any Google Font" — keep it bounded, matching the project's existing `next/font` loading pattern already used for Geist Sans/Mono, to avoid unbounded FOUT/bundle bloat).
-- [ ] S — Line Height: continuous slider (%), persisted per-document.
-- [ ] S — Font Size: reference shows discrete stops with a named readout (e.g. "S") rather than a free continuous value — recommend keeping it discrete (S/M/L-style steps), simpler data model, avoids a user dragging into an unreadable extreme.
-- **Direct connection to Epic 5's `useOnePageFit` — a real precedence question, not just wiring.** These are exactly the same levers (`--fit-line-height`/`--fit-font-scale`, plus a new font-family variable) `template-styles.ts` already exposes for the _automatic_ compression engine. This epic's job is exposing the same custom properties as manual, user-facing controls — the open design question is precedence: does a manual choice override auto-compression, or fight it? Recommended: the user's manual Text settings become the new "level 0" baseline that `useOnePageFit` compresses _from_, not a competing source of truth — a user who manually picks a larger font simply reaches max-compression (and a second page) sooner, exactly like a real word processor. Worth deciding explicitly when this is picked up, not left implicit.
+- [x] S — Primary Font: a dropdown over a small **curated** list of web fonts (not "any Google Font" — keep it bounded, matching the project's existing `next/font` loading pattern already used for Geist Sans/Mono, to avoid unbounded FOUT/bundle bloat). Shipped PR #51 (`fonts.ts`: system-sans/system-serif reuse a template's own stack, plus real `next/font/google` Inter/Lora).
+- [x] S — Line Height: continuous slider (%), persisted per-document. Shipped PR #51 (80-160% range).
+- [x] S — Font Size: reference shows discrete stops with a named readout (e.g. "S") rather than a free continuous value — recommend keeping it discrete (S/M/L-style steps), simpler data model, avoids a user dragging into an unreadable extreme. Shipped PR #51 as S/M/L steps.
+- [x] **Direct connection to Epic 5's `useOnePageFit` — a real precedence question, not just wiring.** Decided and shipped per this note's own recommendation: manual Text settings (`--user-line-height`/`--user-font-scale`) thread through as the _fallback_ inside `useOnePageFit`'s own `var(--fit-line-height, ...)`/`var(--fit-font-scale, ...)` references, becoming the new uncompressed baseline compression measures from and steps down out of — the compression levels/values themselves are untouched. Font-family applies as a plain inline style instead, needing no custom property at all.
 
 ### 8c. Layout
 
