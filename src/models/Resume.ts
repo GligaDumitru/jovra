@@ -111,6 +111,9 @@ const resumeSchema = new Schema(
     // what it would list documents by.
     name: { type: String, default: "Resume" },
     templateId: { type: String, enum: ["minimal", "modern", "classic"], default: "minimal" },
+    // Accent color override (Epic 8a) — null means "use the selected
+    // template's own built-in default," not "unset/broken."
+    accentColor: { type: String, default: null },
     personalDetails: { type: personalDetailsSchema, default: () => ({}) },
     // Superseded personalDetails.website (kept on that schema, unused going
     // forward, for read-time migration only — see resolveLinks() in

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { type CSSProperties, useEffect, useRef } from "react";
 
 import { getTemplateCss } from "@/lib/pdf/template-styles";
 import { useOnePageFit } from "@/lib/pdf/use-one-page-fit";
@@ -141,6 +141,7 @@ export function ResumePreview({
   customSections,
   sectionOrder,
   templateId,
+  accentColor,
   onFitChange,
 }: {
   personalDetails: PersonalDetailsInput;
@@ -151,6 +152,10 @@ export function ResumePreview({
   customSections: CustomSectionInput[];
   sectionOrder: string[];
   templateId: TemplateId;
+  // Epic 8a — optional override; omitted (or null) means "use this
+  // template's own built-in accent," per template-styles.ts's
+  // var(--accent-color, <default>) fallback on every rule that reads it.
+  accentColor?: string | null;
   // Builder-only UI hook (the "your resume is now 2 pages" indicator, per
   // PRD §6.9) — deliberately a callback, not something rendered inside this
   // component itself, since this same tree also renders inside the exported
@@ -198,7 +203,17 @@ export function ResumePreview({
   }, [level, overflowing]);
 
   return (
-    <div className="resume-sheet" ref={sheetRef}>
+    <div
+      className="resume-sheet"
+      // Scopes getTemplateCss's injected <style> rules to this specific
+      // instance — required once more than one ResumePreview can be
+      // mounted at a time (Epic 8a's template gallery); see that
+      // function's own comment for the cross-contamination bug this
+      // fixes.
+      data-template={templateId}
+      ref={sheetRef}
+      style={accentColor ? ({ "--accent-color": accentColor } as CSSProperties) : undefined}
+    >
       <style>{getTemplateCss(templateId)}</style>
       <h1>{personalDetails.fullName || "Your name"}</h1>
       {personalDetails.headline && <p className="headline">{personalDetails.headline}</p>}

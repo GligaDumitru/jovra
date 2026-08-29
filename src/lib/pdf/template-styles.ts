@@ -6,9 +6,12 @@ import type { CoverLetterTemplateId, TemplateId } from "@/lib/validations/resume
 // PDF export (the same component server-rendered to static HTML via
 // react-dom/server, styled with this same string). One CSS string, one JSX
 // tree, both renderers — see resume-preview.tsx and
-// app/api/resumes/export/route.ts. Every selector is scoped under
-// `.resume-sheet` so this is safe to inject into a live page alongside the
-// rest of the app's own styles without leaking onto unrelated elements.
+// app/api/resumes/export/route.ts. Every selector is authored scoped under
+// `.resume-sheet` (safe to inject into a live page alongside the rest of
+// the app's own styles without leaking onto unrelated elements) — and
+// getTemplateCss further scopes each block to `[data-template="<id>"]` at
+// read time, so multiple simultaneously-mounted instances (the template
+// gallery) don't cross-contaminate each other via the shared class name.
 //
 // One-page auto-fit (useOnePageFit, ../resume/use-one-page-fit.ts) works by
 // setting a `data-fit-level` attribute on this same `.resume-sheet` element
@@ -25,6 +28,13 @@ const FIT_LEVEL_CSS = `
   .resume-sheet[data-fit-level="3"] { --fit-line-height: 1.15; --fit-spacing-scale: 0.75; --fit-font-scale: 0.92; }
 `;
 
+// Accent color (Epic 8a) — `--accent-color` is deliberately NOT set here.
+// resume-preview.tsx sets it as an inline style on `.resume-sheet` itself,
+// only when the resume has a real accentColor override; every `var(
+// --accent-color, <template's own default>)` reference below falls back to
+// that template's original built-in look otherwise, so this stays fully
+// backward-compatible with every resume that predates the field.
+
 const TEMPLATE_CSS: Record<TemplateId, string> = {
   minimal: `
     .resume-sheet { font-family: Helvetica, Arial, sans-serif; color: #18181b; padding: 48px; line-height: var(--fit-line-height, 1.4); overflow-wrap: break-word; word-break: break-word; }
@@ -33,7 +43,7 @@ const TEMPLATE_CSS: Record<TemplateId, string> = {
     .resume-sheet .contact { color: #71717a; font-size: calc(12px * var(--fit-font-scale, 1)); margin: calc(8px * var(--fit-spacing-scale, 1)) 0 0; }
     .resume-sheet .summary { font-size: calc(13px * var(--fit-font-scale, 1)); margin: calc(16px * var(--fit-spacing-scale, 1)) 0 0; white-space: pre-line; }
     .resume-sheet section { margin-top: calc(24px * var(--fit-spacing-scale, 1)); }
-    .resume-sheet h3 { font-size: calc(12px * var(--fit-font-scale, 1)); font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: #71717a; margin: 0 0 8px; }
+    .resume-sheet h3 { font-size: calc(12px * var(--fit-font-scale, 1)); font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--accent-color, #71717a); margin: 0 0 8px; }
     .resume-sheet .entry { margin-bottom: calc(12px * var(--fit-spacing-scale, 1)); }
     .resume-sheet .entry-row { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
     .resume-sheet .entry-title { font-weight: 500; font-size: calc(13px * var(--fit-font-scale, 1)); }
@@ -47,12 +57,12 @@ const TEMPLATE_CSS: Record<TemplateId, string> = {
   `,
   modern: `
     .resume-sheet { font-family: Helvetica, Arial, sans-serif; color: #18181b; padding: 48px; line-height: var(--fit-line-height, 1.4); overflow-wrap: break-word; word-break: break-word; }
-    .resume-sheet h1 { font-size: calc(24px * var(--fit-font-scale, 1)); font-weight: 600; margin: 0; color: #2563eb; }
+    .resume-sheet h1 { font-size: calc(24px * var(--fit-font-scale, 1)); font-weight: 600; margin: 0; color: var(--accent-color, #2563eb); }
     .resume-sheet .headline { color: #52525b; margin: 2px 0 0; }
     .resume-sheet .contact { color: #71717a; font-size: calc(12px * var(--fit-font-scale, 1)); margin: calc(8px * var(--fit-spacing-scale, 1)) 0 0; }
     .resume-sheet .summary { font-size: calc(13px * var(--fit-font-scale, 1)); margin: calc(16px * var(--fit-spacing-scale, 1)) 0 0; white-space: pre-line; }
     .resume-sheet section { margin-top: calc(24px * var(--fit-spacing-scale, 1)); }
-    .resume-sheet h3 { font-size: calc(12px * var(--fit-font-scale, 1)); font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: #2563eb; margin: 0 0 8px; border-left: 2px solid #2563eb; padding-left: 8px; }
+    .resume-sheet h3 { font-size: calc(12px * var(--fit-font-scale, 1)); font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--accent-color, #2563eb); margin: 0 0 8px; border-left: 2px solid var(--accent-color, #2563eb); padding-left: 8px; }
     .resume-sheet .entry { margin-bottom: calc(12px * var(--fit-spacing-scale, 1)); }
     .resume-sheet .entry-row { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
     .resume-sheet .entry-title { font-weight: 500; font-size: calc(13px * var(--fit-font-scale, 1)); }
@@ -71,7 +81,7 @@ const TEMPLATE_CSS: Record<TemplateId, string> = {
     .resume-sheet .contact { color: #71717a; font-size: calc(12px * var(--fit-font-scale, 1)); margin: calc(8px * var(--fit-spacing-scale, 1)) 0 0; }
     .resume-sheet .summary { font-size: calc(13px * var(--fit-font-scale, 1)); margin: calc(16px * var(--fit-spacing-scale, 1)) 0 0; white-space: pre-line; text-align: left; }
     .resume-sheet section { margin-top: calc(24px * var(--fit-spacing-scale, 1)); text-align: left; border-top: 1px solid #e4e4e7; padding-top: 16px; }
-    .resume-sheet h3 { font-size: calc(12px * var(--fit-font-scale, 1)); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; margin: 0 0 8px; }
+    .resume-sheet h3 { font-size: calc(12px * var(--fit-font-scale, 1)); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-color, #18181b); margin: 0 0 8px; }
     .resume-sheet .entry { margin-bottom: calc(12px * var(--fit-spacing-scale, 1)); }
     .resume-sheet .entry-row { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
     .resume-sheet .entry-title { font-weight: 500; font-size: calc(13px * var(--fit-font-scale, 1)); }
@@ -85,8 +95,25 @@ const TEMPLATE_CSS: Record<TemplateId, string> = {
   `,
 };
 
+// Scopes every rule to `.resume-sheet[data-template="<id>"]` rather than
+// the bare `.resume-sheet` each TEMPLATE_CSS block is authored with — a
+// real bug, found via Epic 8a's new template gallery (multiple
+// ResumePreview instances mounted at once for the first time): every
+// instance injects its own <style> tag, but since they all target the
+// identical unscoped `.resume-sheet h1` selector, the browser's cascade
+// applies whichever <style> tag is *last in the DOM* to every matching
+// element on the page, not just its own — e.g. modern's h1 color was
+// winning for every thumbnail regardless of that thumbnail's own
+// template, confirmed via getComputedStyle in a live page, not assumed.
+// PDF export/share page only ever render one instance, so it never
+// surfaced there — this is the resume-preview.tsx `data-template`
+// attribute's other half; see that file for where it's actually set.
 export function getTemplateCss(templateId: TemplateId) {
-  return TEMPLATE_CSS[templateId] + FIT_LEVEL_CSS;
+  const scoped = TEMPLATE_CSS[templateId].replaceAll(
+    ".resume-sheet",
+    `.resume-sheet[data-template="${templateId}"]`,
+  );
+  return scoped + FIT_LEVEL_CSS;
 }
 
 // Same reasoning as TEMPLATE_CSS above, for CoverLetterPreview /

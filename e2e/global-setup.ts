@@ -43,6 +43,8 @@ export default async function globalSetup() {
     {
       userId: builderUser._id,
       name: "Resume",
+      templateId: "minimal",
+      accentColor: null,
       personalDetails: {},
       employment: [],
       education: [],

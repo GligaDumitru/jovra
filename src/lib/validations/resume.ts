@@ -208,6 +208,26 @@ export const TEMPLATE_IDS = ["minimal", "modern", "classic"] as const;
 export type TemplateId = (typeof TEMPLATE_IDS)[number];
 export const templateIdSchema = z.enum(TEMPLATE_IDS);
 
+// Accent color (Epic 8a) — independent of templateId, applies across
+// whichever template is selected via a CSS custom property
+// (template-styles.ts's --accent-color), so switching templates doesn't
+// silently lose a chosen color. `null` means "no override" — each
+// template keeps its own built-in default accent (e.g. modern's blue,
+// minimal/classic's neutral gray), matching every resume created before
+// this field existed.
+export const accentColorSchema = z
+  .string()
+  .regex(/^#[0-9a-f]{6}$/i, "Use a hex color like #2563eb")
+  .nullable();
+export const PRESET_ACCENT_COLORS = [
+  "#18181b",
+  "#2563eb",
+  "#059669",
+  "#dc2626",
+  "#d97706",
+  "#7c3aed",
+] as const;
+
 // Document rename (Epic 15) — trimmed, non-empty (an empty name would make
 // a future document list unusable), same 120-char ceiling as other
 // identity-ish short fields (fullName, headline).

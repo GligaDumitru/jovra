@@ -35,6 +35,7 @@ async function BuilderData() {
       initialCustomSections={resume?.customSections ?? []}
       initialSectionOrder={resume?.sectionOrder ?? defaultSectionOrder}
       initialTemplateId={resume?.templateId ?? "minimal"}
+      initialAccentColor={resume?.accentColor ?? null}
       initialShareId={resume?.shareId ?? null}
       initialSharingEnabled={resume?.sharingEnabled ?? false}
     />
