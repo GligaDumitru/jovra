@@ -15,6 +15,7 @@ import {
   type PersonalDetailsInput,
   type SkillEntryInput,
   type TemplateId,
+  type TextSettingsInput,
 } from "@/lib/validations/resume";
 import { DeletedResumeEntryModel } from "@/models/DeletedResumeEntry";
 import { ResumeModel } from "@/models/Resume";
@@ -124,6 +125,7 @@ export type ResumeSectionUpdate = {
   sectionOrder?: string[];
   templateId?: TemplateId;
   accentColor?: string | null;
+  textSettings?: TextSettingsInput;
   coverLetter?: CoverLetterInput;
 };
 

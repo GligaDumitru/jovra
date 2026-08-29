@@ -19,7 +19,11 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 
-import { saveCustomSectionsAction, saveSectionOrderAction } from "@/app/actions/resume";
+import {
+  saveCustomSectionsAction,
+  saveSectionOrderAction,
+  saveTextSettingsAction,
+} from "@/app/actions/resume";
 import { AiFeedbackPanel } from "@/components/builder/ai-feedback-panel";
 import { BuilderHeaderBar } from "@/components/builder/builder-header-bar";
 import { CollapsibleSection } from "@/components/builder/collapsible-section";
@@ -45,6 +49,7 @@ import type {
   PersonalDetailsInput,
   SkillEntryInput,
   TemplateId,
+  TextSettingsInput,
 } from "@/lib/validations/resume";
 
 // The base order (built-in sections + custom sections the user has manually
@@ -84,6 +89,7 @@ export function BuilderShell({
   initialSectionOrder,
   initialTemplateId,
   initialAccentColor,
+  initialTextSettings,
   initialShareId,
   initialSharingEnabled,
 }: {
@@ -97,6 +103,7 @@ export function BuilderShell({
   initialSectionOrder: string[];
   initialTemplateId: TemplateId;
   initialAccentColor: string | null;
+  initialTextSettings: TextSettingsInput;
   initialShareId: string | null;
   initialSharingEnabled: boolean;
 }) {
@@ -109,6 +116,7 @@ export function BuilderShell({
   const [baseOrder, setBaseOrder] = useState(initialSectionOrder);
   const [templateId, setTemplateId] = useState(initialTemplateId);
   const [accentColor, setAccentColor] = useState(initialAccentColor);
+  const [textSettings, setTextSettings] = useState(initialTextSettings);
   // Non-blocking "your resume is now 2 pages" indicator (PRD §6.9) — one
   // page is a strong best practice, not a hard rule, so this only ever
   // informs, never gates saving/exporting.
@@ -152,6 +160,10 @@ export function BuilderShell({
   }
   useAutosave(sectionOrder, saveSectionOrderAction);
   useAutosave(customSections, saveCustomSectionsAction);
+  // Debounced, unlike accentColor/templateId's direct per-click save
+  // (TemplatePicker) — textSettings includes a continuous line-height
+  // slider, which would otherwise fire a save per pixel of drag.
+  useAutosave(textSettings, saveTextSettingsAction);
 
   // KeyboardSensor gives section reordering a non-drag path — Tab to the
   // drag handle, Space to pick up, arrow keys to move, Space again to drop.
@@ -223,6 +235,8 @@ export function BuilderShell({
               onTemplateChange={setTemplateId}
               accentColor={accentColor}
               onAccentColorChange={setAccentColor}
+              textSettings={textSettings}
+              onTextSettingsChange={setTextSettings}
             />
           )}
           {activeTab === "edit" && (
@@ -389,6 +403,7 @@ export function BuilderShell({
               sectionOrder={sectionOrder}
               templateId={templateId}
               accentColor={accentColor}
+              textSettings={textSettings}
               onFitChange={({ overflowing }) => setOverflowingPage(overflowing)}
             />
           </div>

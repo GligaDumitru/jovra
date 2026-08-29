@@ -103,6 +103,50 @@ test("template filter chips actually filter the gallery", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Minimal" })).toBeVisible();
 });
 
+// Epic 8b: font/line-height/font-size all live under Customize > Text,
+// debounced through the same useAutosave the rest of the builder uses
+// (not saved per-click like accent color/template) since the line-height
+// control is a continuous slider.
+test("text settings (font, line height, font size) persist and affect the live preview", async ({
+  page,
+}) => {
+  await page.getByRole("link", { name: "Customize" }).click();
+  await page.getByRole("button", { name: "Text", exact: true }).click();
+
+  await page.getByLabel("Primary font").click();
+  await page.getByRole("option", { name: "Lora" }).click();
+
+  const lineHeightSlider = page.getByLabel("Line height");
+  await lineHeightSlider.fill("160");
+
+  await page.getByRole("button", { name: "L", exact: true }).click();
+
+  const saved = page.waitForResponse(
+    (response) => response.request().method() === "POST" && response.status() === 200,
+  );
+  // Blur to let the debounced autosave (800ms) fire and settle.
+  await page.getByRole("button", { name: "Reset to template defaults" }).blur();
+  await saved;
+
+  // The simplest unambiguous proof the setting actually reached the
+  // preview: the live sheet's own *inline* font-family (resume-preview.tsx
+  // sets it directly, overriding the template's own CSS rule) references
+  // Lora's CSS variable. Checking the specified value via .style, not
+  // computed style (toHaveCSS) — the browser resolves var() references by
+  // the time computed style is read, so the variable's *name* wouldn't be
+  // visible there even though this assertion is about which font was
+  // chosen, not what it visually renders as.
+  const preview = page.locator(".resume-sheet").last();
+  const inlineFontFamily = await preview.evaluate((el) => (el as HTMLElement).style.fontFamily);
+  expect(inlineFontFamily).toContain("--font-resume-lora");
+
+  await page.reload();
+  await page.getByRole("link", { name: "Customize" }).click();
+  await page.getByRole("button", { name: "Text", exact: true }).click();
+  await expect(page.getByLabel("Line height")).toHaveValue("160");
+  await expect(page.getByRole("button", { name: "L", exact: true })).toHaveClass(/secondary/);
+});
+
 // Collapsing conditionally un-renders a section's form rather than hiding
 // it with CSS (collapsible-section.tsx) — every form already pushes
 // committed values up on each change, not just on blur, so this should be
