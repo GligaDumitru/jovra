@@ -9,14 +9,20 @@ import { CollapsibleSection } from "@/components/builder/collapsible-section";
 export function SortableBlock({
   id,
   title,
+  description,
   collapsed,
   onToggleCollapsed,
+  actions,
+  compact,
   children,
 }: {
   id: string;
   title: string;
+  description?: string;
   collapsed: boolean;
   onToggleCollapsed: () => void;
+  actions?: ReactNode;
+  compact?: boolean;
   children: ReactNode;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
@@ -31,8 +37,11 @@ export function SortableBlock({
     >
       <CollapsibleSection
         title={title}
+        description={description}
         collapsed={collapsed}
         onToggleCollapsed={onToggleCollapsed}
+        actions={actions}
+        compact={compact}
         dragHandle={
           <button
             type="button"

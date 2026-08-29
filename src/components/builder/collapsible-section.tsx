@@ -15,25 +15,44 @@ import { cn } from "@/lib/utils";
 // typing — verified by a dedicated E2E test, not assumed.
 export function CollapsibleSection({
   title,
+  description,
   collapsed,
   onToggleCollapsed,
   dragHandle,
+  actions,
+  compact,
   children,
 }: {
   title: string;
+  description?: string;
   collapsed: boolean;
   onToggleCollapsed: () => void;
   dragHandle?: ReactNode;
+  // Trailing controls (e.g. a Remove button) that must stay reachable even
+  // while collapsed — kept as a sibling of the toggle button, not nested
+  // inside it, since a <button> inside a <button> is invalid HTML.
+  actions?: ReactNode;
+  // Entry-level reuse (Epic 17b: Employment/Education/Custom-section items,
+  // one level down from top-level sections) wants a smaller heading than a
+  // page section's — same mechanism, different visual weight.
+  compact?: boolean;
   children: ReactNode;
 }) {
   // Fragment root, deliberately not a wrapping <div>: SortableBlock (which
   // composes this) relies on its own outer div being the direct parent of
   // the header row for its drag-affordance DOM structure/E2E locators — an
   // extra nesting level here would silently break that without changing
-  // anything visible.
+  // anything visible. The description paragraph below is a sibling of the
+  // header row, not a shared wrapper around it, for exactly the same
+  // reason: wrapping both in a new parent div would insert an extra level
+  // between dragHandle and SortableBlock's own root, breaking its
+  // `dragHandle.locator("../..")` E2E locator — confirmed the hard way once
+  // already when adding it (see git history / project memory).
   return (
     <>
-      <div className="mb-6 flex items-center gap-2">
+      <div
+        className={cn("flex items-center gap-2", description ? "mb-2" : compact ? "mb-3" : "mb-6")}
+      >
         {dragHandle}
         <button
           type="button"
@@ -41,7 +60,14 @@ export function CollapsibleSection({
           aria-expanded={!collapsed}
           className="flex flex-1 items-center justify-between gap-2 rounded p-1 text-left hover:bg-muted"
         >
-          <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
+          <h2
+            className={cn(
+              "font-semibold tracking-tight",
+              compact ? "text-sm text-muted-foreground" : "text-xl",
+            )}
+          >
+            {title}
+          </h2>
           <ChevronDownIcon
             className={cn(
               "size-5 text-muted-foreground transition-transform",
@@ -50,7 +76,16 @@ export function CollapsibleSection({
             aria-hidden="true"
           />
         </button>
+        {actions}
       </div>
+      {/* Static help copy (Epic 17a), not user content — shown regardless
+      of collapse state, same as the heading itself, since it's chrome
+      explaining the section rather than something to hide/show with it. */}
+      {description && (
+        <p className={cn("text-sm text-muted-foreground", compact ? "mb-3" : "mb-6")}>
+          {description}
+        </p>
+      )}
       {!collapsed && children}
     </>
   );

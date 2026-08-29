@@ -63,7 +63,14 @@ export async function saveEmploymentAction(input: EmploymentEntryInput[]): Promi
     return { error: "Check the form for errors." };
   }
 
-  await saveResumeSection({ employment: parsed.data });
+  // Description is real Tiptap HTML now (Epic 17c), not a plain string —
+  // sanitize at the same write boundary saveCoverLetterAction already uses,
+  // so every future reader (preview, PDF export) trusts what's in the DB.
+  const employment = parsed.data.map((entry) => ({
+    ...entry,
+    description: sanitizeHtml(entry.description),
+  }));
+  await saveResumeSection({ employment });
 }
 
 export async function saveEducationAction(input: EducationEntryInput[]): Promise<SaveResult> {
@@ -72,7 +79,11 @@ export async function saveEducationAction(input: EducationEntryInput[]): Promise
     return { error: "Check the form for errors." };
   }
 
-  await saveResumeSection({ education: parsed.data });
+  const education = parsed.data.map((entry) => ({
+    ...entry,
+    description: sanitizeHtml(entry.description),
+  }));
+  await saveResumeSection({ education });
 }
 
 export async function saveSkillsAction(input: SkillEntryInput[]): Promise<SaveResult> {
@@ -90,7 +101,11 @@ export async function saveCustomSectionsAction(input: CustomSectionInput[]): Pro
     return { error: "Check the form for errors." };
   }
 
-  await saveResumeSection({ customSections: parsed.data });
+  const customSections = parsed.data.map((section) => ({
+    ...section,
+    items: section.items.map((item) => ({ ...item, description: sanitizeHtml(item.description) })),
+  }));
+  await saveResumeSection({ customSections });
 }
 
 export async function saveSectionOrderAction(input: string[]): Promise<SaveResult> {

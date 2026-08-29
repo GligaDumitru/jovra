@@ -15,10 +15,11 @@ import "server-only";
 // shared "use server" actions file, that crash took down every action in
 // the file, not just the one that calls this function.
 //
-// The allowlist matches every node Tiptap's StarterKit can produce (via its
-// toolbar buttons or its markdown-style input shortcuts, e.g. "# " for a
-// heading) — no attributes are allowed on any tag, since nothing in the
-// editor's configured extensions (no Link, no Image) ever needs one.
+// The allowlist matches every node the cover-letter editor's StarterKit can
+// produce (via its toolbar buttons or its markdown-style input shortcuts,
+// e.g. "# " for a heading) — no attributes are allowed on any of these
+// tags, since none of that editor's configured extensions (no Link, no
+// Image) ever need one.
 const ALLOWED_TAGS = [
   "p",
   "br",
@@ -27,6 +28,7 @@ const ALLOWED_TAGS = [
   "em",
   "i",
   "s",
+  "u",
   "code",
   "pre",
   "blockquote",
@@ -42,6 +44,29 @@ const ALLOWED_TAGS = [
   "h6",
 ];
 
+// `u`/`a`/`span`/`mark` are what DescriptionEditor's extra extensions
+// (Epic 17c: Underline, Link, Color, Highlight) add beyond the cover-letter
+// editor's StarterKit-only set above — `a`/`span`/`mark` need specific
+// attributes to actually render (href/style), so they can't share the
+// blanket "no attributes anywhere" rule the rest of ALLOWED_TAGS relies on.
+// `allowedSchemes` blocks `javascript:`/`data:` hrefs; `allowedStyles`
+// restricts inline `style` to exactly the hex-color properties Tiptap's
+// Color/Highlight extensions themselves emit (never arbitrary CSS) — both
+// call sites (cover letter, entry descriptions) go through this same
+// function, so this widened allowlist applies everywhere, which is fine:
+// it only ever *permits* more of what a legitimate editor already emits,
+// never anything an attacker-controlled payload from outside this app's
+// own editors could exploit.
+const HEX_COLOR = /^#[0-9a-f]{3,8}$/i;
+
 export function sanitizeHtml(html: string) {
-  return sanitize(html, { allowedTags: ALLOWED_TAGS, allowedAttributes: {} });
+  return sanitize(html, {
+    allowedTags: [...ALLOWED_TAGS, "a", "span", "mark"],
+    allowedAttributes: { a: ["href"], span: ["style"], mark: ["style", "data-color"] },
+    allowedSchemes: ["http", "https", "mailto"],
+    allowedStyles: {
+      span: { color: [HEX_COLOR] },
+      mark: { "background-color": [HEX_COLOR] },
+    },
+  });
 }

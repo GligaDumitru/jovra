@@ -72,6 +72,66 @@ test("collapsing a section doesn't lose in-progress typing", async ({ page }) =>
   await expect(page.getByLabel("Headline")).toHaveValue("Collapse Survives");
 });
 
+// Entry-level collapse (Epic 17b) reuses the same CollapsibleSection
+// mechanism as top-level sections, one level down — same "don't lose
+// in-progress typing" discipline the comment above applies, proven
+// separately here since it's a genuinely different DOM subtree.
+test("collapsing an employment entry doesn't lose in-progress typing", async ({ page }) => {
+  await page.getByRole("button", { name: "Add position" }).click();
+  await page.getByLabel("Title").last().fill("Collapse Entry Survives");
+
+  // The collapsed row's own summary label already reflects the title typed
+  // just before collapsing (summarizePosition reads live useWatch state,
+  // not a stale mount-time snapshot) — this same button is both the
+  // collapse toggle and, once collapsed, the proof the value landed.
+  const entryToggle = page.getByRole("button", { name: /Collapse Entry Survives/ });
+  await entryToggle.click();
+  await expect(page.getByLabel("Title").last()).toBeHidden();
+  await expect(entryToggle).toBeVisible();
+
+  await entryToggle.click();
+  await expect(page.getByLabel("Title").last()).toHaveValue("Collapse Entry Survives");
+});
+
+// Own independent DndContext per section (Epic 17b) — entries within
+// Employment reorder without touching Employment's own position among
+// other top-level sections. Collapsed first: an expanded entry's full form
+// makes it tall enough to reproduce the exact ArrowDown-overshoot flake
+// documented above the section-level keyboard-reorder test; collapsing
+// first keeps each row short, sidestepping that class of flake here too.
+test("employment entries can be reordered with the keyboard, independent of section order", async ({
+  page,
+}) => {
+  await page.getByRole("button", { name: "Add position" }).click();
+  await page.getByLabel("Title").last().fill("Second Role");
+  await page.getByRole("button", { name: "Add position" }).click();
+  await page.getByLabel("Title").last().fill("Third Role");
+
+  await page.getByRole("button", { name: "Second Role" }).click();
+  await page.getByRole("button", { name: "Third Role" }).click();
+
+  // Header row = the collapsed entry's title button's own parent div (see
+  // collapsible-section.tsx); the drag handle is a sibling inside that same
+  // row, and SortableBlock's own root (where isDragging's opacity-50 class
+  // actually lands) is one level up from there.
+  const headerRow = page.getByRole("button", { name: "Second Role" }).locator("..");
+  const dragHandle = headerRow.getByRole("button", { name: "Drag to reorder" });
+  const draggedBlock = headerRow.locator("..");
+
+  await dragHandle.focus();
+  await expect(dragHandle).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(draggedBlock).toHaveClass(/opacity-50/, { timeout: 3_000 });
+  await page.keyboard.press("ArrowDown");
+  await page.waitForTimeout(500);
+  await page.keyboard.press("Space");
+  await expect(draggedBlock).not.toHaveClass(/opacity-50/, { timeout: 3_000 });
+
+  const entryTitles = page.getByRole("button", { name: /Role$/ });
+  await expect(entryTitles.nth(0)).toHaveText("Third Role");
+  await expect(entryTitles.nth(1)).toHaveText("Second Role");
+});
+
 test("collapse all / expand all toggles every section at once", async ({ page }) => {
   const toggleAll = page.getByRole("button", { name: "Collapse all" });
   await toggleAll.click();
@@ -201,9 +261,14 @@ test("adding a custom section with an item updates the live preview", async ({ p
   await page.getByPlaceholder("Heading", { exact: true }).fill("AWS Certified");
 
   // The template renders section headings uppercase via CSS, so match
-  // case-insensitively rather than asserting on visual casing.
-  await expect(page.getByText(/certifications/i)).toBeVisible();
-  await expect(page.getByText("AWS Certified")).toBeVisible();
+  // case-insensitively rather than asserting on visual casing. Scoped to
+  // .resume-sheet (the actual live preview, what this test is about) —
+  // "AWS Certified" also now appears as the entry's own collapsed-row
+  // summary heading (Epic 17b), so an unscoped getByText would ambiguously
+  // match both.
+  const preview = page.locator(".resume-sheet").last();
+  await expect(preview.getByText(/certifications/i)).toBeVisible();
+  await expect(preview.getByText("AWS Certified")).toBeVisible();
 });
 
 test("adding a duplicate skill (case-insensitive) is silently ignored", async ({ page }) => {
@@ -329,13 +394,58 @@ test("Insert example fills an employment description with a category-matched bul
 }) => {
   await page.getByRole("button", { name: "Add position" }).click();
   await page.getByLabel("Title").last().fill("Software Engineer");
-  await expect(page.getByLabel("Description").last()).toHaveValue("");
+  // Description is a rich-text editor (Epic 17c: DescriptionEditor/Tiptap),
+  // a contenteditable div rather than an <input>/<textarea> — toHaveText
+  // (textContent), not toHaveValue, is the right assertion for it.
+  await expect(page.getByLabel("Description").last()).toHaveText("");
 
   await page.getByRole("button", { name: "Insert example" }).last().click();
 
-  await expect(page.getByLabel("Description").last()).toHaveValue(
+  await expect(page.getByLabel("Description").last()).toHaveText(
     /feature|migration|CI\/CD|pipeline/i,
   );
+});
+
+// Epic 17c: description fields are real Tiptap rich text now, not plain
+// strings — proves the whole pipeline end to end (editor -> sanitized HTML
+// on save -> persists across reload -> renders as real markup, not escaped
+// text, in the live preview that also backs PDF export), not just that the
+// toolbar button visually toggles.
+test("bold formatting in a description field persists and renders as real markup", async ({
+  page,
+}) => {
+  await page.getByRole("button", { name: "Add position" }).click();
+  await page.getByLabel("Title").last().fill("Rich Text Test");
+  await page.getByLabel("Company").last().fill("RichCo");
+
+  const description = page.getByLabel("Description").last();
+  await description.click();
+  await page.keyboard.type("bold text");
+  await page.keyboard.press("ControlOrMeta+a");
+  // .last(): this new entry's DescriptionEditor is the last one mounted on
+  // the page, so its own Bold toolbar button is the last "Bold" button too
+  // — avoids depending on DescriptionEditor's exact DOM nesting (Tiptap's
+  // EditorContent wraps the actual contenteditable element in its own
+  // extra div, so a relative "up from the editor" traversal doesn't land
+  // where it looks like it should).
+  await page.getByRole("button", { name: "Bold", exact: true }).last().click();
+  await expect(description.locator("strong")).toHaveText("bold text");
+
+  // Wait for the actual save round-trip, not a blind timeout — same
+  // reasoning as the document-rename test above (Epic 15).
+  const saved = page.waitForResponse(
+    (response) => response.request().method() === "POST" && response.status() === 200,
+  );
+  await page.getByLabel("Company").last().click();
+  await saved;
+
+  await page.reload();
+  await expect(
+    page.getByLabel("Description").filter({ hasText: "bold text" }).last().locator("strong"),
+  ).toHaveText("bold text");
+
+  const preview = page.locator(".resume-sheet").last();
+  await expect(preview.locator(".entry-desc strong", { hasText: "bold text" })).toBeVisible();
 });
 
 test("selecting a target country suggests visibility defaults, always overridable", async ({

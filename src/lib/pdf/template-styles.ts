@@ -38,7 +38,11 @@ const TEMPLATE_CSS: Record<TemplateId, string> = {
     .resume-sheet .entry-row { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
     .resume-sheet .entry-title { font-weight: 500; font-size: calc(13px * var(--fit-font-scale, 1)); }
     .resume-sheet .entry-meta { font-size: calc(11px * var(--fit-font-scale, 1)); color: #71717a; white-space: nowrap; }
-    .resume-sheet .entry-desc { font-size: calc(12px * var(--fit-font-scale, 1)); margin: 4px 0 0; white-space: pre-line; }
+    .resume-sheet .entry-desc { font-size: calc(12px * var(--fit-font-scale, 1)); margin: 4px 0 0; }
+    .resume-sheet .entry-desc p { margin: 0 0 4px; }
+    .resume-sheet .entry-desc p:last-child { margin-bottom: 0; }
+    .resume-sheet .entry-desc ul, .resume-sheet .entry-desc ol { margin: 4px 0 0; padding-left: 18px; }
+    .resume-sheet .entry-desc a { color: inherit; }
     .resume-sheet .text { font-size: calc(13px * var(--fit-font-scale, 1)); margin: 0; }
   `,
   modern: `
@@ -53,7 +57,11 @@ const TEMPLATE_CSS: Record<TemplateId, string> = {
     .resume-sheet .entry-row { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
     .resume-sheet .entry-title { font-weight: 500; font-size: calc(13px * var(--fit-font-scale, 1)); }
     .resume-sheet .entry-meta { font-size: calc(11px * var(--fit-font-scale, 1)); color: #71717a; white-space: nowrap; }
-    .resume-sheet .entry-desc { font-size: calc(12px * var(--fit-font-scale, 1)); margin: 4px 0 0; white-space: pre-line; }
+    .resume-sheet .entry-desc { font-size: calc(12px * var(--fit-font-scale, 1)); margin: 4px 0 0; }
+    .resume-sheet .entry-desc p { margin: 0 0 4px; }
+    .resume-sheet .entry-desc p:last-child { margin-bottom: 0; }
+    .resume-sheet .entry-desc ul, .resume-sheet .entry-desc ol { margin: 4px 0 0; padding-left: 18px; }
+    .resume-sheet .entry-desc a { color: inherit; }
     .resume-sheet .text { font-size: calc(13px * var(--fit-font-scale, 1)); margin: 0; }
   `,
   classic: `
@@ -68,7 +76,11 @@ const TEMPLATE_CSS: Record<TemplateId, string> = {
     .resume-sheet .entry-row { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
     .resume-sheet .entry-title { font-weight: 500; font-size: calc(13px * var(--fit-font-scale, 1)); }
     .resume-sheet .entry-meta { font-size: calc(11px * var(--fit-font-scale, 1)); color: #71717a; white-space: nowrap; }
-    .resume-sheet .entry-desc { font-size: calc(12px * var(--fit-font-scale, 1)); margin: 4px 0 0; white-space: pre-line; }
+    .resume-sheet .entry-desc { font-size: calc(12px * var(--fit-font-scale, 1)); margin: 4px 0 0; }
+    .resume-sheet .entry-desc p { margin: 0 0 4px; }
+    .resume-sheet .entry-desc p:last-child { margin-bottom: 0; }
+    .resume-sheet .entry-desc ul, .resume-sheet .entry-desc ol { margin: 4px 0 0; padding-left: 18px; }
+    .resume-sheet .entry-desc a { color: inherit; }
     .resume-sheet .text { font-size: calc(13px * var(--fit-font-scale, 1)); margin: 0; }
   `,
 };

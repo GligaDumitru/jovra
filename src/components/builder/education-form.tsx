@@ -1,20 +1,36 @@
 "use client";
 
+import {
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  sortableKeyboardCoordinates,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 
 import { recordDeletedEntryAction, saveEducationAction } from "@/app/actions/resume";
 import { CharacterCounter } from "@/components/builder/character-counter";
+import { DescriptionEditor } from "@/components/builder/description-editor";
+import { SortableBlock } from "@/components/builder/sortable-block";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { useAutosave } from "@/lib/resume/use-autosave";
 import { useUndoableRemove } from "@/lib/resume/use-undoable-remove";
+import { htmlToPlainText } from "@/lib/rich-text";
 import {
   SOFT_TEXT_LIMIT,
   defaultEducationEntry,
@@ -24,6 +40,20 @@ import {
 
 const formSchema = z.object({ items: educationSchema });
 type FormValues = z.infer<typeof formSchema>;
+
+function dateRange(start: string, end: string, current: boolean) {
+  if (!start && !end && !current) {
+    return "";
+  }
+  return `${start || "?"} – ${current ? "Present" : end || "?"}`;
+}
+
+// Collapsed-row summary (Epic 17b) — same pattern as employment-form.tsx.
+function summarizeEducation(entry: EducationEntryInput) {
+  const heading = [entry.degree, entry.school].filter(Boolean).join(" at ") || "New education";
+  const range = dateRange(entry.startDate, entry.endDate, entry.current);
+  return range ? `${heading} · ${range}` : heading;
+}
 
 export function EducationForm({
   defaultValues,
@@ -44,6 +74,39 @@ export function EducationForm({
 
   const { fields, append, remove, move } = useFieldArray({ control, name: "items" });
 
+  const [collapsedIds, setCollapsedIds] = useState<Set<string>>(new Set());
+  function toggleCollapsed(id: string) {
+    setCollapsedIds((current) => {
+      const next = new Set(current);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  }
+
+  // Own independent DndContext, scoped to this section's own entries — see
+  // the matching comment in employment-form.tsx for why not nested inside
+  // the outer top-level-section DndContext.
+  const entrySensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+  function handleEntryDragEnd(event: DragEndEvent) {
+    const { active, over } = event;
+    if (!over || active.id === over.id) {
+      return;
+    }
+    const oldIndex = fields.findIndex((field) => field.id === active.id);
+    const newIndex = fields.findIndex((field) => field.id === over.id);
+    if (oldIndex === -1 || newIndex === -1) {
+      return;
+    }
+    move(oldIndex, newIndex);
+  }
+
   // useWatch, not the watch() method returned from useForm — watch() doesn't
   // reliably trigger re-renders in a production build once useFieldArray is
   // also in play (confirmed via real E2E testing against a production
@@ -63,49 +126,40 @@ export function EducationForm({
   }, [JSON.stringify(items)]);
 
   return (
-    <div className="flex flex-col gap-6">
-      {fields.map((field, index) => {
-        if (pendingIds.has(field.id)) {
-          return (
-            <Card key={field.id}>
-              <CardContent className="flex flex-row items-center justify-between">
-                <span className="text-sm text-muted-foreground">Education entry removed.</span>
-                <Button type="button" variant="ghost" size="sm" onClick={() => undo(field.id)}>
-                  Undo
-                </Button>
-              </CardContent>
-            </Card>
-          );
-        }
+    <div className="flex flex-col gap-4">
+      <DndContext
+        id="education-entry-order"
+        sensors={entrySensors}
+        collisionDetection={closestCenter}
+        onDragEnd={handleEntryDragEnd}
+      >
+        <SortableContext
+          items={fields.map((field) => field.id)}
+          strategy={verticalListSortingStrategy}
+        >
+          {fields.map((field, index) => {
+            if (pendingIds.has(field.id)) {
+              return (
+                <Card key={field.id}>
+                  <CardContent className="flex flex-row items-center justify-between">
+                    <span className="text-sm text-muted-foreground">Education entry removed.</span>
+                    <Button type="button" variant="ghost" size="sm" onClick={() => undo(field.id)}>
+                      Undo
+                    </Button>
+                  </CardContent>
+                </Card>
+              );
+            }
 
-        return (
-          <Card key={field.id}>
-            <CardContent className="flex flex-col gap-3">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-medium text-muted-foreground">
-                  Education {index + 1}
-                </span>
-                <div className="flex gap-1">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    disabled={index === 0}
-                    onClick={() => move(index, index - 1)}
-                    aria-label="Move up"
-                  >
-                    ↑
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    disabled={index === fields.length - 1}
-                    onClick={() => move(index, index + 1)}
-                    aria-label="Move down"
-                  >
-                    ↓
-                  </Button>
+            return (
+              <SortableBlock
+                key={field.id}
+                id={field.id}
+                title={summarizeEducation(items[index] ?? field)}
+                compact
+                collapsed={collapsedIds.has(field.id)}
+                onToggleCollapsed={() => toggleCollapsed(field.id)}
+                actions={
                   <Button
                     type="button"
                     variant="ghost"
@@ -115,73 +169,97 @@ export function EducationForm({
                   >
                     ✕
                   </Button>
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor={`education-${index}-school`}>School</Label>
-                  <Input id={`education-${index}-school`} {...register(`items.${index}.school`)} />
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor={`education-${index}-degree`}>Degree</Label>
-                  <Input id={`education-${index}-degree`} {...register(`items.${index}.degree`)} />
-                </div>
-              </div>
-              <div className="grid grid-cols-3 gap-4">
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor={`education-${index}-field`}>Field of study</Label>
-                  <Input id={`education-${index}-field`} {...register(`items.${index}.field`)} />
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor={`education-${index}-start`}>Start</Label>
-                  <Input
-                    id={`education-${index}-start`}
-                    type="month"
-                    {...register(`items.${index}.startDate`)}
-                  />
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor={`education-${index}-end`}>End</Label>
-                  <Input
-                    id={`education-${index}-end`}
-                    type="month"
-                    disabled={items[index]?.current}
-                    aria-invalid={!!errors.items?.[index]?.endDate}
-                    {...register(`items.${index}.endDate`)}
-                  />
-                  {errors.items?.[index]?.endDate && (
-                    <p className="text-xs text-destructive">
-                      {errors.items[index]?.endDate?.message}
-                    </p>
-                  )}
-                </div>
-              </div>
-              <Controller
-                control={control}
-                name={`items.${index}.current`}
-                render={({ field: currentField }) => (
-                  <Label className="gap-2 text-sm font-normal">
-                    <Checkbox
-                      checked={currentField.value}
-                      onCheckedChange={currentField.onChange}
+                }
+              >
+                <Card>
+                  <CardContent className="flex flex-col gap-3">
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="flex flex-col gap-1.5">
+                        <Label htmlFor={`education-${index}-school`}>School</Label>
+                        <Input
+                          id={`education-${index}-school`}
+                          {...register(`items.${index}.school`)}
+                        />
+                      </div>
+                      <div className="flex flex-col gap-1.5">
+                        <Label htmlFor={`education-${index}-degree`}>Degree</Label>
+                        <Input
+                          id={`education-${index}-degree`}
+                          {...register(`items.${index}.degree`)}
+                        />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-3 gap-4">
+                      <div className="flex flex-col gap-1.5">
+                        <Label htmlFor={`education-${index}-field`}>Field of study</Label>
+                        <Input
+                          id={`education-${index}-field`}
+                          {...register(`items.${index}.field`)}
+                        />
+                      </div>
+                      <div className="flex flex-col gap-1.5">
+                        <Label htmlFor={`education-${index}-start`}>Start</Label>
+                        <Input
+                          id={`education-${index}-start`}
+                          type="month"
+                          {...register(`items.${index}.startDate`)}
+                        />
+                      </div>
+                      <div className="flex flex-col gap-1.5">
+                        <Label htmlFor={`education-${index}-end`}>End</Label>
+                        <Input
+                          id={`education-${index}-end`}
+                          type="month"
+                          disabled={items[index]?.current}
+                          aria-invalid={!!errors.items?.[index]?.endDate}
+                          {...register(`items.${index}.endDate`)}
+                        />
+                        {errors.items?.[index]?.endDate && (
+                          <p className="text-xs text-destructive">
+                            {errors.items[index]?.endDate?.message}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                    <Controller
+                      control={control}
+                      name={`items.${index}.current`}
+                      render={({ field: currentField }) => (
+                        <Label className="gap-2 text-sm font-normal">
+                          <Checkbox
+                            checked={currentField.value}
+                            onCheckedChange={currentField.onChange}
+                          />
+                          Currently studying here
+                        </Label>
+                      )}
                     />
-                    Currently studying here
-                  </Label>
-                )}
-              />
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor={`education-${index}-description`}>Description</Label>
-                <Textarea
-                  id={`education-${index}-description`}
-                  rows={3}
-                  {...register(`items.${index}.description`)}
-                />
-                <CharacterCounter value={items[index]?.description ?? ""} max={SOFT_TEXT_LIMIT} />
-              </div>
-            </CardContent>
-          </Card>
-        );
-      })}
+                    <div className="flex flex-col gap-1.5">
+                      <Label htmlFor={`education-${index}-description`}>Description</Label>
+                      <Controller
+                        control={control}
+                        name={`items.${index}.description`}
+                        render={({ field: descriptionField }) => (
+                          <DescriptionEditor
+                            id={`education-${index}-description`}
+                            label="Description"
+                            defaultValue={descriptionField.value}
+                            onChange={descriptionField.onChange}
+                          />
+                        )}
+                      />
+                      <CharacterCounter
+                        value={htmlToPlainText(items[index]?.description ?? "")}
+                        max={SOFT_TEXT_LIMIT}
+                      />
+                    </div>
+                  </CardContent>
+                </Card>
+              </SortableBlock>
+            );
+          })}
+        </SortableContext>
+      </DndContext>
       <Button
         type="button"
         variant="outline"

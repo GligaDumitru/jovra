@@ -40,7 +40,13 @@ function EmploymentSection({ items }: { items: EmploymentEntryInput[] }) {
               {dateRange(item.startDate, item.endDate, item.current)}
             </span>
           </div>
-          {item.description && <p className="entry-desc">{item.description}</p>}
+          {/* Real Tiptap HTML now (Epic 17c), sanitized at write time
+          (saveEmploymentAction) — same pattern cover-letter-preview.tsx
+          already uses for its own rich-text body, and free for PDF export
+          too, since export renders this exact component (Epic 1). */}
+          {item.description && (
+            <div className="entry-desc" dangerouslySetInnerHTML={{ __html: item.description }} />
+          )}
         </div>
       ))}
     </section>
@@ -66,7 +72,9 @@ function EducationSection({ items }: { items: EducationEntryInput[] }) {
               {dateRange(item.startDate, item.endDate, item.current)}
             </span>
           </div>
-          {item.description && <p className="entry-desc">{item.description}</p>}
+          {item.description && (
+            <div className="entry-desc" dangerouslySetInnerHTML={{ __html: item.description }} />
+          )}
         </div>
       ))}
     </section>
@@ -103,7 +111,9 @@ function CustomSection({ section }: { section: CustomSectionInput }) {
             </span>
             {item.dateRange && <span className="entry-meta">{item.dateRange}</span>}
           </div>
-          {item.description && <p className="entry-desc">{item.description}</p>}
+          {item.description && (
+            <div className="entry-desc" dangerouslySetInnerHTML={{ __html: item.description }} />
+          )}
         </div>
       ))}
     </section>
