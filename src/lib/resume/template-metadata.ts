@@ -19,8 +19,9 @@ export type TemplateCapabilities = {
   // that a parser could misread as reading order — true for all three of
   // today's templates, since none of them do any of that.
   atsFriendly: boolean;
-  // No template exports to DOCX yet (Epic 11) — every flag here is false
-  // until that ships and a specific template earns it for real.
+  // Epic 11 — true only for templates DOCX export has actually been
+  // built and verified against (minimal, so far); every other template
+  // stays false until it earns this for real, not by default.
   supportsDocxExport: boolean;
 };
 
@@ -30,7 +31,10 @@ export const TEMPLATE_METADATA: Record<TemplateId, TemplateCapabilities> = {
     supportsPhoto: false,
     columns: 1,
     atsFriendly: true,
-    supportsDocxExport: false,
+    // Epic 11 — the only template DOCX export supports so far, per the
+    // backlog's own scoping: simplest layout, least drift risk against the
+    // second, independent docx-package renderer (render-docx.ts).
+    supportsDocxExport: true,
   },
   modern: {
     label: "Modern",

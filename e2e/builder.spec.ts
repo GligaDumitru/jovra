@@ -88,10 +88,10 @@ test("picking an accent color and a template both persist across reload", async 
 });
 
 // Filter chips are real capability filters (template-metadata.ts), not
-// decorative. "DOCX" matches zero of today's templates (Epic 11 hasn't
-// shipped yet), so it should genuinely empty the gallery rather than
-// silently showing everything regardless of the selected chip. "With
-// photo" matches exactly Essential (Epic 14) now, and only Essential.
+// decorative. "DOCX" matches exactly Minimal now (Epic 11 scoped DOCX
+// export to that one template only, per the backlog's own "a broken
+// auto-generated DOCX is worse than honestly not offering one" stance).
+// "With photo" matches exactly Essential (Epic 14), and only Essential.
 test("template filter chips actually filter the gallery", async ({ page }) => {
   await page.getByRole("link", { name: "Customize" }).click();
   await expect(page.getByRole("button", { name: "Minimal" })).toBeVisible();
@@ -101,7 +101,7 @@ test("template filter chips actually filter the gallery", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Minimal" })).toBeHidden();
 
   await page.getByRole("button", { name: "DOCX", exact: true }).click();
-  await expect(page.getByText("No templates match this filter yet.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Minimal" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Essential" })).toBeHidden();
 
   await page.getByRole("button", { name: "All", exact: true }).click();
@@ -750,4 +750,46 @@ test("exporting the cover letter returns a real PDF", async ({ page }) => {
 
   const body = await response.body();
   expect(body.subarray(0, 5).toString("ascii")).toBe("%PDF-");
+});
+
+// Epic 11 — DOCX export, minimal template only. The seeded builder-user
+// resume defaults to templateId "minimal" (global-setup.ts), so this
+// exercises the real success path without needing a template switch.
+// docx files are zip archives — "PK\x03\x04" is the real zip local-file
+// magic number, the same signature check the PDF test above does for
+// "%PDF-".
+test("exporting the resume as DOCX returns a real docx file for the minimal template", async ({
+  page,
+}) => {
+  const response = await page.request.get("/api/resumes/export-docx");
+  expect(response.status()).toBe(200);
+  expect(response.headers()["content-type"]).toBe(
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  );
+
+  const body = await response.body();
+  expect(body.subarray(0, 4)).toEqual(Buffer.from([0x50, 0x4b, 0x03, 0x04]));
+});
+
+// A template that hasn't earned supportsDocxExport (template-metadata.ts)
+// should genuinely 404, not silently generate a broken/empty document —
+// matches the PRD's own explicit stance this epic is scoped around.
+test("DOCX export 404s for a template that doesn't support it", async ({ page }) => {
+  await page.getByRole("link", { name: "Customize" }).click();
+  const templateSaved = page.waitForResponse(
+    (response) => response.request().method() === "POST" && response.status() === 200,
+  );
+  await page.getByRole("button", { name: "Classic" }).click();
+  await templateSaved;
+
+  const response = await page.request.get("/api/resumes/export-docx");
+  expect(response.status()).toBe(404);
+
+  // Restore minimal so this test doesn't leak template state into any
+  // test that runs after it in the same shared seeded document.
+  const restoreSaved = page.waitForResponse(
+    (response) => response.request().method() === "POST" && response.status() === 200,
+  );
+  await page.getByRole("button", { name: "Minimal" }).click();
+  await restoreSaved;
 });
