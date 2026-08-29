@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useResumeId } from "@/lib/resume/resume-id-context";
 import { useAutosave } from "@/lib/resume/use-autosave";
 import { useUndoableRemove } from "@/lib/resume/use-undoable-remove";
 import {
@@ -41,10 +42,11 @@ export function LinksForm({
   // useWatch, not the watch() method returned from useForm — see the same
   // comment in employment-form.tsx for why.
   const items = useWatch({ control, name: "items" });
-  useAutosave(items, saveLinksAction);
+  const resumeId = useResumeId();
+  useAutosave(items, (value) => saveLinksAction(value, resumeId));
 
   const { pendingIds, requestRemove, undo } = useUndoableRemove(fields, remove, items, (entry) => {
-    void recordDeletedEntryAction("links", entry);
+    void recordDeletedEntryAction("links", entry, undefined, resumeId);
   });
 
   useEffect(() => {

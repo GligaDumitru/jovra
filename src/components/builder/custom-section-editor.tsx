@@ -25,6 +25,7 @@ import { SortableBlock } from "@/components/builder/sortable-block";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { useResumeId } from "@/lib/resume/resume-id-context";
 import { useUndoableRemove } from "@/lib/resume/use-undoable-remove";
 import { htmlToPlainText } from "@/lib/rich-text";
 import {
@@ -103,13 +104,14 @@ export function CustomSectionEditor({
   // `name` types its return as DeepPartial (RHF can't statically guarantee
   // completeness), but defaultValues always fully populates it here.
   const watched = useWatch({ control }) as CustomSectionInput;
+  const resumeId = useResumeId();
 
   const { pendingIds, requestRemove, undo } = useUndoableRemove(
     fields,
     remove,
     watched.items,
     (entry) => {
-      void recordDeletedEntryAction("custom", entry, value.id);
+      void recordDeletedEntryAction("custom", entry, value.id, resumeId);
     },
   );
 

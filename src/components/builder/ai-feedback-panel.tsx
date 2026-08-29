@@ -5,6 +5,7 @@ import { useState } from "react";
 import { critiqueResumeAction } from "@/app/actions/ai";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { useResumeId } from "@/lib/resume/resume-id-context";
 import type { ResumeCritique } from "@/lib/validations/ai";
 
 function ScoreRow({ label, score, feedback }: { label: string; score: number; feedback: string }) {
@@ -24,6 +25,7 @@ export function AiFeedbackPanel() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [critique, setCritique] = useState<ResumeCritique | null>(null);
+  const resumeId = useResumeId();
 
   async function handleOpen() {
     setOpen(true);
@@ -32,7 +34,7 @@ export function AiFeedbackPanel() {
     }
     setLoading(true);
     setError(null);
-    const result = await critiqueResumeAction();
+    const result = await critiqueResumeAction(resumeId);
     setLoading(false);
     if (result.error) {
       setError(result.error);

@@ -31,6 +31,21 @@ async function resolveIdentity() {
   return { userId, anonId };
 }
 
+// Epic 7 — the shared "which document" filter every resume-scoped
+// function below builds from the same three inputs (signed-in userId,
+// anon-draft anonId, optional resumeId). Anon users never pass a
+// resumeId — multi-document is signed-in-only, per the backlog's own
+// "Anon-draft scope recommendation" (one draft, claimed on signup, no
+// per-draft picker to build). A resumeId with no matching/owned document
+// resolves to a filter that matches nothing, not an error here — callers
+// decide how to react to a null/empty result.
+function resumeFilter(userId: string | undefined, anonId: string | undefined, resumeId?: string) {
+  if (userId) {
+    return resumeId ? { _id: resumeId, userId } : { userId };
+  }
+  return { anonId };
+}
+
 async function claimAnonDraftIfPresent(userId: string) {
   const anonId = (await cookies()).get(ANON_DRAFT_COOKIE)?.value;
   if (!anonId) {
@@ -42,22 +57,20 @@ async function claimAnonDraftIfPresent(userId: string) {
     return;
   }
 
-  const existing = await ResumeModel.findOne({ userId });
-  if (existing) {
-    // Already has a resume — don't silently overwrite it with the anon
-    // draft. Just release the draft's identity; it's orphaned from here
-    // (eligible for a future cleanup job) rather than merged over real data.
-    anonResume.anonId = null;
-    await anonResume.save();
-    return;
-  }
-
+  // Claiming attaches the draft as one more of this user's resumes rather
+  // than requiring them to have zero already — multi-document (Epic 7)
+  // means "already has a resume" is no longer the reason to skip this.
   anonResume.userId = userId;
   anonResume.anonId = null;
   await anonResume.save();
 }
 
-export async function getActiveResume() {
+// Epic 7 — resumeId-aware, ownership-checked when given. Without one
+// (the legacy /builder entry point, or any as-yet-unmigrated caller),
+// falls back to the signed-in user's most-recently-updated resume — never
+// ambiguous even once someone has more than one, and exactly today's
+// single-resume behavior for anyone who still only has one.
+export async function getActiveResume(resumeId?: string) {
   // Read the session (a dynamic API, via cookies()) before touching the DB —
   // that's what lets Next bail this route to dynamic rendering during build
   // instead of actually attempting the DB connection at build time.
@@ -66,7 +79,16 @@ export async function getActiveResume() {
 
   if (session?.user) {
     await claimAnonDraftIfPresent(session.user.id);
-    return ResumeModel.findOne({ userId: session.user.id }).lean();
+    if (resumeId) {
+      return ResumeModel.findOne({
+        _id: resumeId,
+        userId: session.user.id,
+        archivedAt: null,
+      }).lean();
+    }
+    return ResumeModel.findOne({ userId: session.user.id, archivedAt: null })
+      .sort({ updatedAt: -1 })
+      .lean();
   }
 
   const anonId = (await cookies()).get(ANON_DRAFT_COOKIE)?.value;
@@ -77,19 +99,49 @@ export async function getActiveResume() {
   return ResumeModel.findOne({ anonId }).lean();
 }
 
+// Epic 7 — what the legacy no-id /builder and /builder/cover-letter
+// routes redirect to for a signed-in user, so every mutating action from
+// then on always has a real resumeId to operate against (never the
+// ambiguous "whichever resume happens to match {userId}" case). Claims a
+// pending anon draft first (same as getActiveResume), then resolves to
+// the most-recently-updated resume, creating one if this is a genuinely
+// new signed-in user with none yet — mirrors the exact "upsert on first
+// save" behavior this app already had before multi-document existed, just
+// made explicit up front instead of implicit in the first save.
+export async function resolveDefaultResumeId(): Promise<string | null> {
+  const session = await getSession();
+  if (!session?.user) {
+    return null;
+  }
+  await connectToDatabase();
+  await claimAnonDraftIfPresent(session.user.id);
+
+  const existing = await ResumeModel.findOne({ userId: session.user.id, archivedAt: null })
+    .sort({ updatedAt: -1 })
+    .select("_id")
+    .lean();
+  if (existing) {
+    return String(existing._id);
+  }
+
+  const created = await ResumeModel.create({ userId: session.user.id });
+  return String(created._id);
+}
+
 // Read-time migration, same reasoning as resolveLinks below: any resume
 // created before a personalDetails field existed (locale/dateOfBirth/
-// showDateOfBirth/maritalStatus/showMaritalStatus, added for Epic 9) has
-// that field genuinely absent from its stored document — .lean() reads
-// return the raw DB document and do NOT backfill Mongoose schema defaults
-// the way a full document instantiation would. Spreading the DB value over
-// defaultPersonalDetails (not the other way around) fills exactly those
-// gaps without touching any field the document actually has. Skipping this
-// doesn't just mis-render — it breaks autosave outright: the missing field
-// stays `undefined` in the form, and the server action's own
-// personalDetailsSchema.safeParse() rejects `undefined` for a union/boolean
-// field, so every save silently fails until the user happens to touch that
-// exact field themselves.
+// showDateOfBirth/maritalStatus/showMaritalStatus, added for Epic 9;
+// nationality, added for Epic 14) has that field genuinely absent from
+// its stored document — .lean() reads return the raw DB document and do
+// NOT backfill Mongoose schema defaults the way a full document
+// instantiation would. Spreading the DB value over defaultPersonalDetails
+// (not the other way around) fills exactly those gaps without touching
+// any field the document actually has. Skipping this doesn't just
+// mis-render — it breaks autosave outright: the missing field stays
+// `undefined` in the form, and the server action's own
+// personalDetailsSchema.safeParse() rejects `undefined` for a
+// union/boolean field, so every save silently fails until the user
+// happens to touch that exact field themselves.
 export function resolvePersonalDetails(
   personalDetails: Partial<PersonalDetailsInput> | undefined,
 ): PersonalDetailsInput {
@@ -133,7 +185,13 @@ export type ResumeSectionUpdate = {
   coverLetter?: CoverLetterInput;
 };
 
-export async function saveResumeSection(input: ResumeSectionUpdate) {
+// Epic 7 — resumeId optional and ownership-checked when present. Upsert
+// only applies on the legacy no-id path (today's exact behavior: create
+// the one resume on first save) — once a resumeId is given, a filter that
+// matches nothing returns null rather than silently creating a new
+// document at a caller-supplied id, so a stale/foreign id fails loudly
+// instead of writing into existence a resume nobody asked for.
+export async function saveResumeSection(input: ResumeSectionUpdate, resumeId?: string) {
   const session = await getSession();
   await connectToDatabase();
 
@@ -144,12 +202,15 @@ export async function saveResumeSection(input: ResumeSectionUpdate) {
     throw new Error("No resume identity available to save against");
   }
 
-  const filter = userId ? { userId } : { anonId };
-
-  return ResumeModel.findOneAndUpdate(filter, { $set: input }, { upsert: true, new: true }).lean();
+  const filter = resumeFilter(userId, anonId, resumeId);
+  return ResumeModel.findOneAndUpdate(
+    filter,
+    { $set: input },
+    { upsert: !resumeId, new: true },
+  ).lean();
 }
 
-export async function setSharing(enabled: boolean) {
+export async function setSharing(enabled: boolean, resumeId?: string) {
   const session = await getSession();
   await connectToDatabase();
 
@@ -160,7 +221,7 @@ export async function setSharing(enabled: boolean) {
     throw new Error("No resume identity available to update sharing for");
   }
 
-  const filter = userId ? { userId } : { anonId };
+  const filter = resumeFilter(userId, anonId, resumeId);
   const resume = await ResumeModel.findOne(filter);
   if (!resume) {
     throw new Error("No resume to share yet");
@@ -175,12 +236,33 @@ export async function setSharing(enabled: boolean) {
   return { shareId: resume.shareId, sharingEnabled: resume.sharingEnabled };
 }
 
+// Marks the resume as freshly exported (Epic 7's dashboard "last exported"
+// column) — called from both PDF export routes right after a successful
+// render. Best-effort: a failure here should never fail the actual
+// download, so callers wrap this in their own try/catch or fire-and-forget
+// it rather than let it block the response.
+export async function markResumeExported(resumeId?: string) {
+  const session = await getSession();
+  await connectToDatabase();
+
+  const userId = session?.user?.id;
+  const anonId = userId ? undefined : (await cookies()).get(ANON_DRAFT_COOKIE)?.value;
+  if (!userId && !anonId) {
+    return;
+  }
+
+  const filter = resumeFilter(userId, anonId, resumeId);
+  await ResumeModel.updateOne(filter, { $set: { lastExportedAt: new Date() } });
+}
+
 // Public read — no auth, no anon-cookie check. Only returns a resume that
 // exists, matches the shareId, AND has sharing currently enabled, so turning
 // sharing off immediately 404s the old link without needing to invalidate it.
+// Archived (soft-deleted) resumes are excluded too — sharing survives a
+// resume being edited, but not it being trashed.
 export async function getSharedResume(shareId: string) {
   await connectToDatabase();
-  return ResumeModel.findOne({ shareId, sharingEnabled: true }).lean();
+  return ResumeModel.findOne({ shareId, sharingEnabled: true, archivedAt: null }).lean();
 }
 
 // Durable half of the undo story — see DeletedResumeEntry's own comment for
@@ -194,6 +276,7 @@ export async function recordDeletedEntry(params: {
   section: DeletedEntrySection;
   data: unknown;
   customSectionId?: string;
+  resumeId?: string;
 }) {
   const { userId, anonId } = await resolveIdentity();
   if (!userId && !anonId) {
@@ -203,19 +286,28 @@ export async function recordDeletedEntry(params: {
   await DeletedResumeEntryModel.create({
     userId: userId ?? null,
     anonId: anonId ?? null,
+    resumeId: params.resumeId ?? null,
     section: params.section,
     customSectionId: params.customSectionId ?? null,
     data: params.data,
   });
 }
 
-export async function getRecentlyDeletedEntries() {
+// Epic 7 — scoped to the specific resume once resumeId is known, so a
+// tombstone from a *different* one of this user's resumes never shows up
+// in "Recently deleted" while editing this one. Falls back to the old
+// userId/anonId-only filter for the legacy no-id single-resume path,
+// where every tombstone already belongs to the one resume anyway.
+export async function getRecentlyDeletedEntries(resumeId?: string) {
   const { userId, anonId } = await resolveIdentity();
   if (!userId && !anonId) {
     return [];
   }
   await connectToDatabase();
-  const filter = userId ? { userId } : { anonId };
+  const filter: Record<string, unknown> = userId ? { userId } : { anonId };
+  if (resumeId) {
+    filter.resumeId = resumeId;
+  }
   return DeletedResumeEntryModel.find(filter).sort({ deletedAt: -1 }).lean();
 }
 
@@ -223,23 +315,31 @@ export async function getRecentlyDeletedEntries() {
 // array in one step — restoring is meant to be a one-shot action, not a
 // two-step "peek then confirm" flow, matching how the 5s client-side undo
 // itself feels instant.
-export async function restoreDeletedEntry(id: string) {
+export async function restoreDeletedEntry(id: string, resumeId?: string) {
   const { userId, anonId } = await resolveIdentity();
   if (!userId && !anonId) {
     throw new Error("No resume identity available to restore against");
   }
   await connectToDatabase();
 
-  const filter = userId ? { userId } : { anonId };
-  const tombstone = await DeletedResumeEntryModel.findOneAndDelete({ _id: id, ...filter });
+  const tombstoneFilter: Record<string, unknown> = userId ? { userId } : { anonId };
+  if (resumeId) {
+    tombstoneFilter.resumeId = resumeId;
+  }
+  const tombstone = await DeletedResumeEntryModel.findOneAndDelete({
+    _id: id,
+    ...tombstoneFilter,
+  });
   if (!tombstone) {
     return null;
   }
 
+  const resumeUpdateFilter = resumeFilter(userId, anonId, resumeId);
+
   if (tombstone.section === "custom") {
     if (tombstone.customSectionId) {
       await ResumeModel.updateOne(
-        { ...filter, "customSections.id": tombstone.customSectionId },
+        { ...resumeUpdateFilter, "customSections.id": tombstone.customSectionId },
         { $push: { "customSections.$.items": tombstone.data } },
       );
     }
@@ -247,8 +347,114 @@ export async function restoreDeletedEntry(id: string) {
     // itself removed since — documented no-op rather than reviving an
     // orphaned item into nothing.
   } else {
-    await ResumeModel.updateOne(filter, { $push: { [tombstone.section]: tombstone.data } });
+    await ResumeModel.updateOne(resumeUpdateFilter, {
+      $push: { [tombstone.section]: tombstone.data },
+    });
   }
 
   return tombstone;
+}
+
+// --- Multi-document dashboard (Epic 7) — all signed-in-only, matching the
+// backlog's own scope decision that anon drafts stay single-document. ---
+
+async function requireSignedInUserId(): Promise<string> {
+  const session = await getSession();
+  if (!session?.user?.id) {
+    throw new Error("Sign in required");
+  }
+  return session.user.id;
+}
+
+export async function listUserResumes() {
+  const session = await getSession();
+  if (!session?.user) {
+    return [];
+  }
+  await connectToDatabase();
+  return ResumeModel.find({ userId: session.user.id, archivedAt: null })
+    .sort({ updatedAt: -1 })
+    .lean();
+}
+
+export async function listArchivedResumes() {
+  const session = await getSession();
+  if (!session?.user) {
+    return [];
+  }
+  await connectToDatabase();
+  return ResumeModel.find({ userId: session.user.id, archivedAt: { $ne: null } })
+    .sort({ archivedAt: -1 })
+    .lean();
+}
+
+export async function createResume() {
+  const userId = await requireSignedInUserId();
+  await connectToDatabase();
+  const resume = await ResumeModel.create({ userId });
+  return String(resume._id);
+}
+
+// Deep clone, stripping identity/sharing fields that must never carry over
+// (PRD §2.3 step 2's own default naming, and — critically — sharing state:
+// a duplicate must never accidentally start out publicly shared just
+// because the original was).
+export async function duplicateResume(resumeId: string) {
+  const userId = await requireSignedInUserId();
+  await connectToDatabase();
+  const original = await ResumeModel.findOne({ _id: resumeId, userId }).lean();
+  if (!original) {
+    throw new Error("Resume not found");
+  }
+
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- destructured only to omit them from `rest`
+  const { _id, shareId, sharingEnabled, createdAt, updatedAt, archivedAt, ...rest } = original;
+  const copy = await ResumeModel.create({
+    ...rest,
+    userId,
+    name: `${original.name || "Resume"} copy`,
+  });
+  return String(copy._id);
+}
+
+export async function renameResume(resumeId: string, name: string) {
+  const userId = await requireSignedInUserId();
+  await connectToDatabase();
+  const resume = await ResumeModel.findOneAndUpdate(
+    { _id: resumeId, userId },
+    { $set: { name } },
+    { new: true },
+  ).lean();
+  if (!resume) {
+    throw new Error("Resume not found");
+  }
+  return resume;
+}
+
+export async function archiveResume(resumeId: string) {
+  const userId = await requireSignedInUserId();
+  await connectToDatabase();
+  const resume = await ResumeModel.findOneAndUpdate(
+    { _id: resumeId, userId },
+    { $set: { archivedAt: new Date() } },
+    { new: true },
+  ).lean();
+  if (!resume) {
+    throw new Error("Resume not found");
+  }
+  return resume;
+}
+
+export async function restoreArchivedResume(resumeId: string) {
+  const userId = await requireSignedInUserId();
+  await connectToDatabase();
+  const resume = await ResumeModel.findOneAndUpdate(
+    { _id: resumeId, userId },
+    { $set: { archivedAt: null } },
+    { new: true },
+  ).lean();
+  if (!resume) {
+    throw new Error("Resume not found");
+  }
+  return resume;
 }

@@ -20,6 +20,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { getLocaleVisibilityDefaults } from "@/lib/resume/locale-visibility";
 import { getSummaryExamples } from "@/lib/resume/phrase-library";
+import { useResumeId } from "@/lib/resume/resume-id-context";
 import { useAutosave } from "@/lib/resume/use-autosave";
 import {
   type PersonalDetailsInput,
@@ -58,7 +59,8 @@ export function PersonalDetailsForm({
   });
 
   const values = watch();
-  useAutosave(values, savePersonalDetailsAction);
+  const resumeId = useResumeId();
+  useAutosave(values, (value) => savePersonalDetailsAction(value, resumeId));
 
   useEffect(() => {
     onValuesChange(values);

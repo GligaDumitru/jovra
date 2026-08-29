@@ -9,6 +9,7 @@ import { recordDeletedEntryAction, saveLanguagesAction } from "@/app/actions/res
 import { ProficiencyDots } from "@/components/builder/proficiency-dots";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useResumeId } from "@/lib/resume/resume-id-context";
 import { useAutosave } from "@/lib/resume/use-autosave";
 import { useUndoableRemove } from "@/lib/resume/use-undoable-remove";
 import { type LanguageEntryInput, languagesSchema } from "@/lib/validations/resume";
@@ -38,10 +39,11 @@ export function LanguagesForm({
   const { fields, append, remove, update } = useFieldArray({ control, name: "items" });
 
   const items = useWatch({ control, name: "items" });
-  useAutosave(items, saveLanguagesAction);
+  const resumeId = useResumeId();
+  useAutosave(items, (value) => saveLanguagesAction(value, resumeId));
 
   const { pendingIds, requestRemove, undo } = useUndoableRemove(fields, remove, items, (entry) => {
-    void recordDeletedEntryAction("languages", entry);
+    void recordDeletedEntryAction("languages", entry, undefined, resumeId);
   });
 
   useEffect(() => {

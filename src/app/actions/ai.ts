@@ -18,8 +18,12 @@ export type AiResult<T> = { data?: T; error?: string };
 const NOT_CONFIGURED_ERROR =
   "AI features aren't configured yet (missing AI_GATEWAY_API_KEY) — see docs/REBUILD_BACKLOG.md Epic 7.";
 
-async function loadResumeData() {
-  const resume = await getActiveResume();
+// Epic 7 — resumeId threaded through so these AI features operate on the
+// resume actually open in the builder, not silently on the signed-in
+// user's most-recently-touched one (getActiveResume()'s own fallback for
+// callers with no id) once someone has more than one.
+async function loadResumeData(resumeId?: string) {
+  const resume = await getActiveResume(resumeId);
   if (!resume) {
     return null;
   }
@@ -56,12 +60,12 @@ export async function rewriteBulletAction(text: string): Promise<AiResult<string
   }
 }
 
-export async function critiqueResumeAction(): Promise<AiResult<ResumeCritique>> {
+export async function critiqueResumeAction(resumeId?: string): Promise<AiResult<ResumeCritique>> {
   if (!isAiConfigured()) {
     return { error: NOT_CONFIGURED_ERROR };
   }
 
-  const data = await loadResumeData();
+  const data = await loadResumeData(resumeId);
   if (!data) {
     return { error: "Nothing to critique yet — fill in your resume first." };
   }
@@ -83,6 +87,7 @@ export async function critiqueResumeAction(): Promise<AiResult<ResumeCritique>> 
 
 export async function analyzeJobDescriptionAction(
   jobDescription: string,
+  resumeId?: string,
 ): Promise<AiResult<KeywordGap>> {
   if (!isAiConfigured()) {
     return { error: NOT_CONFIGURED_ERROR };
@@ -91,7 +96,7 @@ export async function analyzeJobDescriptionAction(
     return { error: "Paste a job description first." };
   }
 
-  const data = await loadResumeData();
+  const data = await loadResumeData(resumeId);
   if (!data) {
     return { error: "Fill in your resume first." };
   }
@@ -111,7 +116,10 @@ export async function analyzeJobDescriptionAction(
   }
 }
 
-export async function generateCoverLetterAction(jobDescription: string): Promise<AiResult<string>> {
+export async function generateCoverLetterAction(
+  jobDescription: string,
+  resumeId?: string,
+): Promise<AiResult<string>> {
   if (!isAiConfigured()) {
     return { error: NOT_CONFIGURED_ERROR };
   }
@@ -119,7 +127,7 @@ export async function generateCoverLetterAction(jobDescription: string): Promise
     return { error: "Paste a job description first." };
   }
 
-  const data = await loadResumeData();
+  const data = await loadResumeData(resumeId);
   if (!data) {
     return { error: "Fill in your resume first — the draft is built from it." };
   }

@@ -4,6 +4,7 @@ import { useState, useSyncExternalStore, useTransition } from "react";
 
 import { setSharingAction } from "@/app/actions/resume";
 import { Button } from "@/components/ui/button";
+import { useResumeId } from "@/lib/resume/resume-id-context";
 
 // window.location.origin doesn't exist during SSR and never changes once
 // the page has loaded, so there's nothing to subscribe to — this only
@@ -34,11 +35,12 @@ export function ShareToggle({
   const [isPending, startTransition] = useTransition();
 
   const origin = useSyncExternalStore(subscribeToNothing, getOrigin, getServerOrigin);
+  const resumeId = useResumeId();
 
   function toggle() {
     const next = !sharingEnabled;
     startTransition(async () => {
-      const result = await setSharingAction(next);
+      const result = await setSharingAction(next, resumeId);
       if (result.error) {
         setError(result.error);
         return;

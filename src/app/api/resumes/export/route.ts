@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 
 import { env } from "@/lib/env";
 import { renderPdf } from "@/lib/pdf/render-pdf";
-import { getActiveResume } from "@/lib/resume/service";
+import { getActiveResume, markResumeExported } from "@/lib/resume/service";
 
 // Streams the PDF directly to the client — no persistent storage, so nothing
 // ever touches disk (the old repo's mistake of committing generated PDFs to
@@ -17,18 +17,29 @@ import { getActiveResume } from "@/lib/resume/service";
 // reachable from a Route Handler, and this is the sanctioned way around it.
 // See src/app/print/resume/page.tsx for the render, and render-pdf.ts for
 // the navigation + cookie forwarding.
-export async function GET() {
-  const resume = await getActiveResume();
+export async function GET(request: Request) {
+  // Epic 7 — an explicit resumeId (from BuilderShell's own Export PDF
+  // link once one exists) makes this export the exact resume open in the
+  // builder, not silently the signed-in user's most-recently-touched one
+  // (getActiveResume()'s own fallback for no id) once someone has more
+  // than one resume.
+  const resumeId = new URL(request.url).searchParams.get("resumeId") ?? undefined;
+  const resume = await getActiveResume(resumeId);
   if (!resume) {
     return NextResponse.json({ error: "No resume to export yet" }, { status: 404 });
   }
 
   const cookieHeader = (await headers()).get("cookie");
+  const printUrl = new URL(`${env.APP_URL}/print/resume`);
+  if (resumeId) {
+    printUrl.searchParams.set("resumeId", resumeId);
+  }
   const pdf = await renderPdf({
-    url: `${env.APP_URL}/print/resume`,
+    url: printUrl.toString(),
     cookieHeader,
     format: resume.layoutSettings?.pageFormat ?? "a4",
   });
+  await markResumeExported(resumeId).catch((error: unknown) => console.error(error));
 
   const fullName = resume.personalDetails.fullName || "resume";
   return new Response(new Uint8Array(pdf), {

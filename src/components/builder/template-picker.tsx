@@ -5,6 +5,7 @@ import { useState } from "react";
 import { saveAccentColorAction, saveTemplateAction } from "@/app/actions/resume";
 import { ResumePreview } from "@/components/builder/resume-preview";
 import { Button } from "@/components/ui/button";
+import { useResumeId } from "@/lib/resume/resume-id-context";
 import {
   TEMPLATE_FILTERS,
   TEMPLATE_METADATA,
@@ -68,10 +69,11 @@ export function TemplatePicker({
 }) {
   const [filter, setFilter] = useState<TemplateFilter>("all");
   const visibleTemplates = TEMPLATE_IDS.filter((id) => matchesFilter(id, filter));
+  const resumeId = useResumeId();
 
   function selectAccentColor(color: string | null) {
     onAccentColorChange(color);
-    void saveAccentColorAction(color);
+    void saveAccentColorAction(color, resumeId);
   }
 
   return (
@@ -145,7 +147,7 @@ export function TemplatePicker({
                   type="button"
                   onClick={() => {
                     onValueChange(id);
-                    void saveTemplateAction(id);
+                    void saveTemplateAction(id, resumeId);
                   }}
                   className={cn(
                     "flex flex-col gap-2 rounded-lg border-2 p-2 text-left transition-colors",

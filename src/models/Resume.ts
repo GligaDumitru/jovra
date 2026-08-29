@@ -198,9 +198,26 @@ const resumeSchema = new Schema(
     // correctly excluded from the uniqueness check.
     shareId: { type: String, unique: true, sparse: true },
     sharingEnabled: { type: Boolean, default: false },
+    // Document-level soft-delete (Epic 7) — same proven shape as
+    // DeletedResumeEntry's per-entry tombstones (a TTL index on a
+    // nullable date field; MongoDB's TTL monitor only ever expires
+    // documents where the field holds a real Date, so `null` here is
+    // permanently exempt, not "expires immediately"). 30 days, not
+    // DeletedResumeEntry's 24h — an entire resume is far more expensive to
+    // reconstruct than one deleted skill, so this is deliberately a longer
+    // "trash" window, matching the retention most mail/file-storage trash
+    // folders use.
+    archivedAt: { type: Date, default: null, index: true },
+    // Dashboard row info (Epic 7) — set by the export routes, read-only
+    // elsewhere. Powers "last exported" without needing to infer it from
+    // anything else.
+    lastExportedAt: { type: Date, default: null },
   },
   { timestamps: true },
 );
+
+const ARCHIVED_RESUME_RETENTION_SECONDS = 30 * 24 * 60 * 60;
+resumeSchema.index({ archivedAt: 1 }, { expireAfterSeconds: ARCHIVED_RESUME_RETENTION_SECONDS });
 
 export type Resume = InferSchemaType<typeof resumeSchema>;
 
