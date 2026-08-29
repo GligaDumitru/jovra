@@ -55,8 +55,12 @@ export function CoverLetterShell({
   }
 
   return (
-    <main className="flex flex-1 flex-col gap-8 px-6 py-8 lg:flex-row lg:gap-12">
-      <div className="flex flex-1 flex-col gap-6">
+    // Same independent-scroll fix as builder-shell.tsx (Epic 16a) — see its
+    // comments for the full reasoning, including why lg:flex-none is
+    // load-bearing (flex-1's flex-basis:0% otherwise silently overrides
+    // the explicit height).
+    <main className="flex flex-1 flex-col gap-8 px-6 py-8 lg:h-[calc(100dvh_-_4rem)] lg:flex-none lg:flex-row lg:gap-12 lg:overflow-hidden">
+      <div className="flex flex-1 flex-col gap-6 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pr-2">
         <div className="flex items-center justify-between">
           <h1 className="text-2xl font-semibold tracking-tight">Cover letter</h1>
           <Button
@@ -96,7 +100,7 @@ export function CoverLetterShell({
           onValuesChange={setCoverLetter}
         />
       </div>
-      <div className="flex-1 lg:sticky lg:top-8 lg:self-start">
+      <div className="flex-1 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pl-2">
         <div className="mb-4 flex justify-end">
           <Button
             variant="outline"

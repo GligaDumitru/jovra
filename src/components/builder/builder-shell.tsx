@@ -20,6 +20,7 @@ import { useState } from "react";
 
 import { saveCustomSectionsAction, saveSectionOrderAction } from "@/app/actions/resume";
 import { AiFeedbackPanel } from "@/components/builder/ai-feedback-panel";
+import { CollapsibleSection } from "@/components/builder/collapsible-section";
 import { CustomSectionEditor } from "@/components/builder/custom-section-editor";
 import { EducationForm } from "@/components/builder/education-form";
 import { EmploymentForm } from "@/components/builder/employment-form";
@@ -93,6 +94,31 @@ export function BuilderShell({
   const [overflowingPage, setOverflowingPage] = useState(false);
 
   const sectionOrder = deriveSectionOrder(baseOrder, customSections);
+
+  // Collapse state (Epic 16b), lifted here rather than owned per-section —
+  // that's what lets a single "Collapse all" toggle control every section
+  // at once. Fixed sections (Template/Personal details/Links) use their
+  // own literal keys since they're not part of sectionOrder; reorderable
+  // ones share theirs with sectionOrder's own keys.
+  const [collapsedSections, setCollapsedSections] = useState<Set<string>>(new Set());
+  const allSectionKeys = ["template", "personal-details", "links", ...sectionOrder];
+  const allCollapsed = allSectionKeys.every((key) => collapsedSections.has(key));
+
+  function toggleSectionCollapsed(key: string) {
+    setCollapsedSections((current) => {
+      const next = new Set(current);
+      if (next.has(key)) {
+        next.delete(key);
+      } else {
+        next.add(key);
+      }
+      return next;
+    });
+  }
+
+  function toggleAllCollapsed() {
+    setCollapsedSections(allCollapsed ? new Set() : new Set(allSectionKeys));
+  }
   useAutosave(sectionOrder, saveSectionOrderAction);
   useAutosave(customSections, saveCustomSectionsAction);
 
@@ -129,14 +155,37 @@ export function BuilderShell({
   }
 
   return (
-    <main className="flex flex-1 flex-col gap-8 px-6 py-8 lg:flex-row lg:gap-12">
+    // lg:h-[calc(100dvh_-_4rem)] lg:overflow-hidden: locks the row to
+    // exactly the viewport space below SiteHeader (h-16 = 4rem, see its
+    // own comment) so the *page* never scrolls — each column below scrolls
+    // independently instead. Below lg, none of this applies: the builder
+    // keeps its existing natural single-column stacked scroll, since two
+    // independent panes make no sense stacked vertically on a phone.
+    // Underscores, not spaces, inside the arbitrary value: Tailwind's
+    // bracket syntax requires them (a literal space would be parsed as
+    // ending the class), and calc()'s +/- operators are invalid CSS
+    // without whitespace on both sides either way. lg:flex-none is load
+    // -bearing, not cosmetic: flex-1 sets flex-basis:0%, which overrides
+    // an explicit height for sizing purposes on a flex container's main
+    // axis (body here is flex-col) — with flex-1 still active, the
+    // explicit height above is silently ignored and main just grows to
+    // fit its content again, the exact bug this is fixing. Confirmed by
+    // testing both ways directly, not assumed from CSS spec-reading alone.
+    <main className="flex flex-1 flex-col gap-8 px-6 py-8 lg:h-[calc(100dvh_-_4rem)] lg:flex-none lg:flex-row lg:gap-12 lg:overflow-hidden">
       {/* min-w-0: flex items default to min-width:auto, so unbroken-enough
           content (a very long summary/description with no natural wrap
           points nearby) can blow the whole row out horizontally instead of
           wrapping inside its column — this resets that to the normal,
-          expected wrapping behavior. */}
-      <div className="flex min-w-0 flex-1 flex-col gap-10">
-        <div className="flex justify-end">
+          expected wrapping behavior. lg:min-h-0 is the same fix on the
+          vertical axis: without it, a flex child won't shrink below its
+          content's height, so lg:overflow-y-auto below would never
+          actually kick in — the column would just grow past the row's
+          bounded height instead of scrolling internally. */}
+      <div className="flex min-w-0 flex-1 flex-col gap-10 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pr-2">
+        <div className="flex items-center justify-between">
+          <Button type="button" variant="ghost" size="sm" onClick={toggleAllCollapsed}>
+            {allCollapsed ? "Expand all" : "Collapse all"}
+          </Button>
           <Button
             variant="ghost"
             size="sm"
@@ -144,21 +193,30 @@ export function BuilderShell({
             render={<Link href="/builder/cover-letter">Cover letter</Link>}
           />
         </div>
-        <section>
-          <h2 className="mb-6 text-xl font-semibold tracking-tight">Template</h2>
+        <CollapsibleSection
+          title="Template"
+          collapsed={collapsedSections.has("template")}
+          onToggleCollapsed={() => toggleSectionCollapsed("template")}
+        >
           <TemplatePicker value={templateId} onValueChange={setTemplateId} />
-        </section>
-        <section>
-          <h2 className="mb-6 text-xl font-semibold tracking-tight">Personal details</h2>
+        </CollapsibleSection>
+        <CollapsibleSection
+          title="Personal details"
+          collapsed={collapsedSections.has("personal-details")}
+          onToggleCollapsed={() => toggleSectionCollapsed("personal-details")}
+        >
           <PersonalDetailsForm
             defaultValues={personalDetails}
             onValuesChange={setPersonalDetails}
           />
-        </section>
-        <section>
-          <h2 className="mb-6 text-xl font-semibold tracking-tight">Links</h2>
+        </CollapsibleSection>
+        <CollapsibleSection
+          title="Links"
+          collapsed={collapsedSections.has("links")}
+          onToggleCollapsed={() => toggleSectionCollapsed("links")}
+        >
           <LinksForm defaultValues={links} onValuesChange={setLinks} />
-        </section>
+        </CollapsibleSection>
 
         <DndContext
           id="builder-section-order"
@@ -169,23 +227,44 @@ export function BuilderShell({
           <SortableContext items={sectionOrder} strategy={verticalListSortingStrategy}>
             <div className="flex flex-col gap-10">
               {sectionOrder.map((key) => {
+                const collapsed = collapsedSections.has(key);
+                const onToggleCollapsed = () => toggleSectionCollapsed(key);
+
                 if (key === "employment") {
                   return (
-                    <SortableBlock key={key} id={key} title="Experience">
+                    <SortableBlock
+                      key={key}
+                      id={key}
+                      title="Experience"
+                      collapsed={collapsed}
+                      onToggleCollapsed={onToggleCollapsed}
+                    >
                       <EmploymentForm defaultValues={employment} onValuesChange={setEmployment} />
                     </SortableBlock>
                   );
                 }
                 if (key === "education") {
                   return (
-                    <SortableBlock key={key} id={key} title="Education">
+                    <SortableBlock
+                      key={key}
+                      id={key}
+                      title="Education"
+                      collapsed={collapsed}
+                      onToggleCollapsed={onToggleCollapsed}
+                    >
                       <EducationForm defaultValues={education} onValuesChange={setEducation} />
                     </SortableBlock>
                   );
                 }
                 if (key === "skills") {
                   return (
-                    <SortableBlock key={key} id={key} title="Skills">
+                    <SortableBlock
+                      key={key}
+                      id={key}
+                      title="Skills"
+                      collapsed={collapsed}
+                      onToggleCollapsed={onToggleCollapsed}
+                    >
                       <SkillsForm defaultValues={skills} onValuesChange={setSkills} />
                     </SortableBlock>
                   );
@@ -197,7 +276,13 @@ export function BuilderShell({
                     return null;
                   }
                   return (
-                    <SortableBlock key={key} id={key} title="Custom section">
+                    <SortableBlock
+                      key={key}
+                      id={key}
+                      title="Custom section"
+                      collapsed={collapsed}
+                      onToggleCollapsed={onToggleCollapsed}
+                    >
                       <CustomSectionEditor
                         value={section}
                         onValuesChange={(value) => updateCustomSection(id, value)}
@@ -218,7 +303,14 @@ export function BuilderShell({
         <RecentlyDeletedPanel />
       </div>
 
-      <div className="min-w-0 flex-1 lg:sticky lg:top-8 lg:self-start">
+      {/* Replaces the old lg:sticky lg:top-8 lg:self-start: sticky only
+          holds until this column's shared-row container scrolls past it,
+          which happens the moment the left column's content (many more,
+          taller sections) makes the row taller than the left column's own
+          height — at that point sticky just lets go and this column
+          scrolls with the page after all. A genuinely independent
+          overflow-y-auto region doesn't have that failure mode. */}
+      <div className="min-w-0 flex-1 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pl-2">
         <div className="mb-4 flex items-center justify-between gap-4">
           <ShareToggle
             initialShareId={initialShareId}
