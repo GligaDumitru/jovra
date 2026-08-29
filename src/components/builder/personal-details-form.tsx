@@ -5,7 +5,6 @@ import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 
 import { savePersonalDetailsAction } from "@/app/actions/resume";
-import { AutosaveStatusLabel } from "@/components/builder/autosave-status";
 import { CharacterCounter } from "@/components/builder/character-counter";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -59,7 +58,7 @@ export function PersonalDetailsForm({
   });
 
   const values = watch();
-  const status = useAutosave(values, savePersonalDetailsAction);
+  useAutosave(values, savePersonalDetailsAction);
 
   useEffect(() => {
     onValuesChange(values);
@@ -241,7 +240,6 @@ export function PersonalDetailsForm({
         <Textarea id="summary" rows={5} {...register("summary")} />
         <CharacterCounter value={watch("summary")} max={SOFT_TEXT_LIMIT} />
       </div>
-      <AutosaveStatusLabel status={status} />
     </div>
   );
 }

@@ -7,7 +7,6 @@ import { z } from "zod";
 
 import { rewriteBulletAction } from "@/app/actions/ai";
 import { recordDeletedEntryAction, saveEmploymentAction } from "@/app/actions/resume";
-import { AutosaveStatusLabel } from "@/components/builder/autosave-status";
 import { CharacterCounter } from "@/components/builder/character-counter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -56,7 +55,7 @@ export function EmploymentForm({
   // never propagated to this component's re-render, so the live preview
   // silently kept showing stale/default data indefinitely).
   const items = useWatch({ control, name: "items" });
-  const status = useAutosave(items, saveEmploymentAction);
+  useAutosave(items, saveEmploymentAction);
 
   const { pendingIds, requestRemove, undo } = useUndoableRemove(fields, remove, items, (entry) => {
     void recordDeletedEntryAction("employment", entry);
@@ -258,7 +257,6 @@ export function EmploymentForm({
       >
         Add position
       </Button>
-      <AutosaveStatusLabel status={status} />
     </div>
   );
 }

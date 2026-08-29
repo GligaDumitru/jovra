@@ -5,7 +5,6 @@ import { useState } from "react";
 
 import { generateCoverLetterAction } from "@/app/actions/ai";
 import { saveCoverLetterAction } from "@/app/actions/resume";
-import { AutosaveStatusLabel } from "@/components/builder/autosave-status";
 import { CoverLetterEditor } from "@/components/builder/cover-letter-editor";
 import { CoverLetterPreview } from "@/components/builder/cover-letter-preview";
 import { Button } from "@/components/ui/button";
@@ -29,7 +28,7 @@ export function CoverLetterShell({
   links: LinkEntryInput[];
 }) {
   const [coverLetter, setCoverLetter] = useState(initialCoverLetter);
-  const status = useAutosave(coverLetter, saveCoverLetterAction);
+  useAutosave(coverLetter, saveCoverLetterAction);
 
   // Tiptap is uncontrolled (its own internal editor state, not React state),
   // so pushing AI-generated content into it means forcing a remount rather
@@ -96,7 +95,6 @@ export function CoverLetterShell({
           defaultValues={coverLetter}
           onValuesChange={setCoverLetter}
         />
-        <AutosaveStatusLabel status={status} />
       </div>
       <div className="flex-1 lg:sticky lg:top-8 lg:self-start">
         <div className="mb-4 flex justify-end">

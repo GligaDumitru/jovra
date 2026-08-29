@@ -6,7 +6,6 @@ import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 
 import { recordDeletedEntryAction, saveLinksAction } from "@/app/actions/resume";
-import { AutosaveStatusLabel } from "@/components/builder/autosave-status";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -42,7 +41,7 @@ export function LinksForm({
   // useWatch, not the watch() method returned from useForm — see the same
   // comment in employment-form.tsx for why.
   const items = useWatch({ control, name: "items" });
-  const status = useAutosave(items, saveLinksAction);
+  useAutosave(items, saveLinksAction);
 
   const { pendingIds, requestRemove, undo } = useUndoableRemove(fields, remove, items, (entry) => {
     void recordDeletedEntryAction("links", entry);
@@ -149,7 +148,6 @@ export function LinksForm({
       >
         Add link
       </Button>
-      <AutosaveStatusLabel status={status} />
     </div>
   );
 }
