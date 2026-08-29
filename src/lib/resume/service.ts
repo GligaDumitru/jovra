@@ -114,6 +114,7 @@ export function resolveLinks(resume: {
 }
 
 export type ResumeSectionUpdate = {
+  name?: string;
   personalDetails?: PersonalDetailsInput;
   links?: LinkEntryInput[];
   employment?: EmploymentEntryInput[];

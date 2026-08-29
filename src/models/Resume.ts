@@ -105,6 +105,11 @@ const resumeSchema = new Schema(
     // re-claim an already-attached draft.
     userId: { type: Schema.Types.ObjectId, ref: "User", default: null, index: true },
     anonId: { type: String, default: null, index: true },
+    // Document-rename affordance (Epic 15) — a user-facing label, not part
+    // of any section's content. Doesn't need Epic 7's multi-document
+    // dashboard to exist; if that ships later, this same field is exactly
+    // what it would list documents by.
+    name: { type: String, default: "Resume" },
     templateId: { type: String, enum: ["minimal", "modern", "classic"], default: "minimal" },
     personalDetails: { type: personalDetailsSchema, default: () => ({}) },
     // Superseded personalDetails.website (kept on that schema, unused going

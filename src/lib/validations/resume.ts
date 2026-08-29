@@ -208,6 +208,16 @@ export const TEMPLATE_IDS = ["minimal", "modern", "classic"] as const;
 export type TemplateId = (typeof TEMPLATE_IDS)[number];
 export const templateIdSchema = z.enum(TEMPLATE_IDS);
 
+// Document rename (Epic 15) — trimmed, non-empty (an empty name would make
+// a future document list unusable), same 120-char ceiling as other
+// identity-ish short fields (fullName, headline).
+export const DEFAULT_RESUME_NAME = "Resume";
+export const resumeNameSchema = z
+  .string()
+  .trim()
+  .min(1, "Give it a name")
+  .max(120, "Keep it under 120 characters");
+
 export const BUILT_IN_SECTIONS = ["employment", "education", "skills"] as const;
 export type BuiltInSection = (typeof BUILT_IN_SECTIONS)[number];
 

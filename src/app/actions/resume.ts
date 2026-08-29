@@ -30,6 +30,7 @@ import {
   linkEntrySchema,
   linksSchema,
   personalDetailsSchema,
+  resumeNameSchema,
   sectionOrderSchema,
   skillEntrySchema,
   skillsSchema,
@@ -99,6 +100,15 @@ export async function saveSectionOrderAction(input: string[]): Promise<SaveResul
   }
 
   await saveResumeSection({ sectionOrder: parsed.data });
+}
+
+export async function saveResumeNameAction(input: string): Promise<SaveResult> {
+  const parsed = resumeNameSchema.safeParse(input);
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Invalid name." };
+  }
+
+  await saveResumeSection({ name: parsed.data });
 }
 
 export async function saveTemplateAction(input: TemplateId): Promise<SaveResult> {
