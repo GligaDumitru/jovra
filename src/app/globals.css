@@ -320,3 +320,24 @@
     animation: none;
   }
 }
+
+/* Tiptap rich-text editors (description-editor.tsx, cover-letter-editor.tsx
+   — both mount into the same standard .ProseMirror content-editable root)
+   — direct user feedback: bullet/numbered lists "not working". They were
+   actually toggling correctly (real <ul>/<ol><li> markup, confirmed via
+   DevTools), just with zero visible marker: Tailwind's own preflight sets
+   `list-style: none` on every ul/ol site-wide, and nothing here ever added
+   it back for the one place lists are meant to render. Scoped to
+   .ProseMirror specifically so this doesn't affect any other list on the
+   site (nav menus, etc. still want no bullets). The rendered resume/cover-
+   letter preview and PDF export have their own separate equivalent fix in
+   src/lib/pdf/template-styles.ts (.entry-desc/.body ul/ol) — this file only
+   covers the editing surface itself. */
+.ProseMirror ul {
+  list-style-type: disc;
+  padding-left: 1.25em;
+}
+.ProseMirror ol {
+  list-style-type: decimal;
+  padding-left: 1.25em;
+}

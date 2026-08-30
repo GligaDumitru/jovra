@@ -166,8 +166,9 @@ const TEMPLATE_CSS: Record<TemplateId, string> = {
     .resume-sheet .entry-desc { font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: var(--content-gap, 4px) 0 0; }
     .resume-sheet .entry-desc p { margin: 0 0 4px; }
     .resume-sheet .entry-desc p:last-child { margin-bottom: 0; }
-    .resume-sheet .entry-desc ul, .resume-sheet .entry-desc ol { margin: 4px 0 0; padding-left: 18px; }
-    .resume-sheet .entry-desc a { color: inherit; }
+    .resume-sheet .entry-desc ul { margin: 4px 0 0; padding-left: 18px; list-style-type: disc; }
+    .resume-sheet .entry-desc ol { margin: 4px 0 0; padding-left: 18px; list-style-type: decimal; }
+    .resume-sheet .entry-desc a { color: inherit; text-decoration: underline; }
     .resume-sheet .proficiency-list { display: block; font-size: calc(13px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: 0; padding: 0; list-style: none; }
     .resume-sheet .proficiency-item { display: inline; }
     .resume-sheet .proficiency-item:not(:last-child)::after { content: " · "; }
@@ -190,8 +191,9 @@ const TEMPLATE_CSS: Record<TemplateId, string> = {
     .resume-sheet .entry-desc { font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: var(--content-gap, 4px) 0 0; }
     .resume-sheet .entry-desc p { margin: 0 0 4px; }
     .resume-sheet .entry-desc p:last-child { margin-bottom: 0; }
-    .resume-sheet .entry-desc ul, .resume-sheet .entry-desc ol { margin: 4px 0 0; padding-left: 18px; }
-    .resume-sheet .entry-desc a { color: inherit; }
+    .resume-sheet .entry-desc ul { margin: 4px 0 0; padding-left: 18px; list-style-type: disc; }
+    .resume-sheet .entry-desc ol { margin: 4px 0 0; padding-left: 18px; list-style-type: decimal; }
+    .resume-sheet .entry-desc a { color: inherit; text-decoration: underline; }
     .resume-sheet .proficiency-list { display: block; font-size: calc(13px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: 0; padding: 0; list-style: none; }
     .resume-sheet .proficiency-item { display: inline; }
     .resume-sheet .proficiency-item:not(:last-child)::after { content: " · "; }
@@ -214,8 +216,9 @@ const TEMPLATE_CSS: Record<TemplateId, string> = {
     .resume-sheet .entry-desc { font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: var(--content-gap, 4px) 0 0; }
     .resume-sheet .entry-desc p { margin: 0 0 4px; }
     .resume-sheet .entry-desc p:last-child { margin-bottom: 0; }
-    .resume-sheet .entry-desc ul, .resume-sheet .entry-desc ol { margin: 4px 0 0; padding-left: 18px; }
-    .resume-sheet .entry-desc a { color: inherit; }
+    .resume-sheet .entry-desc ul { margin: 4px 0 0; padding-left: 18px; list-style-type: disc; }
+    .resume-sheet .entry-desc ol { margin: 4px 0 0; padding-left: 18px; list-style-type: decimal; }
+    .resume-sheet .entry-desc a { color: inherit; text-decoration: underline; }
     .resume-sheet .proficiency-list { display: block; font-size: calc(13px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: 0; padding: 0; list-style: none; }
     .resume-sheet .proficiency-item { display: inline; }
     .resume-sheet .proficiency-item:not(:last-child)::after { content: " · "; }
@@ -264,8 +267,9 @@ const TEMPLATE_CSS: Record<TemplateId, string> = {
     .resume-sheet .entry-desc { font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: var(--content-gap, 4px) 0 0; }
     .resume-sheet .entry-desc p { margin: 0 0 4px; }
     .resume-sheet .entry-desc p:last-child { margin-bottom: 0; }
-    .resume-sheet .entry-desc ul, .resume-sheet .entry-desc ol { margin: 4px 0 0; padding-left: 18px; }
-    .resume-sheet .entry-desc a { color: inherit; }
+    .resume-sheet .entry-desc ul { margin: 4px 0 0; padding-left: 18px; list-style-type: disc; }
+    .resume-sheet .entry-desc ol { margin: 4px 0 0; padding-left: 18px; list-style-type: decimal; }
+    .resume-sheet .entry-desc a { color: inherit; text-decoration: underline; }
     .resume-sheet [data-section="skills"] .proficiency-list,
     .resume-sheet [data-section="languages"] .proficiency-list,
     .resume-sheet [data-section="custom"] .proficiency-list { display: block; margin: 0; padding: 0; list-style: none; }
@@ -344,7 +348,8 @@ const COVER_LETTER_CSS: Record<CoverLetterTemplateId, string> = {
     .cover-letter-sheet .contact { color: #52525b; font-size: 12px; margin: 2px 0 0; }
     .cover-letter-sheet .date { margin: 24px 0; color: #52525b; }
     .cover-letter-sheet .body p { margin: 0 0 14px; }
-    .cover-letter-sheet .body ul, .cover-letter-sheet .body ol { margin: 0 0 14px; padding-left: 20px; }
+    .cover-letter-sheet .body ul { margin: 0 0 14px; padding-left: 20px; list-style-type: disc; }
+    .cover-letter-sheet .body ol { margin: 0 0 14px; padding-left: 20px; list-style-type: decimal; }
   `,
   modern: `
     .cover-letter-sheet { font-family: Helvetica, Arial, sans-serif; color: #18181b; padding: 56px; font-size: 13px; line-height: 1.6; }
@@ -352,7 +357,8 @@ const COVER_LETTER_CSS: Record<CoverLetterTemplateId, string> = {
     .cover-letter-sheet .contact { color: #52525b; font-size: 12px; margin: 2px 0 0; }
     .cover-letter-sheet .date { margin: 24px 0; color: #52525b; }
     .cover-letter-sheet .body p { margin: 0 0 14px; }
-    .cover-letter-sheet .body ul, .cover-letter-sheet .body ol { margin: 0 0 14px; padding-left: 20px; }
+    .cover-letter-sheet .body ul { margin: 0 0 14px; padding-left: 20px; list-style-type: disc; }
+    .cover-letter-sheet .body ol { margin: 0 0 14px; padding-left: 20px; list-style-type: decimal; }
   `,
 };
 
