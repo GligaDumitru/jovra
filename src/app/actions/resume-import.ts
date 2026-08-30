@@ -28,12 +28,10 @@ Rules:
 export async function importResumeFromPdfAction(
   formData: FormData,
 ): Promise<{ id: string } | { error: string }> {
-  if (!isAiConfigured()) {
-    return {
-      error: "AI features aren't configured yet (missing AI_GATEWAY_API_KEY) — can't import a PDF.",
-    };
-  }
-
+  // Structural input validation before the (much more expensive, and
+  // separately-configured) AI check — a malformed upload is wrong
+  // regardless of whether AI features happen to be configured, and should
+  // say so, not report an unrelated configuration problem.
   const file = formData.get("resume");
   if (!(file instanceof File)) {
     return { error: "No PDF file received." };
@@ -43,6 +41,12 @@ export async function importResumeFromPdfAction(
   }
   if (file.size > MAX_UPLOAD_BYTES) {
     return { error: "That PDF is too large — try one under 15MB." };
+  }
+
+  if (!isAiConfigured()) {
+    return {
+      error: "AI features aren't configured yet (missing AI_GATEWAY_API_KEY) — can't import a PDF.",
+    };
   }
 
   try {
