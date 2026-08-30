@@ -4,7 +4,6 @@ import { useState } from "react";
 
 import { analyzeJobDescriptionAction } from "@/app/actions/ai";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useResumeId } from "@/lib/resume/resume-id-context";
@@ -54,48 +53,46 @@ export function KeywordGapPanel() {
   }
 
   return (
-    <Card>
-      <CardContent className="flex flex-col gap-3">
-        <Label htmlFor="keyword-gap-job-description">Job description keyword gap</Label>
-        <Textarea
-          id="keyword-gap-job-description"
-          rows={4}
-          value={jobDescription}
-          onChange={(event) => setJobDescription(event.target.value)}
-          placeholder="Paste a job description to compare against your resume…"
-        />
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={loading}
-          onClick={handleAnalyze}
-          className="self-start"
-        >
-          {loading ? "Analyzing…" : "Analyze"}
-        </Button>
-        {error && (
-          <p role="alert" aria-live="polite" className="t-caption text-destructive">
-            {error}
-          </p>
-        )}
-        {result && (
-          <div aria-live="polite" className="flex flex-col gap-3">
-            <div>
-              <p className="t-caption mb-1 font-medium text-muted-foreground">
-                Already on your resume
-              </p>
-              <KeywordChips keywords={result.matchedKeywords} tone="matched" />
-            </div>
-            <div>
-              <p className="t-caption mb-1 font-medium text-muted-foreground">
-                Missing from your resume
-              </p>
-              <KeywordChips keywords={result.missingKeywords} tone="missing" />
-            </div>
+    <div className="flex flex-col gap-3">
+      <Label htmlFor="keyword-gap-job-description">Job description keyword gap</Label>
+      <Textarea
+        id="keyword-gap-job-description"
+        rows={4}
+        value={jobDescription}
+        onChange={(event) => setJobDescription(event.target.value)}
+        placeholder="Paste a job description to compare against your resume…"
+      />
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        disabled={loading}
+        onClick={handleAnalyze}
+        className="self-start"
+      >
+        {loading ? "Analyzing…" : "Analyze"}
+      </Button>
+      {error && (
+        <p role="alert" aria-live="polite" className="t-caption text-destructive">
+          {error}
+        </p>
+      )}
+      {result && (
+        <div aria-live="polite" className="flex flex-col gap-3">
+          <div>
+            <p className="t-caption mb-1 font-medium text-muted-foreground">
+              Already on your resume
+            </p>
+            <KeywordChips keywords={result.matchedKeywords} tone="matched" />
           </div>
-        )}
-      </CardContent>
-    </Card>
+          <div>
+            <p className="t-caption mb-1 font-medium text-muted-foreground">
+              Missing from your resume
+            </p>
+            <KeywordChips keywords={result.missingKeywords} tone="missing" />
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
