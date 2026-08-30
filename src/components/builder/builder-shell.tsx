@@ -15,7 +15,6 @@ import {
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 
@@ -240,7 +239,6 @@ export function BuilderShell({
     setCustomSections((current) => [...current, { id: crypto.randomUUID(), title: "", items: [] }]);
   }
 
-  const coverLetterHref = resumeId ? `/builder/${resumeId}/cover-letter` : "/builder/cover-letter";
   const exportHref = resumeId ? `/api/resumes/export?resumeId=${resumeId}` : "/api/resumes/export";
   const exportDocxHref = resumeId
     ? `/api/resumes/export-docx?resumeId=${resumeId}`
@@ -248,7 +246,11 @@ export function BuilderShell({
 
   return (
     <ResumeIdProvider resumeId={resumeId}>
-      <BuilderHeaderBar initialName={initialName} />
+      <BuilderHeaderBar
+        initialName={initialName}
+        allCollapsed={allCollapsed}
+        onToggleAllCollapsed={toggleAllCollapsed}
+      />
       {/* lg:h-[calc(100dvh_-_7.5rem)] lg:overflow-hidden: locks the row to
       exactly the viewport space below SiteHeader (h-16 = 4rem) +
       BuilderHeaderBar (h-14 = 3.5rem, together 7.5rem) so the *page*
@@ -292,17 +294,6 @@ export function BuilderShell({
           )}
           {activeTab === "edit" && (
             <>
-              <div className="flex items-center justify-between">
-                <Button type="button" variant="ghost" size="sm" onClick={toggleAllCollapsed}>
-                  {allCollapsed ? "Expand all" : "Collapse all"}
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  nativeButton={false}
-                  render={<Link href={coverLetterHref}>Cover letter</Link>}
-                />
-              </div>
               <CollapsibleSection
                 title="Personal details"
                 description={SECTION_DESCRIPTIONS["personal-details"]}

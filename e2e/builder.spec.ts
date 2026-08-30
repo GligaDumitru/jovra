@@ -109,10 +109,18 @@ test("renaming the document persists, and Customize is reachable via the tab swi
   // Edit tab's content (including Personal Details) is unmounted, not
   // hidden, while Customize is active.
   await expect(page.getByLabel("Full name")).toBeHidden();
+  // Navbar reorg, direct user feedback: Expand-all/Collapse-all and Cover
+  // letter only apply to the Edit tab's collapsible sections — they're
+  // conditionally rendered in the centered navbar group, not present at
+  // all while Customize is active.
+  await expect(page.getByRole("button", { name: /Collapse all|Expand all/ })).toBeHidden();
+  await expect(page.getByRole("button", { name: "Cover letter" })).toBeHidden();
 
   await page.getByRole("link", { name: "Edit" }).click();
   await expect(page).toHaveURL(/tab=edit/);
   await expect(page.getByLabel("Full name")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Collapse all|Expand all/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Cover letter" })).toBeVisible();
 
   // Query-param-backed, not plain component state — a reload shouldn't
   // silently drop the rename back to the default. Reload lands back in
