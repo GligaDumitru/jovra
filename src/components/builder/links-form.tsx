@@ -6,10 +6,10 @@ import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 
 import { recordDeletedEntryAction, saveLinksAction } from "@/app/actions/resume";
+import { FieldLabel } from "@/components/builder/field-label";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { useResumeId } from "@/lib/resume/resume-id-context";
 import { useAutosave } from "@/lib/resume/use-autosave";
 import { useUndoableRemove } from "@/lib/resume/use-undoable-remove";
@@ -109,7 +109,7 @@ export function LinksForm({
               </div>
               <div className="grid grid-cols-3 gap-4">
                 <div className="flex flex-col gap-1.5">
-                  <Label htmlFor={`link-${index}-type`}>Type</Label>
+                  <FieldLabel htmlFor={`link-${index}-type`}>Type</FieldLabel>
                   <select
                     id={`link-${index}-type`}
                     className="h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm dark:bg-input/30"
@@ -123,7 +123,7 @@ export function LinksForm({
                   </select>
                 </div>
                 <div className="col-span-2 flex flex-col gap-1.5">
-                  <Label htmlFor={`link-${index}-url`}>URL</Label>
+                  <FieldLabel htmlFor={`link-${index}-url`}>URL</FieldLabel>
                   <Input
                     id={`link-${index}-url`}
                     placeholder="e.g. linkedin.com/in/you"
@@ -132,7 +132,7 @@ export function LinksForm({
                 </div>
               </div>
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor={`link-${index}-label`}>Label (optional)</Label>
+                <FieldLabel htmlFor={`link-${index}-label`}>Label (optional)</FieldLabel>
                 <Input
                   id={`link-${index}-label`}
                   placeholder="e.g. Portfolio"

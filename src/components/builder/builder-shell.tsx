@@ -471,28 +471,34 @@ export function BuilderShell({
               />
             )}
           </div>
-          <div className="relative rounded-lg border border-border bg-card text-card-foreground shadow-sm">
-            <ResumePreview
-              personalDetails={personalDetails}
-              links={links}
-              employment={employment}
-              education={education}
-              skills={skills}
-              languages={languages}
-              customSections={customSections}
-              sectionOrder={sectionOrder}
-              templateId={templateId}
-              accentColor={accentColor}
-              textSettings={textSettings}
-              layoutSettings={layoutSettings}
-              paginated
-              onPageChange={setPagerInfo}
-            />
-            <ResumePager
-              page={pagerInfo?.page ?? 0}
-              totalPages={pagerInfo?.totalPages ?? 1}
-              onNavigate={(page) => pagerInfo?.goToPage(page)}
-            />
+          {/* --canvas surface the paper page sits on, per the Resume Builder
+          screen spec (docs/restyle-backlog.md, Epic 6) — the page itself
+          gets .elev-paper's exact shadow value rather than the generic
+          elev-1/2 scale. */}
+          <div className="rounded-[16px] bg-canvas p-4">
+            <div className="elev-paper relative mx-auto max-w-[820px] overflow-hidden rounded-[8px] bg-card text-card-foreground">
+              <ResumePreview
+                personalDetails={personalDetails}
+                links={links}
+                employment={employment}
+                education={education}
+                skills={skills}
+                languages={languages}
+                customSections={customSections}
+                sectionOrder={sectionOrder}
+                templateId={templateId}
+                accentColor={accentColor}
+                textSettings={textSettings}
+                layoutSettings={layoutSettings}
+                paginated
+                onPageChange={setPagerInfo}
+              />
+              <ResumePager
+                page={pagerInfo?.page ?? 0}
+                totalPages={pagerInfo?.totalPages ?? 1}
+                onNavigate={(page) => pagerInfo?.goToPage(page)}
+              />
+            </div>
           </div>
           <div className="mt-4 flex flex-col gap-4">
             <AiFeedbackPanel />

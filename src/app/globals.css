@@ -201,6 +201,18 @@
   border: 1px solid var(--border);
 }
 
+/* Resume Builder paper page (docs/restyle-backlog.md, Epic 6) — the spec's
+   own exact shadow for the document sitting on --canvas, distinct from the
+   general elev-1/elev-2 scale above. Same dark-mode hairline-collapse
+   pattern. */
+.elev-paper {
+  box-shadow: 0 12px 28px rgb(23 22 20 / 0.08);
+}
+.dark .elev-paper {
+  box-shadow: none;
+  border: 1px solid var(--border);
+}
+
 /* Loading component (Epic 4) — three ascending bars in the accent color,
    staggered per the spec: 1.4s ease-in-out infinite, 0s/0.18s/0.36s delay,
    translateY 0 -> -6px with opacity 0.55 -> 1. */

@@ -22,6 +22,7 @@ import { z } from "zod";
 import { recordDeletedEntryAction, saveEducationAction } from "@/app/actions/resume";
 import { CharacterCounter } from "@/components/builder/character-counter";
 import { DescriptionEditor } from "@/components/builder/description-editor";
+import { FieldLabel } from "@/components/builder/field-label";
 import { SortableBlock } from "@/components/builder/sortable-block";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -177,14 +178,14 @@ export function EducationForm({
                   <CardContent className="flex flex-col gap-3">
                     <div className="grid grid-cols-2 gap-4">
                       <div className="flex flex-col gap-1.5">
-                        <Label htmlFor={`education-${index}-school`}>School</Label>
+                        <FieldLabel htmlFor={`education-${index}-school`}>School</FieldLabel>
                         <Input
                           id={`education-${index}-school`}
                           {...register(`items.${index}.school`)}
                         />
                       </div>
                       <div className="flex flex-col gap-1.5">
-                        <Label htmlFor={`education-${index}-degree`}>Degree</Label>
+                        <FieldLabel htmlFor={`education-${index}-degree`}>Degree</FieldLabel>
                         <Input
                           id={`education-${index}-degree`}
                           {...register(`items.${index}.degree`)}
@@ -193,14 +194,14 @@ export function EducationForm({
                     </div>
                     <div className="grid grid-cols-3 gap-4">
                       <div className="flex flex-col gap-1.5">
-                        <Label htmlFor={`education-${index}-field`}>Field of study</Label>
+                        <FieldLabel htmlFor={`education-${index}-field`}>Field of study</FieldLabel>
                         <Input
                           id={`education-${index}-field`}
                           {...register(`items.${index}.field`)}
                         />
                       </div>
                       <div className="flex flex-col gap-1.5">
-                        <Label htmlFor={`education-${index}-start`}>Start</Label>
+                        <FieldLabel htmlFor={`education-${index}-start`}>Start</FieldLabel>
                         <Input
                           id={`education-${index}-start`}
                           type="month"
@@ -208,7 +209,7 @@ export function EducationForm({
                         />
                       </div>
                       <div className="flex flex-col gap-1.5">
-                        <Label htmlFor={`education-${index}-end`}>End</Label>
+                        <FieldLabel htmlFor={`education-${index}-end`}>End</FieldLabel>
                         <Input
                           id={`education-${index}-end`}
                           type="month"
@@ -237,7 +238,9 @@ export function EducationForm({
                       )}
                     />
                     <div className="flex flex-col gap-1.5">
-                      <Label htmlFor={`education-${index}-description`}>Description</Label>
+                      <FieldLabel htmlFor={`education-${index}-description`}>
+                        Description
+                      </FieldLabel>
                       <Controller
                         control={control}
                         name={`items.${index}.description`}

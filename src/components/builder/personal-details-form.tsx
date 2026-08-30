@@ -6,6 +6,7 @@ import { Controller, useForm } from "react-hook-form";
 
 import { savePersonalDetailsAction } from "@/app/actions/resume";
 import { CharacterCounter } from "@/components/builder/character-counter";
+import { FieldLabel } from "@/components/builder/field-label";
 import { PhotoField } from "@/components/builder/photo-field";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -102,7 +103,7 @@ export function PersonalDetailsForm({
         onChange={(photo) => setValue("photo", photo, { shouldDirty: true })}
       />
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="fullName">Full name</Label>
+        <FieldLabel htmlFor="fullName">Full name</FieldLabel>
         <Input
           id="fullName"
           aria-invalid={!!errors.fullName}
@@ -116,7 +117,7 @@ export function PersonalDetailsForm({
         )}
       </div>
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="headline">Headline</Label>
+        <FieldLabel htmlFor="headline">Headline</FieldLabel>
         <Input
           id="headline"
           placeholder="e.g. Senior Frontend Engineer"
@@ -132,7 +133,7 @@ export function PersonalDetailsForm({
       </div>
       <div className="grid grid-cols-2 gap-4">
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="email">Email</Label>
+          <FieldLabel htmlFor="email">Email</FieldLabel>
           <Input
             id="email"
             type="email"
@@ -147,7 +148,7 @@ export function PersonalDetailsForm({
           )}
         </div>
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="phone">Phone</Label>
+          <FieldLabel htmlFor="phone">Phone</FieldLabel>
           <Input
             id="phone"
             aria-invalid={!!errors.phone}
@@ -162,7 +163,7 @@ export function PersonalDetailsForm({
         </div>
       </div>
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="location">Location</Label>
+        <FieldLabel htmlFor="location">Location</FieldLabel>
         <Input
           id="location"
           aria-invalid={!!errors.location}
@@ -176,7 +177,7 @@ export function PersonalDetailsForm({
         )}
       </div>
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="nationality">Nationality</Label>
+        <FieldLabel htmlFor="nationality">Nationality</FieldLabel>
         <Input
           id="nationality"
           aria-invalid={!!errors.nationality}
@@ -190,7 +191,7 @@ export function PersonalDetailsForm({
         )}
       </div>
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="locale">Target country</Label>
+        <FieldLabel htmlFor="locale">Target country</FieldLabel>
         <Controller
           control={control}
           name="locale"
@@ -223,7 +224,7 @@ export function PersonalDetailsForm({
       </div>
       <div className="grid grid-cols-2 gap-4">
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="dateOfBirth">Date of birth</Label>
+          <FieldLabel htmlFor="dateOfBirth">Date of birth</FieldLabel>
           <Input id="dateOfBirth" type="date" {...register("dateOfBirth")} />
           <Controller
             control={control}
@@ -237,7 +238,7 @@ export function PersonalDetailsForm({
           />
         </div>
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="maritalStatus">Marital status</Label>
+          <FieldLabel htmlFor="maritalStatus">Marital status</FieldLabel>
           <Input id="maritalStatus" {...register("maritalStatus")} />
           <Controller
             control={control}
@@ -253,7 +254,7 @@ export function PersonalDetailsForm({
       </div>
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between">
-          <Label htmlFor="summary">Summary</Label>
+          <FieldLabel htmlFor="summary">Summary</FieldLabel>
           <Button type="button" variant="ghost" size="sm" onClick={insertSummaryExample}>
             Insert example
           </Button>
