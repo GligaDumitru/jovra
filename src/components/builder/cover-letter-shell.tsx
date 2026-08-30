@@ -121,7 +121,7 @@ export function CoverLetterShell({
               >
                 {generating ? "Generating…" : "Generate draft"}
               </Button>
-              {generateError && <p className="text-xs text-destructive">{generateError}</p>}
+              {generateError && <p className="t-caption text-destructive">{generateError}</p>}
             </CardContent>
           </Card>
 

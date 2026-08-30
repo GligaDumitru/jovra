@@ -49,13 +49,13 @@ export function ResetPasswordForm({ token }: { token: string }) {
           {...register("password")}
         />
         {errors.password && (
-          <p id="password-error" className="text-sm text-destructive">
+          <p id="password-error" className="t-body text-destructive">
             {errors.password.message}
           </p>
         )}
       </div>
       {serverError && (
-        <p role="alert" aria-live="polite" className="text-sm text-destructive">
+        <p role="alert" aria-live="polite" className="t-body text-destructive">
           {serverError}
         </p>
       )}

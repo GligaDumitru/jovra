@@ -155,7 +155,7 @@ export function CustomSectionEditor({
                 return (
                   <Card key={field.id} size="sm">
                     <CardContent className="flex flex-row items-center justify-between">
-                      <span className="text-xs text-muted-foreground">Item removed.</span>
+                      <span className="t-caption text-muted-foreground">Item removed.</span>
                       <Button
                         type="button"
                         variant="ghost"

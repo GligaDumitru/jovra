@@ -27,7 +27,7 @@ S = under a day, M = 1–3 days, L = 3+ days / needs its own breakdown when star
 - [x] M — Replace `src/app/globals.css`'s `:root`/`.dark` token blocks wholesale with `design_handoff_jovra_brand3/globals.css`'s values, keeping Jovra's existing `@theme inline` mapping structure but adding entries for the new tokens the current file doesn't map: `--color-success`, `--color-info`, `--color-canvas`, `--color-document`, `--color-document-rule`, `--color-primary-hover`. Shipped PR #58.
 - [x] S — Port the `@layer base` type-scale utility classes (`.t-display`/`.t-h1`/`.t-h2`/`.t-body`/`.t-label`/`.t-editorial`) and elevation classes (`.elev-1`/`.elev-2` with the dark-mode hairline collapse) verbatim. Shipped PR #58.
 - [x] S — Verify light/dark swap on a blank page before touching any component (this is genuinely a full repaint — every color in the app changes). Shipped PR #58.
-- [ ] S — Wire the 4px-base spacing scale (`8·12·20·28·40·56`, section rhythm `88`) into Tailwind theme values. Not done — deferred, no consumer yet.
+- [x] S — Wire the 4px-base spacing scale (`8·12·20·28·40·56`, section rhythm `88`) into Tailwind theme values. Shipped 2026-08-30, as `--rhythm-*` plain `:root` custom properties (deliberately not `--spacing-*` theme keys — that collided with Tailwind's own named `max-w-*`/`w-*`/`h-*` utility scale, see `docs/design-system.md`). Only `xl`/`2xl` have real consumers so far.
 
 ## Epic 2 — Typography swap
 

@@ -196,13 +196,13 @@ function RecentlyDeletedResumes({ onRestore }: { onRestore: () => void }) {
 
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-dashed border-border p-3">
-      <span className="text-sm font-medium text-muted-foreground">Recently deleted</span>
-      {loading && <p className="text-xs text-muted-foreground">Loading…</p>}
+      <span className="t-body font-medium text-muted-foreground">Recently deleted</span>
+      {loading && <p className="t-caption text-muted-foreground">Loading…</p>}
       {!loading && entries?.length === 0 && (
-        <p className="text-xs text-muted-foreground">Nothing deleted in the last 30 days.</p>
+        <p className="t-caption text-muted-foreground">Nothing deleted in the last 30 days.</p>
       )}
       {entries?.map((entry) => (
-        <div key={entry.id} className="flex items-center justify-between gap-2 text-sm">
+        <div key={entry.id} className="t-body flex items-center justify-between gap-2">
           <span className="text-muted-foreground">{entry.name}</span>
           <Button
             type="button"
@@ -292,7 +292,7 @@ export function DashboardShell({ initialResumes }: { initialResumes: DashboardRe
         </Button>
       </div>
       {error && (
-        <p role="alert" aria-live="polite" className="text-sm text-destructive">
+        <p role="alert" aria-live="polite" className="t-body text-destructive">
           {error}
         </p>
       )}

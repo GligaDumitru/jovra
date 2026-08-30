@@ -36,7 +36,7 @@ export function BuilderHeaderBar({ initialName }: { initialName: string }) {
         {resumeId && (
           <Link
             href="/dashboard"
-            className="shrink-0 text-sm text-muted-foreground hover:text-foreground"
+            className="t-body shrink-0 text-muted-foreground hover:text-foreground"
           >
             My resumes
           </Link>
@@ -45,14 +45,14 @@ export function BuilderHeaderBar({ initialName }: { initialName: string }) {
           value={name}
           onChange={(event) => setName(event.target.value)}
           aria-label="Document name"
-          className="min-w-0 flex-1 truncate rounded px-1 text-sm font-medium outline-none hover:bg-muted focus-visible:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 sm:flex-none"
+          className="t-body min-w-0 flex-1 truncate rounded px-1 font-medium outline-none hover:bg-muted focus-visible:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 sm:flex-none"
         />
       </div>
       <div className="flex items-center gap-1">
         <Link
           href={`${basePath}?tab=edit`}
           className={cn(
-            "rounded-md px-3 py-1.5 text-sm font-medium",
+            "t-body rounded-md px-3 py-1.5 font-medium",
             activeTab === "edit"
               ? "bg-foreground text-background"
               : "text-muted-foreground hover:text-foreground",
@@ -63,7 +63,7 @@ export function BuilderHeaderBar({ initialName }: { initialName: string }) {
         <Link
           href={`${basePath}?tab=customize`}
           className={cn(
-            "rounded-md px-3 py-1.5 text-sm font-medium",
+            "t-body rounded-md px-3 py-1.5 font-medium",
             activeTab === "customize"
               ? "bg-foreground text-background"
               : "text-muted-foreground hover:text-foreground",

@@ -11,8 +11,8 @@ export default function NotFound() {
       <p className="t-editorial text-[76px] text-primary" aria-hidden="true">
         404
       </p>
-      <h1 className="text-[15px] font-bold">This page didn&apos;t make the cut</h1>
-      <p className="t-body-sm max-w-md text-muted-foreground">
+      <h1 className="t-h2">This page didn&apos;t make the cut</h1>
+      <p className="t-body max-w-md text-muted-foreground">
         The page you&apos;re looking for doesn&apos;t exist or may have moved.
       </p>
       <Button variant="outline" nativeButton={false} render={<Link href="/">Back home</Link>} />

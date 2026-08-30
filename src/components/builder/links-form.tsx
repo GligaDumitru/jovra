@@ -61,7 +61,7 @@ export function LinksForm({
           return (
             <Card key={field.id}>
               <CardContent className="flex flex-row items-center justify-between">
-                <span className="text-sm text-muted-foreground">Link removed.</span>
+                <span className="t-body text-muted-foreground">Link removed.</span>
                 <Button type="button" variant="ghost" size="sm" onClick={() => undo(field.id)}>
                   Undo
                 </Button>
@@ -74,7 +74,7 @@ export function LinksForm({
           <Card key={field.id}>
             <CardContent className="flex flex-col gap-3">
               <div className="flex items-center justify-between">
-                <span className="text-sm font-medium text-muted-foreground">Link {index + 1}</span>
+                <span className="t-body font-medium text-muted-foreground">Link {index + 1}</span>
                 <div className="flex gap-1">
                   <Button
                     type="button"
@@ -112,7 +112,7 @@ export function LinksForm({
                   <FieldLabel htmlFor={`link-${index}-type`}>Type</FieldLabel>
                   <select
                     id={`link-${index}-type`}
-                    className="h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm dark:bg-input/30"
+                    className="md:t-body h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
                     {...register(`items.${index}.type`)}
                   >
                     {LINK_TYPES.map((type) => (

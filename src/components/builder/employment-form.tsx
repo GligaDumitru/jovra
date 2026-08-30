@@ -240,7 +240,7 @@ export function EmploymentForm({
               return (
                 <Card key={field.id}>
                   <CardContent className="flex flex-row items-center justify-between">
-                    <span className="text-sm text-muted-foreground">Position removed.</span>
+                    <span className="t-body text-muted-foreground">Position removed.</span>
                     <Button type="button" variant="ghost" size="sm" onClick={() => undo(field.id)}>
                       Undo
                     </Button>
@@ -313,7 +313,7 @@ export function EmploymentForm({
                           {...register(`items.${index}.endDate`)}
                         />
                         {errors.items?.[index]?.endDate && (
-                          <p className="text-xs text-destructive">
+                          <p className="t-caption text-destructive">
                             {errors.items[index]?.endDate?.message}
                           </p>
                         )}
@@ -323,7 +323,7 @@ export function EmploymentForm({
                       control={control}
                       name={`items.${index}.current`}
                       render={({ field: currentField }) => (
-                        <Label className="gap-2 text-sm font-normal">
+                        <Label className="t-body gap-2 font-normal">
                           <Checkbox
                             checked={currentField.value}
                             onCheckedChange={currentField.onChange}
@@ -392,7 +392,7 @@ export function EmploymentForm({
                         max={SOFT_TEXT_LIMIT}
                       />
                       {rewriteError?.index === index && (
-                        <p className="text-xs text-destructive">{rewriteError.message}</p>
+                        <p className="t-caption text-destructive">{rewriteError.message}</p>
                       )}
                     </div>
                   </CardContent>

@@ -54,13 +54,13 @@ export function RecentlyDeletedPanel() {
 
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-dashed border-border p-3">
-      <span className="text-sm font-medium text-muted-foreground">Recently deleted</span>
-      {loading && <p className="text-xs text-muted-foreground">Loading…</p>}
+      <span className="t-body font-medium text-muted-foreground">Recently deleted</span>
+      {loading && <p className="t-caption text-muted-foreground">Loading…</p>}
       {!loading && entries?.length === 0 && (
-        <p className="text-xs text-muted-foreground">Nothing removed in the last 24 hours.</p>
+        <p className="t-caption text-muted-foreground">Nothing removed in the last 24 hours.</p>
       )}
       {entries?.map((entry) => (
-        <div key={entry.id} className="flex items-center justify-between gap-2 text-sm">
+        <div key={entry.id} className="t-body flex items-center justify-between gap-2">
           <span className="text-muted-foreground">{describeEntry(entry)}</span>
           <Button
             type="button"

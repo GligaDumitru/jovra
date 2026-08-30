@@ -36,8 +36,8 @@ function EmptyState({
         <span className="h-14 w-6 rounded-2xs border border-dashed border-current" />
       </div>
       <div className="flex flex-col gap-1">
-        <p className="text-[12.5px] font-semibold text-foreground">{headline}</p>
-        {description && <p className="text-sm text-muted-foreground">{description}</p>}
+        <p className="t-caption font-semibold text-foreground">{headline}</p>
+        {description && <p className="t-body text-muted-foreground">{description}</p>}
       </div>
       {action}
     </div>

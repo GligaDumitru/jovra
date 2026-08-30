@@ -133,7 +133,7 @@ export function CoverLetterEditor({
             // paper-white in both themes (never inverts, same rule as the
             // résumé sheet in template-styles.ts), so its text must stay
             // dark too or it goes invisible against it in dark mode.
-            "min-h-64 px-4 py-3 text-[13px] leading-[1.7] text-[#171614]",
+            "t-body min-h-64 px-4 py-3 leading-[1.7] text-[#171614]",
             "[&_.ProseMirror]:min-h-56 [&_.ProseMirror]:outline-none",
           )}
         />

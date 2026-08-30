@@ -70,7 +70,7 @@ export function TextSettingsPanel({
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between">
           <Label htmlFor="text-line-height">Line height</Label>
-          <span className="text-sm text-muted-foreground">
+          <span className="t-body text-muted-foreground">
             {value.lineHeight ?? TEMPLATE_DEFAULT_LINE_HEIGHT}%
           </span>
         </div>

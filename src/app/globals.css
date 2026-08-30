@@ -69,6 +69,39 @@
 }
 
 :root {
+  /* Section-rhythm scale (docs/restyle-backlog.md's deferred "wire the
+     4px-base spacing scale into Tailwind theme values" item,
+     2026-08-30). Named --rhythm-*, deliberately NOT --spacing-* and
+     deliberately NOT inside the @theme inline block above: Tailwind v4's
+     named max-w-*, w-*, h-* utilities resolve their T-shirt sizes (sm,
+     md, lg, xl, 2xl, ...) from the theme's --spacing-<key> namespace —
+     the exact same keys this scale needs (xs/sm/md/lg/xl/2xl). Defining
+     them as theme keys silently redefined max-w-2xl (and every other
+     named max-w-*, w-*, h-* utility sharing a key) to this scale's tiny
+     values instead of Tailwind's own container scale — a real, severe
+     regression caught by e2e/sharing.spec.ts (the whole share-page card
+     collapsed to 56px wide) before this was shipped. Plain :root custom
+     properties aren't scanned by Tailwind's theme parser at all, so they
+     can't collide — consumed via the arbitrary-value shorthand
+     (`gap-(--rhythm-xl)`), which works identically either way. Named per
+     the spec verbatim (8·12·20·28·40·56, section rhythm 88) rather than
+     invented. Only --rhythm-xl and --rhythm-2xl have real consumers
+     today (builder-shell.tsx's section-stack gap, page.tsx's hero column
+     gap) — xs/sm/md/lg/section are wired but currently unused, the same
+     accepted state as --radius-4xl: a complete, spec-derived ladder is
+     worth keeping even where a step has no consumer yet. Deliberately
+     NOT applied to gap-2/gap-3 (used 40/19 times for unrelated icon/
+     inline-element micro-spacing) — this scale is for section/region
+     rhythm, a different semantic role, and forcing micro-gaps onto it
+     would misrepresent what it's for. */
+  --rhythm-xs: 0.5rem; /* 8px */
+  --rhythm-sm: 0.75rem; /* 12px */
+  --rhythm-md: 1.25rem; /* 20px */
+  --rhythm-lg: 1.75rem; /* 28px */
+  --rhythm-xl: 2.5rem; /* 40px */
+  --rhythm-2xl: 3.5rem; /* 56px */
+  --rhythm-section: 5.5rem; /* 88px */
+
   /* Every accent variant derives from this one seed via color-mix — never
      hard-code a tint of it elsewhere; change --clay and the whole system
      follows. */
@@ -170,20 +203,43 @@
     font-weight: 700;
     letter-spacing: -0.03em;
   }
-  /* .t-body-sm (docs/design-system.md's consistency audit) — the app's
-     real, dominant body-copy size was `text-[13px]` used as a bare
-     arbitrary literal at 9 call sites, not the spec's own ported .t-body
-     (15px), which had zero real usages. Named here instead of adding a
-     third size to an already-unused pair. .t-h2/.t-body themselves are
-     deleted, not kept alongside this — both were verified to have zero
-     consumers anywhere in the component tree; per this project's own
-     "if you're certain it's unused, delete it" convention, keeping dead
-     tokens around only invites a future reader to wonder if they're
-     missing a real usage site. Re-add either if a screen ever actually
-     needs 20px/700 or 15px/400 — the values are in git history. */
-  .t-body-sm {
-    font-size: 13px;
+  /* .t-h2 (2026-08-30 typography sweep) — revives the name held before it
+     was deleted as a zero-consumer dead token, but at the value actually
+     in real use: 22px/700, not the old unshipped spec's 20px. Every one
+     of its 6 real call sites was a bare `text-[22px] font-bold` (or, on
+     /not-found, an inconsistent 15px for what's the same secondary-
+     heading-under-a-glyph role) — the page-level heading step one below
+     .t-h1. */
+  .t-h2 {
+    font-size: 22px;
+    line-height: 28px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  /* .t-body (2026-08-30 typography sweep, renamed from .t-body-sm) —
+     Tailwind's own default text-sm (14px/20px) turned out to be the
+     real, overwhelmingly dominant small-UI-text size (78 call sites),
+     not the 13px this class shipped with one PR ago (9 call sites) —
+     two names for the same visual role, 1px apart. 14px wins as
+     canonical: far more real consumers, and 14/20 already matches
+     Tailwind's text-sm exactly, so those 78 sites see zero visual
+     change — only the former 13px/text-[13px] sites (14 total) get a
+     real but 1px bump. */
+  .t-body {
+    font-size: 14px;
     line-height: 20px;
+    font-weight: 400;
+  }
+  /* .t-caption (2026-08-30 typography sweep) — same story one step down:
+     text-xs (12px/16px, Tailwind's default, 29 real sites) was the
+     dominant size for meta/error/caption text, sitting next to a cluster
+     of near-duplicate arbitrary literals (10/11.5/12.5px, 7 sites total)
+     doing the identical job. 12px wins for the same reason .t-body's
+     14px did — dominant usage, and 12/16 already matches Tailwind's
+     text-xs exactly. */
+  .t-caption {
+    font-size: 12px;
+    line-height: 16px;
     font-weight: 400;
   }
   .t-label {

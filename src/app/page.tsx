@@ -17,11 +17,11 @@ import { HomeCta } from "@/components/home-cta";
 export default function Home() {
   return (
     <main className="flex flex-1 flex-col px-6 py-14 md:py-[72px]">
-      <div className="mx-auto grid w-full max-w-6xl flex-1 items-center gap-14 md:grid-cols-[1.05fr_0.95fr] md:gap-[56px]">
+      <div className="mx-auto grid w-full max-w-6xl flex-1 items-center gap-(--rhythm-2xl) md:grid-cols-[1.05fr_0.95fr]">
         <div className="flex flex-col items-start gap-6">
           <p className="t-label text-primary">Free resume &amp; cover letter builder</p>
           <h1 className="t-display text-foreground">Build a resume worth sharing.</h1>
-          <p className="max-w-[440px] text-[16px] text-muted-foreground">
+          <p className="max-w-[440px] text-base text-muted-foreground">
             Jovra helps you put together a resume, cover letter, and career story you&apos;re proud
             of — live preview as you type, and a real PDF export, not a locked preview.
           </p>

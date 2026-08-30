@@ -44,7 +44,7 @@ export function LoginForm() {
           {...register("email")}
         />
         {errors.email && (
-          <p id="email-error" className="text-sm text-destructive">
+          <p id="email-error" className="t-body text-destructive">
             {errors.email.message}
           </p>
         )}
@@ -60,13 +60,13 @@ export function LoginForm() {
           {...register("password")}
         />
         {errors.password && (
-          <p id="password-error" className="text-sm text-destructive">
+          <p id="password-error" className="t-body text-destructive">
             {errors.password.message}
           </p>
         )}
       </div>
       {serverError && (
-        <p role="alert" aria-live="polite" className="text-sm text-destructive">
+        <p role="alert" aria-live="polite" className="t-body text-destructive">
           {serverError}
         </p>
       )}

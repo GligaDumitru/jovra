@@ -24,7 +24,7 @@ export function ResumePager({
 
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center">
-      <div className="pointer-events-auto flex items-center gap-2 rounded-full bg-zinc-900/90 px-3 py-1 text-sm text-white shadow-lg">
+      <div className="t-body pointer-events-auto flex items-center gap-2 rounded-full bg-zinc-900/90 px-3 py-1 text-white shadow-lg">
         <Button
           variant="ghost"
           size="icon-xs"

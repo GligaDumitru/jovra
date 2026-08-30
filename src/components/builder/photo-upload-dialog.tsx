@@ -79,7 +79,7 @@ export function PhotoUploadDialog({
           />
         </div>
         {error && (
-          <p role="alert" aria-live="polite" className="text-sm text-destructive">
+          <p role="alert" aria-live="polite" className="t-body text-destructive">
             {error}
           </p>
         )}

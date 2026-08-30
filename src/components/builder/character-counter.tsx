@@ -7,8 +7,8 @@ export function CharacterCounter({ value, max }: { value: string; max: number })
     <p
       className={
         over
-          ? "text-xs text-amber-600 tabular-nums dark:text-amber-500"
-          : "text-xs text-muted-foreground tabular-nums"
+          ? "t-caption text-amber-600 tabular-nums dark:text-amber-500"
+          : "t-caption text-muted-foreground tabular-nums"
       }
     >
       {value.length} / {max} characters

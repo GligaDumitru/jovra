@@ -79,16 +79,16 @@ export function ShareToggle({
           disabled={isPending}
           aria-label={sharingLabel}
         />
-        <span className="text-sm text-muted-foreground">{sharingLabel}</span>
+        <span className="t-body text-muted-foreground">{sharingLabel}</span>
         {shareUrl && (
           <Button type="button" variant="ghost" size="sm" onClick={copyLink}>
             {copied ? "Copied" : "Copy link"}
           </Button>
         )}
       </div>
-      {shareUrl && <p className="text-xs text-muted-foreground">{shareUrl}</p>}
+      {shareUrl && <p className="t-caption text-muted-foreground">{shareUrl}</p>}
       {error && (
-        <p role="alert" aria-live="polite" className="text-xs text-destructive">
+        <p role="alert" aria-live="polite" className="t-caption text-destructive">
           {error}
         </p>
       )}

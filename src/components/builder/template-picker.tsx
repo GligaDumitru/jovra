@@ -80,7 +80,7 @@ export function TemplatePicker({
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <p className="mb-2 text-sm font-medium">Accent color</p>
+        <p className="t-body mb-2 font-medium">Accent color</p>
         <div className="flex flex-wrap items-center gap-2">
           {PRESET_ACCENT_COLORS.map((color) => (
             <button
@@ -97,7 +97,7 @@ export function TemplatePicker({
             />
           ))}
           <label
-            className="flex size-7 cursor-pointer items-center justify-center rounded-full border border-dashed border-border text-xs text-muted-foreground hover:bg-muted"
+            className="t-caption flex size-7 cursor-pointer items-center justify-center rounded-full border border-dashed border-border text-muted-foreground hover:bg-muted"
             aria-label="Custom accent color"
           >
             +
@@ -117,7 +117,7 @@ export function TemplatePicker({
       </div>
 
       <div>
-        <p className="mb-2 text-sm font-medium">Template</p>
+        <p className="t-body mb-2 font-medium">Template</p>
         <div className="mb-3 flex flex-wrap gap-1">
           {TEMPLATE_FILTERS.map((option) => (
             <button
@@ -126,7 +126,7 @@ export function TemplatePicker({
               onClick={() => setFilter(option.id)}
               aria-pressed={filter === option.id}
               className={cn(
-                "rounded-full border px-3 py-1 text-xs font-medium",
+                "t-caption rounded-full border px-3 py-1 font-medium",
                 filter === option.id
                   ? "border-foreground bg-foreground text-background"
                   : "border-border text-muted-foreground hover:bg-muted",
@@ -137,7 +137,7 @@ export function TemplatePicker({
           ))}
         </div>
         {visibleTemplates.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No templates match this filter yet.</p>
+          <p className="t-body text-muted-foreground">No templates match this filter yet.</p>
         ) : (
           <div className="grid grid-cols-3 gap-4">
             {visibleTemplates.map((id) => {
@@ -161,9 +161,9 @@ export function TemplatePicker({
                     </div>
                   </div>
                   <div className="flex items-center justify-between gap-1">
-                    <span className="text-sm font-medium">{caps.label}</span>
+                    <span className="t-body font-medium">{caps.label}</span>
                     {caps.atsFriendly && (
-                      <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                      <span className="t-caption rounded bg-muted px-1.5 py-0.5 font-medium text-muted-foreground">
                         ATS
                       </span>
                     )}

@@ -21,8 +21,8 @@ function KeywordChips({ keywords, tone }: { keywords: string[]; tone: "matched" 
           key={keyword}
           className={
             tone === "matched"
-              ? "rounded-full bg-primary/10 px-2.5 py-0.5 text-xs text-primary"
-              : "rounded-full bg-destructive/10 px-2.5 py-0.5 text-xs text-destructive"
+              ? "t-caption rounded-full bg-primary/10 px-2.5 py-0.5 text-primary"
+              : "t-caption rounded-full bg-destructive/10 px-2.5 py-0.5 text-destructive"
           }
         >
           {keyword}
@@ -75,20 +75,20 @@ export function KeywordGapPanel() {
           {loading ? "Analyzing…" : "Analyze"}
         </Button>
         {error && (
-          <p role="alert" aria-live="polite" className="text-xs text-destructive">
+          <p role="alert" aria-live="polite" className="t-caption text-destructive">
             {error}
           </p>
         )}
         {result && (
           <div aria-live="polite" className="flex flex-col gap-3">
             <div>
-              <p className="mb-1 text-xs font-medium text-muted-foreground">
+              <p className="t-caption mb-1 font-medium text-muted-foreground">
                 Already on your resume
               </p>
               <KeywordChips keywords={result.matchedKeywords} tone="matched" />
             </div>
             <div>
-              <p className="mb-1 text-xs font-medium text-muted-foreground">
+              <p className="t-caption mb-1 font-medium text-muted-foreground">
                 Missing from your resume
               </p>
               <KeywordChips keywords={result.missingKeywords} tone="missing" />
