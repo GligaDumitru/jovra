@@ -6,12 +6,17 @@ import type { TemplateId } from "@/lib/validations/resume";
 // didn't model at all before this. Real flags, not placeholders: every
 // value here reflects what each template's own CSS in template-styles.ts
 // (and the rest of the app) actually does today, not an aspiration.
-export type TemplateFilter = "all" | "photo" | "two-column" | "ats" | "docx";
+export type TemplateFilter = "all" | "two-column" | "ats" | "docx";
 
 export type TemplateCapabilities = {
   label: string;
-  // No template renders a photo slot yet — that's Epic 10 (photo upload)
-  // plus, for a sidebar layout specifically, Epic 14 (Essential).
+  // Epic 10 shipped a real photo slot (upload + crop + render) to every
+  // template, not just Essential's sidebar — kept as a real field (still
+  // matches the PRD's own Template aggregate shape) even though it's now
+  // true across the board; see the removed "With photo" filter chip's own
+  // comment below for why a capability every template shares doesn't get
+  // a filter chip, the same reasoning this file already applied to
+  // "Free"/"Experts"/"Customizable".
   supportsPhoto: boolean;
   columns: 1 | 2;
   // "ATS-friendly" here means what it means everywhere else in the ATS
@@ -28,7 +33,7 @@ export type TemplateCapabilities = {
 export const TEMPLATE_METADATA: Record<TemplateId, TemplateCapabilities> = {
   minimal: {
     label: "Minimal",
-    supportsPhoto: false,
+    supportsPhoto: true,
     columns: 1,
     atsFriendly: true,
     // Epic 11 — the only template DOCX export supports so far, per the
@@ -38,24 +43,20 @@ export const TEMPLATE_METADATA: Record<TemplateId, TemplateCapabilities> = {
   },
   modern: {
     label: "Modern",
-    supportsPhoto: false,
+    supportsPhoto: true,
     columns: 1,
     atsFriendly: true,
     supportsDocxExport: false,
   },
   classic: {
     label: "Classic",
-    supportsPhoto: false,
+    supportsPhoto: true,
     columns: 1,
     atsFriendly: true,
     supportsDocxExport: false,
   },
   // Epic 14 — the first template with a genuinely different arrangement
-  // (a sidebar), not just different colors/fonts. supportsPhoto is true
-  // even though Epic 10 (photo upload) hasn't shipped yet: this reflects
-  // the template's own structural capability (it has a real photo slot),
-  // matching the PRD's own Template aggregate meaning — the slot renders
-  // an initials-avatar fallback until there's real photo data to show.
+  // (a sidebar), not just different colors/fonts.
   essential: {
     label: "Essential",
     supportsPhoto: true,
@@ -75,10 +76,12 @@ export const TEMPLATE_METADATA: Record<TemplateId, TemplateCapabilities> = {
 // no filtering behavior at all; "Experts"/"Customizable" don't correspond
 // to any capability this app actually models. Building fake filters for
 // concepts with no real data behind them would be worse than not having
-// them.
+// them. "With photo" was a real, working filter chip before Epic 10 (it
+// matched only Essential) — removed once Epic 10 gave every template a
+// real photo slot, for the exact same reason: a capability every template
+// now shares isn't something a filter chip can usefully discriminate on.
 export const TEMPLATE_FILTERS: { id: TemplateFilter; label: string }[] = [
   { id: "all", label: "All" },
-  { id: "photo", label: "With photo" },
   { id: "two-column", label: "Two column" },
   { id: "ats", label: "ATS" },
   { id: "docx", label: "DOCX" },
@@ -89,9 +92,6 @@ export function matchesFilter(id: TemplateId, filter: TemplateFilter): boolean {
     return true;
   }
   const caps = TEMPLATE_METADATA[id];
-  if (filter === "photo") {
-    return caps.supportsPhoto;
-  }
   if (filter === "two-column") {
     return caps.columns === 2;
   }

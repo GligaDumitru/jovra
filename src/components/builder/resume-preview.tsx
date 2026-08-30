@@ -436,18 +436,34 @@ export function ResumePreview({
       style={sheetStyle}
     >
       <style>{getTemplateCss(templateId)}</style>
-      {/* Hidden by default (template-styles.ts's shared rules) — only
-      Essential's own CSS gives this real size/shape, so a template with
-      no photo concept at all just never shows it. */}
-      <div className="avatar" data-section="name" aria-hidden="true">
-        {initials(personalDetails.fullName)}
+      {/* Epic 10 — one shared wrapper (not three separately-positioned
+      data-section="name" elements as before) so Essential's CSS Grid
+      places avatar+name+headline as a single unit, same visual result,
+      cleaner structure. The avatar itself stays hidden by default
+      (template-styles.ts's shared HIDDEN_BY_DEFAULT_CSS rule): Essential's
+      own CSS shows it unconditionally (initials-fallback is a permanent
+      part of that template's design, per Epic 14); minimal/modern/classic
+      only show it once it actually contains a real photo (`:has(img)`),
+      per the "missing-photo graceful collapse" requirement — a template
+      with no photo concept before this epic shouldn't suddenly grow a
+      permanent decorative initials circle just because the field exists. */}
+      <div className="header-block" data-section="name">
+        <div className="avatar" aria-hidden="true">
+          {personalDetails.photo?.url ? (
+            // This tree also server-renders standalone for PDF export
+            // (app/print/resume/page.tsx via Puppeteer), where next/image's
+            // optimizer/loader infrastructure isn't available.
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={personalDetails.photo.url} alt="" />
+          ) : (
+            initials(personalDetails.fullName)
+          )}
+        </div>
+        <div className="name-block">
+          <h1>{personalDetails.fullName || "Your name"}</h1>
+          {personalDetails.headline && <p className="headline">{personalDetails.headline}</p>}
+        </div>
       </div>
-      <h1 data-section="name">{personalDetails.fullName || "Your name"}</h1>
-      {personalDetails.headline && (
-        <p className="headline" data-section="name">
-          {personalDetails.headline}
-        </p>
-      )}
       {contactLine.length > 0 && (
         <p className="contact" data-section="details">
           {contactLine.join(" · ")}

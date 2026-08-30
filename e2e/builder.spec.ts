@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { E2E_BUILDER_USER } from "./env";
+import { E2E_BUILDER_USER, E2E_SHARE_USER } from "./env";
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/login");
@@ -16,6 +16,63 @@ test("editing personal details updates the live preview immediately", async ({ p
   await page.getByLabel("Headline").fill("Analytical Engine Enthusiast");
 
   await expect(page.getByRole("heading", { name: "Ada Lovelace" })).toBeVisible();
+});
+
+// Epic 10 — real Vercel Blob upload + sharp reencode + template render, not
+// mocked: setInputFiles gives the hidden file input a real PNG (reusing the
+// app's own apple-icon.png as a fixture rather than adding a new binary),
+// react-easy-crop's default crop (full image, centered, zoom 1) is accepted
+// as-is by clicking straight to "Save photo" — no drag gesture needed, since
+// onCropComplete already fires once the image finishes loading into the
+// cropper. Removes the photo again at the end so repeated local runs
+// against this shared seeded document don't leak blobs across runs (CI's
+// throwaway container doesn't have this concern, but local Atlas-backed
+// runs do — the same class of issue Epic 14's own memory note documents).
+//
+// Deliberately its own login (E2E_SHARE_USER), not the shared beforeEach's
+// builder-user session: uploadPhotoAction writes personalDetails.photo
+// immediately via a scoped dot-path $set, but every *other* builder.spec.ts
+// test's regular debounced autosave does a full-object $set of the whole
+// personalDetails subdocument from its own local form snapshot — which
+// doesn't know about a photo some other concurrently-running test just
+// wrote, and so overwrites it back to null. Confirmed for real: this test
+// originally ran on the shared builder-user account and intermittently
+// failed its own "persists across reload" assertion under fullyParallel,
+// clobbered by an unrelated concurrent test typing into some other
+// personal-details field. E2E_SHARE_USER's resume has no other test ever
+// re-saving personalDetails after global-setup seeds it, so there's
+// nothing left to race — same reasoning as the DOCX-404 test below.
+test("uploading a photo shows it in the live preview and persists across reload", async ({
+  page,
+}) => {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(E2E_SHARE_USER.email);
+  await page.getByLabel("Password").fill(E2E_SHARE_USER.password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL("/");
+  await page.goto("/builder");
+
+  // Waiting for a real signal that hydration has settled, not a blind
+  // timeout: setInputFiles can succeed against the file input before
+  // React has actually attached its onChange handler, since the element
+  // exists in the server-rendered HTML before hydration completes.
+  await expect(page.getByRole("button", { name: "Upload photo" })).toBeVisible();
+  await page.locator('input[type="file"]').setInputFiles("src/app/apple-icon.png");
+  await expect(page.getByText("Adjust your photo")).toBeVisible();
+
+  await page.getByRole("button", { name: "Save photo" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden({ timeout: 10_000 });
+
+  await expect(page.getByRole("button", { name: "Change photo" })).toBeVisible();
+  await expect(page.locator(".resume-sheet .avatar img")).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Change photo" })).toBeVisible();
+  await expect(page.locator(".resume-sheet .avatar img")).toBeVisible();
+
+  await page.getByRole("button", { name: "Remove" }).click();
+  await expect(page.getByRole("button", { name: "Upload photo" })).toBeVisible();
+  await expect(page.locator(".resume-sheet .avatar img")).toBeHidden();
 });
 
 test("renaming the document persists, and Customize is reachable via the tab switcher", async ({
@@ -91,12 +148,16 @@ test("picking an accent color and a template both persist across reload", async 
 // decorative. "DOCX" matches exactly Minimal now (Epic 11 scoped DOCX
 // export to that one template only, per the backlog's own "a broken
 // auto-generated DOCX is worse than honestly not offering one" stance).
-// "With photo" matches exactly Essential (Epic 14), and only Essential.
+// "Two column" matches exactly Essential (Epic 14's sidebar layout), and
+// only Essential — "With photo" used to be this test's other discriminating
+// chip, removed once Epic 10 gave every template a real photo slot (see
+// template-metadata.ts's own comment on why a capability every template
+// shares no longer gets a filter chip).
 test("template filter chips actually filter the gallery", async ({ page }) => {
   await page.getByRole("link", { name: "Customize" }).click();
   await expect(page.getByRole("button", { name: "Minimal" })).toBeVisible();
 
-  await page.getByRole("button", { name: "With photo", exact: true }).click();
+  await page.getByRole("button", { name: "Two column", exact: true }).click();
   await expect(page.getByRole("button", { name: "Essential" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Minimal" })).toBeHidden();
 
@@ -774,7 +835,28 @@ test("exporting the resume as DOCX returns a real docx file for the minimal temp
 // A template that hasn't earned supportsDocxExport (template-metadata.ts)
 // should genuinely 404, not silently generate a broken/empty document —
 // matches the PRD's own explicit stance this epic is scoped around.
+//
+// Deliberately its own login (E2E_SHARE_USER), not the shared beforeEach's
+// builder-user session: switching templateId away from minimal, even
+// briefly, collides under fullyParallel with every other test in this file
+// that asserts an exact templateId on that same shared seeded document
+// (confirmed for real — this test originally used the builder-user's own
+// resume and intermittently broke "picking an accent color and a template
+// both persist across reload" running concurrently). E2E_SHARE_USER has
+// exactly one resume, and sharing.spec.ts's own test never touches
+// templateId, so there's nothing left to race — deliberately not
+// E2E_DASHBOARD_USER either, since dashboard.spec.ts actively creates/
+// duplicates resumes for that account, which would make the bare
+// `/builder` route's "most recently updated" resolution genuinely
+// ambiguous under concurrent execution.
 test("DOCX export 404s for a template that doesn't support it", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(E2E_SHARE_USER.email);
+  await page.getByLabel("Password").fill(E2E_SHARE_USER.password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL("/");
+  await page.goto("/builder");
+
   await page.getByRole("link", { name: "Customize" }).click();
   const templateSaved = page.waitForResponse(
     (response) => response.request().method() === "POST" && response.status() === 200,
@@ -784,12 +866,4 @@ test("DOCX export 404s for a template that doesn't support it", async ({ page })
 
   const response = await page.request.get("/api/resumes/export-docx");
   expect(response.status()).toBe(404);
-
-  // Restore minimal so this test doesn't leak template state into any
-  // test that runs after it in the same shared seeded document.
-  const restoreSaved = page.waitForResponse(
-    (response) => response.request().method() === "POST" && response.status() === 200,
-  );
-  await page.getByRole("button", { name: "Minimal" }).click();
-  await restoreSaved;
 });

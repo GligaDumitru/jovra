@@ -23,6 +23,22 @@ export const TARGET_LOCALES = ["US", "UK", "CA", "DE", "AT", "CH", "FR"] as cons
 export type TargetLocale = (typeof TARGET_LOCALES)[number];
 export const targetLocaleSchema = z.union([z.literal(""), z.enum(TARGET_LOCALES)]);
 
+// Epic 10 — a real Vercel Blob asset, not just a bare URL string: keeping
+// `pathname` (the blob's own storage key) alongside `url` is what lets a
+// replace/remove flow actually delete the previous blob (`del(pathname)`)
+// instead of leaking orphaned files in storage every time a user changes
+// their photo. Nullable as a whole object — "no photo" and "photo, but its
+// url happens to be empty" would otherwise be two different invalid states
+// to guard against everywhere this gets read.
+export const photoSchema = z
+  .object({
+    url: z.url(),
+    pathname: z.string(),
+  })
+  .nullable();
+
+export type PhotoInput = z.infer<typeof photoSchema>;
+
 export const personalDetailsSchema = z.object({
   fullName: z.string().trim().max(120, "Keep it under 120 characters"),
   headline: z.string().trim().max(160, "Keep it under 160 characters"),
@@ -41,6 +57,10 @@ export const personalDetailsSchema = z.object({
   // Genuinely different fields, deliberately not conflated even though
   // they're adjacent concepts.
   nationality: z.string().trim().max(80, "Keep it under 80 characters"),
+  // Epic 10 — set/cleared by uploadPhotoAction/removePhotoAction directly
+  // (immediate, like accentColor/templateId), never typed into by the
+  // regular personal-details autosave path.
+  photo: photoSchema,
 });
 
 export type PersonalDetailsInput = z.infer<typeof personalDetailsSchema>;
@@ -58,6 +78,7 @@ export const defaultPersonalDetails: PersonalDetailsInput = {
   maritalStatus: "",
   showMaritalStatus: false,
   nationality: "",
+  photo: null,
 };
 
 // Auto-prefixes a missing scheme rather than rejecting the input — a link

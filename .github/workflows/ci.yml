@@ -60,6 +60,12 @@ jobs:
           AUTH_GITHUB_SECRET: ci-placeholder-secret
           RESEND_API_KEY: ci-placeholder-key
           EMAIL_FROM: Jovra <ci-placeholder@resend.dev>
+          # Epic 10 — the one real (not placeholder) secret this CI job
+          # uses. Unlike RESEND_API_KEY/MONGODB_URI, photo upload has no
+          # meaningful "graceful failure" UI state to assert instead — a
+          # real Vercel Blob token is what lets the E2E suite exercise the
+          # actual upload path rather than skip or fake it.
+          BLOB_READ_WRITE_TOKEN: ${{ secrets.BLOB_READ_WRITE_TOKEN }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

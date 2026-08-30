@@ -12,7 +12,15 @@ const nextConfig: NextConfig = {
   // real deploy: @sparticuz/chromium's bin/ directory got relocated by the
   // bundler, breaking its internal path resolution) — declaring them
   // explicitly here fixes it regardless of that gap.
-  serverExternalPackages: ["@sparticuz/chromium", "puppeteer-core"],
+  // "sharp" is already on Next's own default server-external-packages list
+  // (confirmed in node_modules/next/dist/lib/server-external-packages.jsonc)
+  // — declared here anyway, for the same reason @sparticuz/chromium and
+  // puppeteer-core are: this project has twice found that default list
+  // didn't reliably take effect under Turbopack in a real production
+  // deploy (both prior incidents involved a native-binary dependency
+  // silently mis-bundled, only reproducible post-deploy, never locally).
+  // Explicit here costs nothing and rules that failure mode out up front.
+  serverExternalPackages: ["@sparticuz/chromium", "puppeteer-core", "sharp"],
   // Even externalized, Vercel's output file tracing didn't pick up
   // @sparticuz/chromium's binary directory automatically (confirmed via a
   // real deploy — the bin/ directory was simply missing from the deployed
