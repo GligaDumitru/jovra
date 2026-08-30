@@ -15,6 +15,8 @@ import {
 } from "@/app/actions/resume";
 import { ResumePreview } from "@/components/builder/resume-preview";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import type {
   CustomSectionInput,
@@ -104,50 +106,54 @@ function ResumeCard({
   }
 
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-border p-3">
-      <Link href={`/builder/${resume.id}`}>
-        <ResumeThumbnail resume={resume} />
-      </Link>
-      <Input
-        value={name}
-        onChange={(event) => setName(event.target.value)}
-        onBlur={commitRename}
-        aria-label={`Rename ${resume.name}`}
-        className="h-8"
-      />
-      <p className="text-xs text-muted-foreground">
-        Edited {formatDate(resume.updatedAt)}
-        {resume.lastExportedAt && ` · Exported ${formatDate(resume.lastExportedAt)}`}
-      </p>
-      <div className="flex items-center gap-2">
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          disabled={busy}
-          onClick={async () => {
-            setBusy(true);
-            await onDuplicate(resume.id);
-            setBusy(false);
-          }}
-        >
-          Duplicate
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          disabled={busy}
-          onClick={async () => {
-            setBusy(true);
-            await onDelete(resume.id);
-            setBusy(false);
-          }}
-        >
-          Delete
-        </Button>
-      </div>
-    </div>
+    <Card>
+      <CardContent className="flex flex-col gap-2">
+        <Link href={`/builder/${resume.id}`}>
+          <ResumeThumbnail resume={resume} />
+        </Link>
+        <Input
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          onBlur={commitRename}
+          aria-label={`Rename ${resume.name}`}
+          className="h-8"
+        />
+        {/* Mono meta text (docs/restyle-backlog.md, Epic 6's Dashboard
+        note) — the spec's own "mono meta" row under each document. */}
+        <p className="t-label text-muted-foreground">
+          Edited {formatDate(resume.updatedAt)}
+          {resume.lastExportedAt && ` · Exported ${formatDate(resume.lastExportedAt)}`}
+        </p>
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              await onDuplicate(resume.id);
+              setBusy(false);
+            }}
+          >
+            Duplicate
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              await onDelete(resume.id);
+              setBusy(false);
+            }}
+          >
+            Delete
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -280,16 +286,27 @@ export function DashboardShell({ initialResumes }: { initialResumes: DashboardRe
   return (
     <main className="flex flex-1 flex-col gap-6 px-6 py-8">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold tracking-tight">My resumes</h1>
+        <h1 className="t-h1">My resumes</h1>
         <Button type="button" onClick={handleCreate} disabled={creating}>
           {creating ? "Creating…" : "New resume"}
         </Button>
       </div>
       {error && <p className="text-sm text-destructive">{error}</p>}
       {resumes.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          No resumes yet — click New resume to get started.
-        </p>
+        // Doubles as the spec's dedicated "Empty state" screen (README:
+        // dashed pages, headline, one action) — adapted copy, not the
+        // literal mock text: the spec's CTA ("Paste a job posting")
+        // implies a job-posting-driven resume-creation flow Jovra doesn't
+        // have, so this points at the real "New resume" action instead.
+        <EmptyState
+          headline="No resumes yet"
+          description="Create your first resume to get started."
+          action={
+            <Button type="button" onClick={handleCreate} disabled={creating}>
+              {creating ? "Creating…" : "New resume"}
+            </Button>
+          }
+        />
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {resumes.map((resume) => (
