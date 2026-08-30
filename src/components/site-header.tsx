@@ -3,7 +3,10 @@ import { Suspense } from "react";
 
 import { JovraMark } from "@/components/brand/jovra-mark";
 import { HeaderAuthSection } from "@/components/header-auth-section";
+import { HeaderNavLink } from "@/components/header-nav-link";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { LoadingBars } from "@/components/ui/loading";
+import { NavItem } from "@/components/ui/nav-item";
 
 // The session read (HeaderAuthSection) is the only part of this header that
 // needs a cookie, so it's the only part in a Suspense boundary — everything
@@ -24,11 +27,19 @@ export function SiteHeader() {
         Jovra
       </Link>
       <div className="flex items-center gap-3">
-        <Link href="/builder" className="text-sm text-muted-foreground hover:text-foreground">
-          Builder
-        </Link>
+        {/* Resume Builder restyle (docs/restyle-backlog.md, Epic 4's
+        NavItem primitive) — its own local Suspense boundary, same
+        reasoning as HeaderAuthSection's below: usePathname (inside
+        HeaderNavLink) needs one to keep every route's static shell under
+        Cache Components. Static fallback is NavItem itself with
+        active=false, the correct assumption for a prerendered shell. */}
+        <Suspense fallback={<NavItem href="/builder">Builder</NavItem>}>
+          <HeaderNavLink href="/builder">Builder</HeaderNavLink>
+        </Suspense>
         <ThemeToggle />
-        <Suspense fallback={<div className="h-8 w-32" />}>
+        {/* LoadingBars (docs/restyle-backlog.md, Epic 4) — named in that
+        component's own doc comment as the intended first usage site. */}
+        <Suspense fallback={<LoadingBars className="h-8 items-center" />}>
           <HeaderAuthSection />
         </Suspense>
       </div>

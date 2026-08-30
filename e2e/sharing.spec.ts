@@ -13,8 +13,8 @@ test("enabling sharing produces a working public link, disabling it 404s that li
   await expect(page).toHaveURL("/");
   await page.goto("/builder");
 
-  await page.getByRole("button", { name: "Sharing off" }).click();
-  await expect(page.getByRole("button", { name: "Sharing on" })).toBeVisible();
+  await page.getByRole("switch", { name: "Sharing off" }).click();
+  await expect(page.getByRole("switch", { name: "Sharing on" })).toBeVisible();
 
   const shareUrl = await page.getByText(/\/r\//).textContent();
   expect(shareUrl).toBeTruthy();
@@ -26,8 +26,8 @@ test("enabling sharing produces a working public link, disabling it 404s that li
   await publicPage.goto(shareUrl!.trim());
   await expect(publicPage.getByRole("heading", { name: "E2E Share User" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Sharing on" }).click();
-  await expect(page.getByRole("button", { name: "Sharing off" })).toBeVisible();
+  await page.getByRole("switch", { name: "Sharing on" }).click();
+  await expect(page.getByRole("switch", { name: "Sharing off" })).toBeVisible();
 
   await publicPage.goto(shareUrl!.trim());
   // Brand identity rollout — 404 copy restyled per docs/restyle-backlog.md.

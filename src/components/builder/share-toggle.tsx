@@ -4,6 +4,7 @@ import { useState, useSyncExternalStore, useTransition } from "react";
 
 import { setSharingAction } from "@/app/actions/resume";
 import { Button } from "@/components/ui/button";
+import { Toggle } from "@/components/ui/toggle";
 import { useResumeId } from "@/lib/resume/resume-id-context";
 
 // window.location.origin doesn't exist during SSR and never changes once
@@ -62,12 +63,23 @@ export function ShareToggle({
     setTimeout(() => setCopied(false), 2000);
   }
 
+  // Resume Builder restyle (docs/restyle-backlog.md, Epic 4's Toggle
+  // primitive) — the switch alone (a knob with no text) can't communicate
+  // "on"/"off" by itself, so the "Sharing on"/"Sharing off" copy stays as
+  // a visible sibling label rather than folding into the switch, with a
+  // matching aria-label on the switch itself for screen readers.
+  const sharingLabel = sharingEnabled ? "Sharing on" : "Sharing off";
+
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-3">
-        <Button type="button" variant="outline" size="sm" onClick={toggle} disabled={isPending}>
-          {sharingEnabled ? "Sharing on" : "Sharing off"}
-        </Button>
+        <Toggle
+          checked={sharingEnabled}
+          onCheckedChange={toggle}
+          disabled={isPending}
+          aria-label={sharingLabel}
+        />
+        <span className="text-sm text-muted-foreground">{sharingLabel}</span>
         {shareUrl && (
           <Button type="button" variant="ghost" size="sm" onClick={copyLink}>
             {copied ? "Copied" : "Copy link"}
