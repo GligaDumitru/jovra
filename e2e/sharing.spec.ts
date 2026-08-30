@@ -30,7 +30,10 @@ test("enabling sharing produces a working public link, disabling it 404s that li
   await expect(page.getByRole("button", { name: "Sharing off" })).toBeVisible();
 
   await publicPage.goto(shareUrl!.trim());
-  await expect(publicPage.getByRole("heading", { name: "Page not found" })).toBeVisible();
+  // Brand identity rollout — 404 copy restyled per docs/restyle-backlog.md.
+  await expect(
+    publicPage.getByRole("heading", { name: "This page didn't make the cut" }),
+  ).toBeVisible();
 
   await publicContext.close();
 });

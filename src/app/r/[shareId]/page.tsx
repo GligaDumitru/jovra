@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { cache, Suspense } from "react";
 
 import { ResumePreview } from "@/components/builder/resume-preview";
+import { LoadingSkeleton } from "@/components/ui/loading";
 import { getSharedResume, resolveLinks } from "@/lib/resume/service";
 import {
   defaultLayoutSettings,
@@ -58,8 +59,8 @@ async function SharedResumeContent({ params }: { params: ShareParams }) {
   }
 
   return (
-    <main className="flex flex-1 flex-col items-center gap-6 px-6 py-12">
-      <div className="w-full max-w-2xl">
+    <main className="flex flex-1 flex-col items-center gap-6 bg-canvas px-6 py-12">
+      <div className="elev-2 w-full max-w-2xl rounded-[16px]">
         <ResumePreview
           personalDetails={resume.personalDetails}
           links={resolveLinks(resume)}
@@ -75,7 +76,7 @@ async function SharedResumeContent({ params }: { params: ShareParams }) {
           layoutSettings={resume.layoutSettings ?? defaultLayoutSettings}
         />
       </div>
-      <p className="text-xs text-muted-foreground">
+      <p className="t-label text-muted-foreground">
         Made with{" "}
         <Link href="/" className="underline underline-offset-4">
           Jovra
@@ -87,8 +88,8 @@ async function SharedResumeContent({ params }: { params: ShareParams }) {
 
 function SharedResumeSkeleton() {
   return (
-    <main className="flex flex-1 flex-col items-center gap-6 px-6 py-12">
-      <div className="h-[600px] w-full max-w-2xl animate-pulse rounded-lg bg-muted/50" />
+    <main className="flex flex-1 flex-col items-center gap-6 bg-canvas px-6 py-12">
+      <LoadingSkeleton className="h-[600px] w-full max-w-2xl rounded-[16px]" />
     </main>
   );
 }

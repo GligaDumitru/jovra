@@ -92,6 +92,21 @@ const AVATAR_IMG_CSS = `
   .resume-sheet .avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
 `;
 
+// Brand identity rollout — the résumé document is a genuinely separate
+// design system from the app-chrome brand tokens (docs/restyle-backlog.md
+// explicitly excludes /print/resume and /print/cover-letter from that
+// rollout), so this is a literal white, not var(--document) — deliberately
+// not coupling this file to the new token layer. Needed because
+// .resume-sheet itself never set its own background; it silently inherited
+// whichever ancestor container happened to wrap it, which meant the live
+// builder preview went dark along with the rest of the app in dark mode —
+// a real correctness bug once app-chrome dark mode became this different
+// from Paper, not just a cosmetic mismatch (the doc's own explicit rule:
+// "the résumé page itself — ALWAYS paper, in both modes").
+const DOCUMENT_BACKGROUND_CSS = `
+  .resume-sheet { background: #ffffff; }
+`;
+
 // Accent color (Epic 8a) — `--accent-color` is deliberately NOT set here.
 // resume-preview.tsx sets it as an inline style on `.resume-sheet` itself,
 // only when the resume has a real accentColor override; every `var(
@@ -292,6 +307,7 @@ export function getTemplateCss(templateId: TemplateId) {
     `.resume-sheet[data-template="${templateId}"]`,
   );
   return (
+    DOCUMENT_BACKGROUND_CSS +
     scoped +
     FIT_LEVEL_CSS +
     PAGE_BREAK_CSS +
