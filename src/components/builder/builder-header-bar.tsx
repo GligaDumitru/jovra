@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 
 import { saveResumeNameAction } from "@/app/actions/resume";
+import { Button } from "@/components/ui/button";
 import { useResumeId } from "@/lib/resume/resume-id-context";
 import { useAutosave } from "@/lib/resume/use-autosave";
 import { cn } from "@/lib/utils";
@@ -19,7 +20,21 @@ import { cn } from "@/lib/utils";
 // auto-from-padding) for the same reason SiteHeader has h-16 — builder-
 // shell.tsx's independent-scroll height math (Epic 16) needs a known
 // constant to subtract via calc(), not a value that could silently drift.
-export function BuilderHeaderBar({ initialName }: { initialName: string }) {
+export function BuilderHeaderBar({
+  initialName,
+  allCollapsed,
+  onToggleAllCollapsed,
+}: {
+  initialName: string;
+  // Expand/Collapse-all (Epic 16b) only applies to the Edit tab's
+  // collapsible sections — the state itself is owned by BuilderShell (a
+  // single toggle needs to see every section at once), passed down here
+  // purely so the trigger can live centered in the navbar alongside the
+  // Edit/Customize tabs instead of floating above the edit column and
+  // eating into the space meant for edit/preview.
+  allCollapsed: boolean;
+  onToggleAllCollapsed: () => void;
+}) {
   const [name, setName] = useState(initialName);
   // The name reads as plain text by default — only a click (or the hover-
   // revealed pencil affordance) switches it into an editable input. The
@@ -35,10 +50,17 @@ export function BuilderHeaderBar({ initialName }: { initialName: string }) {
   // the signed-in /builder/[resumeId] route needs it on every tab link so
   // switching tabs (or reloading) doesn't lose which document you're on.
   const basePath = resumeId ? `/builder/${resumeId}` : "/builder";
+  const coverLetterHref = `${basePath}/cover-letter`;
 
   return (
-    <div className="flex h-14 items-center justify-between gap-4 border-b px-6">
-      <div className="flex min-w-0 flex-1 items-center gap-3 sm:flex-none">
+    // Direct user feedback: Edit/Customize + Expand-all + Cover letter used
+    // to sit in their own row above the edit column, eating vertical space
+    // that should go entirely to editing/previewing. Moved here as a
+    // centered group instead — equal flex-1 on both outer sections keeps
+    // the center group visually centered regardless of how wide the left
+    // (rename) or right (currently empty) sections are.
+    <div className="flex h-14 items-center gap-4 border-b px-6">
+      <div className="flex min-w-0 flex-1 items-center gap-3">
         {resumeId && (
           <Link
             href="/dashboard"
@@ -76,30 +98,47 @@ export function BuilderHeaderBar({ initialName }: { initialName: string }) {
           </button>
         )}
       </div>
-      <div className="flex items-center gap-1">
-        <Link
-          href={`${basePath}?tab=edit`}
-          className={cn(
-            "t-body rounded-md px-3 py-1.5 font-medium",
-            activeTab === "edit"
-              ? "bg-foreground text-background"
-              : "text-muted-foreground hover:text-foreground",
-          )}
-        >
-          Edit
-        </Link>
-        <Link
-          href={`${basePath}?tab=customize`}
-          className={cn(
-            "t-body rounded-md px-3 py-1.5 font-medium",
-            activeTab === "customize"
-              ? "bg-foreground text-background"
-              : "text-muted-foreground hover:text-foreground",
-          )}
-        >
-          Customize
-        </Link>
+      <div className="flex shrink-0 items-center gap-2">
+        <div className="flex items-center gap-1">
+          <Link
+            href={`${basePath}?tab=edit`}
+            className={cn(
+              "t-body rounded-md px-3 py-1.5 font-medium",
+              activeTab === "edit"
+                ? "bg-foreground text-background"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            Edit
+          </Link>
+          <Link
+            href={`${basePath}?tab=customize`}
+            className={cn(
+              "t-body rounded-md px-3 py-1.5 font-medium",
+              activeTab === "customize"
+                ? "bg-foreground text-background"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            Customize
+          </Link>
+        </div>
+        {activeTab === "edit" && (
+          <>
+            <div className="h-4 w-px bg-border" aria-hidden="true" />
+            <Button type="button" variant="ghost" size="sm" onClick={onToggleAllCollapsed}>
+              {allCollapsed ? "Expand all" : "Collapse all"}
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              nativeButton={false}
+              render={<Link href={coverLetterHref}>Cover letter</Link>}
+            />
+          </>
+        )}
       </div>
+      <div className="flex flex-1" />
     </div>
   );
 }
