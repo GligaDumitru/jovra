@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { githubSignInAction } from "@/app/actions/auth";
+import { AuthShell } from "@/components/auth/auth-shell";
 import { LoginForm } from "@/components/auth/login-form";
 import { Button } from "@/components/ui/button";
 
@@ -20,8 +21,8 @@ type LoginSearchParams = Promise<{
 // of the page (form, GitHub button, footer links) joins the static shell.
 export default function LoginPage({ searchParams }: { searchParams: LoginSearchParams }) {
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-6 px-6 py-12">
-      <h1 className="text-2xl font-semibold tracking-tight">Sign in</h1>
+    <AuthShell>
+      <h1 className="text-[22px] font-bold">Sign in</h1>
 
       <Suspense fallback={null}>
         <LoginMessages searchParams={searchParams} />
@@ -29,13 +30,13 @@ export default function LoginPage({ searchParams }: { searchParams: LoginSearchP
 
       <LoginForm />
 
-      <form action={githubSignInAction} className="w-full max-w-sm">
+      <form action={githubSignInAction} className="w-full">
         <Button type="submit" variant="outline" className="w-full">
           Continue with GitHub
         </Button>
       </form>
 
-      <div className="flex flex-col items-center gap-1 text-sm text-muted-foreground">
+      <div className="flex flex-col items-center gap-1 text-[13px] text-muted-foreground">
         <Link href="/forgot-password" className="hover:text-foreground">
           Forgot your password?
         </Link>
@@ -46,7 +47,7 @@ export default function LoginPage({ searchParams }: { searchParams: LoginSearchP
           </Link>
         </span>
       </div>
-    </main>
+    </AuthShell>
   );
 }
 

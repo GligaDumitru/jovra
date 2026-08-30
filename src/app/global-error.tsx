@@ -23,19 +23,27 @@ export default function GlobalError({
           fontFamily: "system-ui, sans-serif",
           textAlign: "center",
           padding: "1.5rem",
+          // Brand identity rollout — Paper/Ink literals, not var(--background)/
+          // var(--foreground): this page can't assume globals.css's token
+          // layer loaded correctly, since it's the fallback for when the
+          // root layout itself (which imports that file) failed.
+          background: "#faf9f7",
+          color: "#171614",
         }}
       >
-        <h1 style={{ fontSize: "1.5rem", fontWeight: 600 }}>Something went wrong</h1>
-        <p style={{ color: "#71717a", maxWidth: "28rem" }}>
+        <h1 style={{ fontSize: "1.5rem", fontWeight: 700 }}>Something went wrong</h1>
+        <p style={{ color: "#6b6a66", maxWidth: "28rem" }}>
           An unexpected error occurred loading Jovra.
         </p>
         <button
           onClick={() => reset()}
           style={{
             padding: "0.5rem 1rem",
-            borderRadius: "0.5rem",
-            border: "1px solid #d4d4d8",
-            background: "white",
+            borderRadius: "0.625rem",
+            border: "1px solid #dcd9d3",
+            background: "#ffffff",
+            color: "#171614",
+            fontWeight: 600,
             cursor: "pointer",
           }}
         >
