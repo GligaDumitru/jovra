@@ -178,8 +178,8 @@ export function CoverLetterShell({
           {/* Same --canvas + .elev-paper treatment as the Resume Builder's
           preview column, for consistency across the two document-editing
           screens. */}
-          <div className="rounded-[16px] bg-canvas p-4">
-            <div className="elev-paper mx-auto max-w-[820px] overflow-hidden rounded-[8px] bg-card text-card-foreground">
+          <div className="rounded-canvas bg-canvas p-4">
+            <div className="elev-paper mx-auto max-w-[820px] overflow-hidden rounded-md bg-card text-card-foreground">
               <CoverLetterPreview
                 personalDetails={personalDetails}
                 links={links}

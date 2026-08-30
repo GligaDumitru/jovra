@@ -26,7 +26,7 @@ function LoadingBars({ className }: { className?: string }) {
 
 // Skeleton blocks — --muted fill, 7-9px height, radius 3, per the spec.
 function LoadingSkeleton({ className }: { className?: string }) {
-  return <span aria-hidden="true" className={cn("block h-2 rounded-[3px] bg-muted", className)} />;
+  return <span aria-hidden="true" className={cn("block h-2 rounded-2xs bg-muted", className)} />;
 }
 
 export { LoadingBars, LoadingSkeleton };

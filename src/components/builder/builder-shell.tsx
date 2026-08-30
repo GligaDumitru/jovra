@@ -475,8 +475,8 @@ export function BuilderShell({
           screen spec (docs/restyle-backlog.md, Epic 6) — the page itself
           gets .elev-paper's exact shadow value rather than the generic
           elev-1/2 scale. */}
-          <div className="rounded-[16px] bg-canvas p-4">
-            <div className="elev-paper relative mx-auto max-w-[820px] overflow-hidden rounded-[8px] bg-card text-card-foreground">
+          <div className="rounded-canvas bg-canvas p-4">
+            <div className="elev-paper relative mx-auto max-w-[820px] overflow-hidden rounded-md bg-card text-card-foreground">
               <ResumePreview
                 personalDetails={personalDetails}
                 links={links}

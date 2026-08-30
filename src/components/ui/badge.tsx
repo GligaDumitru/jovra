@@ -25,7 +25,7 @@ function Badge({
     <span
       data-slot="badge"
       className={cn(
-        "inline-flex items-center rounded-[5px] px-[9px] py-1 font-mono text-[10px] font-medium tracking-[0.08em] uppercase",
+        "inline-flex items-center rounded-xs px-[9px] py-1 font-mono text-[10px] font-medium tracking-[0.08em] uppercase",
         BADGE_VARIANTS[variant],
         className,
       )}

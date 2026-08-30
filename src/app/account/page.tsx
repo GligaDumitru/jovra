@@ -29,11 +29,11 @@ async function AccountData() {
       <h1 className="t-h1">Your account</h1>
       <dl className="grid w-full max-w-sm grid-cols-[auto_1fr] gap-x-4 gap-y-3 text-sm">
         <dt className="t-label text-muted-foreground">Name</dt>
-        <dd className="text-[13px]">{profile?.name}</dd>
+        <dd className="t-body-sm">{profile?.name}</dd>
         <dt className="t-label text-muted-foreground">Email</dt>
-        <dd className="text-[13px]">{profile?.email}</dd>
+        <dd className="t-body-sm">{profile?.email}</dd>
         <dt className="t-label text-muted-foreground">Verified</dt>
-        <dd className="text-[13px]">{profile?.emailVerifiedAt ? "Yes" : "No"}</dd>
+        <dd className="t-body-sm">{profile?.emailVerifiedAt ? "Yes" : "No"}</dd>
       </dl>
     </main>
   );

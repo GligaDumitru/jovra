@@ -19,7 +19,7 @@ export default function Error({
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
       <h1 className="t-h1">Something went wrong</h1>
-      <p className="max-w-md text-[13px] text-muted-foreground">
+      <p className="t-body-sm max-w-md text-muted-foreground">
         An unexpected error occurred. You can try again, or head back home.
       </p>
       <div className="flex gap-3">
