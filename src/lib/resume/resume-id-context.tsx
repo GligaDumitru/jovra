@@ -5,7 +5,7 @@ import { createContext, useContext, type ReactNode } from "react";
 const ResumeIdContext = createContext<string | undefined>(undefined);
 
 // Epic 7 — lets every save action/query deep in the builder's component
-// tree (forms, panels, RecentlyDeletedPanel, ShareToggle, TemplatePicker)
+// tree (forms, panels, RecentlyDeletedPanel, ShareDialog, TemplatePicker)
 // know which resume document it's operating against without threading a
 // `resumeId` prop through every one of them individually — BuilderShell/
 // CoverLetterShell provide it once, everything they render reads it via
