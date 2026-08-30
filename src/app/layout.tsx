@@ -1,5 +1,4 @@
 import { SiteHeader } from "@/components/site-header";
-import { SiteHeaderGate } from "@/components/site-header-gate";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/toast";
 import { env } from "@/lib/env";
@@ -8,7 +7,6 @@ import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, Instrument_Serif, Manrope } from "next/font/google";
-import { Suspense } from "react";
 import "./globals.css";
 
 // Brand identity rollout — app-chrome typography (wordmark, headings, UI,
@@ -73,24 +71,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           enableSystem
           disableTransitionOnChange
         >
-          {/* SiteHeader still renders here (server-side, including its
-          own session read) on every route, including auth pages where it
-          ends up hidden — SiteHeaderGate only decides client-side whether
-          to display the already-rendered tree. A route-group restructure
-          that skips the render entirely for auth pages would be a much
-          larger diff for four low-traffic pages; accepted trade-off, not
-          an oversight. Suspense-wrapped because usePathname() inside
-          SiteHeaderGate is a dynamic client hook — Cache Components
-          requires it behind a boundary or every route loses its static
-          shell. Falling back to the header itself (not a skeleton): for
-          every non-auth route that's already the final correct state, and
-          for the four auth routes it only means a brief flash before
-          hydration hides it, not a wrong-looking loading state. */}
-          <Suspense fallback={<SiteHeader />}>
-            <SiteHeaderGate>
-              <SiteHeader />
-            </SiteHeaderGate>
-          </Suspense>
+          <SiteHeader />
           <div id="main-content" className="flex flex-1 flex-col">
             {children}
           </div>
