@@ -411,6 +411,15 @@ export const COVER_LETTER_TEMPLATE_IDS = ["formal", "modern"] as const;
 export type CoverLetterTemplateId = (typeof COVER_LETTER_TEMPLATE_IDS)[number];
 export const coverLetterTemplateIdSchema = z.enum(COVER_LETTER_TEMPLATE_IDS);
 
+// Resume Builder restyle (docs/restyle-backlog.md, Epic 6) — the Cover
+// Letter Builder's tone chips row. A real generation input, not decoration:
+// threaded into generateCoverLetterAction's system prompt (src/app/actions/
+// ai.ts). Deliberately NOT part of coverLetterSchema/persisted — like
+// jobDescription in cover-letter-shell.tsx, it's an ephemeral generation
+// input, not saved document content, so it doesn't need its own migration.
+export const COVER_LETTER_TONES = ["direct", "warm", "formal", "brief"] as const;
+export type CoverLetterTone = (typeof COVER_LETTER_TONES)[number];
+
 export const coverLetterSchema = z.object({
   templateId: coverLetterTemplateIdSchema,
   body: z.string().max(20000, "Keep it under 20,000 characters"),

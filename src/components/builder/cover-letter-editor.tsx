@@ -92,7 +92,10 @@ export function CoverLetterEditor({
         ))}
       </div>
 
-      <div className="rounded-lg border border-border">
+      {/* Resume Builder restyle (docs/restyle-backlog.md, Epic 6): "draft
+      body on --document with --border, radius 10, 13px/1.7" — the editing
+      surface itself reads as the document, not a generic card. */}
+      <div className="rounded-[10px] border border-border bg-document">
         <div className="flex flex-wrap gap-1 border-b border-border p-2">
           <ToolbarButton
             active={editor?.isActive("bold") ?? false}
@@ -126,7 +129,11 @@ export function CoverLetterEditor({
         <EditorContent
           editor={editor}
           className={cn(
-            "min-h-64 px-4 py-3 text-sm",
+            // A literal ink hex, not text-foreground — --document stays
+            // paper-white in both themes (never inverts, same rule as the
+            // résumé sheet in template-styles.ts), so its text must stay
+            // dark too or it goes invisible against it in dark mode.
+            "min-h-64 px-4 py-3 text-[13px] leading-[1.7] text-[#171614]",
             "[&_.ProseMirror]:min-h-56 [&_.ProseMirror]:outline-none",
           )}
         />
