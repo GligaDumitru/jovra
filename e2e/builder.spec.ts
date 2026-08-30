@@ -557,7 +557,13 @@ test("adding a duplicate skill (case-insensitive) is silently ignored", async ({
   await skillInput.fill("typescript");
   await skillInput.press("Enter");
 
-  await expect(page.getByText("TypeScript", { exact: true })).toHaveCount(1);
+  // Scoped to the skill row's own "Remove TypeScript" button, not a bare
+  // page-wide text search — "TypeScript" legitimately renders twice on
+  // the page at once now (the edit row's own name span, redesigned into
+  // a standalone element by the resume.io-style skills redesign, plus the
+  // live preview's skill list item), so an unscoped exact-text count of 1
+  // would be wrong even with the dedup working correctly.
+  await expect(page.getByRole("button", { name: "Remove TypeScript" })).toHaveCount(1);
 });
 
 // resume.io-style redesign (2026-08-30) — "Show skill level on resume" is
@@ -679,7 +685,7 @@ test("a link URL without a scheme is auto-prefixed with https:// on save", async
 
 test("adding a link with a type and label updates the live preview", async ({ page }) => {
   await page.getByRole("button", { name: "Add link" }).click();
-  await page.getByLabel("Type").last().selectOption("linkedin");
+  await page.getByLabel("Link type").last().selectOption("linkedin");
   // The https:// prefix is a server-side transform (see the test above) —
   // not reflected client-side until the next load, so the preview shows the
   // raw value the user just typed.

@@ -109,7 +109,15 @@ export function LinksForm({
               </div>
               <div className="grid grid-cols-3 gap-4">
                 <div className="flex flex-col gap-1.5">
-                  <FieldLabel htmlFor={`link-${index}-type`}>Type</FieldLabel>
+                  {/* "Link type", not the bare "Type" — a generic label
+                  Playwright's default substring getByLabel("Type") also
+                  matched against any skill/language row's "Remove
+                  TypeScript" button (its aria-label literally contains
+                  "Type"), a real collision once a shared, unisolated test
+                  document had both a "TypeScript" skill and a link on the
+                  same page at once. Specific, not generic — same
+                  reasoning as this app's "Skill"/"Language" input labels. */}
+                  <FieldLabel htmlFor={`link-${index}-type`}>Link type</FieldLabel>
                   <select
                     id={`link-${index}-type`}
                     className="md:t-body h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
