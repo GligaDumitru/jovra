@@ -82,6 +82,11 @@ test("importing a real resume PDF creates a new resume with the extracted conten
   await expect(page.getByText("Northwind Analytics").first()).toBeVisible();
   await expect(page.getByText(/Certified Usability Analyst|Certifications/).first()).toBeVisible();
 
+  // The fixture's employment descriptions are real bullet lists — the
+  // extraction must preserve that as real <li> markup (rendered rich
+  // text), not flatten it into plain paragraph text.
+  await expect(page.locator(".entry-desc li").first()).toBeVisible();
+
   await page.goto("/dashboard");
   await expect(page.getByLabel(/^Rename /)).toHaveCount(initialCount + 1);
 });
