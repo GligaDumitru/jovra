@@ -227,3 +227,16 @@
     opacity: 1;
   }
 }
+.jrise-bar {
+  animation: jrise 1.4s ease-in-out infinite;
+  animation-delay: var(--jrise-delay, 0s);
+}
+/* Web Interface Guidelines: honor prefers-reduced-motion. A plain class
+   rule here (not the component's own inline style) so this media query
+   can actually win — inline styles always outrank an external stylesheet
+   rule regardless of media query. */
+@media (prefers-reduced-motion: reduce) {
+  .jrise-bar {
+    animation: none;
+  }
+}

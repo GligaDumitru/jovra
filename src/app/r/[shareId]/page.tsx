@@ -78,7 +78,7 @@ async function SharedResumeContent({ params }: { params: ShareParams }) {
       </div>
       <p className="t-label text-muted-foreground">
         Made with{" "}
-        <Link href="/" className="underline underline-offset-4">
+        <Link href="/" className="underline underline-offset-4 hover:text-foreground">
           Jovra
         </Link>
       </p>
