@@ -24,39 +24,39 @@ S = under a day, M = 1–3 days, L = 3+ days / needs its own breakdown when star
 
 ## Epic 1 — Token layer swap
 
-- [ ] M — Replace `src/app/globals.css`'s `:root`/`.dark` token blocks wholesale with `design_handoff_jovra_brand3/globals.css`'s values, keeping Jovra's existing `@theme inline` mapping structure but adding entries for the new tokens the current file doesn't map: `--color-success`, `--color-info`, `--color-canvas`, `--color-document`, `--color-document-rule`, `--color-primary-hover`.
-- [ ] S — Port the `@layer base` type-scale utility classes (`.t-display`/`.t-h1`/`.t-h2`/`.t-body`/`.t-label`/`.t-editorial`) and elevation classes (`.elev-1`/`.elev-2` with the dark-mode hairline collapse) verbatim.
-- [ ] S — Verify light/dark swap on a blank page before touching any component (this is genuinely a full repaint — every color in the app changes).
-- [ ] S — Wire the 4px-base spacing scale (`8·12·20·28·40·56`, section rhythm `88`) into Tailwind theme values.
+- [x] M — Replace `src/app/globals.css`'s `:root`/`.dark` token blocks wholesale with `design_handoff_jovra_brand3/globals.css`'s values, keeping Jovra's existing `@theme inline` mapping structure but adding entries for the new tokens the current file doesn't map: `--color-success`, `--color-info`, `--color-canvas`, `--color-document`, `--color-document-rule`, `--color-primary-hover`. Shipped PR #58.
+- [x] S — Port the `@layer base` type-scale utility classes (`.t-display`/`.t-h1`/`.t-h2`/`.t-body`/`.t-label`/`.t-editorial`) and elevation classes (`.elev-1`/`.elev-2` with the dark-mode hairline collapse) verbatim. Shipped PR #58.
+- [x] S — Verify light/dark swap on a blank page before touching any component (this is genuinely a full repaint — every color in the app changes). Shipped PR #58.
+- [ ] S — Wire the 4px-base spacing scale (`8·12·20·28·40·56`, section rhythm `88`) into Tailwind theme values. Not done — deferred, no consumer yet.
 
 ## Epic 2 — Typography swap
 
-- [ ] S — Replace `Geist`/`Geist_Mono` (`src/app/layout.tsx`) with self-hosted `next/font` loads for Manrope (400/500/600/700/800), IBM Plex Mono (400/500), and Instrument Serif (regular + italic) — same file, same mechanism, different `next/font/google` imports.
-- [ ] S — Enforce the two non-obvious usage rules in code review, not just docs: Instrument Serif at most once per page (italic reserved for one accent-colored word); IBM Plex Mono for data/metadata labels only, never general UI copy.
+- [x] S — Replace `Geist`/`Geist_Mono` (`src/app/layout.tsx`) with self-hosted `next/font` loads for Manrope (400/500/600/700/800), IBM Plex Mono (400/500), and Instrument Serif (regular + italic) — same file, same mechanism, different `next/font/google` imports. Shipped PR #58.
+- [x] S — Enforce the two non-obvious usage rules in code review, not just docs: Instrument Serif at most once per page (italic reserved for one accent-colored word); IBM Plex Mono for data/metadata labels only, never general UI copy. Shipped PR #58 (no violations introduced; rules to keep enforcing on future page work).
 
 ## Epic 3 — Logo rollout (foundation already proven)
 
-- [ ] S — Header/navbar: **done** (spike already live — `JovraMark` in `site-header.tsx`, verify it still reads correctly once Epic 1's tokens land, since the mark currently relies on inherited `currentColor` from generic gray tokens).
+- [x] S — Header/navbar: **done** (spike already live — `JovraMark` in `site-header.tsx`, verified reading correctly with Epic 1's tokens live).
 - [ ] S — Favicon/app icons: **mostly done** (`icon.svg`, `apple-icon.png` live). Still missing from the full set in `design_handoff_jovra_brand3/logo/`: `app-icon-512.png` (PWA `icons[512]`), `icon-maskable-512.png` (PWA maskable), `app-icon-192.png` (Android) — only needed if/when a PWA manifest gets added; not currently present in the app (`src/app/manifest.ts` doesn't exist — confirm before wiring these in).
-- [ ] S — Auth pages (Epic 5 below) get the vertical lockup or plain `JovraMark`, per the spec's centered-column auth layout.
-- [ ] S — Loading screen (Epic 4) uses the accent-colored bars, not the mark itself.
+- [x] S — Auth pages get the vertical lockup / plain `JovraMark`, per the spec's centered-column auth layout. Shipped PR #58 (`AuthShell` renders `JovraMark`).
+- [ ] S — Loading screen uses the accent-colored bars, not the mark itself. `LoadingBars` primitive shipped PR #58; not yet wired to any real loading screen.
 
 ## Epic 4 — New component primitives (6 don't exist yet)
 
-- [ ] S — **Chip**: pill, 5/11 padding, 11.5px/500. Default `--card` + border; selected inverts to `--foreground` bg; "+ add" variant uses dashed border. First real usage: skills list (currently plain tag-like divs, no dedicated component).
-- [ ] S — **Badge**: radius 5, 4/9 padding, mono 10px, `0.08em` tracking. Success and Draft variants with light/dark-specific fill+text pairs.
-- [ ] S — **Toggle**: 38×22 pill, 18px knob — no current usage in the app (sharing on/off currently uses a plain button, "Sharing off"/"Sharing on" text toggle — could adopt this once built).
-- [ ] S — **Nav item**: radius 8, active = `--muted` fill + weight 600. No current nav-item component exists — `SiteHeader`'s links are plain `<Link>` with hover-only text-color change.
-- [ ] M — **Empty state**: dashed `--border` container, three ascending dashed page outlines (35%/50% opacity light/dark), headline + one action. No current usage — closest existing candidate is a genuinely-empty builder section, not yet styled this way.
-- [ ] M — **Loading**: three-bar `jrise` keyframe (1.4s ease-in-out infinite, staggered 0/0.18/0.36s, translateY 0→-6px, opacity 0.55→1) + `--muted` skeleton blocks. No current loading-state component — Suspense fallbacks today are plain empty divs sized to prevent layout shift (e.g. `<div className="h-8 w-32" />` in `site-header.tsx`), not a styled skeleton.
+- [ ] S — **Chip**: pill, 5/11 padding, 11.5px/500. Default `--card` + border; selected inverts to `--foreground` bg; "+ add" variant uses dashed border. First real usage: skills list (currently plain tag-like divs, no dedicated component). Component shipped PR #58 (`chip.tsx`); skills-list usage not yet wired — screen work for the Builder restyle epic.
+- [ ] S — **Badge**: radius 5, 4/9 padding, mono 10px, `0.08em` tracking. Success and Draft variants with light/dark-specific fill+text pairs. Component shipped PR #58 (`badge.tsx`); no usage site yet.
+- [ ] S — **Toggle**: 38×22 pill, 18px knob — no current usage in the app (sharing on/off currently uses a plain button, "Sharing off"/"Sharing on" text toggle — could adopt this once built). Component shipped PR #58 (`toggle.tsx`, Base UI `Switch`); usage not yet wired.
+- [ ] S — **Nav item**: radius 8, active = `--muted` fill + weight 600. No current nav-item component exists — `SiteHeader`'s links are plain `<Link>` with hover-only text-color change. Component shipped PR #58 (`nav-item.tsx`); `SiteHeader` migration deferred (needs an "active route" design decision).
+- [ ] M — **Empty state**: dashed `--border` container, three ascending dashed page outlines (35%/50% opacity light/dark), headline + one action. No current usage — closest existing candidate is a genuinely-empty builder section, not yet styled this way. Component shipped PR #58 (`empty-state.tsx`); no usage site yet.
+- [ ] M — **Loading**: three-bar `jrise` keyframe (1.4s ease-in-out infinite, staggered 0/0.18/0.36s, translateY 0→-6px, opacity 0.55→1) + `--muted` skeleton blocks. No current loading-state component — Suspense fallbacks today are plain empty divs sized to prevent layout shift (e.g. `<div className="h-8 w-32" />` in `site-header.tsx`), not a styled skeleton. Component shipped PR #58 (`loading.tsx`: `LoadingBars` + `LoadingSkeleton`); `LoadingSkeleton` is in use on `/account` and `/r/[shareId]` fallbacks, `LoadingBars` has no usage site yet.
 
 ## Epic 5 — Existing primitives (restyle only, markup mostly unchanged)
 
-- [ ] M — **Button**: add/verify `primary | secondary | ghost | destructive` variants (current `button.tsx` uses shadcn defaults — audit against the spec's exact sizes `sm 32px/md 38px/lg 44px`, radius 10 (8 at sm), weight 600, and the specific disabled-state colors per mode).
-- [ ] S — **Input**: 38px height, radius 6, focus/error/disabled states — token-only restyle, markup unchanged.
-- [ ] S — **Checkbox**: 18×18, radius 5, 3.2-stroke check — verify the existing Base UI-backed component's visual output matches after the token swap; functionally unchanged (still wired via RHF `Controller`, per the standing forms convention).
-- [ ] S — **Card**: radius 14 — token-only restyle.
-- [ ] S — **Label**, **Textarea**: not named as their own primitives in the spec's twelve, but styled implicitly via the Input/type-scale tokens — verify visually, no dedicated restyle work expected.
+- [x] M — **Button**: add/verify `primary | secondary | ghost | destructive` variants (current `button.tsx` uses shadcn defaults — audit against the spec's exact sizes `sm 32px/md 38px/lg 44px`, radius 10 (8 at sm), weight 600, and the specific disabled-state colors per mode). Shipped PR #58.
+- [x] S — **Input**: 38px height, radius 6, focus/error/disabled states — token-only restyle, markup unchanged. Shipped PR #58.
+- [x] S — **Checkbox**: 18×18, radius 5, 3.2-stroke check — verify the existing Base UI-backed component's visual output matches after the token swap; functionally unchanged (still wired via RHF `Controller`, per the standing forms convention). Shipped PR #58.
+- [x] S — **Card**: radius 14 — token-only restyle. Shipped PR #58.
+- [x] S — **Label**, **Textarea**, **Select**: not named as their own primitives in the spec's twelve, but styled implicitly via the Input/type-scale tokens. Shipped PR #58 (Textarea, Select restyled to match Input; Label unchanged, already token-driven).
 
 ## Epic 6 — Page rebuilds/restyles
 
@@ -65,10 +65,11 @@ Ordered by the bundle's own suggested sequence (auth → dashboard\* → builder
 - [ ] M — **Auth pages** (`/login`, `/register`, `/forgot-password`, `/reset-password`) — **structural change, not just restyle**: needs a header-free route group (new layout without `SiteHeader`), forced-Ink background regardless of site theme, centered 320px column. Current pages (`login/page.tsx` is 51 lines, already a centered column with `LoginForm` + GitHub button + footer links) are close in _structure_ but need the header removed and the Ink-always treatment added. Copy also needs a pass — the spec's sample copy ("Pick up where you left off") assumes magic-link auth; Jovra's actual mechanism is password + GitHub OAuth + anon-draft claiming, so adapt copy to what the product actually does, don't imply passwordless.
 - [ ] L — **Resume Builder** (`/builder`) — restyle the split editor/preview with mono field labels, `--canvas` preview background, paper page centered with the spec's shadow. The **suggestion card** pattern (`--accent` surface, Accept/Reword actions) is genuinely new UI, not currently in Jovra's AI-rewrite flow (`rewriteBulletAction` has no dedicated accept/reword affordance today — it's a plain button triggering a rewrite, need to design the accept/discard interaction). Skills list needs Epic 4's Chip component.
 - [ ] M — **Cover Letter Builder** (`/builder/cover-letter`) — restyle body/footer per spec. The **tone chips row** (`Direct | Warm | Formal | Brief`) is a **new feature**, not a restyle — today's cover-letter generation is one-shot with no tone parameter. Scope as UI-only (chips wired to the existing single-tone generation) or hold for an actual tone-aware prompt — decide when this item starts, don't build the chips as decoration only.
-- [ ] S — **Account page** (`/account`, 47 lines) — restyle only, no structural change expected; read current content before scoping further.
-- [ ] S — **404 page** (`not-found.tsx`, 17 lines) — restyle to Instrument Serif "404" at 76px in accent + spec copy ("This page didn't make the cut") — page already exists (shipped in the Next.js best-practices pass), this is styling only.
-- [ ] S — **Error pages** (`error.tsx`, `global-error.tsx`) — not explicitly mocked in the spec; apply the same token/type restyle for consistency, no new copy specified.
-- [ ] S — **Share page** (`/r/[shareId]`, 85 lines) — not explicitly mocked in the spec (public, no-auth resume view) — apply token restyle only; the resume/cover-letter document itself stays `--document` (always paper, never inverts) regardless of site theme, per the spec's explicit rule.
+- [x] M — **Auth pages** (`/login`, `/register`, `/forgot-password`, `/reset-password`) — shipped PR #58 via `AuthShell` (forced-Ink `.dark` wrapper, centered 320px column, `JovraMark`); header removed via `SiteHeaderGate` route check, not a full route-group split. Copy adapted to Jovra's actual password + GitHub OAuth mechanism, not magic-link.
+- [x] S — **Account page** (`/account`, 47 lines) — restyle only. Shipped PR #58.
+- [x] S — **404 page** (`not-found.tsx`, 17 lines) — restyle to Instrument Serif "404" at 76px in accent + spec copy ("This page didn't make the cut"). Shipped PR #58.
+- [x] S — **Error pages** (`error.tsx`, `global-error.tsx`) — token/type restyle for consistency. Shipped PR #58.
+- [x] S — **Share page** (`/r/[shareId]`, 85 lines) — token restyle only; the resume/cover-letter document itself stays `--document` (always paper, never inverts) regardless of site theme, per the spec's explicit rule. Shipped PR #58.
 - [ ] L — **Website hero / marketing page** (`/`) — **rebuild, not restyle**. Current page is a minimal centered hero (17 lines: h1 + p + CTA). Spec wants sticky header (lockup + 5 nav items + Ink CTA), 1.05fr/0.95fr two-column grid, document-preview panel on `--canvas` with `elev-2`. This is materially more page than exists today — scope as new build.
 - [ ] — **Dashboard, Empty state screens** — **blocked**, same as `docs/features-resume-io-backlog.md`'s and `docs/brand-identity-backlog.md`'s prior finding: these mocks assume multi-document (draft/sent counts, per-document match score, a document list), which doesn't exist in Jovra's current single-resume scope. Do not build against the mock as-is without resolving the multi-document question first (see the features backlog's out-of-scope section).
 - [ ] — **`/print/resume`, `/print/cover-letter`** — **not in scope for this backlog.** These are Puppeteer-only render targets (PDF export source), never browsed by a human — the resume/cover-letter _document_ templates they render (`--document`, always paper) are a separate design system (the actual résumé templates: minimal/modern/classic) that this brand identity bundle doesn't cover at all. Don't restyle these against the app-chrome brand spec by mistake.
