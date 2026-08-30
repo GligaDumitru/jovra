@@ -14,6 +14,7 @@ import {
   type ResumeSummary,
 } from "@/app/actions/resume";
 import { ResumePreview } from "@/components/builder/resume-preview";
+import { ImportResumeDialog } from "@/components/dashboard/import-resume-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -230,6 +231,7 @@ function RecentlyDeletedResumes({ onRestore }: { onRestore: () => void }) {
 export function DashboardShell({ initialResumes }: { initialResumes: DashboardResumeItem[] }) {
   const [resumes, setResumes] = useState(initialResumes);
   const [creating, setCreating] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
 
@@ -283,13 +285,23 @@ export function DashboardShell({ initialResumes }: { initialResumes: DashboardRe
     }
   }
 
+  function handleImported(id: string) {
+    setImportOpen(false);
+    router.push(`/builder/${id}`);
+  }
+
   return (
     <main className="flex flex-1 flex-col gap-6 px-6 py-8">
       <div className="flex items-center justify-between">
         <h1 className="t-h1">My resumes</h1>
-        <Button type="button" onClick={handleCreate} disabled={creating}>
-          {creating ? "Creating…" : "New resume"}
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button type="button" variant="outline" onClick={() => setImportOpen(true)}>
+            Import from PDF
+          </Button>
+          <Button type="button" onClick={handleCreate} disabled={creating}>
+            {creating ? "Creating…" : "New resume"}
+          </Button>
+        </div>
       </div>
       {error && (
         <p role="alert" aria-live="polite" className="t-body text-destructive">
@@ -301,14 +313,20 @@ export function DashboardShell({ initialResumes }: { initialResumes: DashboardRe
         // dashed pages, headline, one action) — adapted copy, not the
         // literal mock text: the spec's CTA ("Paste a job posting")
         // implies a job-posting-driven resume-creation flow Jovra doesn't
-        // have, so this points at the real "New resume" action instead.
+        // have, so this points at the real "New resume"/"Import from PDF"
+        // actions instead.
         <EmptyState
           headline="No resumes yet"
-          description="Create your first resume to get started."
+          description="Create your first resume to get started, or import one you already have."
           action={
-            <Button type="button" onClick={handleCreate} disabled={creating}>
-              {creating ? "Creating…" : "New resume"}
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button type="button" variant="outline" onClick={() => setImportOpen(true)}>
+                Import from PDF
+              </Button>
+              <Button type="button" onClick={handleCreate} disabled={creating}>
+                {creating ? "Creating…" : "New resume"}
+              </Button>
+            </div>
           }
         />
       ) : (
@@ -325,6 +343,11 @@ export function DashboardShell({ initialResumes }: { initialResumes: DashboardRe
         </div>
       )}
       <RecentlyDeletedResumes onRestore={() => router.refresh()} />
+      <ImportResumeDialog
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        onImported={handleImported}
+      />
     </main>
   );
 }
