@@ -100,7 +100,9 @@ export function BuilderShell({
   initialEmployment,
   initialEducation,
   initialSkills,
+  initialSkillsShowLevel,
   initialLanguages,
+  initialLanguagesShowLevel,
   initialCustomSections,
   initialSectionOrder,
   initialTemplateId,
@@ -122,7 +124,9 @@ export function BuilderShell({
   initialEmployment: EmploymentEntryInput[];
   initialEducation: EducationEntryInput[];
   initialSkills: SkillEntryInput[];
+  initialSkillsShowLevel: boolean;
   initialLanguages: LanguageEntryInput[];
+  initialLanguagesShowLevel: boolean;
   initialCustomSections: CustomSectionInput[];
   initialSectionOrder: string[];
   initialTemplateId: TemplateId;
@@ -137,7 +141,9 @@ export function BuilderShell({
   const [employment, setEmployment] = useState(initialEmployment);
   const [education, setEducation] = useState(initialEducation);
   const [skills, setSkills] = useState(initialSkills);
+  const [skillsShowLevel, setSkillsShowLevel] = useState(initialSkillsShowLevel);
   const [languages, setLanguages] = useState(initialLanguages);
+  const [languagesShowLevel, setLanguagesShowLevel] = useState(initialLanguagesShowLevel);
   const [customSections, setCustomSections] = useState(initialCustomSections);
   const [baseOrder, setBaseOrder] = useState(initialSectionOrder);
   const [templateId, setTemplateId] = useState(initialTemplateId);
@@ -374,7 +380,12 @@ export function BuilderShell({
                             collapsed={collapsed}
                             onToggleCollapsed={onToggleCollapsed}
                           >
-                            <SkillsForm defaultValues={skills} onValuesChange={setSkills} />
+                            <SkillsForm
+                              defaultValues={skills}
+                              showLevel={skillsShowLevel}
+                              onShowLevelChange={setSkillsShowLevel}
+                              onValuesChange={setSkills}
+                            />
                           </SortableBlock>
                         );
                       }
@@ -390,6 +401,8 @@ export function BuilderShell({
                           >
                             <LanguagesForm
                               defaultValues={languages}
+                              showLevel={languagesShowLevel}
+                              onShowLevelChange={setLanguagesShowLevel}
                               onValuesChange={setLanguages}
                             />
                           </SortableBlock>
@@ -483,7 +496,9 @@ export function BuilderShell({
                 employment={employment}
                 education={education}
                 skills={skills}
+                skillsShowLevel={skillsShowLevel}
                 languages={languages}
+                languagesShowLevel={languagesShowLevel}
                 customSections={customSections}
                 sectionOrder={sectionOrder}
                 templateId={templateId}

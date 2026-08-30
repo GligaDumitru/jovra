@@ -170,15 +170,23 @@ function EducationSection({
 // only Essential's CSS shows .level-bar and stacks items one per line.
 function ProficiencyList({
   items,
+  showLevel,
 }: {
   items: { id: string; name: string; level?: number | null }[];
+  // resume.io-style redesign (2026-08-30) — a single section-wide toggle
+  // (skillsShowLevel/languagesShowLevel on the resume itself), not a
+  // per-item decision the way `item.level != null` alone used to be:
+  // someone who wants levels hidden entirely shouldn't need to clear
+  // every individual entry's level to get there, and un-hiding should
+  // restore whatever levels were already set rather than losing them.
+  showLevel: boolean;
 }) {
   return (
     <ul className="proficiency-list">
       {items.map((item) => (
         <li key={item.id} className="proficiency-item">
           <span className="proficiency-name">{item.name}</span>
-          {item.level != null && (
+          {showLevel && item.level != null && (
             <span
               className="level-bar"
               data-level={item.level}
@@ -192,7 +200,7 @@ function ProficiencyList({
   );
 }
 
-function SkillsSection({ items }: { items: SkillEntryInput[] }) {
+function SkillsSection({ items, showLevel }: { items: SkillEntryInput[]; showLevel: boolean }) {
   if (items.length === 0) {
     return null;
   }
@@ -200,12 +208,18 @@ function SkillsSection({ items }: { items: SkillEntryInput[] }) {
   return (
     <section data-section="skills">
       <h3>Skills</h3>
-      <ProficiencyList items={items} />
+      <ProficiencyList items={items} showLevel={showLevel} />
     </section>
   );
 }
 
-function LanguagesSection({ items }: { items: LanguageEntryInput[] }) {
+function LanguagesSection({
+  items,
+  showLevel,
+}: {
+  items: LanguageEntryInput[];
+  showLevel: boolean;
+}) {
   if (items.length === 0) {
     return null;
   }
@@ -213,7 +227,7 @@ function LanguagesSection({ items }: { items: LanguageEntryInput[] }) {
   return (
     <section data-section="languages">
       <h3>Languages</h3>
-      <ProficiencyList items={items} />
+      <ProficiencyList items={items} showLevel={showLevel} />
     </section>
   );
 }
@@ -262,7 +276,9 @@ export function ResumePreview({
   employment,
   education,
   skills,
+  skillsShowLevel = true,
   languages,
+  languagesShowLevel = true,
   customSections,
   sectionOrder,
   templateId,
@@ -278,9 +294,15 @@ export function ResumePreview({
   employment: EmploymentEntryInput[];
   education: EducationEntryInput[];
   skills: SkillEntryInput[];
+  // resume.io-style redesign (2026-08-30) — defaults true so every
+  // existing caller (PDF export, share page, template-picker thumbnails)
+  // keeps rendering levels exactly as it always has until each is
+  // explicitly updated to pass the resume's own real flag.
+  skillsShowLevel?: boolean;
   // Epic 14 — same nullable-per-item proficiency shape as skills, its own
   // section (only ever non-empty once a resume has real language entries).
   languages: LanguageEntryInput[];
+  languagesShowLevel?: boolean;
   customSections: CustomSectionInput[];
   sectionOrder: string[];
   templateId: TemplateId;
@@ -497,10 +519,10 @@ export function ResumePreview({
           return <EducationSection key={key} items={education} dateFormat={dateFormat} />;
         }
         if (key === "skills") {
-          return <SkillsSection key={key} items={skills} />;
+          return <SkillsSection key={key} items={skills} showLevel={skillsShowLevel} />;
         }
         if (key === "languages") {
-          return <LanguagesSection key={key} items={languages} />;
+          return <LanguagesSection key={key} items={languages} showLevel={languagesShowLevel} />;
         }
         if (key.startsWith("custom:")) {
           const id = key.slice("custom:".length);

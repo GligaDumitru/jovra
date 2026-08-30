@@ -44,7 +44,9 @@ async function PrintResumeData({ searchParams }: { searchParams: Promise<{ resum
       employment={resume.employment}
       education={resume.education}
       skills={resume.skills}
+      skillsShowLevel={resume.skillsShowLevel ?? true}
       languages={resume.languages ?? []}
+      languagesShowLevel={resume.languagesShowLevel ?? true}
       customSections={resume.customSections}
       sectionOrder={resume.sectionOrder ?? defaultSectionOrder}
       templateId={resume.templateId ?? "minimal"}

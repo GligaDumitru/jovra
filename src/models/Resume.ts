@@ -174,6 +174,14 @@ const resumeSchema = new Schema(
     // Accent color override (Epic 8a) — null means "use the selected
     // template's own built-in default," not "unset/broken."
     accentColor: { type: String, default: null },
+    // Skill/language proficiency level display (resume.io-style redesign,
+    // 2026-08-30) — one flag per section, not per-entry: each entry still
+    // carries its own optional level (proficiencyLevelSchema, unchanged),
+    // this only controls whether the resume actually renders it. Default
+    // true matches every resume's behavior before this flag existed (a
+    // set level always rendered).
+    skillsShowLevel: { type: Boolean, default: true },
+    languagesShowLevel: { type: Boolean, default: true },
     textSettings: { type: textSettingsSchema, default: () => ({}) },
     layoutSettings: { type: layoutSettingsSchema, default: () => ({}) },
     personalDetails: { type: personalDetailsSchema, default: () => ({}) },
