@@ -83,11 +83,15 @@
      collapsed to 56px wide) before this was shipped. Plain :root custom
      properties aren't scanned by Tailwind's theme parser at all, so they
      can't collide — consumed via the arbitrary-value shorthand
-     (`gap-(--rhythm-xl)`), which works identically either way. Named per
+     (`gap-(--rhythm-lg)`), which works identically either way. Named per
      the spec verbatim (8·12·20·28·40·56, section rhythm 88) rather than
-     invented. Only --rhythm-xl and --rhythm-2xl have real consumers
+     invented. Only --rhythm-lg and --rhythm-2xl have real consumers
      today (builder-shell.tsx's section-stack gap, page.tsx's hero column
-     gap) — xs/sm/md/lg/section are wired but currently unused, the same
+     gap) — builder-shell.tsx's gap started on --rhythm-xl (40px), moved
+     to --rhythm-lg (28px) 2026-08-30 on direct user feedback that the
+     40px step read as an unintentionally huge gap between sections once
+     collapsed sections stopped also showing their static description
+     text. xs/sm/md/xl/section are wired but currently unused, the same
      accepted state as --radius-4xl: a complete, spec-derived ladder is
      worth keeping even where a step has no consumer yet. Deliberately
      NOT applied to gap-2/gap-3 (used 40/19 times for unrelated icon/

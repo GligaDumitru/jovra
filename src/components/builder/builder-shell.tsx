@@ -272,7 +272,7 @@ export function BuilderShell({
           content's height, so lg:overflow-y-auto below would never
           actually kick in — the column would just grow past the row's
           bounded height instead of scrolling internally. */}
-        <div className="flex min-w-0 flex-1 flex-col gap-(--rhythm-xl) lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pr-2">
+        <div className="flex min-w-0 flex-1 flex-col gap-(--rhythm-lg) lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pr-2">
           {activeTab === "customize" && (
             <CustomizePanel
               templateId={templateId}
@@ -325,7 +325,7 @@ export function BuilderShell({
                 onDragEnd={handleDragEnd}
               >
                 <SortableContext items={sectionOrder} strategy={verticalListSortingStrategy}>
-                  <div className="flex flex-col gap-(--rhythm-xl)">
+                  <div className="flex flex-col gap-(--rhythm-lg)">
                     {sectionOrder.map((key) => {
                       const collapsed = collapsedSections.has(key);
                       const onToggleCollapsed = () => toggleSectionCollapsed(key);
