@@ -909,6 +909,75 @@ test("bold formatting in a description field persists and renders as real markup
   await expect(preview.locator(".entry-desc strong", { hasText: "bold text" })).toBeVisible();
 });
 
+// Direct user feedback: "the dotted list not working, the numbered list not
+// working" — toggling a list was already producing real <ul>/<ol><li>
+// markup (DOM structure was never the bug), just with zero visible marker:
+// Tailwind's preflight sets `list-style: none` globally on every ul/ol, and
+// nothing added it back for either the editor or the rendered preview/PDF.
+// Asserting on the actual computed CSS property, not just DOM structure,
+// is what actually proves this fix — a DOM-structure-only assertion would
+// have passed even on the broken version.
+test("bullet and numbered lists render real visible markers, and a link is underlined, in the preview", async ({
+  page,
+}) => {
+  await page.getByRole("button", { name: "Add position" }).click();
+  await page.getByLabel("Title").last().fill("Bullet List Test");
+  await page.getByLabel("Company").last().fill("ListCo");
+
+  const bulletDescription = page.getByLabel("Description", { exact: true }).last();
+  await bulletDescription.click();
+  await page.keyboard.type("bullet item");
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.getByRole("button", { name: "Bullet list", exact: true }).last().click();
+  await expect(bulletDescription.locator("ul li").filter({ hasText: "bullet item" })).toBeVisible();
+
+  const preview = page.locator(".resume-sheet").last();
+  await expect(preview.locator(".entry-desc ul", { hasText: "bullet item" })).toHaveCSS(
+    "list-style-type",
+    "disc",
+  );
+
+  // Link, on the same selection — applying a link already produced a real
+  // <a href> (DOM structure fine), but the resume preview/PDF's
+  // .entry-desc a rule was `color: inherit` with no underline at all,
+  // making the link completely indistinguishable from plain text once
+  // rendered (invisible in an exported PDF, not just theoretically). The
+  // editor itself already underlines links while editing
+  // (description-editor.tsx's own [&_a]:underline class) — this brings the
+  // rendered preview/PDF in line with that.
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.getByRole("button", { name: "Link", exact: true }).last().click();
+  await page.getByLabel("Link URL").last().fill("https://example.com");
+  await page.getByRole("button", { name: "Apply" }).last().click();
+  await expect(preview.locator(".entry-desc a", { hasText: "bullet item" })).toHaveCSS(
+    "text-decoration-line",
+    "underline",
+  );
+
+  // Numbered list, in its own separate entry — avoids a real Tiptap quirk
+  // unrelated to this fix: toggling bulletList -> orderedList on the same
+  // selection can leave a stray empty <li> behind alongside the real one
+  // (confirmed by reproducing it directly), which would make a shared-
+  // entry assertion here flaky for a reason that has nothing to do with
+  // what's actually being tested.
+  await page.getByRole("button", { name: "Add position" }).click();
+  await page.getByLabel("Title").last().fill("Numbered List Test");
+  await page.getByLabel("Company").last().fill("ListCo Two");
+
+  const numberedDescription = page.getByLabel("Description", { exact: true }).last();
+  await numberedDescription.click();
+  await page.keyboard.type("numbered item");
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.getByRole("button", { name: "Numbered list", exact: true }).last().click();
+  await expect(
+    numberedDescription.locator("ol li").filter({ hasText: "numbered item" }),
+  ).toBeVisible();
+  await expect(preview.locator(".entry-desc ol", { hasText: "numbered item" })).toHaveCSS(
+    "list-style-type",
+    "decimal",
+  );
+});
+
 test("selecting a target country suggests visibility defaults, always overridable", async ({
   page,
 }) => {
