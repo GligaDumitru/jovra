@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
+import { Card, CardContent } from "@/components/ui/card";
+import { LoadingSkeleton } from "@/components/ui/loading";
 import { requireUser } from "@/lib/auth/dal";
 import { listUserResumes, resolveLinks, resolvePersonalDetails } from "@/lib/resume/service";
 import {
@@ -58,7 +60,13 @@ function DashboardSkeleton() {
   return (
     <div className="grid grid-cols-1 gap-4 px-6 py-8 sm:grid-cols-2 lg:grid-cols-3">
       {[0, 1, 2].map((i) => (
-        <div key={i} className="h-56 animate-pulse rounded-lg bg-muted/50" />
+        <Card key={i}>
+          <CardContent className="flex flex-col gap-2">
+            <LoadingSkeleton className="h-40 w-full rounded-md" />
+            <LoadingSkeleton className="h-8 w-full" />
+            <LoadingSkeleton className="h-2.5 w-2/3" />
+          </CardContent>
+        </Card>
       ))}
     </div>
   );
