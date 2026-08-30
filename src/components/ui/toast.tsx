@@ -81,7 +81,16 @@ function ToastTitle({ className, ...props }: ToastPrimitive.Title.Props) {
   return (
     <ToastPrimitive.Title
       data-slot="toast-title"
-      className={cn("text-sm font-medium", className)}
+      // Mono per the brand spec's autosave rule ("V4 · AUTOSAVED", never a
+      // toast for copy, but this project's toast is a single consolidated
+      // indicator already shared by every builder section — see
+      // use-autosave.ts's own comment — so the compromise is keeping the
+      // toast mechanism and giving its text the spec's mono treatment
+      // rather than ripping out an already-working, deliberate prior
+      // decision). Toast currently has exactly one real consumer
+      // (autosave) — safe to restyle its title globally without touching
+      // markup elsewhere.
+      className={cn("t-label text-foreground", className)}
       {...props}
     />
   );

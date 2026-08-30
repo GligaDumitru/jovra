@@ -62,7 +62,7 @@ export function useAutosave<T>(
     // "Saving…" timing, just consolidated into one toast instead of eight
     // inline labels) — timeout: 0 until the real result is known, so it
     // can't disappear on a slow connection before the outcome is settled.
-    toast.add({ id: AUTOSAVE_TOAST_ID, type: "loading", title: "Saving…", timeout: 0 });
+    toast.add({ id: AUTOSAVE_TOAST_ID, type: "loading", title: "SAVING…", timeout: 0 });
     timeoutRef.current = setTimeout(async () => {
       const result = await saveRef.current(value);
       if (result?.error) {
@@ -74,7 +74,7 @@ export function useAutosave<T>(
         toast.add({
           id: AUTOSAVE_TOAST_ID,
           type: "error",
-          title: "Couldn't save",
+          title: "COULDN'T SAVE",
           description: "Retrying on your next change.",
           timeout: 0,
         });
@@ -83,7 +83,7 @@ export function useAutosave<T>(
         // The 1–2s auto-dismiss clock starts here, once the outcome is
         // actually known — not the instant the change was made — so it
         // never claims "Saved" before that's genuinely true.
-        toast.add({ id: AUTOSAVE_TOAST_ID, type: "success", title: "Saved", timeout: 1500 });
+        toast.add({ id: AUTOSAVE_TOAST_ID, type: "success", title: "SAVED", timeout: 1500 });
       }
     }, AUTOSAVE_DELAY_MS);
 

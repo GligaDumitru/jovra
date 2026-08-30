@@ -592,11 +592,11 @@ test("a link URL without a scheme is auto-prefixed with https:// on save", async
   const url = crypto.randomUUID() + ".example.com";
   await page.getByLabel("URL").last().fill(url);
   await page.getByLabel("Full name").click(); // blur to trigger autosave
-  // Wait for the real "Saved" toast rather than a blind timeout — the
+  // Wait for the real "SAVED" toast rather than a blind timeout — the
   // prefix itself is applied server-side in the schema's transform, not
   // reflected back into this input until the next load, but the toast
   // confirms the write actually landed before reloading to check it.
-  await expect(page.getByText("Saved", { exact: true })).toBeVisible({ timeout: 5_000 });
+  await expect(page.getByText("SAVED", { exact: true })).toBeVisible({ timeout: 5_000 });
 
   await page.reload();
   await expect(page.getByText(`https://${url}`)).toBeVisible({ timeout: 10_000 });

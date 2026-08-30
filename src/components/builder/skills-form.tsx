@@ -7,7 +7,7 @@ import { z } from "zod";
 
 import { recordDeletedEntryAction, saveSkillsAction } from "@/app/actions/resume";
 import { ProficiencyDots } from "@/components/builder/proficiency-dots";
-import { Button } from "@/components/ui/button";
+import { Chip } from "@/components/ui/chip";
 import { Input } from "@/components/ui/input";
 import { useResumeId } from "@/lib/resume/resume-id-context";
 import { useAutosave } from "@/lib/resume/use-autosave";
@@ -71,10 +71,16 @@ export function SkillsForm({
           // append()/update()-time, not live edits — `items` (useWatch) is
           // the live source of truth for what's actually selected right now.
           const value = items?.[index] ?? field;
+          // A real <Chip> (Base UI Button) can't host these nested Remove/
+          // ProficiencyDots buttons — a <button> inside a <button> is
+          // invalid HTML. This <span> reuses Chip's exact pill recipe
+          // (docs/restyle-backlog.md, Epic 6: "skills as chips") so it
+          // reads identically while its children stay real interactive
+          // elements.
           return pendingIds.has(field.id) ? (
             <span
               key={field.id}
-              className="flex items-center gap-1.5 rounded-full border border-dashed border-border px-3 py-1 text-sm text-muted-foreground"
+              className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-border px-[11px] py-[5px] text-[11.5px] font-medium text-muted-foreground"
             >
               Removed
               <button
@@ -88,7 +94,7 @@ export function SkillsForm({
           ) : (
             <span
               key={field.id}
-              className="flex items-center gap-1.5 rounded-full border border-border bg-muted px-3 py-1 text-sm"
+              className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-[11px] py-[5px] text-[11.5px] font-medium"
             >
               {value.name}
               <ProficiencyDots
@@ -120,9 +126,9 @@ export function SkillsForm({
           placeholder="e.g. TypeScript"
           className="flex-1"
         />
-        <Button type="button" variant="outline" onClick={addSkill}>
-          Add
-        </Button>
+        <Chip type="button" variant="add" onClick={addSkill}>
+          + Add
+        </Chip>
       </div>
     </div>
   );

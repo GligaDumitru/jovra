@@ -23,6 +23,8 @@ import { rewriteBulletAction } from "@/app/actions/ai";
 import { recordDeletedEntryAction, saveEmploymentAction } from "@/app/actions/resume";
 import { CharacterCounter } from "@/components/builder/character-counter";
 import { DescriptionEditor } from "@/components/builder/description-editor";
+import { FieldLabel } from "@/components/builder/field-label";
+import { RewriteSuggestionCard } from "@/components/builder/rewrite-suggestion-card";
 import { SortableBlock } from "@/components/builder/sortable-block";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -137,6 +139,22 @@ export function EmploymentForm({
 
   const [rewritingIndex, setRewritingIndex] = useState<number | null>(null);
   const [rewriteError, setRewriteError] = useState<{ index: number; message: string } | null>(null);
+  // Suggestion card state (docs/restyle-backlog.md, Epic 6) — keyed by
+  // field.id like descriptionEditorKey below, not index, since a pending
+  // suggestion belongs to a specific entry even if reordering changes its
+  // index. A rewrite's result lands here first as a proposal; Accept is
+  // the only path that actually writes it into the form.
+  const [suggestions, setSuggestions] = useState<Record<string, string>>({});
+  function dismissSuggestion(fieldId: string) {
+    setSuggestions((prev) => {
+      if (!(fieldId in prev)) {
+        return prev;
+      }
+      const next = { ...prev };
+      delete next[fieldId];
+      return next;
+    });
+  }
 
   // Static phrase library (PRD §3.8/§8.5/§17.8) — distinct from "Rewrite
   // with AI" below, which needs existing text to work with. This targets
@@ -187,10 +205,22 @@ export function EmploymentForm({
       return;
     }
     if (result.data) {
-      setValue(`items.${index}.description`, result.data, { shouldDirty: true });
-      onValuesChange(getValues("items"));
-      remountDescriptionEditor(fieldId);
+      // Lands as a proposal, not written into the form yet — the
+      // suggestion card's Accept button is what actually applies it.
+      // Reword calls this same function again, replacing the pending text.
+      setSuggestions((prev) => ({ ...prev, [fieldId]: result.data as string }));
     }
+  }
+
+  function acceptSuggestion(index: number, fieldId: string) {
+    const text = suggestions[fieldId];
+    if (!text) {
+      return;
+    }
+    setValue(`items.${index}.description`, text, { shouldDirty: true });
+    onValuesChange(getValues("items"));
+    remountDescriptionEditor(fieldId);
+    dismissSuggestion(fieldId);
   }
 
   return (
@@ -243,14 +273,14 @@ export function EmploymentForm({
                   <CardContent className="flex flex-col gap-3">
                     <div className="grid grid-cols-2 gap-4">
                       <div className="flex flex-col gap-1.5">
-                        <Label htmlFor={`employment-${index}-company`}>Company</Label>
+                        <FieldLabel htmlFor={`employment-${index}-company`}>Company</FieldLabel>
                         <Input
                           id={`employment-${index}-company`}
                           {...register(`items.${index}.company`)}
                         />
                       </div>
                       <div className="flex flex-col gap-1.5">
-                        <Label htmlFor={`employment-${index}-title`}>Title</Label>
+                        <FieldLabel htmlFor={`employment-${index}-title`}>Title</FieldLabel>
                         <Input
                           id={`employment-${index}-title`}
                           {...register(`items.${index}.title`)}
@@ -259,14 +289,14 @@ export function EmploymentForm({
                     </div>
                     <div className="grid grid-cols-3 gap-4">
                       <div className="flex flex-col gap-1.5">
-                        <Label htmlFor={`employment-${index}-location`}>Location</Label>
+                        <FieldLabel htmlFor={`employment-${index}-location`}>Location</FieldLabel>
                         <Input
                           id={`employment-${index}-location`}
                           {...register(`items.${index}.location`)}
                         />
                       </div>
                       <div className="flex flex-col gap-1.5">
-                        <Label htmlFor={`employment-${index}-start`}>Start</Label>
+                        <FieldLabel htmlFor={`employment-${index}-start`}>Start</FieldLabel>
                         <Input
                           id={`employment-${index}-start`}
                           type="month"
@@ -274,7 +304,7 @@ export function EmploymentForm({
                         />
                       </div>
                       <div className="flex flex-col gap-1.5">
-                        <Label htmlFor={`employment-${index}-end`}>End</Label>
+                        <FieldLabel htmlFor={`employment-${index}-end`}>End</FieldLabel>
                         <Input
                           id={`employment-${index}-end`}
                           type="month"
@@ -304,26 +334,30 @@ export function EmploymentForm({
                     />
                     <div className="flex flex-col gap-1.5">
                       <div className="flex items-center justify-between">
-                        <Label htmlFor={`employment-${index}-description`}>Description</Label>
-                        <div className="flex gap-1">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => insertBulletExample(index, field.id)}
-                          >
-                            Insert example
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            disabled={rewritingIndex === index}
-                            onClick={() => handleRewrite(index, field.id)}
-                          >
-                            {rewritingIndex === index ? "Rewriting…" : "Rewrite with AI"}
-                          </Button>
-                        </div>
+                        <FieldLabel htmlFor={`employment-${index}-description`}>
+                          Description
+                        </FieldLabel>
+                        {!suggestions[field.id] && (
+                          <div className="flex gap-1">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => insertBulletExample(index, field.id)}
+                            >
+                              Insert example
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              disabled={rewritingIndex === index}
+                              onClick={() => handleRewrite(index, field.id)}
+                            >
+                              {rewritingIndex === index ? "Rewriting…" : "Rewrite with AI"}
+                            </Button>
+                          </div>
+                        )}
                       </div>
                       <Controller
                         control={control}
@@ -334,10 +368,25 @@ export function EmploymentForm({
                             id={`employment-${index}-description`}
                             label="Description"
                             defaultValue={descriptionField.value}
-                            onChange={descriptionField.onChange}
+                            onChange={(html) => {
+                              descriptionField.onChange(html);
+                              // A manual edit while a suggestion is pending
+                              // is treated as an implicit reject — the
+                              // card only makes sense against the text it
+                              // was generated from.
+                              dismissSuggestion(field.id);
+                            }}
                           />
                         )}
                       />
+                      {suggestions[field.id] && (
+                        <RewriteSuggestionCard
+                          text={suggestions[field.id]}
+                          generating={rewritingIndex === index}
+                          onAccept={() => acceptSuggestion(index, field.id)}
+                          onReword={() => handleRewrite(index, field.id)}
+                        />
+                      )}
                       <CharacterCounter
                         value={htmlToPlainText(items[index]?.description ?? "")}
                         max={SOFT_TEXT_LIMIT}
