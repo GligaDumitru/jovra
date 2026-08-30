@@ -422,7 +422,21 @@ export function ResumePreview({
     (sheetStyle as Record<string, string>)["--content-gap"] = `${layoutSettings.contentGap}pt`;
   }
 
-  return (
+  // Epic 13's pagination CSS zeroes .resume-sheet's own left/right padding
+  // deliberately — its multi-column engine needs column-width to equal the
+  // element's clientWidth exactly, and real padding there would throw that
+  // off (see use-paged-preview.ts's own comment for the full reasoning).
+  // The visual cost was a paginated preview with no side margins at all,
+  // unlike a real page — fixed here by moving the SAME margin value onto a
+  // new outer frame instead: it wraps .resume-sheet only in the paginated
+  // case (PDF export/share page/template-picker thumbnails render nothing
+  // extra, completely unaffected), so .resume-sheet's own clientWidth
+  // shrinks by the margin and the existing column-width math in
+  // use-paged-preview.ts stays correct without needing to change at all —
+  // it already just reads whatever clientWidth turns out to be.
+  const marginLr = layoutSettings?.marginLeftRight ? `${layoutSettings.marginLeftRight}in` : "48px";
+
+  const sheet = (
     <div
       className="resume-sheet"
       // Scopes getTemplateCss's injected <style> rules to this specific
@@ -498,6 +512,19 @@ export function ResumePreview({
         }
         return null;
       })}
+    </div>
+  );
+
+  if (!paginated) {
+    return sheet;
+  }
+
+  return (
+    <div
+      className="resume-sheet-page-frame"
+      style={{ paddingLeft: marginLr, paddingRight: marginLr, background: "#ffffff" }}
+    >
+      {sheet}
     </div>
   );
 }

@@ -84,6 +84,15 @@ test("renaming the document persists, and Customize is reachable via the tab swi
   // for its text is a race against both other fields' saves and its own
   // exit animation. The POST response is the one signal that unambiguously
   // means *this* save reached the server before we reload.
+  // The document name renders as plain text by default — a hover-revealed
+  // pencil affordance on the same button is what switches it into an
+  // editable input (docs: builder-header-bar.tsx), not an always-editable
+  // field.
+  await page
+    .getByRole("button", { name: /^Rename /, exact: false })
+    .first()
+    .click();
+
   const nameSaved = page.waitForResponse(
     (response) => response.request().method() === "POST" && response.status() === 200,
     { timeout: 10_000 },
@@ -106,9 +115,11 @@ test("renaming the document persists, and Customize is reachable via the tab swi
   await expect(page.getByLabel("Full name")).toBeVisible();
 
   // Query-param-backed, not plain component state — a reload shouldn't
-  // silently drop the rename back to the default.
+  // silently drop the rename back to the default. Reload lands back in
+  // the default (non-editing) display state, so assert the rendered text,
+  // not an input value.
   await page.reload();
-  await expect(page.getByLabel("Document name")).toHaveValue("My Custom Resume", {
+  await expect(page.getByRole("button", { name: "Rename My Custom Resume" })).toBeVisible({
     timeout: 10_000,
   });
 });
@@ -323,6 +334,25 @@ test("collapsing a section doesn't lose in-progress typing", async ({ page }) =>
 
   await page.getByRole("button", { name: "Personal details" }).click();
   await expect(page.getByLabel("Headline")).toHaveValue("Collapse Survives");
+});
+
+// A collapsed section used to always show its static help description too,
+// taking up real vertical space for content nobody could act on while
+// collapsed — it's now part of the expandable content itself, not chrome
+// shown regardless of collapse state.
+test("a section's description is hidden while collapsed, shown while expanded", async ({
+  page,
+}) => {
+  const description = page.getByText(
+    "Add your LinkedIn, portfolio, or any other link worth a click.",
+  );
+  await expect(description).toBeVisible();
+
+  await page.getByRole("button", { name: "Links" }).click();
+  await expect(description).toBeHidden();
+
+  await page.getByRole("button", { name: "Links" }).click();
+  await expect(description).toBeVisible();
 });
 
 // Entry-level collapse (Epic 17b) reuses the same CollapsibleSection

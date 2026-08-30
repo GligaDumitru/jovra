@@ -50,9 +50,7 @@ export function CollapsibleSection({
   // already when adding it (see git history / project memory).
   return (
     <>
-      <div
-        className={cn("flex items-center gap-2", description ? "mb-2" : compact ? "mb-3" : "mb-6")}
-      >
+      <div className={cn("flex items-center gap-2", compact ? "mb-3" : "mb-6")}>
         {dragHandle}
         <button
           type="button"
@@ -78,15 +76,21 @@ export function CollapsibleSection({
         </button>
         {actions}
       </div>
-      {/* Static help copy (Epic 17a), not user content — shown regardless
-      of collapse state, same as the heading itself, since it's chrome
-      explaining the section rather than something to hide/show with it. */}
-      {description && (
-        <p className={cn("t-body text-muted-foreground", compact ? "mb-3" : "mb-6")}>
-          {description}
-        </p>
+      {/* Static help copy (Epic 17a) — only shown while expanded, alongside
+      the form it's actually helping with. Showing it unconditionally
+      (the original behavior) meant a collapsed section still took up a
+      full paragraph of vertical space for content nobody could act on —
+      the section title alone already says what a collapsed section is. */}
+      {!collapsed && (
+        <>
+          {description && (
+            <p className={cn("t-body text-muted-foreground", compact ? "mb-3" : "mb-6")}>
+              {description}
+            </p>
+          )}
+          {children}
+        </>
       )}
-      {!collapsed && children}
     </>
   );
 }

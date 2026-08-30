@@ -1,5 +1,6 @@
 "use client";
 
+import { PencilIcon } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -20,6 +21,11 @@ import { cn } from "@/lib/utils";
 // constant to subtract via calc(), not a value that could silently drift.
 export function BuilderHeaderBar({ initialName }: { initialName: string }) {
   const [name, setName] = useState(initialName);
+  // The name reads as plain text by default — only a click (or the hover-
+  // revealed pencil affordance) switches it into an editable input. The
+  // previous always-editable input made every document name look and act
+  // like a form field even when nobody was renaming anything.
+  const [editing, setEditing] = useState(false);
   const resumeId = useResumeId();
   useAutosave(name, (value) => saveResumeNameAction(value, resumeId));
 
@@ -41,12 +47,34 @@ export function BuilderHeaderBar({ initialName }: { initialName: string }) {
             My resumes
           </Link>
         )}
-        <input
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          aria-label="Document name"
-          className="t-body min-w-0 flex-1 truncate rounded px-1 font-medium outline-none hover:bg-muted focus-visible:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 sm:flex-none"
-        />
+        {editing ? (
+          <input
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            onBlur={() => setEditing(false)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" || event.key === "Escape") {
+                event.currentTarget.blur();
+              }
+            }}
+            aria-label="Document name"
+            autoFocus
+            className="t-body min-w-0 flex-1 truncate rounded bg-muted px-1 font-medium ring-3 ring-ring/50 outline-none sm:flex-none"
+          />
+        ) : (
+          <button
+            type="button"
+            onClick={() => setEditing(true)}
+            aria-label={`Rename ${name || "resume"}`}
+            className="group/rename flex min-w-0 flex-1 items-center gap-1.5 rounded px-1 text-left outline-none hover:bg-muted focus-visible:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 sm:flex-none"
+          >
+            <span className="t-body min-w-0 truncate font-medium">{name || "Untitled"}</span>
+            <PencilIcon
+              className="size-3.5 shrink-0 text-muted-foreground opacity-0 group-hover/rename:opacity-100"
+              aria-hidden="true"
+            />
+          </button>
+        )}
       </div>
       <div className="flex items-center gap-1">
         <Link
