@@ -6,6 +6,7 @@ import { Controller, useForm } from "react-hook-form";
 
 import { savePersonalDetailsAction } from "@/app/actions/resume";
 import { CharacterCounter } from "@/components/builder/character-counter";
+import { PhotoField } from "@/components/builder/photo-field";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -96,6 +97,10 @@ export function PersonalDetailsForm({
 
   return (
     <div className="flex flex-col gap-4">
+      <PhotoField
+        value={values.photo}
+        onChange={(photo) => setValue("photo", photo, { shouldDirty: true })}
+      />
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="fullName">Full name</Label>
         <Input

@@ -22,6 +22,17 @@ const personalDetailsSchema = new Schema(
     // candidate's own nationality), rendered in the Essential template's
     // sidebar Details block.
     nationality: { type: String, default: "" },
+    // Epic 10 — real Vercel Blob asset (url + pathname, the latter needed
+    // to del() the old blob on replace/remove), not a bare url string.
+    // null by default: subdocument is required by Mongoose (no top-level
+    // `required: false` needed since this itself isn't a required field),
+    // but its own two inner fields must both be present together or not
+    // at all — enforced by validations/resume.ts's photoSchema at the Zod
+    // layer, not duplicated here.
+    photo: {
+      type: new Schema({ url: String, pathname: String }, { _id: false }),
+      default: null,
+    },
   },
   { _id: false },
 );

@@ -81,6 +81,17 @@ const HIDDEN_BY_DEFAULT_CSS = `
   .resume-sheet .level-bar { display: none; }
 `;
 
+// Epic 10 — universal once an .avatar actually contains a photo <img>,
+// regardless of which template's own rules gave the circle its size:
+// object-fit: cover crops the (already-square, server-resized) photo to
+// fill it without distortion, and overflow: hidden on the avatar itself
+// (not just border-radius) is what actually clips the image to the
+// circle — border-radius alone doesn't clip a child element on its own.
+const AVATAR_IMG_CSS = `
+  .resume-sheet .avatar { overflow: hidden; box-sizing: border-box; }
+  .resume-sheet .avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
+`;
+
 // Accent color (Epic 8a) — `--accent-color` is deliberately NOT set here.
 // resume-preview.tsx sets it as an inline style on `.resume-sheet` itself,
 // only when the resume has a real accentColor override; every `var(
@@ -118,6 +129,9 @@ const HIDDEN_BY_DEFAULT_CSS = `
 const TEMPLATE_CSS: Record<TemplateId, string> = {
   minimal: `
     .resume-sheet { font-family: Helvetica, Arial, sans-serif; color: #18181b; padding: var(--margin-tb, 48px) var(--margin-lr, 48px); line-height: var(--fit-line-height, var(--user-line-height, 1.4)); overflow-wrap: break-word; word-break: break-word; }
+    .resume-sheet .header-block { display: flex; align-items: center; gap: 16px; }
+    .resume-sheet .name-block { flex: 1 1 auto; min-width: 0; }
+    .resume-sheet .avatar:has(img) { display: flex; width: 64px; height: 64px; border-radius: 999px; flex: none; }
     .resume-sheet h1 { font-size: calc(24px * var(--fit-font-scale, var(--user-font-scale, 1))); font-weight: 600; margin: 0; }
     .resume-sheet .headline { color: #52525b; margin: 2px 0 0; }
     .resume-sheet .contact { color: #71717a; font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: calc(8px * var(--fit-spacing-scale, 1)) 0 0; }
@@ -139,6 +153,9 @@ const TEMPLATE_CSS: Record<TemplateId, string> = {
   `,
   modern: `
     .resume-sheet { font-family: Helvetica, Arial, sans-serif; color: #18181b; padding: var(--margin-tb, 48px) var(--margin-lr, 48px); line-height: var(--fit-line-height, var(--user-line-height, 1.4)); overflow-wrap: break-word; word-break: break-word; }
+    .resume-sheet .header-block { display: flex; align-items: center; gap: 16px; }
+    .resume-sheet .name-block { flex: 1 1 auto; min-width: 0; }
+    .resume-sheet .avatar:has(img) { display: flex; width: 64px; height: 64px; border-radius: 999px; flex: none; border: 2px solid var(--accent-color, #2563eb); }
     .resume-sheet h1 { font-size: calc(24px * var(--fit-font-scale, var(--user-font-scale, 1))); font-weight: 600; margin: 0; color: var(--accent-color, #2563eb); }
     .resume-sheet .headline { color: #52525b; margin: 2px 0 0; }
     .resume-sheet .contact { color: #71717a; font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: calc(8px * var(--fit-spacing-scale, 1)) 0 0; }
@@ -160,6 +177,9 @@ const TEMPLATE_CSS: Record<TemplateId, string> = {
   `,
   classic: `
     .resume-sheet { font-family: Georgia, "Times New Roman", serif; color: #18181b; padding: var(--margin-tb, 48px) var(--margin-lr, 48px); text-align: center; line-height: var(--fit-line-height, var(--user-line-height, 1.4)); overflow-wrap: break-word; word-break: break-word; }
+    .resume-sheet .header-block { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+    .resume-sheet .name-block { width: 100%; }
+    .resume-sheet .avatar:has(img) { display: flex; width: 64px; height: 64px; border-radius: 999px; }
     .resume-sheet h1 { font-size: calc(24px * var(--fit-font-scale, var(--user-font-scale, 1))); font-weight: 600; margin: 0; text-transform: uppercase; letter-spacing: 0.05em; }
     .resume-sheet .headline { color: #52525b; margin: 2px 0 0; }
     .resume-sheet .contact { color: #71717a; font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: calc(8px * var(--fit-spacing-scale, 1)) 0 0; }
@@ -271,7 +291,14 @@ export function getTemplateCss(templateId: TemplateId) {
     ".resume-sheet",
     `.resume-sheet[data-template="${templateId}"]`,
   );
-  return scoped + FIT_LEVEL_CSS + PAGE_BREAK_CSS + HIDDEN_BY_DEFAULT_CSS + PAGINATION_CSS;
+  return (
+    scoped +
+    FIT_LEVEL_CSS +
+    PAGE_BREAK_CSS +
+    HIDDEN_BY_DEFAULT_CSS +
+    AVATAR_IMG_CSS +
+    PAGINATION_CSS
+  );
 }
 
 // Same reasoning as TEMPLATE_CSS above, for CoverLetterPreview /

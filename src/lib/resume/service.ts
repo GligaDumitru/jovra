@@ -15,6 +15,7 @@ import {
   type LayoutSettingsInput,
   type LinkEntryInput,
   type PersonalDetailsInput,
+  type PhotoInput,
   type SkillEntryInput,
   type TemplateId,
   type TextSettingsInput,
@@ -234,6 +235,49 @@ export async function setSharing(enabled: boolean, resumeId?: string) {
   await resume.save();
 
   return { shareId: resume.shareId, sharingEnabled: resume.sharingEnabled };
+}
+
+// Epic 10 — sets/clears personalDetails.photo directly (immediate, like
+// setSharing above — accentColor/templateId's own "direct per-click save"
+// pattern, not the debounced autosave every other personalDetails field
+// uses), so a slow autosave debounce can never leave the DB pointing at a
+// blob that isn't actually uploaded yet. Scoped to just this one field via
+// dot-path $set rather than round-tripping the whole personalDetails
+// object, to avoid clobbering a concurrent in-flight autosave of some
+// other field. `new: false` (Mongoose's default) returns the document as
+// it was *before* the update — deliberately, so the caller (the Server
+// Action) can del() the previous blob without a second read.
+//
+// upsert: !resumeId — same condition saveResumeSection already uses, for
+// the same reason: an anon draft or a brand-new signed-in resume has no
+// Resume document at all until *something* is saved into it, and photo
+// shouldn't be the one field that can't be that first save. On upsert,
+// `previous` legitimately comes back null (nothing existed to return) —
+// only treat null as a real "not found" error on the explicit-resumeId
+// path, where upsert is off and a non-matching id really does mean the
+// resume is gone, not that this is the first save.
+export async function setPhoto(photo: PhotoInput, resumeId?: string) {
+  const session = await getSession();
+  await connectToDatabase();
+
+  const userId = session?.user?.id;
+  const anonId = userId ? undefined : (await cookies()).get(ANON_DRAFT_COOKIE)?.value;
+
+  if (!userId && !anonId) {
+    throw new Error("No resume identity available to update a photo for");
+  }
+
+  const filter = resumeFilter(userId, anonId, resumeId);
+  const previous = await ResumeModel.findOneAndUpdate(
+    filter,
+    { $set: { "personalDetails.photo": photo } },
+    { upsert: !resumeId },
+  ).lean();
+  if (!previous && resumeId) {
+    throw new Error("No resume to attach a photo to yet");
+  }
+
+  return { previousPhoto: previous?.personalDetails?.photo ?? null };
 }
 
 // Marks the resume as freshly exported (Epic 7's dashboard "last exported"

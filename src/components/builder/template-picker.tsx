@@ -29,6 +29,7 @@ const SAMPLE_DATA = {
     maritalStatus: "",
     showMaritalStatus: false,
     nationality: "",
+    photo: null,
   },
   links: [],
   employment: [
