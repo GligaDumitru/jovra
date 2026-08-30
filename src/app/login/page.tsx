@@ -22,7 +22,7 @@ type LoginSearchParams = Promise<{
 export default function LoginPage({ searchParams }: { searchParams: LoginSearchParams }) {
   return (
     <AuthShell>
-      <h1 className="text-[22px] font-bold">Sign in</h1>
+      <h1 className="t-h2">Sign in</h1>
 
       <Suspense fallback={null}>
         <LoginMessages searchParams={searchParams} />
@@ -36,7 +36,7 @@ export default function LoginPage({ searchParams }: { searchParams: LoginSearchP
         </Button>
       </form>
 
-      <div className="t-body-sm flex flex-col items-center gap-1 text-muted-foreground">
+      <div className="t-body flex flex-col items-center gap-1 text-muted-foreground">
         <Link href="/forgot-password" className="hover:text-foreground">
           Forgot your password?
         </Link>
@@ -60,20 +60,20 @@ async function LoginMessages({ searchParams }: { searchParams: LoginSearchParams
   return (
     <>
       {params.registered && (
-        <p className="text-sm text-muted-foreground">
+        <p className="t-body text-muted-foreground">
           Account created. Check your email to activate it before signing in.
         </p>
       )}
       {params.reset && (
-        <p className="text-sm text-muted-foreground">
+        <p className="t-body text-muted-foreground">
           Password reset. Sign in with your new password.
         </p>
       )}
       {params.verified && (
-        <p className="text-sm text-muted-foreground">Email verified. Sign in below.</p>
+        <p className="t-body text-muted-foreground">Email verified. Sign in below.</p>
       )}
       {params.error === "invalid_token" && (
-        <p className="text-sm text-destructive">That verification link is invalid or expired.</p>
+        <p className="t-body text-destructive">That verification link is invalid or expired.</p>
       )}
     </>
   );

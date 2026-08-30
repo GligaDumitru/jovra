@@ -47,7 +47,7 @@ export function CoverLetterPreview({
         // now also the exact markup that gets rendered for PDF export.
         <div className="body" dangerouslySetInnerHTML={{ __html: body }} />
       ) : (
-        <p className="text-sm text-muted-foreground">Your cover letter will appear here.</p>
+        <p className="t-body text-muted-foreground">Your cover letter will appear here.</p>
       )}
     </div>
   );

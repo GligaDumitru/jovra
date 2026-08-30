@@ -112,7 +112,7 @@ export function PersonalDetailsForm({
           {...register("fullName")}
         />
         {errors.fullName && (
-          <p id="fullName-error" className="text-sm text-destructive">
+          <p id="fullName-error" className="t-body text-destructive">
             {errors.fullName.message}
           </p>
         )}
@@ -127,7 +127,7 @@ export function PersonalDetailsForm({
           {...register("headline")}
         />
         {errors.headline && (
-          <p id="headline-error" className="text-sm text-destructive">
+          <p id="headline-error" className="t-body text-destructive">
             {errors.headline.message}
           </p>
         )}
@@ -144,7 +144,7 @@ export function PersonalDetailsForm({
             {...register("email")}
           />
           {errors.email && (
-            <p id="email-error" className="text-sm text-destructive">
+            <p id="email-error" className="t-body text-destructive">
               {errors.email.message}
             </p>
           )}
@@ -161,7 +161,7 @@ export function PersonalDetailsForm({
             {...register("phone")}
           />
           {errors.phone && (
-            <p id="phone-error" className="text-sm text-destructive">
+            <p id="phone-error" className="t-body text-destructive">
               {errors.phone.message}
             </p>
           )}
@@ -176,7 +176,7 @@ export function PersonalDetailsForm({
           {...register("location")}
         />
         {errors.location && (
-          <p id="location-error" className="text-sm text-destructive">
+          <p id="location-error" className="t-body text-destructive">
             {errors.location.message}
           </p>
         )}
@@ -190,7 +190,7 @@ export function PersonalDetailsForm({
           {...register("nationality")}
         />
         {errors.nationality && (
-          <p id="nationality-error" className="text-sm text-destructive">
+          <p id="nationality-error" className="t-body text-destructive">
             {errors.nationality.message}
           </p>
         )}
@@ -222,7 +222,7 @@ export function PersonalDetailsForm({
             </Select>
           )}
         />
-        <p className="text-xs text-muted-foreground">
+        <p className="t-caption text-muted-foreground">
           Suggests whether date of birth / marital status show on your resume by default — hiring
           norms vary by country. Always overridable below, either way.
         </p>
@@ -235,7 +235,7 @@ export function PersonalDetailsForm({
             control={control}
             name="showDateOfBirth"
             render={({ field }) => (
-              <Label className="gap-2 text-sm font-normal">
+              <Label className="t-body gap-2 font-normal">
                 <Checkbox checked={field.value} onCheckedChange={field.onChange} />
                 Show on resume
               </Label>
@@ -249,7 +249,7 @@ export function PersonalDetailsForm({
             control={control}
             name="showMaritalStatus"
             render={({ field }) => (
-              <Label className="gap-2 text-sm font-normal">
+              <Label className="t-body gap-2 font-normal">
                 <Checkbox checked={field.value} onCheckedChange={field.onChange} />
                 Show on resume
               </Label>

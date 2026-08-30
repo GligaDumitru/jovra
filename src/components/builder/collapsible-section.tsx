@@ -63,7 +63,7 @@ export function CollapsibleSection({
           <h2
             className={cn(
               "font-semibold tracking-tight",
-              compact ? "text-sm text-muted-foreground" : "text-xl",
+              compact ? "t-body text-muted-foreground" : "text-xl",
             )}
           >
             {title}
@@ -82,7 +82,7 @@ export function CollapsibleSection({
       of collapse state, same as the heading itself, since it's chrome
       explaining the section rather than something to hide/show with it. */}
       {description && (
-        <p className={cn("text-sm text-muted-foreground", compact ? "mb-3" : "mb-6")}>
+        <p className={cn("t-body text-muted-foreground", compact ? "mb-3" : "mb-6")}>
           {description}
         </p>
       )}

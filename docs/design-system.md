@@ -60,11 +60,23 @@ typography:
     fontWeight: 700
     lineHeight: 38px
     letterSpacing: -0.03em
-  t-body-sm:
+  t-h2:
     fontFamily: "Manrope"
-    fontSize: 13px
+    fontSize: 22px
+    fontWeight: 700
+    lineHeight: 28px
+    letterSpacing: -0.01em
+  t-body:
+    fontFamily: "Manrope"
+    fontSize: 14px
     fontWeight: 400
     lineHeight: 20px
+    letterSpacing: normal
+  t-caption:
+    fontFamily: "Manrope"
+    fontSize: 12px
+    fontWeight: 400
+    lineHeight: 16px
     letterSpacing: normal
   t-label:
     fontFamily: "IBM Plex Mono"
@@ -91,6 +103,15 @@ rounded:
   3xl: 20px
   4xl: 26px
 
+rhythm:
+  xs: 8px
+  sm: 12px
+  md: 20px
+  lg: 28px
+  xl: 40px
+  2xl: 56px
+  section: 88px
+
 components:
   button-default:
     backgroundColor: "{colors.primary-light}"
@@ -108,7 +129,7 @@ components:
     borderColor: "{colors.border-light}"
     rounded: 6px
     height: 38px
-    fontSize: 13px
+    fontSize: 14px
   checkbox:
     rounded: 5px
     size: 18px
@@ -121,11 +142,11 @@ components:
   chip:
     rounded: 9999px
     padding: "5px 11px"
-    fontSize: 11.5px
+    fontSize: 12px
   badge:
     rounded: 5px
     padding: "4px 9px"
-    fontSize: 10px
+    fontSize: 11px
   toggle:
     width: 38px
     height: 22px
@@ -133,7 +154,7 @@ components:
   nav-item:
     rounded: 8px
     padding: "9px 11px"
-    fontSize: 12.5px
+    fontSize: 12px
   empty-state:
     rounded: 14px
 ---
@@ -198,24 +219,26 @@ Three self-hosted `next/font/google` families, each with exactly one job:
 
 ### Named Scale
 
-| Token          | Family           | Size | Weight | Line height | Letter spacing    | Real usage sites                                        |
-| -------------- | ---------------- | ---- | ------ | ----------- | ----------------- | ------------------------------------------------------- |
-| `.t-display`   | Manrope          | 64px | 800    | 68px        | -0.04em           | 1 (marketing hero headline)                             |
-| `.t-h1`        | Manrope          | 32px | 700    | 38px        | -0.03em           | 3 (page-level headings: My resumes, error.tsx, account) |
-| `.t-body-sm`   | Manrope          | 13px | 400    | 20px        | normal            | 9 (auth/error/404 footer copy, account field values)    |
-| `.t-label`     | IBM Plex Mono    | 11px | 500    | 14px        | 0.14em, uppercase | 16 (the system's real workhorse label style)            |
-| `.t-editorial` | Instrument Serif | 34px | 400    | 1.35        | -0.01em           | 1 (404 digit, `aria-hidden` decorative)                 |
+| Token          | Family           | Size | Weight | Line height | Letter spacing    | Real usage sites                                                 |
+| -------------- | ---------------- | ---- | ------ | ----------- | ----------------- | ---------------------------------------------------------------- |
+| `.t-display`   | Manrope          | 64px | 800    | 68px        | -0.04em           | 1 (marketing hero headline)                                      |
+| `.t-h1`        | Manrope          | 32px | 700    | 38px        | -0.03em           | 3 (page-level headings: My resumes, error.tsx, account)          |
+| `.t-h2`        | Manrope          | 22px | 700    | 28px        | -0.01em           | 6 (auth-page headings, /not-found)                               |
+| `.t-body`      | Manrope          | 14px | 400    | 20px        | normal            | ~92 (the system's real workhorse body/UI-text style)             |
+| `.t-caption`   | Manrope          | 12px | 400    | 16px        | normal            | ~36 (meta/error/caption text, small chips and pills)             |
+| `.t-label`     | IBM Plex Mono    | 11px | 500    | 14px        | 0.14em, uppercase | 17 (the system's real workhorse label style, now includes Badge) |
+| `.t-editorial` | Instrument Serif | 34px | 400    | 1.35        | -0.01em           | 1 (404 digit, `aria-hidden` decorative)                          |
 
-### Consolidated (formerly: the parallel-scale problem)
+### Consolidated (full sweep, 2026-08-30)
 
-`.t-h2` and `.t-body` were fully dead code — ported verbatim from the brand bundle in the tokens epic, never actually consumed anywhere — and have been deleted (their values are preserved in git history if a screen ever needs 20px/700 or 15px/400). In their place, `.t-body-sm` formalizes what was already the app's real, dominant flowing-body-copy size: 9 sites that used a bare `text-[13px]` arbitrary literal now use the named class instead, with zero visual change (identical 13px size; the new 20px line-height matches what those sites already rendered at with the browser default).
+A first pass (the previous PR) formalized the dominant 13px body size as `.t-body-sm` and deleted the two genuinely-dead `.t-h2`/`.t-body` tokens. A follow-up full sweep went further and merged Tailwind's own default scale into the named system, on explicit direction to prefer real consolidation over adding parallel near-duplicate sizes:
 
-Two categories of `text-[13px]` were deliberately **not** migrated onto `.t-body-sm`, since folding them in would be a category error, not a consistency fix:
+- **`.t-body`** (14px) replaces `.t-body-sm` (13px) as the canonical small-UI-text/body-copy step. Tailwind's own `text-sm` (14px) turned out to be the actual dominant size — 78 real call sites versus `.t-body-sm`'s 9 — so 14px won as canonical rather than 13px: far more existing consumers, and 14px/20px already matches Tailwind's `text-sm` exactly, so those 78 sites saw **zero visual change**. Only the former 13px sites (9 old `.t-body-sm` consumers + 5 bare `text-[13px]` literals) got a real, tiny +1px bump.
+- **`.t-caption`** (12px) is a new step one below `.t-body`, replacing Tailwind's `text-xs` (29 real sites, zero visual change — 12px/16px already matches `text-xs` exactly) plus a cluster of near-duplicate arbitrary literals that were doing the identical job at slightly different values (`text-[10px]`, `text-[11.5px]`, `text-[12.5px]`, 7 sites total, each folded up to 12px).
+- **`.t-h2`** (22px/700) is revived — not at the old unshipped spec's 20px, but at the value 6 real call sites (5 auth-page headings plus `/not-found`, the last a genuine inconsistency fix: it was a stray 15px for the same secondary-heading role) were actually already converging on.
+- **Badge** (`ui/badge.tsx`) no longer hand-rolls its own `font-mono text-[10px] tracking-[0.08em] uppercase` — it's the same "small mono uppercase label" role `.t-label` already exists for, one pixel and one tracking-value apart; it now just uses `.t-label` directly.
 
-- **Input/Textarea/Select** (`ui/input.tsx`, `ui/textarea.tsx`, `ui/select.tsx`) — their 13px is form-control internal sizing tied to a fixed control height, not flowing body copy. Bundling a fixed line-height onto them risks shifting text vertical-centering inside the control.
-- **`cover-letter-editor.tsx`, `rewrite-suggestion-card.tsx`** — both already carry a deliberately custom `leading-[1.7]`/`leading-[1.55]` override for their specific reading context (document text, an AI-suggestion card), not `.t-body-sm`'s generic 20px.
-
-What's still genuinely unresolved: Tailwind's own default type scale (`text-sm`/`text-xs`/`text-base`) remains the actual dominant sizing mechanism at **113 usages** — most builder forms, dialogs, and panels never got migrated onto the named `.t-*` scale during the restyle epics, and this pass didn't attempt that (a mechanical rewrite of 113 call sites across ~40 files for a purely internal-consistency win was judged too large/risky to do blindly — see Known Gaps). A handful of other arbitrary literals (`text-[22px]`, `text-[11.5px]`, `text-[12.5px]`, `text-[10px]`) also remain un-named, each with too few real call sites (2-5) to justify a dedicated token yet.
+**Deliberately left alone** (real, distinct roles — not near-duplicates worth merging): `Input`/`Textarea`/`Select`'s form-control internal sizing (now `.t-body`, same reasoning as the previous pass — fixed control height, not flowing copy, but the 13→14px unification still applied cleanly there too); `cover-letter-editor.tsx`/`rewrite-suggestion-card.tsx`'s custom `leading-[1.7]`/`leading-[1.55]` overrides (Tailwind's utility layer still wins over `.t-body`'s own line-height via cascade-layer order, so these stayed exactly as they were); `links-form.tsx`'s `text-base`/`md:text-sm` pair (the mobile-only 16px half is iOS Safari's documented input-zoom-prevention threshold — load-bearing, not decorative — only its desktop `md:` half converted to `.t-body`); `Card`/`Dialog`'s `text-base` title role, `site-header.tsx`'s `text-lg` wordmark, and `collapsible-section.tsx`'s `text-xl` section-title default (each a real, single-consumer, correctly-named Tailwind-scale usage with no competing near-duplicate value to merge against); Button's `lg` variant `text-[15px]` (the one 15px site with no other real duplicate, left as an intentional one-off); `not-found.tsx`'s `.t-editorial text-[76px]` "404" glyph (already documented as a deliberate one-off).
 
 ### Principles
 
@@ -225,7 +248,9 @@ Weight carries hierarchy more than size does — display/h1/h2 all sit at 700-80
 
 ### Spacing
 
-There is **no named/semantic spacing token scale** in this system — unlike colors, typography, and radius, spacing is consumed directly from Tailwind v4's default 4px-based scale (`gap-1`=4px, `gap-1.5`=6px, `gap-2`=8px, `gap-3`=12px, `gap-4`=16px, `gap-6`=24px, `gap-8`=32px, `gap-12`=48px, etc.) with no aliasing layer on top. `docs/restyle-backlog.md` explicitly scoped a semantic scale (`8·12·20·28·40·56`, section rhythm `88`) as a to-do item during the tokens epic — it was never wired. See Known Gaps.
+Section/region rhythm now has a named scale — `--rhythm-xs/sm/md/lg/xl/2xl/section` (8/12/20/28/40/56/88px), matching `docs/restyle-backlog.md`'s original spec verbatim. It's deliberately **not** wired the way radius/typography were: these are plain `:root` custom properties, not `@theme inline` keys, and deliberately don't auto-generate Tailwind utility classes. Tailwind v4's own named `max-w-*`/`w-*`/`h-*` utilities (`max-w-sm`, `max-w-2xl`, etc.) resolve their T-shirt sizes from the theme's `--spacing-<key>` namespace — the first attempt at this defined the scale as `--spacing-xs`/`--spacing-2xl`/etc, which silently redefined `max-w-2xl` app-wide to `3.5rem` (56px) instead of Tailwind's real `42rem` container value, collapsing the share-page card to a sliver. Caught by `e2e/sharing.spec.ts` before shipping, not by manual review. Consumed via Tailwind's arbitrary-value shorthand instead (`gap-(--rhythm-xl)`), which works identically for a plain custom property.
+
+Only `--rhythm-xl` (40px, the builder's section-stack gap) and `--rhythm-2xl` (56px, the marketing hero's two-column gap) have real consumers today — both were already-consistent existing values (`gap-10`/`gap-14`) simply given a name, zero visual change. `xs`/`sm`/`md`/`lg`/`section` are wired but currently unused — the same accepted state as `--radius-4xl`: a complete, spec-derived ladder is worth keeping even where a step has no consumer yet, rather than only defining the steps that happened to already have one. Deliberately **not** applied to `gap-2`/`gap-3` (40/19 real sites) — those are icon/inline-element micro-spacing, a different semantic role than section rhythm, and forcing them onto this scale would misrepresent what it's for.
 
 ### Grid & Container
 
@@ -290,11 +315,11 @@ Five variants: `default` (primary, Clay fill), `outline`, `secondary`, `ghost`, 
 
 ### Chip (`ui/chip.tsx`)
 
-Pill, `5px/11px` padding, 11.5px/500 text. `default` (bordered) and `add` (dashed border, for a "+ add" affordance) variants. **Real usage sites**: the cover-letter tone-chips row, skills-list "+ Add" trigger, template-filter chips. Individual skill _pills_ deliberately reuse this visual recipe on a plain `<span>` rather than the real Chip component — they host nested interactive children (proficiency dots, remove button) that can't legally nest inside Chip's underlying `<button>`.
+Pill, `5px/11px` padding, `.t-caption`/500 text (was its own 11.5px literal — folded into the shared token during the typography sweep). `default` (bordered) and `add` (dashed border, for a "+ add" affordance) variants. **Real usage sites**: the cover-letter tone-chips row, skills-list "+ Add" trigger, template-filter chips. Individual skill _pills_ deliberately reuse this visual recipe on a plain `<span>` rather than the real Chip component — they host nested interactive children (proficiency dots, remove button) that can't legally nest inside Chip's underlying `<button>`.
 
 ### Badge (`ui/badge.tsx`)
 
-`rounded-xs` (5px), `4px/9px` padding, mono 10px/500 at 0.08em tracking. Three variants: `neutral` (default), `success`, `draft`. **Zero real usage sites anywhere in the app** — shipped as a primitive with no consumer, since nothing in Jovra currently has a draft/sent status or a persisted score to badge.
+`rounded-xs` (5px), `4px/9px` padding, now `.t-label` (was its own hand-rolled mono 10px/500/0.08em-tracking recipe — folded into the shared token during the typography sweep, since it was the identical "small mono uppercase label" role one pixel apart). Three variants: `neutral` (default), `success`, `draft`. **Zero real usage sites anywhere in the app** — shipped as a primitive with no consumer, since nothing in Jovra currently has a draft/sent status or a persisted score to badge.
 
 ### Toggle (`ui/toggle.tsx`)
 
@@ -302,7 +327,7 @@ Pill, `5px/11px` padding, 11.5px/500 text. `default` (bordered) and `add` (dashe
 
 ### NavItem (`ui/nav-item.tsx`)
 
-`rounded-md` (8px), `9px/11px` padding, 12.5px/500 text. Active state: `--muted` fill + weight 600. Built on `next/link` (not a plain `<a>`) since its only real usage — `SiteHeader`'s "Builder" link — needs client-side navigation. One real usage site.
+`rounded-md` (8px), `9px/11px` padding, `.t-caption`/500 text (was its own 12.5px literal — folded into the shared token during the typography sweep). Active state: `--muted` fill + weight 600. Built on `next/link` (not a plain `<a>`) since its only real usage — `SiteHeader`'s "Builder" link — needs client-side navigation. One real usage site.
 
 ### EmptyState (`ui/empty-state.tsx`)
 
@@ -331,8 +356,9 @@ Base UI `Toast`, one consolidated toast id shared by every `useAutosave` call si
 
 - Don't assume `variant="secondary"` on Button is "the secondary button" — `outline` carries that role. `secondary` means "selected in a group."
 - Don't reach for a new arbitrary `rounded-[Npx]` value — every real radius in the app now has a named token (`rounded-2xs` through `rounded-4xl`, plus `rounded-canvas`); if a genuinely new value is needed, add it as a token in `globals.css` first, the same way `--radius-canvas` was added, rather than dropping a bare literal into a component.
-- Don't use `text-[13px]` as a fresh arbitrary literal — use `.t-body-sm`, its named form. Do keep using a bare `text-[13px]` (deliberately, not `.t-body-sm`) for genuine form-control sizing (Input/Textarea/Select) or when a field already has its own custom line-height, matching the two documented exceptions above.
-- Don't introduce a fourth text-sizing mechanism on top of the named scale and Tailwind's defaults. If a screen's copy doesn't fit an existing `.t-*` token, that's a signal to add one, not to reach for another one-off literal.
+- Don't reach for a bare `text-sm`/`text-xs`/`text-[Npx]` arbitrary literal for body or caption text — use `.t-body`/`.t-caption`, their named forms. The genuine, deliberate exceptions (form-control sizing that still uses `.t-body`, iOS zoom-prevention's `text-base`, single-consumer Card/Dialog/logo/section-title sizes) are documented under Typography → Consolidated above; don't extend that exception list without a real, distinct reason.
+- Don't introduce a fifth text-sizing mechanism on top of the named scale. If a screen's copy doesn't fit an existing `.t-*` token, that's a signal to add one, not to reach for another one-off literal.
+- Don't add a new `--spacing-*` or other Tailwind theme-namespace key without first checking what else reads from that namespace — `--rhythm-*` exists as plain `:root` properties specifically because `--spacing-*` silently redefines Tailwind's own named `max-w-*`/`w-*`/`h-*` utilities (see Layout → Spacing above).
 
 ## Responsive Behavior
 
@@ -341,25 +367,26 @@ Standard Tailwind v4 breakpoints, unmodified (`sm` 640 / `md` 768 / `lg` 1024 / 
 ## Iteration Guide
 
 1. Before adding a new hardcoded radius, spacing, or font-size value, check this document's audit tables first — there's a real chance the value you need already exists as an unnamed orphan elsewhere.
-2. `.t-h2` and `.t-body` were deleted as dead code (see Typography above) — if a future screen genuinely needs a 20px/700 heading step or a 15px/400 body size, re-add them from git history rather than reinventing new values from scratch.
+2. `.t-h2`/`.t-body`/`.t-caption` are real, populated tokens again (see Typography above) — don't reach for a bare `text-sm`/`text-xs`/`text-[Npx]` literal for body or caption text; use the named class. If a future screen genuinely needs the old 15px/400 `.t-body` value from before the 2026-08-30 sweep, it's in git history, but check first whether `.t-caption` (12px) or `.t-body` (14px) already covers the actual need.
 3. New color needs: derive from `--clay` via `color-mix` if it's an accent variant; if it's a genuinely new semantic color (not yet covered by `--success`/`--info`/`--destructive`), add both a light and dark value to `:root`/`.dark` and a `@theme inline` mapping, matching the existing token's own naming pattern.
 4. The résumé/cover-letter document (`template-styles.ts`, `/print/*`) is out of scope for every rule in this document except "Do: keep it decoupled." It is intentionally a second, separate design system.
 5. When building a new primitive, check whether an existing one (Badge, Toggle, NavItem — all shipped with real usage gaps) already covers the need before adding a fourth unused component.
+6. Before adding any new key under an existing `@theme inline` namespace (`--radius-*`, `--color-*`, `--font-*`, and especially `--spacing-*`), check what else already reads from that namespace — Tailwind v4 reuses `--spacing-<key>` for every named `max-w-*`/`w-*`/`h-*`/`min-w-*`/`min-h-*` utility, not just `gap-*`/`p-*`/`m-*`. A new named step there can silently redefine an unrelated, already-shipped utility class app-wide. When in doubt, define the custom property as a plain `:root` value (not inside `@theme`/`@theme inline`) and consume it via the arbitrary-value shorthand (`gap-(--your-var)`) instead — see `--rhythm-*` for the precedent.
 
 ## Known Gaps — Consistency Audit
 
-This section originally documented three load-bearing gaps between what's _defined_ and what's _actually used_. A consolidation pass fixed two of them; the third (spacing) is intact and still open.
+This section originally documented three load-bearing gaps between what's _defined_ and what's _actually used_. All three have since been addressed.
 
-1. ~~**Typography: three uncoordinated sizing systems.**~~ **Partially resolved.** The two dead tokens (`.t-h2`/`.t-body`, zero real usages) are deleted; the real dominant 13px body-copy size now has a name (`.t-body-sm`), migrated at all 9 genuine body-copy call sites with zero visual change. **Still open**: Tailwind's own default scale (`text-sm`/`text-xs`) remains the actual dominant sizing mechanism at 113 usages across ~40 files — a full migration of those onto the named `.t-*` scale was judged too large and too low-value to do as a mechanical sweep (see "Consolidated" under Typography above for the reasoning). A few smaller arbitrary literals (`text-[22px]`, `text-[11.5px]`, `text-[12.5px]`, `text-[10px]`) also remain un-named — each has only 2-5 real call sites, not yet enough to justify a dedicated token.
+1. ~~**Typography: three uncoordinated sizing systems.**~~ **Resolved.** Tailwind's own default scale (`text-sm`/`text-xs`) and the remaining near-duplicate arbitrary literals are now fully merged onto the named `.t-*` scale — `.t-body` (14px) absorbed `text-sm` and the old `.t-body-sm`; `.t-caption` (12px) absorbed `text-xs` and a cluster of 10/11.5/12.5px literals; `.t-h2` (22px) was revived for the real page-heading role. See "Consolidated" under Typography above for the full before/after and the specific, deliberate exceptions (form-control internal sizing, iOS zoom-prevention thresholds, single-consumer Tailwind-scale usages) that were left alone on purpose, not by oversight.
 2. ~~**Border radius: a defined 7-step token scale that almost nothing actually references.**~~ **Resolved.** Every distinct radius value in the app is now a named token consumed by its real Tailwind class — see the Shapes section above for the full before/after. The original version of this finding also missed that `Toast` already had one real named-class consumer (`rounded-2xl`) — a reminder that even this audit's own numbers should be spot-checked against `grep`, not trusted on faith.
-3. **Spacing has no semantic scale at all.** Colors, typography, and radius all have a named token layer now; spacing does not — it's raw Tailwind default values used directly, with the semantic scale from `docs/restyle-backlog.md` (`8·12·20·28·40·56`, section rhythm `88`) analyzed but never wired. Untouched by this pass — a spacing consolidation would mean auditing spacing usage across the entire app (hundreds of `gap-*`/`p-*`/`m-*` call sites) with far less confidence that every value maps to an intentional, nameable step, unlike radius where the real value set was small (9 distinct values) and cleanly separable.
+3. ~~**Spacing has no semantic scale at all.**~~ **Resolved, narrowly.** The `docs/restyle-backlog.md` spec (`8·12·20·28·40·56`, section rhythm `88`) is now wired as `--rhythm-*`, with its two already-real values (`gap-10`→`--rhythm-xl`, `gap-14`→`--rhythm-2xl`) renamed onto it. Deliberately **not** a wall-to-wall spacing audit — hundreds of `gap-*`/`p-*`/`m-*` call sites use Tailwind's default numeric scale correctly and consistently already; this scale exists specifically for section/region rhythm, not as a wholesale replacement for numeric spacing utilities. See Layout → Spacing above for the real, severe bug this surfaced (defining the scale under `--spacing-*` instead of plain `:root` properties silently broke every named `max-w-*`/`w-*`/`h-*` utility in the app) — worth remembering before extending _any_ Tailwind v4 theme namespace without checking what else already reads from it.
 
-Smaller, lower-stakes gaps (unchanged by this pass):
+Smaller, lower-stakes gaps (still open):
 
 - `--secondary` and `--muted` share an identical light-mode value (#f1efeb) and only diverge in dark mode — not necessarily wrong, but worth a deliberate decision rather than a coincidence if a future light-mode redesign touches either.
 - `--border` and `--input` have never diverged in value since introduction — `--input` may be vestigial.
 - `--info` is defined (light/dark) with no real consumer anywhere in the app yet.
-- Four primitives shipped with markedly thin usage: `Badge` (zero sites — no draft/sent-status or score concept exists to badge yet), `NavItem` and `Toggle` (one site each), `LoadingBars` (one site; `LoadingSkeleton` has three).
+- Three primitives shipped with markedly thin usage: `Badge` (zero sites — no draft/sent-status or score concept exists to badge yet, though its styling now shares `.t-label`), `NavItem` and `Toggle` (one site each), `LoadingBars` (one site; `LoadingSkeleton` has three).
 - No documented max-content-width or shared `<Container>` convention — every screen composes its own grid/flex layout from scratch.
 
-None of the remaining gaps are "broken" — the app looks and behaves consistently to a user today. The risk was always compounding drift, not a visible bug: each new screen having several equally "normal-looking" ways to size something, with no way to tell from the code alone which one was intentional. Radius and the worst of typography's dead weight are now closed off; spacing and the Tailwind-default/`.t-*` split remain the two real open threads.
+None of the remaining gaps are "broken" — the app looks and behaves consistently to a user today. The risk was always compounding drift, not a visible bug: each new screen having several equally "normal-looking" ways to size something, with no way to tell from the code alone which one was intentional. Colors, typography, radius, and section-rhythm spacing now all have a real, consumed, named token layer; the remaining gaps are all low-stakes and documented rather than silently accumulating.

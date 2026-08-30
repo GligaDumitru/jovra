@@ -51,7 +51,7 @@ export function CustomizePanel({
             onClick={() => setTab(option.id)}
             aria-current={tab === option.id}
             className={cn(
-              "border-b-2 px-3 py-2 text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+              "t-body border-b-2 px-3 py-2 font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
               tab === option.id
                 ? "border-foreground text-foreground"
                 : "border-transparent text-muted-foreground hover:text-foreground",

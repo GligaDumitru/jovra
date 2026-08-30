@@ -71,7 +71,7 @@ export function LanguagesForm({
           return pendingIds.has(field.id) ? (
             <span
               key={field.id}
-              className="flex items-center gap-1.5 rounded-full border border-dashed border-border px-3 py-1 text-sm text-muted-foreground"
+              className="t-body flex items-center gap-1.5 rounded-full border border-dashed border-border px-3 py-1 text-muted-foreground"
             >
               Removed
               <button
@@ -85,7 +85,7 @@ export function LanguagesForm({
           ) : (
             <span
               key={field.id}
-              className="flex items-center gap-1.5 rounded-full border border-border bg-muted px-3 py-1 text-sm"
+              className="t-body flex items-center gap-1.5 rounded-full border border-border bg-muted px-3 py-1"
             >
               {value.name}
               <ProficiencyDots

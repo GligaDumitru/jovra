@@ -145,7 +145,7 @@ export function EducationForm({
               return (
                 <Card key={field.id}>
                   <CardContent className="flex flex-row items-center justify-between">
-                    <span className="text-sm text-muted-foreground">Education entry removed.</span>
+                    <span className="t-body text-muted-foreground">Education entry removed.</span>
                     <Button type="button" variant="ghost" size="sm" onClick={() => undo(field.id)}>
                       Undo
                     </Button>
@@ -218,7 +218,7 @@ export function EducationForm({
                           {...register(`items.${index}.endDate`)}
                         />
                         {errors.items?.[index]?.endDate && (
-                          <p className="text-xs text-destructive">
+                          <p className="t-caption text-destructive">
                             {errors.items[index]?.endDate?.message}
                           </p>
                         )}
@@ -228,7 +228,7 @@ export function EducationForm({
                       control={control}
                       name={`items.${index}.current`}
                       render={({ field: currentField }) => (
-                        <Label className="gap-2 text-sm font-normal">
+                        <Label className="t-body gap-2 font-normal">
                           <Checkbox
                             checked={currentField.value}
                             onCheckedChange={currentField.onChange}

@@ -80,7 +80,7 @@ export function SkillsForm({
           return pendingIds.has(field.id) ? (
             <span
               key={field.id}
-              className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-border px-[11px] py-[5px] text-[11.5px] font-medium text-muted-foreground"
+              className="t-caption inline-flex items-center gap-1.5 rounded-full border border-dashed border-border px-[11px] py-[5px] font-medium text-muted-foreground"
             >
               Removed
               <button
@@ -94,7 +94,7 @@ export function SkillsForm({
           ) : (
             <span
               key={field.id}
-              className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-[11px] py-[5px] text-[11.5px] font-medium"
+              className="t-caption inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-[11px] py-[5px] font-medium"
             >
               {value.name}
               <ProficiencyDots

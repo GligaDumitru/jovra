@@ -27,13 +27,13 @@ async function AccountData() {
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-6 px-6 py-12">
       <h1 className="t-h1">Your account</h1>
-      <dl className="grid w-full max-w-sm grid-cols-[auto_1fr] gap-x-4 gap-y-3 text-sm">
+      <dl className="t-body grid w-full max-w-sm grid-cols-[auto_1fr] gap-x-4 gap-y-3">
         <dt className="t-label text-muted-foreground">Name</dt>
-        <dd className="t-body-sm">{profile?.name}</dd>
+        <dd className="t-body">{profile?.name}</dd>
         <dt className="t-label text-muted-foreground">Email</dt>
-        <dd className="t-body-sm">{profile?.email}</dd>
+        <dd className="t-body">{profile?.email}</dd>
         <dt className="t-label text-muted-foreground">Verified</dt>
-        <dd className="t-body-sm">{profile?.emailVerifiedAt ? "Yes" : "No"}</dd>
+        <dd className="t-body">{profile?.emailVerifiedAt ? "Yes" : "No"}</dd>
       </dl>
     </main>
   );

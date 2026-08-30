@@ -51,18 +51,18 @@ export function ForgotPasswordForm() {
           {...register("email")}
         />
         {errors.email && (
-          <p id="email-error" className="text-sm text-destructive">
+          <p id="email-error" className="t-body text-destructive">
             {errors.email.message}
           </p>
         )}
       </div>
       {serverError && (
-        <p role="alert" aria-live="polite" className="text-sm text-destructive">
+        <p role="alert" aria-live="polite" className="t-body text-destructive">
           {serverError}
         </p>
       )}
       {message && (
-        <p aria-live="polite" className="text-sm text-muted-foreground">
+        <p aria-live="polite" className="t-body text-muted-foreground">
           {message}
         </p>
       )}

@@ -31,8 +31,8 @@ async function ResetPasswordContent({ searchParams }: { searchParams: ResetPassw
   if (!token) {
     return (
       <>
-        <h1 className="text-[22px] font-bold">Invalid reset link</h1>
-        <p className="t-body-sm text-muted-foreground">
+        <h1 className="t-h2">Invalid reset link</h1>
+        <p className="t-body text-muted-foreground">
           This password reset link is missing its token.
         </p>
       </>
@@ -41,7 +41,7 @@ async function ResetPasswordContent({ searchParams }: { searchParams: ResetPassw
 
   return (
     <>
-      <h1 className="text-[22px] font-bold">Choose a new password</h1>
+      <h1 className="t-h2">Choose a new password</h1>
       <ResetPasswordForm token={token} />
     </>
   );

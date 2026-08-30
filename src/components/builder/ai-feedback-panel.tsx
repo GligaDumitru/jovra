@@ -12,10 +12,10 @@ function ScoreRow({ label, score, feedback }: { label: string; score: number; fe
   return (
     <div>
       <div className="flex items-baseline justify-between">
-        <span className="text-sm font-medium">{label}</span>
-        <span className="text-sm text-muted-foreground">{score}/10</span>
+        <span className="t-body font-medium">{label}</span>
+        <span className="t-body text-muted-foreground">{score}/10</span>
       </div>
-      <p className="text-xs text-muted-foreground">{feedback}</p>
+      <p className="t-caption text-muted-foreground">{feedback}</p>
     </div>
   );
 }
@@ -58,8 +58,8 @@ export function AiFeedbackPanel() {
       {open && (
         <Card>
           <CardContent className="flex flex-col gap-3" aria-live="polite">
-            {loading && <p className="text-sm text-muted-foreground">Reviewing your resume…</p>}
-            {error && <p className="text-sm text-destructive">{error}</p>}
+            {loading && <p className="t-body text-muted-foreground">Reviewing your resume…</p>}
+            {error && <p className="t-body text-destructive">{error}</p>}
             {critique && (
               <>
                 <ScoreRow
@@ -79,8 +79,8 @@ export function AiFeedbackPanel() {
                 />
                 {critique.suggestions.length > 0 && (
                   <div>
-                    <span className="text-sm font-medium">Suggestions</span>
-                    <ul className="mt-1 list-disc pl-5 text-xs text-muted-foreground">
+                    <span className="t-body font-medium">Suggestions</span>
+                    <ul className="t-caption mt-1 list-disc pl-5 text-muted-foreground">
                       {critique.suggestions.map((suggestion) => (
                         <li key={suggestion}>{suggestion}</li>
                       ))}

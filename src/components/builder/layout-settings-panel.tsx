@@ -66,7 +66,7 @@ function NumberField({
           }}
           className="w-24"
         />
-        <span className="text-sm text-muted-foreground">{unit}</span>
+        <span className="t-body text-muted-foreground">{unit}</span>
       </div>
     </div>
   );

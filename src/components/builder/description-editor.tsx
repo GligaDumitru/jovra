@@ -94,7 +94,7 @@ export function DescriptionEditor({
       attributes: {
         ...(id ? { id } : {}),
         ...(label ? { "aria-label": label } : {}),
-        class: "min-h-20 px-3 py-2 text-sm outline-none [&_a]:underline",
+        class: "min-h-20 px-3 py-2 t-body outline-none [&_a]:underline",
         ...(placeholder ? { "data-placeholder": placeholder } : {}),
       },
     },
@@ -171,7 +171,7 @@ export function DescriptionEditor({
         {/* Native color inputs, not a custom swatch picker — a pragmatic
         choice for a field-level toolbar (this isn't the app's primary rich-
         text surface), while still giving real per-selection color control. */}
-        <label className="flex size-8 cursor-pointer items-center justify-center rounded text-xs text-muted-foreground hover:bg-muted">
+        <label className="t-caption flex size-8 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-muted">
           A
           <input
             type="color"
@@ -180,7 +180,7 @@ export function DescriptionEditor({
             onChange={(event) => editor?.chain().focus().setColor(event.target.value).run()}
           />
         </label>
-        <label className="flex size-8 cursor-pointer items-center justify-center rounded text-xs text-muted-foreground hover:bg-muted">
+        <label className="t-caption flex size-8 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-muted">
           ▧
           <input
             type="color"
@@ -199,7 +199,7 @@ export function DescriptionEditor({
             onChange={(event) => setLinkDraft(event.target.value)}
             placeholder="https://…"
             aria-label="Link URL"
-            className="h-8 flex-1 text-sm"
+            className="t-body h-8 flex-1"
           />
           <Button type="button" size="sm" onClick={applyLink}>
             Apply
@@ -209,7 +209,7 @@ export function DescriptionEditor({
       <EditorContent
         editor={editor}
         className={cn(
-          "text-sm",
+          "t-body",
           "[&_.ProseMirror]:min-h-20 [&_.ProseMirror]:px-3 [&_.ProseMirror]:py-2 [&_.ProseMirror]:outline-none",
         )}
       />

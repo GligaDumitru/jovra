@@ -117,7 +117,7 @@ export function PhotoField({
         onChange={handleFileSelected}
       />
       {error && (
-        <p role="alert" aria-live="polite" className="text-xs text-destructive">
+        <p role="alert" aria-live="polite" className="t-caption text-destructive">
           {error}
         </p>
       )}

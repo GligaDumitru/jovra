@@ -21,7 +21,7 @@ function NavItem({
       data-slot="nav-item"
       data-active={active ? "" : undefined}
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-md px-[11px] py-[9px] text-[12.5px] font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:shadow-[0_0_0_2px_var(--background),0_0_0_5px_var(--ring)]",
+        "t-caption inline-flex items-center gap-1.5 rounded-md px-[11px] py-[9px] font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:shadow-[0_0_0_2px_var(--background),0_0_0_5px_var(--ring)]",
         active && "bg-muted font-semibold text-foreground",
         className,
       )}
