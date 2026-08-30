@@ -6,7 +6,7 @@ import { env } from "@/lib/env";
 import { interFont, loraFont } from "@/lib/resume/fonts";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, Instrument_Serif, Manrope } from "next/font/google";
 import { Suspense } from "react";
 import "./globals.css";
@@ -43,6 +43,16 @@ export const metadata: Metadata = {
   description: "Build a resume, cover letter, and career story worth sharing.",
 };
 
+// Matches --background in globals.css (Paper light / Ink dark) so the
+// browser chrome (mobile status bar, PWA task switcher) doesn't clash
+// with the page itself.
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#faf9f7" },
+    { media: "(prefers-color-scheme: dark)", color: "#171614" },
+  ],
+};
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
@@ -51,6 +61,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
     >
       <body className="flex min-h-full flex-col" suppressHydrationWarning>
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-background focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-foreground focus:shadow-lg focus:ring-3 focus:ring-ring/50"
+        >
+          Skip to content
+        </a>
         <ThemeProvider
           attribute="class"
           defaultTheme="system"
@@ -75,7 +91,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               <SiteHeader />
             </SiteHeaderGate>
           </Suspense>
-          {children}
+          <div id="main-content" className="flex flex-1 flex-col">
+            {children}
+          </div>
         </ThemeProvider>
         <Analytics />
         <SpeedInsights />

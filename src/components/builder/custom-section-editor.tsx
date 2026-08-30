@@ -124,6 +124,7 @@ export function CustomSectionEditor({
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-3">
         <Input
+          aria-label="Section title"
           placeholder="Section title (e.g. Certifications)"
           {...register("title")}
           className="flex-1"
@@ -191,13 +192,19 @@ export function CustomSectionEditor({
                   <Card size="sm">
                     <CardContent className="flex flex-col gap-2">
                       <div className="grid grid-cols-2 gap-3">
-                        <Input placeholder="Heading" {...register(`items.${index}.heading`)} />
                         <Input
+                          aria-label="Heading"
+                          placeholder="Heading"
+                          {...register(`items.${index}.heading`)}
+                        />
+                        <Input
+                          aria-label="Subheading"
                           placeholder="Subheading"
                           {...register(`items.${index}.subheading`)}
                         />
                       </div>
                       <Input
+                        aria-label="Date range"
                         placeholder="Date range (e.g. 2022 – 2023)"
                         {...register(`items.${index}.dateRange`)}
                       />

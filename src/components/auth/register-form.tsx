@@ -36,6 +36,7 @@ export function RegisterForm() {
         <Label htmlFor="name">Name</Label>
         <Input
           id="name"
+          autoComplete="name"
           aria-invalid={!!errors.name}
           aria-describedby={errors.name ? "name-error" : undefined}
           {...register("name")}
@@ -51,6 +52,8 @@ export function RegisterForm() {
         <Input
           id="email"
           type="email"
+          autoComplete="email"
+          spellCheck={false}
           aria-invalid={!!errors.email}
           aria-describedby={errors.email ? "email-error" : undefined}
           {...register("email")}
@@ -66,6 +69,7 @@ export function RegisterForm() {
         <Input
           id="password"
           type="password"
+          autoComplete="new-password"
           aria-invalid={!!errors.password}
           aria-describedby={errors.password ? "password-error" : undefined}
           {...register("password")}
@@ -76,7 +80,11 @@ export function RegisterForm() {
           </p>
         )}
       </div>
-      {serverError && <p className="text-sm text-destructive">{serverError}</p>}
+      {serverError && (
+        <p role="alert" aria-live="polite" className="text-sm text-destructive">
+          {serverError}
+        </p>
+      )}
       <Button type="submit" disabled={isSubmitting}>
         {isSubmitting ? "Creating account…" : "Create account"}
       </Button>

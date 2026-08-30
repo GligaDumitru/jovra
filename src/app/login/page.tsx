@@ -42,7 +42,10 @@ export default function LoginPage({ searchParams }: { searchParams: LoginSearchP
         </Link>
         <span>
           No account?{" "}
-          <Link href="/register" className="text-foreground underline underline-offset-4">
+          <Link
+            href="/register"
+            className="text-foreground underline underline-offset-4 hover:text-primary"
+          >
             Register
           </Link>
         </span>

@@ -87,7 +87,11 @@ export function ShareToggle({
         )}
       </div>
       {shareUrl && <p className="text-xs text-muted-foreground">{shareUrl}</p>}
-      {error && <p className="text-xs text-destructive">{error}</p>}
+      {error && (
+        <p role="alert" aria-live="polite" className="text-xs text-destructive">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

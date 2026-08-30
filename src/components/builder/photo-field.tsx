@@ -74,6 +74,8 @@ export function PhotoField({
           <img
             src={value.url}
             alt=""
+            width={64}
+            height={64}
             className="h-16 w-16 rounded-full border border-border object-cover"
           />
         ) : (
@@ -104,11 +106,21 @@ export function PhotoField({
       <input
         ref={fileInputRef}
         type="file"
+        // Distinct from the visible "Upload photo"/"Change photo" Button
+        // text — an <input type="file"> has an implicit ARIA role of
+        // "button", so reusing that exact label collided with the real
+        // button (two identically-named buttons, ambiguous to a screen
+        // reader and to Playwright's own strict-mode role/name locator).
+        aria-label="Choose photo file"
         accept="image/jpeg,image/png,image/webp"
         className="sr-only"
         onChange={handleFileSelected}
       />
-      {error && <p className="text-xs text-destructive">{error}</p>}
+      {error && (
+        <p role="alert" aria-live="polite" className="text-xs text-destructive">
+          {error}
+        </p>
+      )}
       {selectedImageSrc && (
         <PhotoUploadDialog
           imageSrc={selectedImageSrc}

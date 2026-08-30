@@ -454,7 +454,7 @@ export function ResumePreview({
             // (app/print/resume/page.tsx via Puppeteer), where next/image's
             // optimizer/loader infrastructure isn't available.
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={personalDetails.photo.url} alt="" />
+            <img src={personalDetails.photo.url} alt="" width={480} height={480} />
           ) : (
             initials(personalDetails.fullName)
           )}

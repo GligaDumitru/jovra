@@ -27,11 +27,13 @@ export function CoverLetterPreview({
     ...links.map((link) => link.url),
   ].filter(Boolean);
 
-  const date = new Date().toLocaleDateString("en-US", {
+  // No hardcoded locale — Intl.DateTimeFormat with an undefined locale uses
+  // the runtime's own default rather than forcing en-US.
+  const date = new Intl.DateTimeFormat(undefined, {
     year: "numeric",
     month: "long",
     day: "numeric",
-  });
+  }).format(new Date());
 
   return (
     <div className="cover-letter-sheet">

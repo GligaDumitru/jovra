@@ -121,7 +121,7 @@ export function DescriptionEditor({
   }
 
   return (
-    <div className="rounded-lg border border-border">
+    <div className="rounded-lg border border-border focus-within:ring-3 focus-within:ring-ring/50">
       <div className="flex flex-wrap items-center gap-1 border-b border-border p-1.5">
         <ToolbarButton
           active={editor?.isActive("bold") ?? false}

@@ -291,7 +291,11 @@ export function DashboardShell({ initialResumes }: { initialResumes: DashboardRe
           {creating ? "Creating…" : "New resume"}
         </Button>
       </div>
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      {error && (
+        <p role="alert" aria-live="polite" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
       {resumes.length === 0 ? (
         // Doubles as the spec's dedicated "Empty state" screen (README:
         // dashed pages, headline, one action) — adapted copy, not the

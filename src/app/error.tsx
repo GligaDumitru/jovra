@@ -26,9 +26,7 @@ export default function Error({
         <Button variant="outline" onClick={() => reset()}>
           Try again
         </Button>
-        <Link href="/">
-          <Button>Back home</Button>
-        </Link>
+        <Button nativeButton={false} render={<Link href="/">Back home</Link>} />
       </div>
     </main>
   );

@@ -13,7 +13,10 @@ export default function RegisterPage() {
       <RegisterForm />
       <p className="text-[13px] text-muted-foreground">
         Already have an account?{" "}
-        <Link href="/login" className="text-foreground underline underline-offset-4">
+        <Link
+          href="/login"
+          className="text-foreground underline underline-offset-4 hover:text-primary"
+        >
           Sign in
         </Link>
       </p>

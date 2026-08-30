@@ -45,7 +45,7 @@ export function BuilderHeaderBar({ initialName }: { initialName: string }) {
           value={name}
           onChange={(event) => setName(event.target.value)}
           aria-label="Document name"
-          className="min-w-0 flex-1 truncate rounded px-1 text-sm font-medium outline-none hover:bg-muted focus-visible:bg-muted sm:flex-none"
+          className="min-w-0 flex-1 truncate rounded px-1 text-sm font-medium outline-none hover:bg-muted focus-visible:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 sm:flex-none"
         />
       </div>
       <div className="flex items-center gap-1">

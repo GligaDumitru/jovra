@@ -681,11 +681,11 @@ test("Insert example fills an employment description with a category-matched bul
   // Description is a rich-text editor (Epic 17c: DescriptionEditor/Tiptap),
   // a contenteditable div rather than an <input>/<textarea> — toHaveText
   // (textContent), not toHaveValue, is the right assertion for it.
-  await expect(page.getByLabel("Description").last()).toHaveText("");
+  await expect(page.getByLabel("Description", { exact: true }).last()).toHaveText("");
 
   await page.getByRole("button", { name: "Insert example" }).last().click();
 
-  await expect(page.getByLabel("Description").last()).toHaveText(
+  await expect(page.getByLabel("Description", { exact: true }).last()).toHaveText(
     /feature|migration|CI\/CD|pipeline/i,
   );
 });
@@ -702,7 +702,7 @@ test("bold formatting in a description field persists and renders as real markup
   await page.getByLabel("Title").last().fill("Rich Text Test");
   await page.getByLabel("Company").last().fill("RichCo");
 
-  const description = page.getByLabel("Description").last();
+  const description = page.getByLabel("Description", { exact: true }).last();
   await description.click();
   await page.keyboard.type("bold text");
   await page.keyboard.press("ControlOrMeta+a");
@@ -725,7 +725,11 @@ test("bold formatting in a description field persists and renders as real markup
 
   await page.reload();
   await expect(
-    page.getByLabel("Description").filter({ hasText: "bold text" }).last().locator("strong"),
+    page
+      .getByLabel("Description", { exact: true })
+      .filter({ hasText: "bold text" })
+      .last()
+      .locator("strong"),
   ).toHaveText("bold text");
 
   const preview = page.locator(".resume-sheet").last();
