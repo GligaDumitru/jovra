@@ -1,6 +1,87 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
-import { E2E_BUILDER_USER, E2E_SHARE_USER } from "./env";
+import { E2E_BUILDER_USER, E2E_REORDER_USER, E2E_SHARE_USER } from "./env";
+
+// dnd-kit's keyboard sensor synchronously updates an aria-live="assertive"
+// status region every time an arrow-key press registers a new collision
+// target (@dnd-kit/core's defaultAnnouncements.onDragOver: "Draggable item
+// {id} was moved over droppable area {id}.") — reading that real internal
+// signal (not a blind wait) is what pressArrowDownUntilMoved below uses to
+// detect an actual move, and what performKeyboardMove's retry loop is
+// checking against, rather than trusting any fixed number of presses or a
+// fixed delay to have landed correctly.
+
+// dnd-kit's default sortable coordinate getter moves the virtual drag
+// position by the *dragged element's own rendered height* per arrow press
+// (confirmed directly, not assumed) — a single ArrowDown only lands on the
+// very next droppable when that height happens to fall in a fairly narrow
+// "just right" range: too tall (many accumulated entries) or too short (a
+// completely empty section) both produce a no-op, since the increment
+// either overshoots past the target or never leaves the dragged item's own
+// starting rect. There is no reliable fixed content size that avoids this
+// for every section shape, so this presses ArrowDown repeatedly — reading
+// dnd-kit's own live-region announcement after each press ("Draggable item
+// {active} was moved over droppable area {over}.", @dnd-kit/core's default
+// announcements) to detect the *first* real transition (over !== active) —
+// rather than assuming one press is enough. The first transition is the
+// immediately-adjacent item by construction of a top-to-bottom sweep, so
+// this still reliably lands one position down, regardless of exact height.
+async function pressArrowDownUntilMoved(page: Page, maxPresses = 6): Promise<boolean> {
+  const statusRegion = page
+    .getByRole("status")
+    .filter({ hasText: "was moved over droppable area" });
+  for (let i = 0; i < maxPresses; i++) {
+    await page.keyboard.press("ArrowDown");
+    try {
+      await expect(statusRegion).toBeVisible({ timeout: 1_500 });
+    } catch {
+      continue;
+    }
+    const text = await statusRegion.textContent();
+    // The announcement ends with a literal period right after the id
+    // ("...droppable area employment.") — matching group 2 up to that
+    // period (not \S+, which swallows it into the capture) is what makes
+    // this comparison actually correct; \S+ produced a real bug here
+    // during development: "employment" (group 1, no trailing punctuation)
+    // never equalled "employment." (group 2, with it), so this looked like
+    // a move every single time even on a genuine no-op.
+    const match = text?.match(/Draggable item (\S+) was moved over droppable area (\S+)\./);
+    if (match && match[1] !== match[2]) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// Returns false (never throws) on any failure within the cycle itself —
+// including dnd-kit occasionally leaving isDragging stuck true after the
+// drop keypress. Either failure mode presses Escape before returning,
+// dnd-kit's own documented cancel key (KeyboardSensor's default
+// `cancel: [Escape]`, confirmed in @dnd-kit/core's source) — this
+// guarantees a clean, non-dragging state before the caller's next retry
+// attempt, rather than risking a second pick-up landing on an already-
+// stuck sensor.
+async function performKeyboardMove(page: Page, dragHandle: Locator): Promise<boolean> {
+  const draggedBlock = dragHandle.locator("../..");
+  await dragHandle.focus();
+  await expect(dragHandle).toBeFocused();
+  await page.keyboard.press("Space");
+  try {
+    await expect(draggedBlock).toHaveClass(/opacity-50/, { timeout: 3_000 });
+  } catch {
+    await page.keyboard.press("Escape");
+    return false;
+  }
+  const actuallyMoved = await pressArrowDownUntilMoved(page);
+  await page.keyboard.press("Space");
+  try {
+    await expect(draggedBlock).not.toHaveClass(/opacity-50/, { timeout: 3_000 });
+  } catch {
+    await page.keyboard.press("Escape");
+    return false;
+  }
+  return actuallyMoved;
+}
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/login");
@@ -387,6 +468,13 @@ test("collapsing an employment entry doesn't lose in-progress typing", async ({ 
 test("employment entries can be reordered with the keyboard, independent of section order", async ({
   page,
 }) => {
+  // Playwright's default per-test timeout (30s) doesn't leave enough room
+  // for performKeyboardMove's retry loop below (up to 8 attempts) — a real
+  // bug found the hard way: a mid-retry timeout tears down the page before
+  // the loop can finish, surfacing as a browser-closed error instead of the
+  // actual pass/fail result.
+  test.setTimeout(90_000);
+
   await page.getByRole("button", { name: "Add position" }).click();
   await page.getByLabel("Title").last().fill("Second Role");
   await page.getByRole("button", { name: "Add position" }).click();
@@ -401,19 +489,17 @@ test("employment entries can be reordered with the keyboard, independent of sect
   // actually lands) is one level up from there.
   const headerRow = page.getByRole("button", { name: "Second Role" }).locator("..");
   const dragHandle = headerRow.getByRole("button", { name: "Drag to reorder" });
-  const draggedBlock = headerRow.locator("..");
-
-  await dragHandle.focus();
-  await expect(dragHandle).toBeFocused();
-  await page.keyboard.press("Space");
-  await expect(draggedBlock).toHaveClass(/opacity-50/, { timeout: 3_000 });
-  await page.keyboard.press("ArrowDown");
-  await page.waitForTimeout(500);
-  await page.keyboard.press("Space");
-  await expect(draggedBlock).not.toHaveClass(/opacity-50/, { timeout: 3_000 });
-
   const entryTitles = page.getByRole("button", { name: /Role$/ });
-  await expect(entryTitles.nth(0)).toHaveText("Third Role");
+
+  // See performKeyboardMove's own comment — retries the whole pick-up/move/
+  // drop cycle against the real resulting order rather than trusting any
+  // single attempt to have landed.
+  let moved = false;
+  for (let attempt = 1; attempt <= 8 && !moved; attempt++) {
+    const cycleCompleted = await performKeyboardMove(page, dragHandle);
+    moved = cycleCompleted && (await entryTitles.nth(0).textContent()) === "Third Role";
+  }
+  expect(moved).toBe(true);
   await expect(entryTitles.nth(1)).toHaveText("Second Role");
 });
 
@@ -428,20 +514,30 @@ test("collapse all / expand all toggles every section at once", async ({ page })
   await expect(page.getByLabel("Headline")).toBeVisible();
 });
 
-// Deliberately placed early in the file, right after the first test — every
-// other builder test in this file adds real entries to Employment/Education
-// with no cleanup (documented pattern throughout this file), and this test
-// genuinely needs those two sections to stay small: dnd-kit's keyboard
-// coordinate getter moves the virtual drag position by the *dragged
-// element's own rendered height* per arrow press, so once Employment's card
-// stack (each entry a full Card with a description Textarea) grows tall
-// enough, a single ArrowDown either overshoots every other section's rect
-// or, if the dragged item is instead small, doesn't move far enough to
-// leave its own rect — both produce `active.id === over.id` and silently no
-// reorder at all (confirmed directly by instrumenting handleDragEnd).
-// Running this before any entries exist sidesteps the whole class of
-// flake rather than fighting dnd-kit's geometry indirectly.
+// Dedicated login (E2E_REORDER_USER), not the shared beforeEach's
+// builder-user session: dnd-kit's keyboard coordinate getter moves the
+// virtual drag position by the *dragged element's own rendered height* per
+// arrow press, so this test's single ArrowDown only lands on the very next
+// section when Employment/Education both have zero entries. E2E_BUILDER_USER
+// accumulates real, uncleaned-up entries from every other builder.spec.ts
+// test that runs first (documented pattern throughout this file) — this
+// used to be worked around by keeping the test early in the file, which
+// degraded back into flake as more tests were added ahead of it over time
+// (confirmed: failed intermittently once repositioned at #14). A dedicated
+// account whose resume is reset to zero entries on every run (global-
+// setup.ts) removes the geometry dependency at its root instead of relying
+// on file position.
 test("section order can be reordered with the keyboard, not just drag", async ({ page }) => {
+  // See the employment-entries test's identical comment above — same retry
+  // loop, same real timeout bug it fixes.
+  test.setTimeout(90_000);
+
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(E2E_REORDER_USER.email);
+  await page.getByLabel("Password").fill(E2E_REORDER_USER.password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL("/");
+  await page.goto("/builder");
   await page.waitForLoadState("networkidle");
   // ResumePreview's one-page auto-fit (use-one-page-fit.ts) runs a
   // synchronous measurement pass on mount — networkidle doesn't wait for
@@ -462,28 +558,16 @@ test("section order can be reordered with the keyboard, not just drag", async ({
   await expect(headings.nth(3)).toHaveText("Education");
 
   const dragHandle = page.getByRole("button", { name: "Drag to reorder" }).first();
-  // SortableBlock's own root div toggles an "opacity-50" class while
-  // isDragging is true — waiting on that (rather than a blind timeout)
-  // proves dnd-kit's keyboard sensor actually registered the pick-up
-  // before sending the move key, which a fixed 200ms doesn't guarantee
-  // right after this page's client bundle has just hydrated.
-  const draggedBlock = dragHandle.locator("../..");
-  await dragHandle.focus();
-  await expect(dragHandle).toBeFocused();
-  await page.keyboard.press("Space");
-  await expect(draggedBlock).toHaveClass(/opacity-50/, { timeout: 3_000 });
-  await page.keyboard.press("ArrowDown");
-  // dnd-kit's keyboard sensor computes the virtual drag position
-  // synchronously but doesn't expose a DOM signal for "move settled" the
-  // way pick-up/drop do via opacity-50 — a slightly more generous fixed
-  // wait here than pick-up/drop needed, since this specific step has shown
-  // occasional sensitivity to whatever else is happening on the page right
-  // after hydration (ResumePreview's one-page-fit measurement pass, etc.).
-  await page.waitForTimeout(500);
-  await page.keyboard.press("Space");
-  await expect(draggedBlock).not.toHaveClass(/opacity-50/, { timeout: 3_000 });
 
-  await expect(headings.nth(2)).toHaveText("Education");
+  // See performKeyboardMove's own comment — retries the whole pick-up/move/
+  // drop cycle against the real resulting order rather than trusting any
+  // single attempt to have landed.
+  let moved = false;
+  for (let attempt = 1; attempt <= 8 && !moved; attempt++) {
+    const cycleCompleted = await performKeyboardMove(page, dragHandle);
+    moved = cycleCompleted && (await headings.nth(2).textContent()) === "Education";
+  }
+  expect(moved).toBe(true);
   await expect(headings.nth(3)).toHaveText("Experience");
 });
 

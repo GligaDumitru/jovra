@@ -7,6 +7,7 @@ import {
   E2E_BUILDER_USER,
   E2E_DASHBOARD_USER,
   E2E_MONGODB_URI,
+  E2E_REORDER_USER,
   E2E_SHARE_USER,
   E2E_TEST_USER,
 } from "./env";
@@ -36,21 +37,23 @@ async function seedUser(user: { email: string; password: string; name: string })
 export default async function globalSetup() {
   await mongoose.connect(E2E_MONGODB_URI);
 
-  const [, builderUser, shareUser, dashboardUser] = await Promise.all([
+  const [, builderUser, shareUser, dashboardUser, reorderUser] = await Promise.all([
     seedUser(E2E_TEST_USER),
     seedUser(E2E_BUILDER_USER),
     seedUser(E2E_SHARE_USER),
     seedUser(E2E_DASHBOARD_USER),
+    seedUser(E2E_REORDER_USER),
   ]);
 
-  // Builder spec starts from a clean slate every run — no leftover
-  // employment entries from a previous run to confuse its assertions.
-  await ResumeModel.findOneAndUpdate(
-    { userId: builderUser._id },
-    {
-      userId: builderUser._id,
+  // Shared by every account below that needs to start from a real,
+  // fully-empty resume every run — no leftover entries from a previous run
+  // to confuse assertions (builder user) or throw off drag-distance
+  // geometry (reorder user, see env.ts's own comment on E2E_REORDER_USER).
+  function cleanSlateResume(userId: typeof builderUser._id) {
+    return {
+      userId,
       name: "Resume",
-      templateId: "minimal",
+      templateId: "minimal" as const,
       accentColor: null,
       textSettings: { fontFamily: null, lineHeight: null, fontSize: null },
       layoutSettings: {
@@ -75,7 +78,21 @@ export default async function globalSetup() {
       sectionOrder: ["employment", "education", "skills", "languages"],
       sharingEnabled: false,
       archivedAt: null,
-    },
+    };
+  }
+
+  // Builder spec starts from a clean slate every run.
+  await ResumeModel.findOneAndUpdate(
+    { userId: builderUser._id },
+    cleanSlateResume(builderUser._id),
+    { upsert: true },
+  );
+
+  // Reorder spec's resume must stay at zero Employment/Education entries on
+  // every run — that's the whole point of this dedicated account.
+  await ResumeModel.findOneAndUpdate(
+    { userId: reorderUser._id },
+    cleanSlateResume(reorderUser._id),
     { upsert: true },
   );
 
