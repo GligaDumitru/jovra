@@ -1,0 +1,77 @@
+"use client";
+
+import { SparklesIcon } from "lucide-react";
+import { useState } from "react";
+
+import { AiFeedbackPanel } from "@/components/builder/ai-feedback-panel";
+import { KeywordGapPanel } from "@/components/builder/keyword-gap-panel";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { cn } from "@/lib/utils";
+
+type AiTool = "feedback" | "keywords";
+
+const TOOLS: { id: AiTool; label: string }[] = [
+  { id: "feedback", label: "AI feedback" },
+  { id: "keywords", label: "Keyword gap" },
+];
+
+// Floating AI-tools trigger (2026-08-30, direct user feedback: "no need to
+// take space from the preview pdf, when we can just have a float small
+// icon button for all kind of AI magic tools... inside modals") — replaces
+// the two panels that previously sat inline under the preview column with
+// a single fixed-position button; both tools live behind it as tabs inside
+// one modal.
+export function AiToolsFab() {
+  const [open, setOpen] = useState(false);
+  const [tool, setTool] = useState<AiTool>("feedback");
+
+  return (
+    <>
+      <Button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label="AI tools"
+        size="icon"
+        className="fixed right-6 bottom-6 z-40 h-12 w-12 rounded-full shadow-lg"
+      >
+        <SparklesIcon aria-hidden="true" />
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>AI tools</DialogTitle>
+          </DialogHeader>
+          <div role="tablist" aria-label="AI tools" className="flex gap-1 rounded-md bg-muted p-1">
+            {TOOLS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={tool === item.id}
+                onClick={() => setTool(item.id)}
+                className={cn(
+                  "t-body flex-1 rounded-sm px-3 py-1.5 font-medium transition-colors",
+                  tool === item.id
+                    ? "bg-background text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+          {/* Both tools stay mounted while the dialog is open (only hidden,
+              not unmounted) so switching tabs doesn't discard in-progress
+              input like a pasted job description. */}
+          <div role="tabpanel" hidden={tool !== "feedback"}>
+            <AiFeedbackPanel />
+          </div>
+          <div role="tabpanel" hidden={tool !== "keywords"}>
+            <KeywordGapPanel />
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}

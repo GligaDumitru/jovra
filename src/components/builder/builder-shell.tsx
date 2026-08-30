@@ -25,14 +25,13 @@ import {
   saveSectionOrderAction,
   saveTextSettingsAction,
 } from "@/app/actions/resume";
-import { AiFeedbackPanel } from "@/components/builder/ai-feedback-panel";
+import { AiToolsFab } from "@/components/builder/ai-tools-fab";
 import { BuilderHeaderBar } from "@/components/builder/builder-header-bar";
 import { CollapsibleSection } from "@/components/builder/collapsible-section";
 import { CustomSectionEditor } from "@/components/builder/custom-section-editor";
 import { CustomizePanel } from "@/components/builder/customize-panel";
 import { EducationForm } from "@/components/builder/education-form";
 import { EmploymentForm } from "@/components/builder/employment-form";
-import { KeywordGapPanel } from "@/components/builder/keyword-gap-panel";
 import { LanguagesForm } from "@/components/builder/languages-form";
 import { LinksForm } from "@/components/builder/links-form";
 import { PersonalDetailsForm } from "@/components/builder/personal-details-form";
@@ -515,11 +514,8 @@ export function BuilderShell({
               />
             </div>
           </div>
-          <div className="mt-4 flex flex-col gap-4">
-            <AiFeedbackPanel />
-            <KeywordGapPanel />
-          </div>
         </div>
+        <AiToolsFab />
       </main>
     </ResumeIdProvider>
   );
