@@ -44,6 +44,8 @@ export function ForgotPasswordForm() {
         <Input
           id="email"
           type="email"
+          autoComplete="email"
+          spellCheck={false}
           aria-invalid={!!errors.email}
           aria-describedby={errors.email ? "email-error" : undefined}
           {...register("email")}
@@ -54,8 +56,16 @@ export function ForgotPasswordForm() {
           </p>
         )}
       </div>
-      {serverError && <p className="text-sm text-destructive">{serverError}</p>}
-      {message && <p className="text-sm text-muted-foreground">{message}</p>}
+      {serverError && (
+        <p role="alert" aria-live="polite" className="text-sm text-destructive">
+          {serverError}
+        </p>
+      )}
+      {message && (
+        <p aria-live="polite" className="text-sm text-muted-foreground">
+          {message}
+        </p>
+      )}
       <Button type="submit" disabled={isSubmitting}>
         {isSubmitting ? "Sending…" : "Send reset link"}
       </Button>

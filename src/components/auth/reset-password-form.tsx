@@ -43,6 +43,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
         <Input
           id="password"
           type="password"
+          autoComplete="new-password"
           aria-invalid={!!errors.password}
           aria-describedby={errors.password ? "password-error" : undefined}
           {...register("password")}
@@ -53,7 +54,11 @@ export function ResetPasswordForm({ token }: { token: string }) {
           </p>
         )}
       </div>
-      {serverError && <p className="text-sm text-destructive">{serverError}</p>}
+      {serverError && (
+        <p role="alert" aria-live="polite" className="text-sm text-destructive">
+          {serverError}
+        </p>
+      )}
       <Button type="submit" disabled={isSubmitting}>
         {isSubmitting ? "Resetting…" : "Reset password"}
       </Button>
