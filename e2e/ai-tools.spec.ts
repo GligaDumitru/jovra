@@ -74,16 +74,18 @@ test("switching to the keyword gap tab shows its own form and analyze action", a
   await page.getByLabel("Job description keyword gap").fill("Senior React engineer, TypeScript");
   await page.getByRole("button", { name: "Analyze" }).click();
 
+  // Both tabpanels stay mounted (see AiToolsFab), so every assertion below
+  // is scoped to the visible one — the AI-feedback tab's own request fires
+  // independently on mount and, in both CI (always) and locally (when the
+  // live provider hiccups), can produce the exact same error text, which
+  // would otherwise double-match and violate Playwright's strict mode.
+  const activePanel = page.locator('[role="tabpanel"]:not([hidden])');
+
   if (process.env.CI) {
-    await expect(page.getByText(NOT_CONFIGURED_TEXT)).toBeVisible({ timeout: 15_000 });
+    await expect(activePanel.getByText(NOT_CONFIGURED_TEXT)).toBeVisible({ timeout: 15_000 });
     return;
   }
 
-  // Both tabpanels stay mounted (see AiToolsFab), so scope to the visible
-  // one — the AI-feedback tab's own (also real, also live) request can hit
-  // the same generic provider error independently and would otherwise
-  // double-match the same text, violating Playwright's strict mode.
-  const activePanel = page.locator('[role="tabpanel"]:not([hidden])');
   await expect(activePanel.getByText("Analyzing…")).toBeHidden({ timeout: 30_000 });
   await expect(
     activePanel
