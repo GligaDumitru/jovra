@@ -51,11 +51,19 @@ test("uploading a non-PDF file is rejected with a clear error", async ({ page })
 test("importing a real resume PDF creates a new resume with the extracted content", async ({
   page,
 }) => {
+  // Playwright's default per-test timeout (30s) doesn't leave enough room
+  // for the retry loop below (up to 3 attempts, each with its own 30s
+  // wait on a real live AI Gateway call) — a real bug found the hard way:
+  // without this, a mid-retry timeout tears down the page/context, and the
+  // catch block's own page.getByText(...).isVisible() call then throws
+  // "Target page, context or browser has been closed" instead of the
+  // actual underlying error.
+  test.setTimeout(120_000);
+
   const initialCount = await page.getByLabel(/^Rename /).count();
 
   await page.getByRole("button", { name: "Import from PDF" }).click();
   await page.getByLabel("Choose resume PDF file").setInputFiles(SAMPLE_RESUME_PDF);
-  await page.getByRole("button", { name: "Import", exact: true }).click();
 
   // A real AI Gateway call (structured extraction from the uploaded PDF) —
   // locally, .env.local's OIDC/AI Gateway access lets this succeed for
@@ -66,6 +74,7 @@ test("importing a real resume PDF creates a new resume with the extracted conten
   // outcome the actual environment produces, rather than requiring CI to
   // hold a real, paid AI credential.
   if (process.env.CI) {
+    await page.getByRole("button", { name: "Import", exact: true }).click();
     await expect(page.getByText("AI features aren't configured")).toBeVisible({
       timeout: 15_000,
     });
@@ -73,7 +82,30 @@ test("importing a real resume PDF creates a new resume with the extracted conten
     return;
   }
 
-  await expect(page).toHaveURL(/\/builder\/[a-f0-9]{24}/, { timeout: 30_000 });
+  // Locally this hits the live, free-tier AI Gateway — a transient provider
+  // hiccup (importResumeFromPdfAction's own generic catch-all around its
+  // generateObject call — "Couldn't read that PDF...", confirmed by reading
+  // resume-import.ts directly, not guessed) is a real environment
+  // condition, not a bug in this feature, and was previously an
+  // intermittent false failure here. Retry the actual action rather than
+  // accepting that flake: the dialog keeps the already-chosen file selected
+  // after an error (import-resume-dialog.tsx's `file` state is only
+  // cleared on Cancel), so re-clicking Import re-sends the same upload with
+  // no re-selection needed.
+  const TRANSIENT_ERROR = "Couldn't read that PDF";
+  const MAX_ATTEMPTS = 3;
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+    await page.getByRole("button", { name: "Import", exact: true }).click();
+    try {
+      await expect(page).toHaveURL(/\/builder\/[a-f0-9]{24}/, { timeout: 30_000 });
+      break;
+    } catch (waitError) {
+      const transientErrorShown = await page.getByText(TRANSIENT_ERROR).isVisible();
+      if (!transientErrorShown || attempt === MAX_ATTEMPTS) {
+        throw waitError;
+      }
+    }
+  }
 
   // The extraction should have found the seeded fixture's real content —
   // full name in Personal details, the most recent employer in Employment,

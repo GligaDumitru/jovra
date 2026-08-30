@@ -54,3 +54,18 @@ export const E2E_DASHBOARD_USER = {
   password: "E2eTestPassw0rd!",
   name: "E2E Dashboard User",
 };
+
+// The keyboard section-reorder test's drag distance is geometry-dependent
+// (dnd-kit's default sortable coordinate getter moves by the dragged
+// element's own rendered height per arrow press) — sharing E2E_BUILDER_USER
+// made it flaky purely from file position: every other builder.spec.ts test
+// that runs first adds real, uncleaned-up Employment/Education entries to
+// that same account, growing the card stack until a single ArrowDown
+// over/undershoots. A dedicated account whose resume is always reset to
+// zero entries removes the dependency at its root instead of relying on
+// staying "early enough" in an ever-growing file.
+export const E2E_REORDER_USER = {
+  email: "e2e-reorder@jovra.test",
+  password: "E2eTestPassw0rd!",
+  name: "E2E Reorder User",
+};
