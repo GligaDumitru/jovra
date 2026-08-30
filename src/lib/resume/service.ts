@@ -1,9 +1,10 @@
 import { cookies } from "next/headers";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import "server-only";
 
 import { getSession } from "@/lib/auth/dal";
 import { connectToDatabase } from "@/lib/db";
+import type { ImportedResume } from "@/lib/validations/ai";
 import {
   defaultPersonalDetails,
   type CoverLetterInput,
@@ -459,6 +460,39 @@ export async function duplicateResume(resumeId: string) {
     name: `${original.name || "Resume"} copy`,
   });
   return String(copy._id);
+}
+
+// Resume import (docs/REBUILD_BACKLOG.md Epic 7 Tier 2) — the one write
+// path in this file that assigns its own ids rather than trusting the
+// client, since the source of this data is an AI extraction, not a form
+// the user directly edited. Every array entry gets a fresh
+// crypto.randomUUID() here (the AI's own schema, validations/ai.ts's
+// importedResumeSchema, has no id field for it to invent). personalDetails
+// is spread over defaultPersonalDetails rather than assigned directly —
+// the AI schema only asks for the fields worth extracting (fullName,
+// headline, email, phone, location, summary, nationality); photo/locale/
+// dateOfBirth/showDateOfBirth/maritalStatus/showMaritalStatus all keep
+// their real defaults, exactly as if the user had left them blank.
+export async function createResumeFromImport(data: ImportedResume) {
+  const userId = await requireSignedInUserId();
+  await connectToDatabase();
+
+  const resume = await ResumeModel.create({
+    userId,
+    name: data.personalDetails.fullName || "Imported resume",
+    personalDetails: { ...defaultPersonalDetails, ...data.personalDetails },
+    links: data.links.map((link) => ({ ...link, id: randomUUID() })),
+    employment: data.employment.map((entry) => ({ ...entry, id: randomUUID() })),
+    education: data.education.map((entry) => ({ ...entry, id: randomUUID() })),
+    skills: data.skills.map((entry) => ({ ...entry, id: randomUUID() })),
+    languages: data.languages.map((entry) => ({ ...entry, id: randomUUID() })),
+    customSections: data.customSections.map((section) => ({
+      ...section,
+      id: randomUUID(),
+      items: section.items.map((item) => ({ ...item, id: randomUUID() })),
+    })),
+  });
+  return String(resume._id);
 }
 
 export async function renameResume(resumeId: string, name: string) {

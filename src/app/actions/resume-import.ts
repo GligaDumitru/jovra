@@ -1,0 +1,73 @@
+"use server";
+
+import { generateObject } from "ai";
+import { revalidatePath } from "next/cache";
+
+import { AI_MODEL, isAiConfigured } from "@/lib/ai/client";
+import { createResumeFromImport } from "@/lib/resume/service";
+import { importedResumeSchema } from "@/lib/validations/ai";
+
+// Resume import (docs/REBUILD_BACKLOG.md Epic 7 Tier 2) — kept separate
+// from actions/ai.ts (every action there operates on an *existing*
+// resume's own data) and from actions/photo.ts (file-upload concerns, but
+// no AI call and no Blob storage — the PDF itself is never persisted,
+// only what the model extracts from it).
+const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
+
+const SYSTEM_PROMPT = `You extract structured résumé data from an uploaded PDF, which may be exported from any résumé builder, job site, or word processor — the visual design, column layout, and section order vary completely and must not affect what you extract.
+
+Rules:
+- Extract only what is actually present in the document. Never invent, guess, or embellish employment history, dates, schools, or skills that aren't there.
+- Normalize every date to "YYYY-MM" when both month and year are known, or "YYYY" when only the year is known. Leave a date blank ("") if it truly can't be determined.
+- If a role or program is ongoing ("Present", "Current", "Now", or no end date given for the most recent entry), set current to true and leave endDate blank.
+- Classify each link by its domain/context: linkedin.com links are "linkedin"; a personal site or portfolio is "portfolio"; anything else (GitHub, Twitter/X, other) is "other".
+- Skills and languages are separate lists — do not put programming languages or tools under languages, and do not put spoken/written languages under skills.
+- Anything real that doesn't fit employment, education, skills, or languages — certifications, projects, awards, publications, volunteer work — goes into customSections, grouped one section per category actually present (e.g. one "Certifications" section with one item per certification). Never invent a category that has no real content behind it.
+- If the document has no extractable résumé content at all, return the schema with every field empty rather than guessing.`;
+
+export async function importResumeFromPdfAction(
+  formData: FormData,
+): Promise<{ id: string } | { error: string }> {
+  if (!isAiConfigured()) {
+    return {
+      error: "AI features aren't configured yet (missing AI_GATEWAY_API_KEY) — can't import a PDF.",
+    };
+  }
+
+  const file = formData.get("resume");
+  if (!(file instanceof File)) {
+    return { error: "No PDF file received." };
+  }
+  if (file.type !== "application/pdf") {
+    return { error: "That file isn't a PDF. Export your resume as a PDF and try again." };
+  }
+  if (file.size > MAX_UPLOAD_BYTES) {
+    return { error: "That PDF is too large — try one under 15MB." };
+  }
+
+  try {
+    const buffer = Buffer.from(await file.arrayBuffer());
+
+    const { object } = await generateObject({
+      model: AI_MODEL,
+      schema: importedResumeSchema,
+      messages: [
+        {
+          role: "user",
+          content: [
+            { type: "text", text: "Extract this résumé's data per the schema." },
+            { type: "file", data: buffer, mediaType: "application/pdf", filename: file.name },
+          ],
+        },
+      ],
+      system: SYSTEM_PROMPT,
+    });
+
+    const id = await createResumeFromImport(object);
+    revalidatePath("/dashboard");
+    return { id };
+  } catch (error) {
+    console.error(error);
+    return { error: "Couldn't read that PDF. Try again in a moment, or a different file." };
+  }
+}
