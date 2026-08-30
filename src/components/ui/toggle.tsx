@@ -5,7 +5,7 @@ import { Switch as SwitchPrimitive } from "@base-ui/react/switch";
 import { cn } from "@/lib/utils";
 
 // Brand identity rollout (Epic 4) — new primitive, no usage sites yet.
-// 38×22 pill, 18px knob. share-toggle.tsx's on/off state today uses a
+// 38×22 pill, 18px knob. share-dialog.tsx's on/off state today uses a
 // plain text-label Button ("Sharing off"/"Sharing on") — that's real
 // screen work to migrate (a behavior decision, not just a restyle: does
 // the label move to a sibling, does the toggle alone communicate state

@@ -39,7 +39,7 @@ import { PersonalDetailsForm } from "@/components/builder/personal-details-form"
 import { RecentlyDeletedPanel } from "@/components/builder/recently-deleted-panel";
 import { ResumePager } from "@/components/builder/resume-pager";
 import { ResumePreview } from "@/components/builder/resume-preview";
-import { ShareToggle } from "@/components/builder/share-toggle";
+import { ShareDialog } from "@/components/builder/share-dialog";
 import { SkillsForm } from "@/components/builder/skills-form";
 import { SortableBlock } from "@/components/builder/sortable-block";
 import { Button } from "@/components/ui/button";
@@ -453,7 +453,7 @@ export function BuilderShell({
           overflow-y-auto region doesn't have that failure mode. */}
         <div className="min-w-0 flex-1 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pl-2">
           <div className="mb-4 flex items-center justify-between gap-4">
-            <ShareToggle
+            <ShareDialog
               initialShareId={initialShareId}
               initialSharingEnabled={initialSharingEnabled}
             />
