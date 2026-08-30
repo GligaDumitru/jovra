@@ -4,6 +4,7 @@ import "server-only";
 
 import { getSession } from "@/lib/auth/dal";
 import { connectToDatabase } from "@/lib/db";
+import { sanitizeHtml } from "@/lib/sanitize-html";
 import type { ImportedResume } from "@/lib/validations/ai";
 import {
   defaultPersonalDetails,
@@ -477,19 +478,39 @@ export async function createResumeFromImport(data: ImportedResume) {
   const userId = await requireSignedInUserId();
   await connectToDatabase();
 
+  // Every description field renders via dangerouslySetInnerHTML
+  // (resume-preview.tsx) — every other write path sanitizes at this exact
+  // boundary (saveEmploymentAction/saveEducationAction/
+  // saveCustomSectionsAction in actions/resume.ts) before persisting, and
+  // this one is no different just because the HTML came from a model
+  // instead of Tiptap: nothing stops a PDF from containing adversarial
+  // text aimed at the model, so the model's own HTML output is exactly as
+  // untrusted as anything else that ends up in this field.
   const resume = await ResumeModel.create({
     userId,
     name: data.personalDetails.fullName || "Imported resume",
     personalDetails: { ...defaultPersonalDetails, ...data.personalDetails },
     links: data.links.map((link) => ({ ...link, id: randomUUID() })),
-    employment: data.employment.map((entry) => ({ ...entry, id: randomUUID() })),
-    education: data.education.map((entry) => ({ ...entry, id: randomUUID() })),
+    employment: data.employment.map((entry) => ({
+      ...entry,
+      id: randomUUID(),
+      description: sanitizeHtml(entry.description),
+    })),
+    education: data.education.map((entry) => ({
+      ...entry,
+      id: randomUUID(),
+      description: sanitizeHtml(entry.description),
+    })),
     skills: data.skills.map((entry) => ({ ...entry, id: randomUUID() })),
     languages: data.languages.map((entry) => ({ ...entry, id: randomUUID() })),
     customSections: data.customSections.map((section) => ({
       ...section,
       id: randomUUID(),
-      items: section.items.map((item) => ({ ...item, id: randomUUID() })),
+      items: section.items.map((item) => ({
+        ...item,
+        id: randomUUID(),
+        description: sanitizeHtml(item.description),
+      })),
     })),
   });
   return String(resume._id);
