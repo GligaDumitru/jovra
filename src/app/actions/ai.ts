@@ -11,7 +11,19 @@ import {
   type KeywordGap,
   type ResumeCritique,
 } from "@/lib/validations/ai";
-import { defaultSectionOrder } from "@/lib/validations/resume";
+import { defaultSectionOrder, type CoverLetterTone } from "@/lib/validations/resume";
+
+// Resume Builder restyle (docs/restyle-backlog.md, Epic 6) — the Cover
+// Letter Builder's tone chips row is a real generation input, not
+// decoration: each tone appends one extra instruction line to the base
+// system prompt below rather than replacing it.
+const TONE_INSTRUCTIONS: Record<CoverLetterTone, string> = {
+  direct: "Tone: direct — get straight to the point, active voice, no throat-clearing.",
+  warm: "Tone: warm — personable and enthusiastic while staying professional and specific, not gushing.",
+  formal: "Tone: formal — traditional and measured register, no contractions.",
+  brief:
+    "Tone: brief — as short as the letter can be while still making the case (2 short paragraphs, not 3-4).",
+};
 
 export type AiResult<T> = { data?: T; error?: string };
 
@@ -119,6 +131,7 @@ export async function analyzeJobDescriptionAction(
 export async function generateCoverLetterAction(
   jobDescription: string,
   resumeId?: string,
+  tone?: CoverLetterTone,
 ): Promise<AiResult<string>> {
   if (!isAiConfigured()) {
     return { error: NOT_CONFIGURED_ERROR };
@@ -132,11 +145,13 @@ export async function generateCoverLetterAction(
     return { error: "Fill in your resume first — the draft is built from it." };
   }
 
+  const baseSystem =
+    "You write concise, specific cover letters (3-4 short paragraphs) grounded only in the candidate's actual resume content below — never invent experience they don't have. Return clean HTML using only <p> tags, no markdown, no preamble, no code fences.";
+
   try {
     const { text } = await generateText({
       model: AI_MODEL,
-      system:
-        "You write concise, specific cover letters (3-4 short paragraphs) grounded only in the candidate's actual resume content below — never invent experience they don't have. Return clean HTML using only <p> tags, no markdown, no preamble, no code fences.",
+      system: tone ? `${baseSystem}\n${TONE_INSTRUCTIONS[tone]}` : baseSystem,
       prompt: `Resume:\n${JSON.stringify(data)}\n\nJob description:\n${jobDescription}`,
     });
     return { data: text.trim() };

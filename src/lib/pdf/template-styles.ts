@@ -103,8 +103,14 @@ const AVATAR_IMG_CSS = `
 // a real correctness bug once app-chrome dark mode became this different
 // from Paper, not just a cosmetic mismatch (the doc's own explicit rule:
 // "the résumé page itself — ALWAYS paper, in both modes").
+// Same bug, same fix, one line added 2026-08-30 during the Resume Builder
+// restyle's manual verification: .cover-letter-sheet had the identical gap
+// (color set, no background) — invisible dark-on-dark text once the
+// builder's cover-letter preview column got the same --canvas dark
+// treatment as the resume preview.
 const DOCUMENT_BACKGROUND_CSS = `
   .resume-sheet { background: #ffffff; }
+  .cover-letter-sheet { background: #ffffff; }
 `;
 
 // Accent color (Epic 8a) — `--accent-color` is deliberately NOT set here.
@@ -341,5 +347,5 @@ const COVER_LETTER_CSS: Record<CoverLetterTemplateId, string> = {
 };
 
 export function getCoverLetterCss(templateId: CoverLetterTemplateId) {
-  return COVER_LETTER_CSS[templateId];
+  return DOCUMENT_BACKGROUND_CSS + COVER_LETTER_CSS[templateId];
 }
