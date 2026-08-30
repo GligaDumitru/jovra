@@ -95,7 +95,7 @@ export function CoverLetterEditor({
       {/* Resume Builder restyle (docs/restyle-backlog.md, Epic 6): "draft
       body on --document with --border, radius 10, 13px/1.7" — the editing
       surface itself reads as the document, not a generic card. */}
-      <div className="rounded-[10px] border border-border bg-document">
+      <div className="rounded-[10px] border border-border bg-document focus-within:ring-3 focus-within:ring-ring/50">
         <div className="flex flex-wrap gap-1 border-b border-border p-2">
           <ToolbarButton
             active={editor?.isActive("bold") ?? false}

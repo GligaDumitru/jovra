@@ -106,6 +106,7 @@ export function LanguagesForm({
       </div>
       <div className="flex gap-2">
         <Input
+          aria-label="Language"
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={(event) => {

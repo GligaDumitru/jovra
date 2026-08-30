@@ -106,6 +106,7 @@ export function PersonalDetailsForm({
         <FieldLabel htmlFor="fullName">Full name</FieldLabel>
         <Input
           id="fullName"
+          autoComplete="name"
           aria-invalid={!!errors.fullName}
           aria-describedby={errors.fullName ? "fullName-error" : undefined}
           {...register("fullName")}
@@ -120,7 +121,7 @@ export function PersonalDetailsForm({
         <FieldLabel htmlFor="headline">Headline</FieldLabel>
         <Input
           id="headline"
-          placeholder="e.g. Senior Frontend Engineer"
+          placeholder="e.g. Senior Frontend Engineer…"
           aria-invalid={!!errors.headline}
           aria-describedby={errors.headline ? "headline-error" : undefined}
           {...register("headline")}
@@ -137,6 +138,7 @@ export function PersonalDetailsForm({
           <Input
             id="email"
             type="email"
+            autoComplete="email"
             aria-invalid={!!errors.email}
             aria-describedby={errors.email ? "email-error" : undefined}
             {...register("email")}
@@ -151,6 +153,9 @@ export function PersonalDetailsForm({
           <FieldLabel htmlFor="phone">Phone</FieldLabel>
           <Input
             id="phone"
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
             aria-invalid={!!errors.phone}
             aria-describedby={errors.phone ? "phone-error" : undefined}
             {...register("phone")}

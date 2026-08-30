@@ -57,7 +57,7 @@ export function AiFeedbackPanel() {
       </Button>
       {open && (
         <Card>
-          <CardContent className="flex flex-col gap-3">
+          <CardContent className="flex flex-col gap-3" aria-live="polite">
             {loading && <p className="text-sm text-muted-foreground">Reviewing your resume…</p>}
             {error && <p className="text-sm text-destructive">{error}</p>}
             {critique && (

@@ -103,8 +103,9 @@ export function CoverLetterShell({
 
           <Card>
             <CardContent className="flex flex-col gap-2">
-              <Label>Generate from a job description</Label>
+              <Label htmlFor="cover-letter-job-description">Generate from a job description</Label>
               <Textarea
+                id="cover-letter-job-description"
                 rows={4}
                 value={jobDescription}
                 onChange={(event) => setJobDescription(event.target.value)}

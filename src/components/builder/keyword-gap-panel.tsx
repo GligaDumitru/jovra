@@ -56,8 +56,9 @@ export function KeywordGapPanel() {
   return (
     <Card>
       <CardContent className="flex flex-col gap-3">
-        <Label>Job description keyword gap</Label>
+        <Label htmlFor="keyword-gap-job-description">Job description keyword gap</Label>
         <Textarea
+          id="keyword-gap-job-description"
           rows={4}
           value={jobDescription}
           onChange={(event) => setJobDescription(event.target.value)}
@@ -73,9 +74,13 @@ export function KeywordGapPanel() {
         >
           {loading ? "Analyzing…" : "Analyze"}
         </Button>
-        {error && <p className="text-xs text-destructive">{error}</p>}
+        {error && (
+          <p role="alert" aria-live="polite" className="text-xs text-destructive">
+            {error}
+          </p>
+        )}
         {result && (
-          <div className="flex flex-col gap-3">
+          <div aria-live="polite" className="flex flex-col gap-3">
             <div>
               <p className="mb-1 text-xs font-medium text-muted-foreground">
                 Already on your resume

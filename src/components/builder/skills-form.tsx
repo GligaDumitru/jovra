@@ -115,6 +115,7 @@ export function SkillsForm({
       </div>
       <div className="flex gap-2">
         <Input
+          aria-label="Skill"
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={(event) => {
@@ -123,7 +124,7 @@ export function SkillsForm({
               addSkill();
             }
           }}
-          placeholder="e.g. TypeScript"
+          placeholder="e.g. TypeScript…"
           className="flex-1"
         />
         <Chip type="button" variant="add" onClick={addSkill}>

@@ -78,7 +78,11 @@ export function PhotoUploadDialog({
             onCropComplete={(_area, areaPixels) => setCroppedAreaPixels(areaPixels)}
           />
         </div>
-        {error && <p className="text-sm text-destructive">{error}</p>}
+        {error && (
+          <p role="alert" aria-live="polite" className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
             Cancel

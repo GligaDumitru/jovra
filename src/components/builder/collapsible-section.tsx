@@ -58,7 +58,7 @@ export function CollapsibleSection({
           type="button"
           onClick={onToggleCollapsed}
           aria-expanded={!collapsed}
-          className="flex flex-1 items-center justify-between gap-2 rounded p-1 text-left hover:bg-muted"
+          className="flex flex-1 items-center justify-between gap-2 rounded p-1 text-left outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
         >
           <h2
             className={cn(

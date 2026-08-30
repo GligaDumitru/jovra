@@ -126,7 +126,9 @@ export function LinksForm({
                   <FieldLabel htmlFor={`link-${index}-url`}>URL</FieldLabel>
                   <Input
                     id={`link-${index}-url`}
-                    placeholder="e.g. linkedin.com/in/you"
+                    type="url"
+                    inputMode="url"
+                    placeholder="e.g. linkedin.com/in/you…"
                     {...register(`items.${index}.url`)}
                   />
                 </div>
@@ -135,7 +137,7 @@ export function LinksForm({
                 <FieldLabel htmlFor={`link-${index}-label`}>Label (optional)</FieldLabel>
                 <Input
                   id={`link-${index}-label`}
-                  placeholder="e.g. Portfolio"
+                  placeholder="e.g. Portfolio…"
                   {...register(`items.${index}.label`)}
                 />
               </div>

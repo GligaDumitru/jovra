@@ -22,7 +22,10 @@ export function RewriteSuggestionCard({
   generating: boolean;
 }) {
   return (
-    <div className="flex flex-col gap-2 rounded-[10px] bg-accent p-3 text-accent-foreground">
+    <div
+      aria-live="polite"
+      className="flex flex-col gap-2 rounded-[10px] bg-accent p-3 text-accent-foreground"
+    >
       <p className="t-label text-accent-foreground">AI suggestion</p>
       <p className="text-[13px] leading-[1.55]">{text}</p>
       <div className="flex gap-2">
