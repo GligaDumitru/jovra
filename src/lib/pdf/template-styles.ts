@@ -271,13 +271,23 @@ const TEMPLATE_CSS: Record<TemplateId, string> = {
     .resume-sheet [data-section="custom"] .proficiency-list { display: block; margin: 0; padding: 0; list-style: none; }
     .resume-sheet [data-section="skills"] .proficiency-item,
     .resume-sheet [data-section="languages"] .proficiency-item { display: block; font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); margin-bottom: calc(8px * var(--fit-spacing-scale, 1)); }
-    .resume-sheet .level-bar { display: block; height: 4px; width: 100%; margin-top: 3px; border-radius: 2px; background: #e4e4e7; position: relative; overflow: hidden; }
-    .resume-sheet .level-bar::after { content: ""; position: absolute; inset: 0; background: var(--accent-color, #2563eb); border-radius: 2px; }
-    .resume-sheet .level-bar[data-level="1"]::after { width: 20%; }
-    .resume-sheet .level-bar[data-level="2"]::after { width: 40%; }
-    .resume-sheet .level-bar[data-level="3"]::after { width: 60%; }
-    .resume-sheet .level-bar[data-level="4"]::after { width: 80%; }
-    .resume-sheet .level-bar[data-level="5"]::after { width: 100%; }
+    /* Direct user feedback (2026-08-30): a continuous fill bar doesn't
+    communicate "which level out of 5" at a glance — split into 5 discrete
+    dashes instead, resume.io-style, so the count itself is the reading.
+    One track element (repeating-linear-gradient draws 5 muted 8px dashes
+    with 2px gaps, in fixed px so the pattern never depends on the box's
+    own width) plus one same-size ::after overlay drawing the identical
+    dash pattern in the accent color, revealed left-to-right per level via
+    clip-path — clip-path only masks what's visible, it doesn't resize the
+    box, so the overlay's own gradient stays pixel-aligned with the track
+    underneath regardless of which level is showing. */
+    .resume-sheet .level-bar { display: block; position: relative; height: 4px; width: 48px; margin-top: 3px; background-image: repeating-linear-gradient(to right, #e4e4e7 0 8px, transparent 8px 10px); }
+    .resume-sheet .level-bar::after { content: ""; position: absolute; inset: 0; background-image: repeating-linear-gradient(to right, var(--accent-color, #2563eb) 0 8px, transparent 8px 10px); }
+    .resume-sheet .level-bar[data-level="1"]::after { clip-path: inset(0 80% 0 0); }
+    .resume-sheet .level-bar[data-level="2"]::after { clip-path: inset(0 60% 0 0); }
+    .resume-sheet .level-bar[data-level="3"]::after { clip-path: inset(0 40% 0 0); }
+    .resume-sheet .level-bar[data-level="4"]::after { clip-path: inset(0 20% 0 0); }
+    .resume-sheet .level-bar[data-level="5"]::after { clip-path: inset(0 0 0 0); }
     /* CSS multi-column pagination (Epic 13) fundamentally can't combine
     with this template's CSS Grid layout — a box can't be a multicol
     formatting context and a grid container at once, and grid wins here
