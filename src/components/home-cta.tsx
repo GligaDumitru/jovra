@@ -20,7 +20,7 @@ export async function HomeCta() {
         <Button>Get started</Button>
       </Link>
       <Link href="/login">
-        <Button variant="outline">Sign in</Button>
+        <Button variant="secondary">Sign in</Button>
       </Link>
     </div>
   );

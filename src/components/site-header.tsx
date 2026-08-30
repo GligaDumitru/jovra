@@ -14,7 +14,11 @@ export function SiteHeader() {
     // h-16 (not auto-height from padding): gives the builder page's
     // independent-scroll layout (Epic 16a) a known, fixed height to
     // subtract via calc() instead of measuring this element with JS.
-    <header className="flex h-16 items-center justify-between border-b px-6">
+    // sticky top-0 (Website hero rebuild, docs/restyle-backlog.md Epic 6):
+    // harmless on /builder, which already constrains the whole page to not
+    // scroll in the first place (Epic 16a) — sticky only ever matters on
+    // pages that do scroll, like the marketing hero.
+    <header className="sticky top-0 z-40 flex h-16 items-center justify-between border-b bg-background px-6">
       <Link href="/" className="flex items-center gap-2 text-lg font-semibold tracking-tight">
         <JovraMark size={22} />
         Jovra
