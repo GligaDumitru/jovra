@@ -63,7 +63,7 @@ async function claimAnonDraftIfPresent(userId: string) {
   // means "already has a resume" is no longer the reason to skip this.
   anonResume.userId = userId;
   anonResume.anonId = null;
-  await anonResume.save();
+  await anonResume.save({ validateModifiedOnly: true });
 }
 
 // Epic 7 — resumeId-aware, ownership-checked when given. Without one
@@ -232,7 +232,7 @@ export async function setSharing(enabled: boolean, resumeId?: string) {
     resume.shareId = randomBytes(9).toString("base64url");
   }
   resume.sharingEnabled = enabled;
-  await resume.save();
+  await resume.save({ validateModifiedOnly: true });
 
   return { shareId: resume.shareId, sharingEnabled: resume.sharingEnabled };
 }
