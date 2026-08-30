@@ -44,7 +44,9 @@ export type DashboardResumeItem = {
   employment: EmploymentEntryInput[];
   education: EducationEntryInput[];
   skills: SkillEntryInput[];
+  skillsShowLevel: boolean;
   languages: LanguageEntryInput[];
+  languagesShowLevel: boolean;
   customSections: CustomSectionInput[];
   sectionOrder: string[];
   textSettings: TextSettingsInput;
@@ -70,7 +72,9 @@ function ResumeThumbnail({ resume }: { resume: DashboardResumeItem }) {
           employment={resume.employment}
           education={resume.education}
           skills={resume.skills}
+          skillsShowLevel={resume.skillsShowLevel}
           languages={resume.languages}
+          languagesShowLevel={resume.languagesShowLevel}
           customSections={resume.customSections}
           sectionOrder={resume.sectionOrder}
           templateId={resume.templateId}

@@ -5,10 +5,16 @@ import { useEffect, useState } from "react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 
-import { recordDeletedEntryAction, saveSkillsAction } from "@/app/actions/resume";
-import { ProficiencyDots } from "@/components/builder/proficiency-dots";
-import { Chip } from "@/components/ui/chip";
+import {
+  recordDeletedEntryAction,
+  saveSkillsAction,
+  saveSkillsShowLevelAction,
+} from "@/app/actions/resume";
+import { ProficiencyLevelSelect } from "@/components/builder/proficiency-level-select";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { useResumeId } from "@/lib/resume/resume-id-context";
 import { useAutosave } from "@/lib/resume/use-autosave";
 import { useUndoableRemove } from "@/lib/resume/use-undoable-remove";
@@ -17,11 +23,22 @@ import { type SkillEntryInput, skillsSchema } from "@/lib/validations/resume";
 const formSchema = z.object({ items: skillsSchema });
 type FormValues = z.infer<typeof formSchema>;
 
+// resume.io-style redesign (2026-08-30, direct user feedback: the old
+// dot-rating UI was five 6px dots, genuinely too small to reliably click).
+// Each skill is now its own row (name + a real level dropdown, not pills
+// wrapped in a flex row) — a dropdown trigger needs more width than a pill
+// comfortably gives it. showLevel is a single section-wide toggle, not
+// per-skill, matching the reference product: most people either want
+// levels shown for every skill or none at all.
 export function SkillsForm({
   defaultValues,
+  showLevel,
+  onShowLevelChange,
   onValuesChange,
 }: {
   defaultValues: SkillEntryInput[];
+  showLevel: boolean;
+  onShowLevelChange: (value: boolean) => void;
   onValuesChange: (value: SkillEntryInput[]) => void;
 }) {
   const [draft, setDraft] = useState("");
@@ -47,6 +64,15 @@ export function SkillsForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [JSON.stringify(items)]);
 
+  // Same "child calls the direct-save action itself, parent just gets the
+  // new value for the live preview" split TemplatePicker's own
+  // selectAccentColor already established, not delegated up to
+  // builder-shell.tsx.
+  function handleShowLevelChange(value: boolean) {
+    onShowLevelChange(value);
+    void saveSkillsShowLevelAction(value, resumeId);
+  }
+
   function addSkill() {
     const name = draft.trim();
     if (!name) {
@@ -65,22 +91,20 @@ export function SkillsForm({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap gap-2">
+      <Label className="t-body gap-2 font-normal">
+        <Checkbox checked={showLevel} onCheckedChange={handleShowLevelChange} />
+        Show skill level on resume
+      </Label>
+      <div className="flex flex-col gap-2">
         {fields.map((field, index) => {
           // useFieldArray's own `fields` only reflects each entry's shape at
           // append()/update()-time, not live edits — `items` (useWatch) is
           // the live source of truth for what's actually selected right now.
           const value = items?.[index] ?? field;
-          // A real <Chip> (Base UI Button) can't host these nested Remove/
-          // ProficiencyDots buttons — a <button> inside a <button> is
-          // invalid HTML. This <span> reuses Chip's exact pill recipe
-          // (docs/restyle-backlog.md, Epic 6: "skills as chips") so it
-          // reads identically while its children stay real interactive
-          // elements.
           return pendingIds.has(field.id) ? (
-            <span
+            <div
               key={field.id}
-              className="t-caption inline-flex items-center gap-1.5 rounded-full border border-dashed border-border px-[11px] py-[5px] font-medium text-muted-foreground"
+              className="t-body flex items-center gap-2 rounded-md border border-dashed border-border px-3 py-2 text-muted-foreground"
             >
               Removed
               <button
@@ -90,26 +114,29 @@ export function SkillsForm({
               >
                 Undo
               </button>
-            </span>
+            </div>
           ) : (
-            <span
+            <div
               key={field.id}
-              className="t-caption inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-[11px] py-[5px] font-medium"
+              className="flex items-center gap-2 rounded-md border border-border bg-card px-3 py-2"
             >
-              {value.name}
-              <ProficiencyDots
-                level={value.level}
-                onChange={(level) => update(index, { ...value, level })}
-              />
+              <span className="t-body min-w-0 flex-1 truncate font-medium">{value.name}</span>
+              {showLevel && (
+                <ProficiencyLevelSelect
+                  label={value.name}
+                  level={value.level}
+                  onChange={(level) => update(index, { ...value, level })}
+                />
+              )}
               <button
                 type="button"
                 onClick={() => requestRemove(field.id)}
                 aria-label={`Remove ${value.name}`}
-                className="text-muted-foreground hover:text-foreground"
+                className="t-body shrink-0 text-muted-foreground hover:text-foreground"
               >
                 ✕
               </button>
-            </span>
+            </div>
           );
         })}
       </div>
@@ -127,9 +154,9 @@ export function SkillsForm({
           placeholder="e.g. TypeScript…"
           className="flex-1"
         />
-        <Chip type="button" variant="add" onClick={addSkill}>
-          + Add
-        </Chip>
+        <Button type="button" variant="outline" onClick={addSkill}>
+          Add
+        </Button>
       </div>
     </div>
   );

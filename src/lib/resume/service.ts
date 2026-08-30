@@ -183,6 +183,8 @@ export type ResumeSectionUpdate = {
   sectionOrder?: string[];
   templateId?: TemplateId;
   accentColor?: string | null;
+  skillsShowLevel?: boolean;
+  languagesShowLevel?: boolean;
   textSettings?: TextSettingsInput;
   layoutSettings?: LayoutSettingsInput;
   coverLetter?: CoverLetterInput;

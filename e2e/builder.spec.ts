@@ -210,29 +210,23 @@ test("selecting Essential applies its two-column layout, and a language's profic
   await page.getByPlaceholder("e.g. Spanish").fill(languageName);
   await page.getByPlaceholder("e.g. Spanish").press("Enter");
 
-  // The pill's own <span> has no exact-matchable text (name + hidden dots
-  // + a "✕" remove button all concatenate into its text content) — its
-  // Remove button's aria-label is exact and unique, so locate the pill via
-  // that button's parent rather than a fuzzy text match.
-  const pill = page.getByRole("button", { name: `Remove ${languageName}` }).locator("..");
-  const levelButton = pill.getByRole("button", { name: "Set proficiency to 4 of 5" });
+  // resume.io-style redesign (2026-08-30): level picks from a real
+  // dropdown now (ProficiencyLevelSelect), not a row of tiny dots — the
+  // trigger's own aria-label is "<language name> level".
+  const levelSelect = page.getByLabel(`${languageName} level`);
   const languageSaved = page.waitForResponse(
     (response) => response.request().method() === "POST" && response.status() === 200,
   );
-  await levelButton.click();
+  await levelSelect.click();
+  await page.getByRole("option", { name: "Experienced" }).click();
   await languageSaved;
-  await expect(levelButton).toHaveAttribute("aria-pressed", "true");
+  await expect(levelSelect).toHaveText(/Experienced/);
 
   await expect(preview.getByText(languageName)).toBeVisible();
   await expect(preview.locator('.level-bar[data-level="4"]')).toBeVisible();
 
   await page.reload();
-  const pillAfterReload = page
-    .getByRole("button", { name: `Remove ${languageName}` })
-    .locator("..");
-  await expect(
-    pillAfterReload.getByRole("button", { name: "Set proficiency to 4 of 5" }),
-  ).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByLabel(`${languageName} level`)).toHaveText(/Experienced/);
 });
 
 // Epic 8b: font/line-height/font-size all live under Customize > Text,
@@ -564,6 +558,57 @@ test("adding a duplicate skill (case-insensitive) is silently ignored", async ({
   await skillInput.press("Enter");
 
   await expect(page.getByText("TypeScript", { exact: true })).toHaveCount(1);
+});
+
+// resume.io-style redesign (2026-08-30) — "Show skill level on resume" is
+// a single section-wide toggle, not a per-skill decision: turning it off
+// hides every level bar in the preview without clearing the levels
+// themselves, and turning it back on restores exactly what was there.
+test("the show-skill-level toggle hides/shows the level bar without losing the set level", async ({
+  page,
+}) => {
+  // .level-bar only ever renders visible on the Essential template
+  // (template-styles.ts's HIDDEN_BY_DEFAULT_CSS hides it for every other
+  // template) — same setup the language-level test above uses.
+  await page.getByRole("link", { name: "Customize" }).click();
+  const templateSaved = page.waitForResponse(
+    (response) => response.request().method() === "POST" && response.status() === 200,
+  );
+  await page.getByRole("button", { name: "Essential" }).click();
+  await templateSaved;
+  await page.getByRole("link", { name: "Edit" }).click();
+
+  const skillName = `Skill-${crypto.randomUUID().slice(0, 8)}`;
+  const skillInput = page.getByPlaceholder("e.g. TypeScript");
+  await skillInput.fill(skillName);
+  await skillInput.press("Enter");
+
+  const levelSelect = page.getByLabel(`${skillName} level`);
+  await levelSelect.click();
+  await page.getByRole("option", { name: "Expert" }).click();
+
+  const preview = page.locator('.resume-sheet[data-template="essential"]').last();
+  await expect(preview.locator('[data-section="skills"] .level-bar[data-level="5"]')).toBeVisible();
+
+  // The toggle's UI effect is synchronous local state — the save itself
+  // is fire-and-forget (same "direct per-click save, not the debounced
+  // autosave" pattern as accentColor/templateId), so there's no network
+  // round-trip to wait on before asserting the immediate UI change.
+  await page.getByRole("checkbox", { name: "Show skill level on resume" }).uncheck();
+
+  // The dropdown itself disappears while levels are hidden — nothing to
+  // set a level on until it's shown again.
+  await expect(levelSelect).toBeHidden();
+  // Scoped to the skills section specifically, not the bare
+  // .level-bar — a concurrently-running test in this shared,
+  // unisolated document (fullyParallel) may have its own visible
+  // language-level bar at the same time, which a broader selector
+  // would wrongly pick up.
+  await expect(preview.locator('[data-section="skills"] .level-bar')).toHaveCount(0);
+
+  await page.getByRole("checkbox", { name: "Show skill level on resume" }).check();
+  await expect(page.getByLabel(`${skillName} level`)).toHaveText(/Expert/);
+  await expect(preview.locator('[data-section="skills"] .level-bar[data-level="5"]')).toBeVisible();
 });
 
 test("an end date before the start date is blocked with an inline error", async ({ page }) => {

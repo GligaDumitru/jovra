@@ -224,6 +224,30 @@ export async function saveAccentColorAction(
   }
 }
 
+// Skill/language level display toggles (resume.io-style redesign) — same
+// direct per-click save as accentColor/templateId, not the debounced
+// autosave the skills/languages arrays themselves use, since each is a
+// single boolean flip, not free-typed content.
+export async function saveSkillsShowLevelAction(
+  input: boolean,
+  resumeId?: string,
+): Promise<SaveResult> {
+  const saved = await saveResumeSection({ skillsShowLevel: input }, resumeId);
+  if (!saved) {
+    return { error: "That resume could no longer be found." };
+  }
+}
+
+export async function saveLanguagesShowLevelAction(
+  input: boolean,
+  resumeId?: string,
+): Promise<SaveResult> {
+  const saved = await saveResumeSection({ languagesShowLevel: input }, resumeId);
+  if (!saved) {
+    return { error: "That resume could no longer be found." };
+  }
+}
+
 export async function saveTextSettingsAction(
   input: TextSettingsInput,
   resumeId?: string,

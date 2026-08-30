@@ -48,7 +48,9 @@ async function BuilderData({ params }: { params: Promise<{ resumeId: string }> }
       initialEmployment={resume.employment ?? []}
       initialEducation={resume.education ?? []}
       initialSkills={resume.skills ?? []}
+      initialSkillsShowLevel={resume.skillsShowLevel ?? true}
       initialLanguages={resume.languages ?? []}
+      initialLanguagesShowLevel={resume.languagesShowLevel ?? true}
       initialCustomSections={resume.customSections ?? []}
       initialSectionOrder={resume.sectionOrder ?? defaultSectionOrder}
       initialTemplateId={resume.templateId ?? "minimal"}

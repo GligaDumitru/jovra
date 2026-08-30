@@ -67,7 +67,9 @@ async function SharedResumeContent({ params }: { params: ShareParams }) {
           employment={resume.employment}
           education={resume.education}
           skills={resume.skills}
+          skillsShowLevel={resume.skillsShowLevel ?? true}
           languages={resume.languages ?? []}
+          languagesShowLevel={resume.languagesShowLevel ?? true}
           customSections={resume.customSections}
           sectionOrder={resume.sectionOrder ?? defaultSectionOrder}
           templateId={resume.templateId ?? "minimal"}
