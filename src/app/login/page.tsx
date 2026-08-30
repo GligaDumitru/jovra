@@ -36,7 +36,7 @@ export default function LoginPage({ searchParams }: { searchParams: LoginSearchP
         </Button>
       </form>
 
-      <div className="flex flex-col items-center gap-1 text-[13px] text-muted-foreground">
+      <div className="t-body-sm flex flex-col items-center gap-1 text-muted-foreground">
         <Link href="/forgot-password" className="hover:text-foreground">
           Forgot your password?
         </Link>

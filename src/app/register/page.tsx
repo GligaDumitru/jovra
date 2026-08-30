@@ -11,7 +11,7 @@ export default function RegisterPage() {
     <AuthShell>
       <h1 className="text-[22px] font-bold">Create your account</h1>
       <RegisterForm />
-      <p className="text-[13px] text-muted-foreground">
+      <p className="t-body-sm text-muted-foreground">
         Already have an account?{" "}
         <Link
           href="/login"

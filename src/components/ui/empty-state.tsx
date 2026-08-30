@@ -23,7 +23,7 @@ function EmptyState({
     <div
       data-slot="empty-state"
       className={cn(
-        "flex flex-col items-center gap-4 rounded-[14px] border border-dashed border-border px-6 py-10 text-center",
+        "flex flex-col items-center gap-4 rounded-xl border border-dashed border-border px-6 py-10 text-center",
         className,
       )}
     >
@@ -31,9 +31,9 @@ function EmptyState({
         aria-hidden="true"
         className="flex items-end gap-1.5 text-border opacity-35 dark:opacity-50"
       >
-        <span className="h-8 w-6 rounded-[3px] border border-dashed border-current" />
-        <span className="h-11 w-6 rounded-[3px] border border-dashed border-current" />
-        <span className="h-14 w-6 rounded-[3px] border border-dashed border-current" />
+        <span className="h-8 w-6 rounded-2xs border border-dashed border-current" />
+        <span className="h-11 w-6 rounded-2xs border border-dashed border-current" />
+        <span className="h-14 w-6 rounded-2xs border border-dashed border-current" />
       </div>
       <div className="flex flex-col gap-1">
         <p className="text-[12.5px] font-semibold text-foreground">{headline}</p>

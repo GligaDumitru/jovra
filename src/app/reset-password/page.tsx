@@ -32,7 +32,7 @@ async function ResetPasswordContent({ searchParams }: { searchParams: ResetPassw
     return (
       <>
         <h1 className="text-[22px] font-bold">Invalid reset link</h1>
-        <p className="text-[13px] text-muted-foreground">
+        <p className="t-body-sm text-muted-foreground">
           This password reset link is missing its token.
         </p>
       </>

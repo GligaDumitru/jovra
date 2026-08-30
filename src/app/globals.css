@@ -44,13 +44,28 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+  /* Design-system consolidation (docs/design-system.md's audit) — every
+     distinct radius value actually rendered anywhere in the app now has a
+     named token, so `--radius` is genuinely the one knob that moves all
+     of them. sm/md/lg/xl/2xl/4xl keep their original values unchanged
+     (2xl=18px was already load-bearing for toast.tsx's rounded-2xl before
+     this pass — never repoint an existing consumer's value). 2xs/xs are
+     new low-end steps; 3xl's multiplier changed from a 0-consumer 2.2x
+     (22px) to 2.0x (20px, Dialog's spec-specific radius) since nothing
+     depended on the old value. --radius-canvas is a deliberate one-off
+     outside the xs..4xl ladder — same "give a spec-specific value its own
+     name instead of forcing it into the generic scale" reasoning as
+     .elev-paper below, for the --canvas preview-panel wrappers. */
+  --radius-2xs: calc(var(--radius) * 0.3);
+  --radius-xs: calc(var(--radius) * 0.5);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) * 1.4);
   --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-3xl: calc(var(--radius) * 2);
   --radius-4xl: calc(var(--radius) * 2.6);
+  --radius-canvas: calc(var(--radius) * 1.6);
 }
 
 :root {
@@ -155,15 +170,20 @@
     font-weight: 700;
     letter-spacing: -0.03em;
   }
-  .t-h2 {
-    font-size: 20px;
-    line-height: 26px;
-    font-weight: 700;
-    letter-spacing: -0.02em;
-  }
-  .t-body {
-    font-size: 15px;
-    line-height: 24px;
+  /* .t-body-sm (docs/design-system.md's consistency audit) — the app's
+     real, dominant body-copy size was `text-[13px]` used as a bare
+     arbitrary literal at 9 call sites, not the spec's own ported .t-body
+     (15px), which had zero real usages. Named here instead of adding a
+     third size to an already-unused pair. .t-h2/.t-body themselves are
+     deleted, not kept alongside this — both were verified to have zero
+     consumers anywhere in the component tree; per this project's own
+     "if you're certain it's unused, delete it" convention, keeping dead
+     tokens around only invites a future reader to wonder if they're
+     missing a real usage site. Re-add either if a screen ever actually
+     needs 20px/700 or 15px/400 — the values are in git history. */
+  .t-body-sm {
+    font-size: 13px;
+    line-height: 20px;
     font-weight: 400;
   }
   .t-label {

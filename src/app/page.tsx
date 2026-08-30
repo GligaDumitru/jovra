@@ -39,8 +39,8 @@ export default function Home() {
         literal white with a literal clay accent rule regardless of theme,
         same "the document never inverts" rule the real résumé/cover-letter
         sheets follow (see template-styles.ts's DOCUMENT_BACKGROUND_CSS). */}
-        <div className="elev-2 rounded-[16px] bg-canvas p-6" aria-hidden="true">
-          <div className="elev-paper mx-auto flex max-w-[380px] flex-col gap-6 rounded-[8px] bg-[#ffffff] p-8">
+        <div className="elev-2 rounded-canvas bg-canvas p-6" aria-hidden="true">
+          <div className="elev-paper mx-auto flex max-w-[380px] flex-col gap-6 rounded-md bg-[#ffffff] p-8">
             <div className="flex flex-col gap-2">
               <div className="h-4 w-2/3 rounded-full bg-[#171614]" />
               <div className="h-2.5 w-1/3 rounded-full bg-[#dcd9d3]" />
