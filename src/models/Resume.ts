@@ -6,6 +6,12 @@ const personalDetailsSchema = new Schema(
     headline: { type: String, default: "" },
     email: { type: String, default: "" },
     phone: { type: String, default: "" },
+    // ISO 3166-1 alpha-2 — re-selects the right country/dial-code in the
+    // PhoneInput UI on reload; `phone` itself stays the one flat string
+    // every consumer (preview/export/AI) already reads, see
+    // validations/resume.ts's own comment for why this is a convenience
+    // field, not a second source of truth for the number's content.
+    phoneCountry: { type: String, default: "" },
     location: { type: String, default: "" },
     website: { type: String, default: "" },
     summary: { type: String, default: "" },

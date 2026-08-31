@@ -101,6 +101,35 @@ test("editing personal details updates the live preview immediately", async ({ p
   await expect(page.getByRole("heading", { name: "Ada Lovelace" })).toBeVisible();
 });
 
+// PhoneInput (top-50-country select + local number field) composes both
+// into personalDetails.phone's own single stored string — the preview and
+// a reload both have to reflect the *composed* value, not just the raw
+// digits typed into the number field, since that's the one thing every
+// downstream consumer (preview/export/AI) still reads.
+test("selecting a phone country code composes the dial code into the preview, and it persists", async ({
+  page,
+}) => {
+  await page.getByLabel("Phone", { exact: true }).fill("712345678");
+  await page.getByRole("combobox", { name: "Phone country code" }).click();
+
+  // Wait for the actual save round-trip, not a blind reload — same
+  // reasoning as the document-rename test elsewhere in this file (Epic 15):
+  // reloading before the 800ms autosave debounce fires would just read
+  // back the pre-edit value and falsely look like a persistence bug.
+  const saved = page.waitForResponse(
+    (response) => response.request().method() === "POST" && response.status() === 200,
+  );
+  await page.getByRole("option", { name: "Romania (+40)" }).click();
+  await saved;
+
+  await expect(page.locator(".resume-sheet .contact")).toContainText("+40 712345678");
+
+  await page.reload();
+  await expect(page.getByRole("combobox", { name: "Phone country code" })).toContainText("+40");
+  await expect(page.getByLabel("Phone", { exact: true })).toHaveValue("712345678");
+  await expect(page.locator(".resume-sheet .contact")).toContainText("+40 712345678");
+});
+
 // Epic 10 — real Vercel Blob upload + sharp reencode + template render, not
 // mocked: setInputFiles gives the hidden file input a real PNG (reusing the
 // app's own apple-icon.png as a fixture rather than adding a new binary),

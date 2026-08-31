@@ -43,7 +43,18 @@ export const personalDetailsSchema = z.object({
   fullName: z.string().trim().max(120, "Keep it under 120 characters"),
   headline: z.string().trim().max(160, "Keep it under 160 characters"),
   email: z.union([z.literal(""), z.email("Enter a valid email")]),
+  // `phone` stays the single rendered value every consumer (preview, PDF/
+  // DOCX export, AI resume summarizer) already reads as one flat string —
+  // zero changes needed at any of those. `phoneCountry` (ISO 3166-1
+  // alpha-2, "" = none picked yet) exists only so the PhoneInput UI can
+  // re-select the right country/dial-code on reload; PhoneInput composes
+  // the two into `phone`'s actual stored value on every edit, same
+  // "derived field lives in the DB too, for convenience, not as a second
+  // source of truth" shape as nothing else in this schema currently needs,
+  // but the alternative (reverse-parsing a dial code back out of an
+  // arbitrary stored string) is far more fragile.
   phone: z.string().trim().max(40, "Keep it under 40 characters"),
+  phoneCountry: z.string().max(2),
   location: z.string().trim().max(120, "Keep it under 120 characters"),
   summary: z.string().trim(),
   locale: targetLocaleSchema,
@@ -76,6 +87,7 @@ export const defaultPersonalDetails: PersonalDetailsInput = {
   headline: "",
   email: "",
   phone: "",
+  phoneCountry: "",
   location: "",
   summary: "",
   locale: "",
