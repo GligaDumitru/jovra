@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -22,6 +22,7 @@ vi.mock("@/components/builder/description-editor", () => ({
   ),
 }));
 
+import { recordDeletedEntryAction } from "@/app/actions/resume";
 import { CustomSectionEditor } from "@/components/builder/custom-section-editor";
 import type { CustomSectionInput } from "@/lib/validations/resume";
 
@@ -109,6 +110,54 @@ describe("CustomSectionEditor", () => {
     expect(screen.getByText("Item removed.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Undo" }));
     expect(screen.getByText("AWS Certified")).toBeInTheDocument();
+  });
+
+  it("collapsing and expanding an item toggles its detail fields", async () => {
+    render(
+      <CustomSectionEditor
+        value={makeSection({
+          items: [
+            { id: "i1", heading: "AWS Certified", subheading: "", dateRange: "", description: "" },
+          ],
+        })}
+        onValuesChange={vi.fn()}
+        onRemove={vi.fn()}
+      />,
+    );
+    const toggle = screen.getByRole("button", { name: "AWS Certified" });
+    expect(screen.getByLabelText("Heading")).toBeInTheDocument();
+    await userEvent.click(toggle);
+    expect(screen.queryByLabelText("Heading")).not.toBeInTheDocument();
+    await userEvent.click(toggle);
+    expect(screen.getByLabelText("Heading")).toBeInTheDocument();
+  });
+
+  it("removing an item that isn't undone in time records a tombstone", async () => {
+    vi.useFakeTimers();
+    render(
+      <CustomSectionEditor
+        value={makeSection({
+          items: [
+            { id: "i1", heading: "AWS Certified", subheading: "", dateRange: "", description: "" },
+          ],
+        })}
+        onValuesChange={vi.fn()}
+        onRemove={vi.fn()}
+      />,
+    );
+    await act(async () => {
+      screen.getByRole("button", { name: "Remove item" }).click();
+    });
+    await act(async () => {
+      vi.advanceTimersByTime(5000);
+    });
+    expect(recordDeletedEntryAction).toHaveBeenCalledWith(
+      "custom",
+      expect.objectContaining({ heading: "AWS Certified" }),
+      "cs1",
+      undefined,
+    );
+    vi.useRealTimers();
   });
 
   it("calls onValuesChange as fields are edited", async () => {

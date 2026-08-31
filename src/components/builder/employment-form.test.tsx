@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -28,6 +28,7 @@ vi.mock("@/components/builder/description-editor", () => ({
 }));
 
 import { rewriteBulletAction } from "@/app/actions/ai";
+import { recordDeletedEntryAction, saveEmploymentAction } from "@/app/actions/resume";
 import { EmploymentForm } from "@/components/builder/employment-form";
 import type { EmploymentEntryInput } from "@/lib/validations/resume";
 
@@ -128,5 +129,69 @@ describe("EmploymentForm", () => {
     expect(screen.getByText("Position removed.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Undo" }));
     expect(screen.getByText("Engineer at Acme · 2020-01 – 2022-01")).toBeInTheDocument();
+  });
+
+  it("collapsing and expanding a position toggles its detail fields", async () => {
+    render(<EmploymentForm defaultValues={[makeEntry()]} onValuesChange={vi.fn()} />);
+    const toggle = screen.getByRole("button", { name: "Engineer at Acme · 2020-01 – 2022-01" });
+    expect(screen.getByLabelText("Company")).toBeInTheDocument();
+    await userEvent.click(toggle);
+    expect(screen.queryByLabelText("Company")).not.toBeInTheDocument();
+    await userEvent.click(toggle);
+    expect(screen.getByLabelText("Company")).toBeInTheDocument();
+  });
+
+  it("editing the description dismisses a pending suggestion", async () => {
+    vi.mocked(rewriteBulletAction).mockResolvedValue({ data: "Suggested text." });
+    render(
+      <EmploymentForm
+        defaultValues={[makeEntry({ description: "<p>x</p>" })]}
+        onValuesChange={vi.fn()}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Rewrite with AI" }));
+    await screen.findByText("Suggested text.");
+    await userEvent.type(screen.getByLabelText("Description"), " more");
+    expect(screen.queryByText("Suggested text.")).not.toBeInTheDocument();
+  });
+
+  it("Reword calls the rewrite action again", async () => {
+    vi.mocked(rewriteBulletAction)
+      .mockResolvedValueOnce({ data: "First try." })
+      .mockResolvedValueOnce({ data: "Second try." });
+    render(
+      <EmploymentForm
+        defaultValues={[makeEntry({ description: "<p>x</p>" })]}
+        onValuesChange={vi.fn()}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Rewrite with AI" }));
+    await screen.findByText("First try.");
+    await userEvent.click(screen.getByRole("button", { name: "Reword" }));
+    expect(await screen.findByText("Second try.")).toBeInTheDocument();
+  });
+
+  it("autosaves edits after the debounce window", async () => {
+    render(<EmploymentForm defaultValues={[makeEntry()]} onValuesChange={vi.fn()} />);
+    await userEvent.type(screen.getByLabelText("Company"), "!");
+    await waitFor(() => expect(saveEmploymentAction).toHaveBeenCalled(), { timeout: 2000 });
+  });
+
+  it("a position that isn't undone in time records a tombstone", async () => {
+    vi.useFakeTimers();
+    render(<EmploymentForm defaultValues={[makeEntry()]} onValuesChange={vi.fn()} />);
+    await act(async () => {
+      screen.getByRole("button", { name: "Remove position" }).click();
+    });
+    await act(async () => {
+      vi.advanceTimersByTime(5000);
+    });
+    expect(recordDeletedEntryAction).toHaveBeenCalledWith(
+      "employment",
+      expect.objectContaining({ company: "Acme" }),
+      undefined,
+      undefined,
+    );
+    vi.useRealTimers();
   });
 });

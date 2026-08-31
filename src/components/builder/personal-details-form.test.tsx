@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -7,12 +7,36 @@ vi.mock("@/app/actions/resume", () => ({
   savePersonalDetailsAction: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("@/components/builder/photo-field", () => ({
-  PhotoField: () => <div>photo-field</div>,
+  PhotoField: ({
+    onChange,
+  }: {
+    onChange: (photo: { url: string; storageKey: string } | null) => void;
+  }) => (
+    <div>
+      photo-field
+      <button onClick={() => onChange({ url: "https://x/photo.jpg", storageKey: "k1" })}>
+        simulate-upload
+      </button>
+      <button onClick={() => onChange(null)}>simulate-remove</button>
+    </div>
+  ),
 }));
 vi.mock("@/components/builder/phone-input", () => ({
-  PhoneInput: () => <div>phone-input</div>,
+  PhoneInput: ({
+    onChange,
+  }: {
+    onChange: (value: { phone: string; phoneCountry: string }) => void;
+  }) => (
+    <div>
+      phone-input
+      <button onClick={() => onChange({ phone: "555", phoneCountry: "US" })}>
+        simulate-phone-change
+      </button>
+    </div>
+  ),
 }));
 
+import { savePersonalDetailsAction } from "@/app/actions/resume";
 import { PersonalDetailsForm } from "@/components/builder/personal-details-form";
 import { defaultPersonalDetails } from "@/lib/validations/resume";
 
@@ -91,5 +115,35 @@ describe("PersonalDetailsForm", () => {
     renderForm();
     expect(screen.getByText("photo-field")).toBeInTheDocument();
     expect(screen.getByText("phone-input")).toBeInTheDocument();
+  });
+
+  it("uploading a photo turns on 'Show photo on resume'", async () => {
+    renderForm();
+    await userEvent.click(screen.getByRole("button", { name: "simulate-upload" }));
+    const checkbox = screen.getByRole("checkbox", { name: "Show photo on resume" });
+    expect(checkbox).toHaveAttribute("aria-checked", "true");
+  });
+
+  it("removing a photo hides the 'Show photo' checkbox again", async () => {
+    renderForm();
+    await userEvent.click(screen.getByRole("button", { name: "simulate-upload" }));
+    expect(screen.getByText("Show photo on resume")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "simulate-remove" }));
+    expect(screen.queryByText("Show photo on resume")).not.toBeInTheDocument();
+  });
+
+  it("propagates phone changes from PhoneInput", async () => {
+    const onValuesChange = vi.fn();
+    renderForm(onValuesChange);
+    await userEvent.click(screen.getByRole("button", { name: "simulate-phone-change" }));
+    expect(onValuesChange).toHaveBeenCalledWith(
+      expect.objectContaining({ phone: "555", phoneCountry: "US" }),
+    );
+  });
+
+  it("autosaves edits after the debounce window", async () => {
+    renderForm();
+    await userEvent.type(screen.getByLabelText("Full name"), "A");
+    await waitFor(() => expect(savePersonalDetailsAction).toHaveBeenCalled(), { timeout: 2000 });
   });
 });

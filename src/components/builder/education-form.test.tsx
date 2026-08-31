@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -26,6 +26,7 @@ vi.mock("@/components/builder/description-editor", () => ({
   ),
 }));
 
+import { recordDeletedEntryAction } from "@/app/actions/resume";
 import { EducationForm } from "@/components/builder/education-form";
 import type { EducationEntryInput } from "@/lib/validations/resume";
 
@@ -97,5 +98,23 @@ describe("EducationForm", () => {
     expect(screen.queryByLabelText("School")).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "BSc at MIT · 2016-09 – 2020-05" }));
     expect(screen.getByLabelText("School")).toHaveValue("MIT");
+  });
+
+  it("an entry that isn't undone in time records a tombstone", async () => {
+    vi.useFakeTimers();
+    render(<EducationForm defaultValues={[makeEntry()]} onValuesChange={vi.fn()} />);
+    await act(async () => {
+      screen.getByRole("button", { name: "Remove education entry" }).click();
+    });
+    await act(async () => {
+      vi.advanceTimersByTime(5000);
+    });
+    expect(recordDeletedEntryAction).toHaveBeenCalledWith(
+      "education",
+      expect.objectContaining({ school: "MIT" }),
+      undefined,
+      undefined,
+    );
+    vi.useRealTimers();
   });
 });
