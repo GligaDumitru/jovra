@@ -3,9 +3,15 @@ import Credentials from "next-auth/providers/credentials";
 import GitHub from "next-auth/providers/github";
 
 import { verifyPassword } from "@/lib/auth/password";
+import { verifyLoginCode } from "@/lib/auth/service";
 import { connectToDatabase } from "@/lib/db";
-import { loginSchema } from "@/lib/validations/auth";
+import { loginSchema, verifyLoginCodeSchema } from "@/lib/validations/auth";
 import { UserModel } from "@/models/User";
+
+// Pending-link handoff window (src/lib/auth/service.ts's linkGithubAccount
+// reads/validates the same field, GITHUB_LINK_TTL_MS lives here since this
+// is where it's written).
+const GITHUB_LINK_TTL_MS = 10 * 60 * 1000;
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   session: { strategy: "jwt" },
@@ -37,6 +43,28 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         return { id: user._id.toString(), email: user.email, name: user.name };
       },
     }),
+    // Disney-style passwordless sign-in (login-wizard.tsx) — a second,
+    // independent Credentials provider rather than overloading the one
+    // above, since "prove a password" and "prove a mailed code" are
+    // different authorize() bodies entirely.
+    Credentials({
+      id: "email-code",
+      name: "Email code",
+      credentials: { email: {}, code: {} },
+      authorize: async (raw) => {
+        const parsed = verifyLoginCodeSchema.safeParse(raw);
+        if (!parsed.success) {
+          return null;
+        }
+
+        const result = await verifyLoginCode(parsed.data);
+        if ("error" in result) {
+          return null;
+        }
+
+        return { id: result.user._id.toString(), email: result.user.email, name: result.user.name };
+      },
+    }),
   ],
   callbacks: {
     async signIn({ user, account }) {
@@ -49,20 +77,38 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       }
 
       await connectToDatabase();
-      await UserModel.findOneAndUpdate(
-        { email: user.email },
-        {
-          $setOnInsert: {
-            email: user.email,
-            name: user.name ?? user.email,
-            emailVerifiedAt: new Date(),
-          },
-          $set: { githubId: account.providerAccountId, image: user.image ?? null },
-        },
-        { upsert: true },
-      );
+      const existing = await UserModel.findOne({ email: user.email });
 
-      return true;
+      if (!existing) {
+        await UserModel.create({
+          email: user.email,
+          name: user.name ?? user.email,
+          emailVerifiedAt: new Date(),
+          githubId: account.providerAccountId,
+          image: user.image ?? null,
+        });
+        return true;
+      }
+
+      if (existing.githubId === account.providerAccountId) {
+        existing.image = user.image ?? existing.image;
+        await existing.save();
+        return true;
+      }
+
+      // An account with this email exists but isn't linked to *this*
+      // GitHub identity yet (a password-only account, or a different
+      // GitHub account reporting the same email) — never link silently.
+      // Stash the pending identity and send them to prove the existing
+      // account's password first (src/app/link-account, linkGithubAccount
+      // in service.ts). Auth.js's signIn callback accepts a redirect URL
+      // string in place of true/false for exactly this kind of interstitial.
+      existing.pendingGithubId = account.providerAccountId;
+      existing.pendingGithubImage = user.image ?? null;
+      existing.pendingGithubLinkExpiresAt = new Date(Date.now() + GITHUB_LINK_TTL_MS);
+      await existing.save();
+
+      return `/link-account?email=${encodeURIComponent(user.email)}`;
     },
     async jwt({ token, user }) {
       if (user?.email) {

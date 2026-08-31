@@ -21,6 +21,8 @@ const NOT_CONFIGURED_TEXT = "AI features aren't configured yet";
 test.beforeEach(async ({ page }) => {
   await page.goto("/login");
   await page.getByLabel("Email").fill(E2E_BUILDER_USER.email);
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "Use password instead" }).click();
   await page.getByLabel("Password").fill(E2E_BUILDER_USER.password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL("/");

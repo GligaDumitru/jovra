@@ -86,6 +86,8 @@ async function performKeyboardMove(page: Page, dragHandle: Locator): Promise<boo
 test.beforeEach(async ({ page }) => {
   await page.goto("/login");
   await page.getByLabel("Email").fill(E2E_BUILDER_USER.email);
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "Use password instead" }).click();
   await page.getByLabel("Password").fill(E2E_BUILDER_USER.password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL("/");
@@ -128,6 +130,8 @@ test("uploading a photo shows it in the live preview and persists across reload"
 }) => {
   await page.goto("/login");
   await page.getByLabel("Email").fill(E2E_SHARE_USER.email);
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "Use password instead" }).click();
   await page.getByLabel("Password").fill(E2E_SHARE_USER.password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL("/");
@@ -607,6 +611,8 @@ test("section order can be reordered with the keyboard, not just drag", async ({
 
   await page.goto("/login");
   await page.getByLabel("Email").fill(E2E_REORDER_USER.email);
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "Use password instead" }).click();
   await page.getByLabel("Password").fill(E2E_REORDER_USER.password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL("/");
@@ -1171,6 +1177,8 @@ test("exporting the resume as DOCX returns a real docx file for the minimal temp
 test("DOCX export 404s for a template that doesn't support it", async ({ page }) => {
   await page.goto("/login");
   await page.getByLabel("Email").fill(E2E_SHARE_USER.email);
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "Use password instead" }).click();
   await page.getByLabel("Password").fill(E2E_SHARE_USER.password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL("/");

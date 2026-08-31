@@ -8,6 +8,8 @@ test("enabling sharing produces a working public link, disabling it 404s that li
 }) => {
   await page.goto("/login");
   await page.getByLabel("Email").fill(E2E_SHARE_USER.email);
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "Use password instead" }).click();
   await page.getByLabel("Password").fill(E2E_SHARE_USER.password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL("/");
@@ -50,6 +52,8 @@ test("enabling sharing produces a working public link, disabling it 404s that li
 test("sharing settings are hidden behind a compact trigger until opened", async ({ page }) => {
   await page.goto("/login");
   await page.getByLabel("Email").fill(E2E_SHARE_USER.email);
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "Use password instead" }).click();
   await page.getByLabel("Password").fill(E2E_SHARE_USER.password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL("/");

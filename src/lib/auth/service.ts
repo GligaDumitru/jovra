@@ -1,16 +1,25 @@
 import "server-only";
 
 import { connectToDatabase } from "@/lib/db";
-import { sendPasswordResetEmail, sendVerificationEmail } from "@/lib/email";
+import { sendLoginCodeEmail, sendPasswordResetEmail, sendVerificationEmail } from "@/lib/email";
 import { env } from "@/lib/env";
-import type { RegisterInput, ResetPasswordInput, UpdateUserInput } from "@/lib/validations/auth";
+import type {
+  LinkGithubAccountInput,
+  RegisterInput,
+  ResetPasswordInput,
+  UpdateUserInput,
+  VerifyLoginCodeInput,
+} from "@/lib/validations/auth";
 import { UserModel } from "@/models/User";
 
-import { hashPassword } from "./password";
-import { generateToken, hashToken } from "./tokens";
+import { hashPassword, verifyPassword } from "./password";
+import { generateLoginCode, generateToken, hashToken } from "./tokens";
 
 const VERIFICATION_TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
 const RESET_TOKEN_TTL_MS = 60 * 60 * 1000;
+const LOGIN_CODE_TTL_MS = 10 * 60 * 1000;
+const LOGIN_CODE_RESEND_COOLDOWN_MS = 60 * 1000;
+const LOGIN_CODE_MAX_ATTEMPTS = 5;
 
 export async function registerUser(input: RegisterInput) {
   await connectToDatabase();
@@ -127,4 +136,106 @@ export async function updateProfile(userId: string, input: UpdateUserInput) {
   return UserModel.findByIdAndUpdate(userId, { $set: { name: input.name } }, { new: true }).select(
     PROFILE_FIELDS,
   );
+}
+
+// Passwordless email-code sign-in (Disney-style wizard, login-wizard.tsx).
+// Completing the code for an email with no account yet creates one —
+// deliberate passwordless signup, not just passwordless login — so this
+// never signals whether the email was already registered.
+export async function requestLoginCode(email: string) {
+  await connectToDatabase();
+
+  let user = await UserModel.findOne({ email });
+  if (!user) {
+    user = await UserModel.create({ email, name: email.split("@")[0] });
+  }
+
+  if (
+    user.loginCodeLastSentAt &&
+    Date.now() - user.loginCodeLastSentAt.getTime() < LOGIN_CODE_RESEND_COOLDOWN_MS
+  ) {
+    // Cooldown — no-op rather than resend or error, so the client sees the
+    // same generic "check your email" outcome either way.
+    return;
+  }
+
+  const { raw, hash } = generateLoginCode();
+  user.loginCodeHash = hash;
+  user.loginCodeExpiresAt = new Date(Date.now() + LOGIN_CODE_TTL_MS);
+  user.loginCodeAttempts = 0;
+  user.loginCodeLastSentAt = new Date();
+  await user.save();
+
+  try {
+    await sendLoginCodeEmail(email, raw);
+  } catch (error) {
+    // Same non-throwing pattern as requestPasswordReset — never let a
+    // delivery failure leak anything beyond the generic client message.
+    console.error("Failed to send login code email", error);
+  }
+}
+
+export async function verifyLoginCode(input: VerifyLoginCodeInput) {
+  await connectToDatabase();
+
+  const user = await UserModel.findOne({ email: input.email });
+  if (
+    !user?.loginCodeHash ||
+    !user.loginCodeExpiresAt ||
+    user.loginCodeExpiresAt < new Date() ||
+    user.loginCodeAttempts >= LOGIN_CODE_MAX_ATTEMPTS
+  ) {
+    return { error: "Invalid or expired code." as const };
+  }
+
+  if (user.loginCodeHash !== hashToken(input.code)) {
+    user.loginCodeAttempts += 1;
+    await user.save();
+    return { error: "Invalid or expired code." as const };
+  }
+
+  user.loginCodeHash = null;
+  user.loginCodeExpiresAt = null;
+  user.loginCodeAttempts = 0;
+  // The code itself just proved ownership of this inbox — the same signal
+  // email-verification's own token flow proves, so this is the moment to
+  // set it here too, not something a separate step still needs to gate.
+  if (!user.emailVerifiedAt) {
+    user.emailVerifiedAt = new Date();
+  }
+  await user.save();
+
+  return { success: true as const, user };
+}
+
+// GitHub OAuth landed on an email that already has a password account not
+// yet linked to this GitHub identity (src/auth.ts's signIn callback stashed
+// pendingGithubId there instead of linking silently) — this proves the
+// existing account's password before actually linking.
+export async function linkGithubAccount(input: LinkGithubAccountInput) {
+  await connectToDatabase();
+
+  const user = await UserModel.findOne({ email: input.email });
+  if (!user?.passwordHash || !(await verifyPassword(input.password, user.passwordHash))) {
+    return { error: "Incorrect password." as const };
+  }
+
+  if (
+    !user.pendingGithubId ||
+    !user.pendingGithubLinkExpiresAt ||
+    user.pendingGithubLinkExpiresAt < new Date()
+  ) {
+    return {
+      error: "That linking request has expired. Try signing in with GitHub again." as const,
+    };
+  }
+
+  user.githubId = user.pendingGithubId;
+  user.image = user.pendingGithubImage ?? user.image;
+  user.pendingGithubId = null;
+  user.pendingGithubImage = null;
+  user.pendingGithubLinkExpiresAt = null;
+  await user.save();
+
+  return { success: true as const };
 }

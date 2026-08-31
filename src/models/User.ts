@@ -24,6 +24,24 @@ const userSchema = new Schema(
     emailVerificationTokenExpiresAt: { type: Date, default: null },
     passwordResetTokenHash: { type: String, default: null },
     passwordResetTokenExpiresAt: { type: Date, default: null },
+    // Passwordless email-code sign-in — same hash-only token pattern as the
+    // two fields above, just a short numeric code instead of a hex token.
+    loginCodeHash: { type: String, default: null },
+    loginCodeExpiresAt: { type: Date, default: null },
+    // Caps brute-force guesses against the 1-in-a-million 6-digit space
+    // within the code's own lifetime; requestLoginCode resets this on every
+    // fresh send.
+    loginCodeAttempts: { type: Number, default: 0 },
+    // Resend cooldown — requestLoginCode no-ops (doesn't re-send or error)
+    // if this is too recent, so nothing here needs its own TTL index.
+    loginCodeLastSentAt: { type: Date, default: null },
+    // Set on a GitHub sign-in whose email matches an existing account that
+    // isn't linked to this GitHub identity yet — holds the pending identity
+    // until /link-account's password check confirms the link (auth.ts's
+    // signIn callback never links silently). Cleared on link or expiry.
+    pendingGithubId: { type: String, default: null },
+    pendingGithubImage: { type: String, default: null },
+    pendingGithubLinkExpiresAt: { type: Date, default: null },
   },
   { timestamps: true },
 );
