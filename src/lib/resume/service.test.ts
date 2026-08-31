@@ -529,6 +529,11 @@ describe("dashboard functions (signed-in only)", () => {
     expect(result).toEqual([{ _id: "r1" }]);
   });
 
+  it("listArchivedResumes returns an empty list when signed out", async () => {
+    vi.mocked(getSession).mockResolvedValue(null);
+    expect(await service.listArchivedResumes()).toEqual([]);
+  });
+
   it("listArchivedResumes only returns archived resumes", async () => {
     vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
     vi.mocked(ResumeModel.find).mockReturnValue(queryMock([]) as never);
@@ -614,6 +619,12 @@ describe("dashboard functions (signed-in only)", () => {
     await expect(service.renameResume("r1", "New name")).rejects.toThrow("Resume not found");
   });
 
+  it("archiveResume throws when not found", async () => {
+    vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(queryMock(null) as never);
+    await expect(service.archiveResume("r1")).rejects.toThrow("Resume not found");
+  });
+
   it("archiveResume sets archivedAt", async () => {
     vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
     vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(queryMock({ _id: "r1" }) as never);
@@ -625,6 +636,12 @@ describe("dashboard functions (signed-in only)", () => {
       { $set: { archivedAt: expect.any(Date) } },
       { new: true },
     );
+  });
+
+  it("restoreArchivedResume throws when not found", async () => {
+    vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(queryMock(null) as never);
+    await expect(service.restoreArchivedResume("r1")).rejects.toThrow("Resume not found");
   });
 
   it("restoreArchivedResume clears archivedAt", async () => {

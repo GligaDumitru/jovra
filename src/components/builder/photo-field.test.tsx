@@ -8,10 +8,21 @@ vi.mock("@/app/actions/photo", () => ({
   removePhotoAction: vi.fn(),
 }));
 vi.mock("@/components/builder/photo-upload-dialog", () => ({
-  PhotoUploadDialog: ({ onCropped }: { onCropped: (blob: Blob) => void }) => (
-    <button type="button" onClick={() => onCropped(new Blob(["x"], { type: "image/jpeg" }))}>
-      confirm-crop
-    </button>
+  PhotoUploadDialog: ({
+    onCropped,
+    onOpenChange,
+  }: {
+    onCropped: (blob: Blob) => void;
+    onOpenChange: (open: boolean) => void;
+  }) => (
+    <>
+      <button type="button" onClick={() => onCropped(new Blob(["x"], { type: "image/jpeg" }))}>
+        confirm-crop
+      </button>
+      <button type="button" onClick={() => onOpenChange(false)}>
+        cancel-crop
+      </button>
+    </>
   ),
 }));
 
@@ -94,5 +105,21 @@ describe("PhotoField", () => {
     await userEvent.click(screen.getByRole("button", { name: "Remove" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't remove that photo.");
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("canceling the file picker with no file chosen does nothing", async () => {
+    render(<PhotoField value={null} onChange={vi.fn()} />);
+    const input = screen.getByLabelText("Choose photo file") as HTMLInputElement;
+    await userEvent.upload(input, []);
+    expect(screen.queryByRole("button", { name: "confirm-crop" })).not.toBeInTheDocument();
+  });
+
+  it("canceling the crop dialog closes it without uploading", async () => {
+    render(<PhotoField value={null} onChange={vi.fn()} />);
+    await userEvent.upload(screen.getByLabelText("Choose photo file"), makeImageFile());
+    expect(screen.getByRole("button", { name: "confirm-crop" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "cancel-crop" }));
+    expect(screen.queryByRole("button", { name: "confirm-crop" })).not.toBeInTheDocument();
+    expect(uploadPhotoAction).not.toHaveBeenCalled();
   });
 });
