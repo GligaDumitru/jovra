@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -10,6 +10,7 @@ vi.mock("@/app/actions/resume", () => ({
 
 import { useSearchParams } from "next/navigation";
 
+import { saveResumeNameAction } from "@/app/actions/resume";
 import { BuilderHeaderBar } from "@/components/builder/builder-header-bar";
 import type { BuilderLabels } from "@/lib/resume/builder-labels";
 import { ResumeIdProvider } from "@/lib/resume/resume-id-context";
@@ -219,5 +220,39 @@ describe("BuilderHeaderBar", () => {
       </ResumeIdProvider>,
     );
     expect(screen.getByText("Cover letter")).toHaveAttribute("href", "/builder/r1/cover-letter");
+  });
+
+  it("typing a new name and pressing Enter exits editing and autosaves it", async () => {
+    render(
+      <BuilderHeaderBar
+        labels={labels}
+        initialName="My Resume"
+        allCollapsed={false}
+        onToggleAllCollapsed={vi.fn()}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Rename My Resume" }));
+    const input = screen.getByLabelText("Document name");
+    await userEvent.clear(input);
+    await userEvent.type(input, "New Name{Enter}");
+    expect(screen.queryByLabelText("Document name")).not.toBeInTheDocument();
+    expect(screen.getByText("New Name")).toBeInTheDocument();
+    await waitFor(() => expect(saveResumeNameAction).toHaveBeenCalledWith("New Name", undefined), {
+      timeout: 2000,
+    });
+  });
+
+  it("pressing Escape while editing also exits editing", async () => {
+    render(
+      <BuilderHeaderBar
+        labels={labels}
+        initialName="My Resume"
+        allCollapsed={false}
+        onToggleAllCollapsed={vi.fn()}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Rename My Resume" }));
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByLabelText("Document name")).not.toBeInTheDocument();
   });
 });

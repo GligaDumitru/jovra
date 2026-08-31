@@ -1,9 +1,26 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({ useSearchParams: vi.fn() }));
+let capturedOnDragEnd: ((event: unknown) => void) | undefined;
+vi.mock("@dnd-kit/core", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@dnd-kit/core")>();
+  return {
+    ...actual,
+    DndContext: ({
+      children,
+      onDragEnd,
+    }: {
+      children: React.ReactNode;
+      onDragEnd: (event: unknown) => void;
+    }) => {
+      capturedOnDragEnd = onDragEnd;
+      return children;
+    },
+  };
+});
 vi.mock("@/app/actions/resume", () => ({
   saveCustomSectionsAction: vi.fn().mockResolvedValue(undefined),
   saveLayoutSettingsAction: vi.fn().mockResolvedValue(undefined),
@@ -34,23 +51,37 @@ vi.mock("@/components/builder/collapsible-section", () => ({
   CollapsibleSection: ({
     title,
     collapsed,
+    onToggleCollapsed,
     children,
   }: {
     title: string;
     collapsed: boolean;
+    onToggleCollapsed: () => void;
     children: React.ReactNode;
   }) => (
     <div>
       section:{title}:{String(collapsed)}
+      <button onClick={onToggleCollapsed}>toggle-{title}</button>
       {children}
     </div>
   ),
 }));
 vi.mock("@/components/builder/custom-section-editor", () => ({
-  CustomSectionEditor: ({ value, onRemove }: { value: { id: string }; onRemove: () => void }) => (
+  CustomSectionEditor: ({
+    value,
+    onRemove,
+    onValuesChange,
+  }: {
+    value: { id: string; title: string; items: never[] };
+    onRemove: () => void;
+    onValuesChange: (value: { id: string; title: string; items: never[] }) => void;
+  }) => (
     <div>
-      custom-section:{value.id}
+      custom-section:{value.id}:{value.title}
       <button onClick={onRemove}>remove-custom-{value.id}</button>
+      <button onClick={() => onValuesChange({ ...value, title: "Renamed" })}>
+        rename-custom-{value.id}
+      </button>
     </div>
   ),
 }));
@@ -88,15 +119,18 @@ vi.mock("@/components/builder/sortable-block", () => ({
     id,
     title,
     collapsed,
+    onToggleCollapsed,
     children,
   }: {
     id: string;
     title: string;
     collapsed: boolean;
+    onToggleCollapsed: () => void;
     children: React.ReactNode;
   }) => (
     <div>
       sortable:{id}:{title}:{String(collapsed)}
+      <button onClick={onToggleCollapsed}>toggle-sortable-{id}</button>
       {children}
     </div>
   ),
@@ -259,9 +293,9 @@ describe("BuilderShell", () => {
         initialSectionOrder={[...defaultSectionOrder, "custom:c1"]}
       />,
     );
-    expect(screen.getByText("custom-section:c1")).toBeInTheDocument();
+    expect(screen.getByText("custom-section:c1:Volunteering")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "remove-custom-c1" }));
-    expect(screen.queryByText("custom-section:c1")).not.toBeInTheDocument();
+    expect(screen.queryByText("custom-section:c1:Volunteering")).not.toBeInTheDocument();
     await waitFor(() => expect(saveSectionOrderAction).toHaveBeenCalled(), { timeout: 2000 });
   });
 
@@ -289,5 +323,50 @@ describe("BuilderShell", () => {
   it("hides the DOCX export button for a template that doesn't support it", () => {
     render(<BuilderShell {...baseProps()} initialTemplateId="modern" />);
     expect(screen.queryByRole("button", { name: "Export DOCX" })).not.toBeInTheDocument();
+  });
+
+  it("toggling one section's collapse state leaves the others alone", async () => {
+    render(<BuilderShell {...baseProps()} />);
+    await userEvent.click(screen.getByRole("button", { name: "toggle-Personal details" }));
+    expect(screen.getByText(/section:Personal details:true/)).toBeInTheDocument();
+    expect(screen.getByText(/sortable:employment:Experience:false/)).toBeInTheDocument();
+  });
+
+  it("editing a custom section updates it in place", async () => {
+    render(
+      <BuilderShell
+        {...baseProps()}
+        initialCustomSections={[{ id: "c1", title: "Old", items: [] }]}
+        initialSectionOrder={[...defaultSectionOrder, "custom:c1"]}
+      />,
+    );
+    expect(screen.getByText("custom-section:c1:Old")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "rename-custom-c1" }));
+    expect(screen.getByText("custom-section:c1:Renamed")).toBeInTheDocument();
+  });
+
+  it("dragging a section reorders it and autosaves the new order", async () => {
+    render(<BuilderShell {...baseProps()} />);
+    expect(capturedOnDragEnd).toBeTruthy();
+
+    await act(async () => {
+      capturedOnDragEnd?.({ active: { id: "employment" }, over: { id: "skills" } });
+    });
+
+    await waitFor(() =>
+      expect(saveSectionOrderAction).toHaveBeenCalledWith(
+        expect.arrayContaining(["skills", "employment"]),
+        "r1",
+        undefined,
+      ),
+    );
+  });
+
+  it("a drag with no drop target is a no-op", async () => {
+    render(<BuilderShell {...baseProps()} />);
+    await act(async () => {
+      capturedOnDragEnd?.({ active: { id: "employment" }, over: null });
+    });
+    expect(saveSectionOrderAction).not.toHaveBeenCalled();
   });
 });
