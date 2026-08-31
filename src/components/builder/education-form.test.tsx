@@ -1,0 +1,101 @@
+// @vitest-environment jsdom
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("@/app/actions/resume", () => ({
+  saveEducationAction: vi.fn().mockResolvedValue(undefined),
+  recordDeletedEntryAction: vi.fn().mockResolvedValue(undefined),
+}));
+vi.mock("@/components/builder/description-editor", () => ({
+  DescriptionEditor: ({
+    id,
+    defaultValue,
+    onChange,
+  }: {
+    id: string;
+    defaultValue: string;
+    onChange: (html: string) => void;
+  }) => (
+    <textarea
+      aria-label="Description"
+      id={id}
+      defaultValue={defaultValue}
+      onChange={(e) => onChange(e.target.value)}
+    />
+  ),
+}));
+
+import { EducationForm } from "@/components/builder/education-form";
+import type { EducationEntryInput } from "@/lib/validations/resume";
+
+function makeEntry(overrides: Partial<EducationEntryInput> = {}): EducationEntryInput {
+  return {
+    id: crypto.randomUUID(),
+    school: "MIT",
+    degree: "BSc",
+    field: "CS",
+    startDate: "2016-09",
+    endDate: "2020-05",
+    current: false,
+    description: "",
+    ...overrides,
+  };
+}
+
+describe("EducationForm", () => {
+  it("renders an entry summarized by degree/school and date range", () => {
+    render(<EducationForm defaultValues={[makeEntry()]} onValuesChange={vi.fn()} />);
+    expect(screen.getByText("BSc at MIT · 2016-09 – 2020-05")).toBeInTheDocument();
+  });
+
+  it("summarizes a blank entry as 'New education'", () => {
+    render(
+      <EducationForm
+        defaultValues={[makeEntry({ school: "", degree: "", startDate: "", endDate: "" })]}
+        onValuesChange={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("New education")).toBeInTheDocument();
+  });
+
+  it("adding an entry appends a blank one", async () => {
+    render(<EducationForm defaultValues={[]} onValuesChange={vi.fn()} />);
+    await userEvent.click(screen.getByRole("button", { name: "Add education" }));
+    expect(screen.getByText("New education")).toBeInTheDocument();
+  });
+
+  it("disables the End field and blocks entry when 'Currently studying here' is checked", async () => {
+    render(<EducationForm defaultValues={[makeEntry()]} onValuesChange={vi.fn()} />);
+    await userEvent.click(screen.getByRole("checkbox", { name: "Currently studying here" }));
+    expect(screen.getByLabelText("End")).toBeDisabled();
+  });
+
+  it("shows a validation error for an end date before the start date", async () => {
+    render(
+      <EducationForm
+        defaultValues={[makeEntry({ startDate: "2020-01", endDate: "" })]}
+        onValuesChange={vi.fn()}
+      />,
+    );
+    await userEvent.type(screen.getByLabelText("End"), "2019-01");
+    await userEvent.tab();
+    expect(await screen.findByText("End date can't be before the start date")).toBeInTheDocument();
+  });
+
+  it("removing an entry shows an undo option, restoring on click", async () => {
+    render(<EducationForm defaultValues={[makeEntry()]} onValuesChange={vi.fn()} />);
+    await userEvent.click(screen.getByRole("button", { name: "Remove education entry" }));
+    expect(screen.getByText("Education entry removed.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(screen.getByText("BSc at MIT · 2016-09 – 2020-05")).toBeInTheDocument();
+  });
+
+  it("collapsing an entry hides its fields without losing typed values", async () => {
+    render(<EducationForm defaultValues={[makeEntry()]} onValuesChange={vi.fn()} />);
+    await userEvent.click(screen.getByRole("button", { name: "BSc at MIT · 2016-09 – 2020-05" }));
+    expect(screen.queryByLabelText("School")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "BSc at MIT · 2016-09 – 2020-05" }));
+    expect(screen.getByLabelText("School")).toHaveValue("MIT");
+  });
+});

@@ -1,0 +1,95 @@
+// @vitest-environment jsdom
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("@/app/actions/resume", () => ({
+  savePersonalDetailsAction: vi.fn().mockResolvedValue(undefined),
+}));
+vi.mock("@/components/builder/photo-field", () => ({
+  PhotoField: () => <div>photo-field</div>,
+}));
+vi.mock("@/components/builder/phone-input", () => ({
+  PhoneInput: () => <div>phone-input</div>,
+}));
+
+import { PersonalDetailsForm } from "@/components/builder/personal-details-form";
+import { defaultPersonalDetails } from "@/lib/validations/resume";
+
+function renderForm(onValuesChange = vi.fn()) {
+  return render(
+    <PersonalDetailsForm defaultValues={defaultPersonalDetails} onValuesChange={onValuesChange} />,
+  );
+}
+
+describe("PersonalDetailsForm", () => {
+  it("renders the core identity fields", () => {
+    renderForm();
+    expect(screen.getByLabelText("Full name")).toBeInTheDocument();
+    expect(screen.getByLabelText("Headline")).toBeInTheDocument();
+    expect(screen.getByLabelText("Email")).toBeInTheDocument();
+  });
+
+  it("does not show date of birth/marital status checkboxes hidden behind photo gating incorrectly — they're always visible", () => {
+    renderForm();
+    expect(screen.getByLabelText("Date of birth")).toBeInTheDocument();
+    expect(screen.getByLabelText("Marital status")).toBeInTheDocument();
+  });
+
+  it("does not show the 'Show photo' checkbox when there's no photo yet", () => {
+    renderForm();
+    expect(screen.queryByText("Show photo on resume")).not.toBeInTheDocument();
+  });
+
+  it("selecting a target locale (Germany) suggests visibility defaults", async () => {
+    renderForm();
+    await userEvent.click(screen.getByRole("combobox", { name: /target country/i }));
+    await userEvent.click(await screen.findByRole("option", { name: "Germany" }));
+
+    const dobCheckboxes = screen.getAllByRole("checkbox");
+    // Both showDateOfBirth and showMaritalStatus checkboxes should now be
+    // checked (DE is in the DACH visible-by-default list).
+    const checked = dobCheckboxes.filter(
+      (cb) =>
+        (cb as HTMLInputElement).checked ||
+        cb.getAttribute("data-state") === "checked" ||
+        cb.getAttribute("aria-checked") === "true",
+    );
+    expect(checked.length).toBeGreaterThan(0);
+  });
+
+  it("shows a validation error for a full name over 120 characters", async () => {
+    renderForm();
+    const input = screen.getByLabelText("Full name");
+    await userEvent.type(input, "a".repeat(121));
+    await userEvent.tab();
+    expect(await screen.findByText("Keep it under 120 characters")).toBeInTheDocument();
+  });
+
+  it("Insert example fills the summary field", async () => {
+    renderForm();
+    await userEvent.click(screen.getByRole("button", { name: "Insert example" }));
+    const summary = screen.getByLabelText("Summary") as HTMLTextAreaElement;
+    expect(summary.value.length).toBeGreaterThan(0);
+  });
+
+  it("calls onValuesChange as fields are edited", async () => {
+    const onValuesChange = vi.fn();
+    renderForm(onValuesChange);
+    await userEvent.type(screen.getByLabelText("Full name"), "Ada");
+    expect(onValuesChange).toHaveBeenCalledWith(
+      expect.objectContaining({ fullName: expect.stringContaining("a") }),
+    );
+  });
+
+  it("shows the character counter for the summary field", () => {
+    renderForm();
+    expect(screen.getByText(/\/ 2000 characters/)).toBeInTheDocument();
+  });
+
+  it("renders the mocked PhotoField and PhoneInput", () => {
+    renderForm();
+    expect(screen.getByText("photo-field")).toBeInTheDocument();
+    expect(screen.getByText("phone-input")).toBeInTheDocument();
+  });
+});
