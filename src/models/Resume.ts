@@ -168,7 +168,7 @@ const resumeSchema = new Schema(
     name: { type: String, default: "Resume" },
     templateId: {
       type: String,
-      enum: ["minimal", "modern", "classic", "essential"],
+      enum: ["minimal", "modern", "classic", "essential", "professional"],
       default: "minimal",
     },
     // Accent color override (Epic 8a) — null means "use the selected

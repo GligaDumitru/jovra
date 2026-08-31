@@ -318,6 +318,79 @@ test("selecting Essential applies its two-column layout, and a language's profic
   await expect(page.getByLabel(`${languageName} level`)).toHaveText(/Experienced/);
 });
 
+// Pixel-matched to the user's own reference résumé PDF (design-reference/
+// Gliga_Dumitru_-_Senior_Software_Engineer-3.pdf, kept locally, never
+// committed) — a left sidebar with a bordered name box, individually
+// labeled detail fields, a real clickable link list, and a dot-style
+// proficiency rating, none of which any other template does.
+test("selecting Professional applies its bordered-name layout, labeled detail fields, a real link, and dot-style proficiency", async ({
+  page,
+}) => {
+  await page.getByRole("link", { name: "Customize" }).click();
+  const templateSaved = page.waitForResponse(
+    (response) => response.request().method() === "POST" && response.status() === 200,
+  );
+  await page.getByRole("button", { name: "Professional" }).click();
+  await templateSaved;
+
+  const preview = page.locator('.resume-sheet[data-template="professional"]').last();
+  await expect(preview).toBeVisible();
+  await expect
+    .poll(() => preview.evaluate((el) => getComputedStyle(el).gridTemplateColumns))
+    .toMatch(/\S+ \S+/);
+  // The bordered name box — no other template puts a border on <h1> at all
+  // (confirmed by reading every other template's own CSS block).
+  await expect
+    .poll(() => preview.locator("h1").evaluate((el) => getComputedStyle(el).borderStyle))
+    .toBe("solid");
+
+  await page.getByRole("link", { name: "Edit" }).click();
+
+  // Detail fields render as individually labeled rows only on this
+  // template — every other template folds email/phone/etc. into one flat
+  // "·"-joined .contact line with no per-field label anywhere.
+  const emailSaved = page.waitForResponse(
+    (response) => response.request().method() === "POST" && response.status() === 200,
+  );
+  await page.getByLabel("Email").fill("professional-test@example.com");
+  await page.getByLabel("Full name").click();
+  await emailSaved;
+  // Scoped to .detail-value/.detail-label specifically, not a bare
+  // getByText — the hidden flat .contact line (kept in the DOM, never
+  // rendered on this template) contains the same email text, which a
+  // broader locator would double-match even though it isn't visible.
+  await expect(
+    preview.locator(".detail-value", { hasText: "professional-test@example.com" }),
+  ).toBeVisible();
+  await expect(preview.locator(".detail-label", { hasText: "Email" })).toBeVisible();
+
+  // Links render as a real clickable <a href> here — the shared .contact
+  // line every other template uses only ever lists a link's raw URL as
+  // plain text, never an actual anchor.
+  await page.getByRole("button", { name: "Add link" }).click();
+  const handle = crypto.randomUUID().slice(0, 8);
+  const linkUrl = `https://example.com/${handle}`;
+  const linkLabel = `Link-${handle}`;
+  await page.getByLabel("URL").last().fill(linkUrl);
+  await page.getByLabel("Label (optional)").last().fill(linkLabel);
+  await expect(preview.locator(".links-list-item", { hasText: linkLabel })).toHaveAttribute(
+    "href",
+    linkUrl,
+  );
+
+  // Dot-style proficiency indicator — a genuinely different visual
+  // treatment from the shared dash design every other template uses, on
+  // the exact same .level-bar/data-level element (same underlying data,
+  // different rendering).
+  const skillName = `Skill-${crypto.randomUUID().slice(0, 8)}`;
+  const skillInput = page.getByPlaceholder("e.g. TypeScript");
+  await skillInput.fill(skillName);
+  await skillInput.press("Enter");
+  await page.getByLabel(`${skillName} level`).click();
+  await page.getByRole("option", { name: "Expert" }).click();
+  await expect(preview.locator('[data-section="skills"] .level-bar[data-level="5"]')).toBeVisible();
+});
+
 // Epic 8b: font/line-height/font-size all live under Customize > Text,
 // debounced through the same useAutosave the rest of the builder uses
 // (not saved per-click like accent color/template) since the line-height
