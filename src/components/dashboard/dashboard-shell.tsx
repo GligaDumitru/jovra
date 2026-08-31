@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
+import { formatMessage } from "@/lib/i18n/format";
 import type {
   CustomSectionInput,
   EducationEntryInput,
@@ -57,6 +58,25 @@ function formatDate(date: Date) {
   return new Date(date).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
+export type DashboardLabels = {
+  title: string;
+  importFromPdf: string;
+  newResume: string;
+  creatingResume: string;
+  editedOn: string;
+  exportedOn: string;
+  duplicate: string;
+  delete: string;
+  renameAriaLabel: string;
+  recentlyDeleted: string;
+  loading: string;
+  nothingDeleted: string;
+  restoring: string;
+  restore: string;
+  emptyHeadline: string;
+  emptyDescription: string;
+};
+
 // The scaled-preview thumbnail technique TemplatePicker already
 // established (Epic 8a) — a real, live-rendered ResumePreview at a fixed
 // pixel size shrunk with CSS scale, not a separate static-image render
@@ -89,11 +109,13 @@ function ResumeThumbnail({ resume }: { resume: DashboardResumeItem }) {
 
 function ResumeCard({
   resume,
+  labels,
   onRename,
   onDuplicate,
   onDelete,
 }: {
   resume: DashboardResumeItem;
+  labels: DashboardLabels;
   onRename: (id: string, name: string) => void;
   onDuplicate: (id: string) => void;
   onDelete: (id: string) => void;
@@ -120,14 +142,15 @@ function ResumeCard({
           value={name}
           onChange={(event) => setName(event.target.value)}
           onBlur={commitRename}
-          aria-label={`Rename ${resume.name}`}
+          aria-label={formatMessage(labels.renameAriaLabel, { name: resume.name })}
           className="h-8"
         />
         {/* Mono meta text (docs/restyle-backlog.md, Epic 6's Dashboard
         note) — the spec's own "mono meta" row under each document. */}
         <p className="t-label text-muted-foreground">
-          Edited {formatDate(resume.updatedAt)}
-          {resume.lastExportedAt && ` · Exported ${formatDate(resume.lastExportedAt)}`}
+          {formatMessage(labels.editedOn, { date: formatDate(resume.updatedAt) })}
+          {resume.lastExportedAt &&
+            formatMessage(labels.exportedOn, { date: formatDate(resume.lastExportedAt) })}
         </p>
         <div className="flex items-center gap-2">
           <Button
@@ -141,7 +164,7 @@ function ResumeCard({
               setBusy(false);
             }}
           >
-            Duplicate
+            {labels.duplicate}
           </Button>
           <Button
             type="button"
@@ -154,7 +177,7 @@ function ResumeCard({
               setBusy(false);
             }}
           >
-            Delete
+            {labels.delete}
           </Button>
         </div>
       </CardContent>
@@ -166,7 +189,13 @@ function ResumeCard({
 // insurance policy against a misclick, not a marketed feature. Archived
 // resumes self-purge after 30 days (Resume.ts's own TTL index) regardless
 // of whether anyone ever opens this panel.
-function RecentlyDeletedResumes({ onRestore }: { onRestore: () => void }) {
+function RecentlyDeletedResumes({
+  labels,
+  onRestore,
+}: {
+  labels: DashboardLabels;
+  onRestore: () => void;
+}) {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [entries, setEntries] = useState<ResumeSummary[] | null>(null);
@@ -194,17 +223,17 @@ function RecentlyDeletedResumes({ onRestore }: { onRestore: () => void }) {
   if (!open) {
     return (
       <Button type="button" variant="ghost" size="sm" onClick={handleOpen} className="self-start">
-        Recently deleted
+        {labels.recentlyDeleted}
       </Button>
     );
   }
 
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-dashed border-border p-3">
-      <span className="t-body font-medium text-muted-foreground">Recently deleted</span>
-      {loading && <p className="t-caption text-muted-foreground">Loading…</p>}
+      <span className="t-body font-medium text-muted-foreground">{labels.recentlyDeleted}</span>
+      {loading && <p className="t-caption text-muted-foreground">{labels.loading}</p>}
       {!loading && entries?.length === 0 && (
-        <p className="t-caption text-muted-foreground">Nothing deleted in the last 30 days.</p>
+        <p className="t-caption text-muted-foreground">{labels.nothingDeleted}</p>
       )}
       {entries?.map((entry) => (
         <div key={entry.id} className="t-body flex items-center justify-between gap-2">
@@ -216,7 +245,7 @@ function RecentlyDeletedResumes({ onRestore }: { onRestore: () => void }) {
             disabled={restoringId === entry.id}
             onClick={() => handleRestore(entry.id)}
           >
-            {restoringId === entry.id ? "Restoring…" : "Restore"}
+            {restoringId === entry.id ? labels.restoring : labels.restore}
           </Button>
         </div>
       ))}
@@ -232,7 +261,13 @@ function RecentlyDeletedResumes({ onRestore }: { onRestore: () => void }) {
 // thumbnail-ready resume shape client-side from a bare {id} action
 // result — simpler, and this list is never large enough for the extra
 // round trip to matter.
-export function DashboardShell({ initialResumes }: { initialResumes: DashboardResumeItem[] }) {
+export function DashboardShell({
+  initialResumes,
+  labels,
+}: {
+  initialResumes: DashboardResumeItem[];
+  labels: DashboardLabels;
+}) {
   const [resumes, setResumes] = useState(initialResumes);
   const [creating, setCreating] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
@@ -297,13 +332,13 @@ export function DashboardShell({ initialResumes }: { initialResumes: DashboardRe
   return (
     <main className="flex flex-1 flex-col gap-6 px-6 py-8">
       <div className="flex items-center justify-between">
-        <h1 className="t-h1">My resumes</h1>
+        <h1 className="t-h1">{labels.title}</h1>
         <div className="flex items-center gap-2">
           <Button type="button" variant="outline" onClick={() => setImportOpen(true)}>
-            Import from PDF
+            {labels.importFromPdf}
           </Button>
           <Button type="button" onClick={handleCreate} disabled={creating}>
-            {creating ? "Creating…" : "New resume"}
+            {creating ? labels.creatingResume : labels.newResume}
           </Button>
         </div>
       </div>
@@ -320,15 +355,15 @@ export function DashboardShell({ initialResumes }: { initialResumes: DashboardRe
         // have, so this points at the real "New resume"/"Import from PDF"
         // actions instead.
         <EmptyState
-          headline="No resumes yet"
-          description="Create your first resume to get started, or import one you already have."
+          headline={labels.emptyHeadline}
+          description={labels.emptyDescription}
           action={
             <div className="flex items-center gap-2">
               <Button type="button" variant="outline" onClick={() => setImportOpen(true)}>
-                Import from PDF
+                {labels.importFromPdf}
               </Button>
               <Button type="button" onClick={handleCreate} disabled={creating}>
-                {creating ? "Creating…" : "New resume"}
+                {creating ? labels.creatingResume : labels.newResume}
               </Button>
             </div>
           }
@@ -339,6 +374,7 @@ export function DashboardShell({ initialResumes }: { initialResumes: DashboardRe
             <ResumeCard
               key={resume.id}
               resume={resume}
+              labels={labels}
               onRename={handleRename}
               onDuplicate={handleDuplicate}
               onDelete={handleDelete}
@@ -346,7 +382,7 @@ export function DashboardShell({ initialResumes }: { initialResumes: DashboardRe
           ))}
         </div>
       )}
-      <RecentlyDeletedResumes onRestore={() => router.refresh()} />
+      <RecentlyDeletedResumes labels={labels} onRestore={() => router.refresh()} />
       <ImportResumeDialog
         open={importOpen}
         onOpenChange={setImportOpen}

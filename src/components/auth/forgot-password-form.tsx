@@ -10,7 +10,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { type ForgotPasswordInput, forgotPasswordSchema } from "@/lib/validations/auth";
 
-export function ForgotPasswordForm() {
+export type ForgotPasswordFormLabels = {
+  emailLabel: string;
+  sending: string;
+  sendResetLink: string;
+};
+
+export function ForgotPasswordForm({ labels }: { labels: ForgotPasswordFormLabels }) {
   const [message, setMessage] = useState<string | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
   const {
@@ -40,7 +46,7 @@ export function ForgotPasswordForm() {
       className="flex w-full max-w-sm flex-col gap-4"
     >
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="email">Email</Label>
+        <Label htmlFor="email">{labels.emailLabel}</Label>
         <Input
           id="email"
           type="email"
@@ -67,7 +73,7 @@ export function ForgotPasswordForm() {
         </p>
       )}
       <Button type="submit" disabled={isSubmitting}>
-        {isSubmitting ? "Sending…" : "Send reset link"}
+        {isSubmitting ? labels.sending : labels.sendResetLink}
       </Button>
     </form>
   );

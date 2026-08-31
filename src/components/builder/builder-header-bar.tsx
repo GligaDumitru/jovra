@@ -7,6 +7,8 @@ import { useState } from "react";
 
 import { saveResumeNameAction } from "@/app/actions/resume";
 import { Button } from "@/components/ui/button";
+import { formatMessage } from "@/lib/i18n/format";
+import type { BuilderLabels } from "@/lib/resume/builder-labels";
 import { useResumeId } from "@/lib/resume/resume-id-context";
 import { useAutosave } from "@/lib/resume/use-autosave";
 import { cn } from "@/lib/utils";
@@ -21,10 +23,12 @@ import { cn } from "@/lib/utils";
 // shell.tsx's independent-scroll height math (Epic 16) needs a known
 // constant to subtract via calc(), not a value that could silently drift.
 export function BuilderHeaderBar({
+  labels,
   initialName,
   allCollapsed,
   onToggleAllCollapsed,
 }: {
+  labels: BuilderLabels;
   initialName: string;
   // Expand/Collapse-all (Epic 16b) only applies to the Edit tab's
   // collapsible sections — the state itself is owned by BuilderShell (a
@@ -66,7 +70,7 @@ export function BuilderHeaderBar({
             href="/dashboard"
             className="t-body shrink-0 text-muted-foreground hover:text-foreground"
           >
-            My resumes
+            {labels.myResumes}
           </Link>
         )}
         {editing ? (
@@ -79,7 +83,7 @@ export function BuilderHeaderBar({
                 event.currentTarget.blur();
               }
             }}
-            aria-label="Document name"
+            aria-label={labels.documentNameAriaLabel}
             autoFocus
             className="t-body min-w-0 flex-1 truncate rounded bg-muted px-1 font-medium ring-3 ring-ring/50 outline-none sm:flex-none"
           />
@@ -87,10 +91,10 @@ export function BuilderHeaderBar({
           <button
             type="button"
             onClick={() => setEditing(true)}
-            aria-label={`Rename ${name || "resume"}`}
+            aria-label={formatMessage(labels.renameAriaLabel, { name: name || labels.untitled })}
             className="group/rename flex min-w-0 flex-1 items-center gap-1.5 rounded px-1 text-left outline-none hover:bg-muted focus-visible:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 sm:flex-none"
           >
-            <span className="t-body min-w-0 truncate font-medium">{name || "Untitled"}</span>
+            <span className="t-body min-w-0 truncate font-medium">{name || labels.untitled}</span>
             <PencilIcon
               className="size-3.5 shrink-0 text-muted-foreground opacity-0 group-hover/rename:opacity-100"
               aria-hidden="true"
@@ -109,7 +113,7 @@ export function BuilderHeaderBar({
                 : "text-muted-foreground hover:text-foreground",
             )}
           >
-            Edit
+            {labels.edit}
           </Link>
           <Link
             href={`${basePath}?tab=customize`}
@@ -120,20 +124,20 @@ export function BuilderHeaderBar({
                 : "text-muted-foreground hover:text-foreground",
             )}
           >
-            Customize
+            {labels.customize}
           </Link>
         </div>
         {activeTab === "edit" && (
           <>
             <div className="h-4 w-px bg-border" aria-hidden="true" />
             <Button type="button" variant="ghost" size="sm" onClick={onToggleAllCollapsed}>
-              {allCollapsed ? "Expand all" : "Collapse all"}
+              {allCollapsed ? labels.expandAll : labels.collapseAll}
             </Button>
             <Button
               variant="ghost"
               size="sm"
               nativeButton={false}
-              render={<Link href={coverLetterHref}>Cover letter</Link>}
+              render={<Link href={coverLetterHref}>{labels.coverLetter}</Link>}
             />
           </>
         )}

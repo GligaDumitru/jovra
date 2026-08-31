@@ -13,6 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { formatMessage } from "@/lib/i18n/format";
 import {
   type LoginInput,
   loginSchema,
@@ -26,6 +27,32 @@ type Step = "start" | "method" | "password" | "code";
 
 const RESEND_COOLDOWN_SECONDS = 30;
 
+// Resolved server-side (getTranslations("LoginWizard")) and passed down —
+// see src/lib/i18n/format.ts's own comment for why this app prop-drills
+// translated strings into client forms instead of a context provider.
+// codeSentMessage/resendCodeCooldown keep their {placeholder} raw (email/
+// seconds are only known client-side) and get formatMessage()'d at render.
+export type LoginWizardLabels = {
+  emailLabel: string;
+  next: string;
+  or: string;
+  continueWithGithub: string;
+  edit: string;
+  sendingCode: string;
+  sendEmailCode: string;
+  usePasswordInstead: string;
+  passwordLabel: string;
+  signingIn: string;
+  signIn: string;
+  back: string;
+  codeSentMessage: string;
+  codeLabel: string;
+  verifying: string;
+  verify: string;
+  resendCode: string;
+  resendCodeCooldown: string;
+};
+
 // Disney/streaming-style sign-in: email (or GitHub) first, then a choice
 // between a mailed 6-digit code and a password, each its own small step —
 // rather than one form with every field visible at once. Each step is its
@@ -33,13 +60,14 @@ const RESEND_COOLDOWN_SECONDS = 30;
 // auth.ts), same shared client+server validation pattern every other auth
 // form in this file's siblings already uses; only the step state itself
 // (which view, and the email carried between them) lives outside RHF.
-export function LoginWizard() {
+export function LoginWizard({ labels }: { labels: LoginWizardLabels }) {
   const [step, setStep] = useState<Step>("start");
   const [email, setEmail] = useState("");
 
   if (step === "start") {
     return (
       <StartStep
+        labels={labels}
         onNext={(nextEmail) => {
           setEmail(nextEmail);
           setStep("method");
@@ -51,6 +79,7 @@ export function LoginWizard() {
   if (step === "method") {
     return (
       <MethodStep
+        labels={labels}
         email={email}
         onEdit={() => setStep("start")}
         onChoosePassword={() => setStep("password")}
@@ -60,13 +89,19 @@ export function LoginWizard() {
   }
 
   if (step === "password") {
-    return <PasswordStep email={email} onBack={() => setStep("method")} />;
+    return <PasswordStep labels={labels} email={email} onBack={() => setStep("method")} />;
   }
 
-  return <CodeStep email={email} onBack={() => setStep("method")} />;
+  return <CodeStep labels={labels} email={email} onBack={() => setStep("method")} />;
 }
 
-function StartStep({ onNext }: { onNext: (email: string) => void }) {
+function StartStep({
+  labels,
+  onNext,
+}: {
+  labels: LoginWizardLabels;
+  onNext: (email: string) => void;
+}) {
   const {
     register,
     handleSubmit,
@@ -84,7 +119,7 @@ function StartStep({ onNext }: { onNext: (email: string) => void }) {
         className="flex w-full flex-col gap-4"
       >
         <div className="flex flex-col gap-1.5 text-left">
-          <Label htmlFor="email">Email</Label>
+          <Label htmlFor="email">{labels.emailLabel}</Label>
           <Input
             id="email"
             type="email"
@@ -100,16 +135,16 @@ function StartStep({ onNext }: { onNext: (email: string) => void }) {
             </p>
           )}
         </div>
-        <Button type="submit">Next</Button>
+        <Button type="submit">{labels.next}</Button>
       </form>
       <div className="flex w-full items-center gap-3 text-muted-foreground">
         <span className="h-px flex-1 bg-border" />
-        <span className="t-body">or</span>
+        <span className="t-body">{labels.or}</span>
         <span className="h-px flex-1 bg-border" />
       </div>
       <form action={githubSignInAction} className="w-full">
         <Button type="submit" variant="outline" className="w-full">
-          Continue with GitHub
+          {labels.continueWithGithub}
         </Button>
       </form>
     </div>
@@ -117,11 +152,13 @@ function StartStep({ onNext }: { onNext: (email: string) => void }) {
 }
 
 function MethodStep({
+  labels,
   email,
   onEdit,
   onChoosePassword,
   onCodeSent,
 }: {
+  labels: LoginWizardLabels;
   email: string;
   onEdit: () => void;
   onChoosePassword: () => void;
@@ -151,7 +188,7 @@ function MethodStep({
           onClick={onEdit}
           className="text-foreground underline underline-offset-4"
         >
-          Edit
+          {labels.edit}
         </button>
       </p>
       {error && (
@@ -160,16 +197,24 @@ function MethodStep({
         </p>
       )}
       <Button type="button" onClick={sendCode} disabled={sending}>
-        {sending ? "Sending…" : "Send email code"}
+        {sending ? labels.sendingCode : labels.sendEmailCode}
       </Button>
       <Button type="button" variant="outline" onClick={onChoosePassword}>
-        Use password instead
+        {labels.usePasswordInstead}
       </Button>
     </div>
   );
 }
 
-function PasswordStep({ email, onBack }: { email: string; onBack: () => void }) {
+function PasswordStep({
+  labels,
+  email,
+  onBack,
+}: {
+  labels: LoginWizardLabels;
+  email: string;
+  onBack: () => void;
+}) {
   const [serverError, setServerError] = useState<string | null>(null);
   const {
     register,
@@ -193,7 +238,7 @@ function PasswordStep({ email, onBack }: { email: string; onBack: () => void }) 
     <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex w-full flex-col gap-4">
       <input type="hidden" {...register("email")} />
       <div className="flex flex-col gap-1.5 text-left">
-        <Label htmlFor="password">Password</Label>
+        <Label htmlFor="password">{labels.passwordLabel}</Label>
         <Input
           id="password"
           type="password"
@@ -215,16 +260,24 @@ function PasswordStep({ email, onBack }: { email: string; onBack: () => void }) 
         </p>
       )}
       <Button type="submit" disabled={isSubmitting}>
-        {isSubmitting ? "Signing in…" : "Sign in"}
+        {isSubmitting ? labels.signingIn : labels.signIn}
       </Button>
       <Button type="button" variant="ghost" onClick={onBack}>
-        Back
+        {labels.back}
       </Button>
     </form>
   );
 }
 
-function CodeStep({ email, onBack }: { email: string; onBack: () => void }) {
+function CodeStep({
+  labels,
+  email,
+  onBack,
+}: {
+  labels: LoginWizardLabels;
+  email: string;
+  onBack: () => void;
+}) {
   const [serverError, setServerError] = useState<string | null>(null);
   const [resendCooldown, setResendCooldown] = useState(0);
   const {
@@ -266,9 +319,11 @@ function CodeStep({ email, onBack }: { email: string; onBack: () => void }) {
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex w-full flex-col gap-4">
       <input type="hidden" {...register("email")} />
-      <p className="t-body text-muted-foreground">We emailed a 6-digit code to {email}.</p>
+      <p className="t-body text-muted-foreground">
+        {formatMessage(labels.codeSentMessage, { email })}
+      </p>
       <div className="flex flex-col gap-1.5 text-left">
-        <Label htmlFor="code">Code</Label>
+        <Label htmlFor="code">{labels.codeLabel}</Label>
         <Input
           id="code"
           inputMode="numeric"
@@ -291,7 +346,7 @@ function CodeStep({ email, onBack }: { email: string; onBack: () => void }) {
         </p>
       )}
       <Button type="submit" disabled={isSubmitting}>
-        {isSubmitting ? "Verifying…" : "Verify"}
+        {isSubmitting ? labels.verifying : labels.verify}
       </Button>
       <button
         type="button"
@@ -299,10 +354,12 @@ function CodeStep({ email, onBack }: { email: string; onBack: () => void }) {
         disabled={resendCooldown > 0}
         className="t-body text-muted-foreground underline underline-offset-4 disabled:opacity-50"
       >
-        {resendCooldown > 0 ? `Resend code (${resendCooldown}s)` : "Resend code"}
+        {resendCooldown > 0
+          ? formatMessage(labels.resendCodeCooldown, { seconds: resendCooldown })
+          : labels.resendCode}
       </button>
       <Button type="button" variant="ghost" onClick={onBack}>
-        Back
+        {labels.back}
       </Button>
     </form>
   );

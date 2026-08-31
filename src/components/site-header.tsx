@@ -1,12 +1,22 @@
+import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { Suspense } from "react";
 
 import { JovraMark } from "@/components/brand/jovra-mark";
 import { HeaderAuthSection } from "@/components/header-auth-section";
 import { HeaderNavLink } from "@/components/header-nav-link";
+import { LanguageSwitcher } from "@/components/language-switcher";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { LoadingBars } from "@/components/ui/loading";
 import { NavItem } from "@/components/ui/nav-item";
+
+// Small, isolated dynamic leaf (locale cookie read) inside the same
+// Suspense boundary HeaderNavLink already needed for usePathname — costs
+// nothing extra, same reasoning as HeaderAuthSection's own session read.
+async function BuilderLabel() {
+  const t = await getTranslations("Header");
+  return t("builder");
+}
 
 // The session read (HeaderAuthSection) is the only part of this header that
 // needs a cookie, so it's the only part in a Suspense boundary — everything
@@ -34,9 +44,14 @@ export function SiteHeader() {
         Cache Components. Static fallback is NavItem itself with
         active=false, the correct assumption for a prerendered shell. */}
         <Suspense fallback={<NavItem href="/builder">Builder</NavItem>}>
-          <HeaderNavLink href="/builder">Builder</HeaderNavLink>
+          <HeaderNavLink href="/builder">
+            <BuilderLabel />
+          </HeaderNavLink>
         </Suspense>
         <ThemeToggle />
+        <Suspense fallback={null}>
+          <LanguageSwitcher />
+        </Suspense>
         {/* LoadingBars (docs/restyle-backlog.md, Epic 4) — named in that
         component's own doc comment as the intended first usage site. */}
         <Suspense fallback={<LoadingBars className="h-8 items-center" />}>

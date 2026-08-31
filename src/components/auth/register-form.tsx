@@ -10,7 +10,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { type RegisterInput, registerSchema } from "@/lib/validations/auth";
 
-export function RegisterForm() {
+export type RegisterFormLabels = {
+  nameLabel: string;
+  emailLabel: string;
+  passwordLabel: string;
+  creatingAccount: string;
+  createAccount: string;
+};
+
+export function RegisterForm({ labels }: { labels: RegisterFormLabels }) {
   const [serverError, setServerError] = useState<string | null>(null);
   const {
     register,
@@ -33,7 +41,7 @@ export function RegisterForm() {
       className="flex w-full max-w-sm flex-col gap-4"
     >
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="name">Name</Label>
+        <Label htmlFor="name">{labels.nameLabel}</Label>
         <Input
           id="name"
           autoComplete="name"
@@ -48,7 +56,7 @@ export function RegisterForm() {
         )}
       </div>
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="email">Email</Label>
+        <Label htmlFor="email">{labels.emailLabel}</Label>
         <Input
           id="email"
           type="email"
@@ -65,7 +73,7 @@ export function RegisterForm() {
         )}
       </div>
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="password">Password</Label>
+        <Label htmlFor="password">{labels.passwordLabel}</Label>
         <Input
           id="password"
           type="password"
@@ -86,7 +94,7 @@ export function RegisterForm() {
         </p>
       )}
       <Button type="submit" disabled={isSubmitting}>
-        {isSubmitting ? "Creating account…" : "Create account"}
+        {isSubmitting ? labels.creatingAccount : labels.createAccount}
       </Button>
     </form>
   );

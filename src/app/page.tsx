@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 
 import { HomeCta } from "@/components/home-cta";
@@ -18,20 +19,17 @@ export default function Home() {
   return (
     <main className="flex flex-1 flex-col px-6 py-14 md:py-[72px]">
       <div className="mx-auto grid w-full max-w-6xl flex-1 items-center gap-(--rhythm-2xl) md:grid-cols-[1.05fr_0.95fr]">
-        <div className="flex flex-col items-start gap-6">
-          <p className="t-label text-primary">Free resume &amp; cover letter builder</p>
-          <h1 className="t-display text-foreground">Build a resume worth sharing.</h1>
-          <p className="max-w-[440px] text-base text-muted-foreground">
-            Jovra helps you put together a resume, cover letter, and career story you&apos;re proud
-            of — live preview as you type, and a real PDF export, not a locked preview.
-          </p>
-          <Suspense fallback={<div className="h-11 w-64" />}>
-            <HomeCta />
-          </Suspense>
-          <p className="t-label text-muted-foreground">
-            Free forever · No credit card · No account required to start
-          </p>
-        </div>
+        {/* HeroCopy is its own dynamic leaf (locale cookie read) with a
+        Suspense fallback that's the literal, final English copy — the
+        overwhelming majority of visitors (default/unset locale cookie)
+        see this exact markup with zero streaming swap; only a visitor
+        who's actually picked a non-English locale sees the real content
+        stream in after it. Same technique as HeaderAuthSection/BuilderLabel
+        elsewhere, just with a copy-for-copy fallback instead of a loading
+        state, since this text is the static shell's whole point. */}
+        <Suspense fallback={<HeroCopyFallback />}>
+          <HeroCopy />
+        </Suspense>
 
         {/* Static illustrative mock, not the real ResumePreview component —
         this is marketing decoration on a public page, not user data, so it
@@ -46,6 +44,9 @@ export default function Home() {
               <div className="h-2.5 w-1/3 rounded-full bg-[#dcd9d3]" />
             </div>
             <div className="flex flex-col gap-2">
+              {/* aria-hidden decoration (this whole panel is), so this
+              stays a literal string rather than pulling another dynamic
+              Suspense leaf into a purely illustrative mock. */}
               <p className="t-label border-b-2 border-[#b0552e] pb-1.5 text-[#b0552e]">
                 Experience
               </p>
@@ -65,5 +66,39 @@ export default function Home() {
         </div>
       </div>
     </main>
+  );
+}
+
+async function HeroCopy() {
+  const t = await getTranslations("Marketing");
+  return (
+    <div className="flex flex-col items-start gap-6">
+      <p className="t-label text-primary">{t("eyebrow")}</p>
+      <h1 className="t-display text-foreground">{t("headline")}</h1>
+      <p className="max-w-[440px] text-base text-muted-foreground">{t("description")}</p>
+      <Suspense fallback={<div className="h-11 w-64" />}>
+        <HomeCta />
+      </Suspense>
+      <p className="t-label text-muted-foreground">{t("trustLine")}</p>
+    </div>
+  );
+}
+
+function HeroCopyFallback() {
+  return (
+    <div className="flex flex-col items-start gap-6">
+      <p className="t-label text-primary">Free resume &amp; cover letter builder</p>
+      <h1 className="t-display text-foreground">Build a resume worth sharing.</h1>
+      <p className="max-w-[440px] text-base text-muted-foreground">
+        Jovra helps you put together a resume, cover letter, and career story you&apos;re proud of —
+        live preview as you type, and a real PDF export, not a locked preview.
+      </p>
+      <Suspense fallback={<div className="h-11 w-64" />}>
+        <HomeCta />
+      </Suspense>
+      <p className="t-label text-muted-foreground">
+        Free forever · No credit card · No account required to start
+      </p>
+    </div>
   );
 }

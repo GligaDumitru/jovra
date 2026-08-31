@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
@@ -33,7 +34,7 @@ async function DashboardData() {
     redirect("/login?callbackUrl=/dashboard");
   }
 
-  const resumes = await listUserResumes();
+  const [resumes, t] = await Promise.all([listUserResumes(), getTranslations("Dashboard")]);
   const items = resumes.map((resume) => ({
     id: String(resume._id),
     name: resume.name || "Resume",
@@ -55,7 +56,34 @@ async function DashboardData() {
     layoutSettings: resume.layoutSettings ?? defaultLayoutSettings,
   }));
 
-  return <DashboardShell initialResumes={items} />;
+  return (
+    <DashboardShell
+      initialResumes={items}
+      labels={{
+        title: t("title"),
+        importFromPdf: t("importFromPdf"),
+        newResume: t("newResume"),
+        creatingResume: t("creatingResume"),
+        // .raw(), not t() — these carry a {placeholder} formatMessage()
+        // resolves client-side once the real value (a date, a document
+        // name) is known; t() would try to ICU-interpolate them itself and
+        // error on the missing argument (confirmed: it silently renders
+        // the literal "Dashboard.editedOn" key string instead of throwing).
+        editedOn: t.raw("editedOn"),
+        exportedOn: t.raw("exportedOn"),
+        duplicate: t("duplicate"),
+        delete: t("delete"),
+        renameAriaLabel: t.raw("renameAriaLabel"),
+        recentlyDeleted: t("recentlyDeleted"),
+        loading: t("loading"),
+        nothingDeleted: t("nothingDeleted"),
+        restoring: t("restoring"),
+        restore: t("restore"),
+        emptyHeadline: t("emptyHeadline"),
+        emptyDescription: t("emptyDescription"),
+      }}
+    />
+  );
 }
 
 function DashboardSkeleton() {

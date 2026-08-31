@@ -1,15 +1,16 @@
+import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
 import { getSession } from "@/lib/auth/dal";
 
 export async function HomeCta() {
-  const session = await getSession();
+  const [session, t] = await Promise.all([getSession(), getTranslations("Marketing")]);
 
   if (session?.user) {
     return (
       <Link href="/account">
-        <Button>Go to your account</Button>
+        <Button>{t("goToAccount")}</Button>
       </Link>
     );
   }
@@ -17,10 +18,10 @@ export async function HomeCta() {
   return (
     <div className="flex gap-3">
       <Link href="/register">
-        <Button>Get started</Button>
+        <Button>{t("getStarted")}</Button>
       </Link>
       <Link href="/login">
-        <Button variant="secondary">Sign in</Button>
+        <Button variant="secondary">{t("signIn")}</Button>
       </Link>
     </div>
   );

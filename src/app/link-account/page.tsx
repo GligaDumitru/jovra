@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { Suspense } from "react";
 
@@ -30,16 +31,20 @@ export default function LinkAccountPage({
 }
 
 async function LinkAccountContent({ searchParams }: { searchParams: LinkAccountSearchParams }) {
-  const { email } = await searchParams;
+  const [{ email }, t, f] = await Promise.all([
+    searchParams,
+    getTranslations("Auth"),
+    getTranslations("LinkAccountForm"),
+  ]);
 
   if (!email) {
     return (
       <>
-        <h1 className="t-h2">Nothing to link</h1>
+        <h1 className="t-h2">{t("nothingToLinkTitle")}</h1>
         <p className="t-body text-muted-foreground">
-          This page is only reached from a GitHub sign-in attempt.{" "}
+          {t("nothingToLinkDescription")}{" "}
           <Link href="/login" className="text-foreground underline underline-offset-4">
-            Back to sign in
+            {t("backToSignIn")}
           </Link>
         </p>
       </>
@@ -48,12 +53,16 @@ async function LinkAccountContent({ searchParams }: { searchParams: LinkAccountS
 
   return (
     <>
-      <h1 className="t-h2">Link your account</h1>
-      <p className="t-body text-muted-foreground">
-        An account already exists for {email}. Enter your password to link your GitHub account and
-        sign in.
-      </p>
-      <LinkAccountForm email={email} />
+      <h1 className="t-h2">{t("linkAccountTitle")}</h1>
+      <p className="t-body text-muted-foreground">{t("linkAccountDescription", { email })}</p>
+      <LinkAccountForm
+        email={email}
+        labels={{
+          passwordLabel: f("passwordLabel"),
+          linking: f("linking"),
+          linkAccountAndSignIn: f("linkAccountAndSignIn"),
+        }}
+      />
     </>
   );
 }

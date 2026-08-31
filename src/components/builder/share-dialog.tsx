@@ -12,6 +12,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Toggle } from "@/components/ui/toggle";
+import type { BuilderLabels } from "@/lib/resume/builder-labels";
 import { useResumeId } from "@/lib/resume/resume-id-context";
 import { useResumeUpdatedAtRef } from "@/lib/resume/resume-updated-at-context";
 
@@ -36,9 +37,11 @@ function getServerOrigin() {
 // the actual settings live behind it in a modal. Same setSharingAction
 // underneath, unchanged; only the presentation moved.
 export function ShareDialog({
+  labels,
   initialShareId,
   initialSharingEnabled,
 }: {
+  labels: BuilderLabels;
   initialShareId: string | null;
   initialSharingEnabled: boolean;
 }) {
@@ -85,17 +88,17 @@ export function ShareDialog({
   // by itself, so the "Sharing on"/"Sharing off" copy stays as a visible
   // sibling label rather than folding into the switch, with a matching
   // aria-label on the switch itself for screen readers.
-  const sharingLabel = sharingEnabled ? "Sharing on" : "Sharing off";
+  const sharingLabel = sharingEnabled ? labels.sharingOn : labels.sharingOff;
 
   return (
     <>
       <Button type="button" variant="outline" size="sm" onClick={() => setOpen(true)}>
-        {sharingEnabled ? "Shared" : "Share"}
+        {sharingEnabled ? labels.shared : labels.share}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Share this resume</DialogTitle>
+            <DialogTitle>{labels.shareTitle}</DialogTitle>
           </DialogHeader>
           <div className="flex items-center gap-3">
             <Toggle
@@ -110,15 +113,12 @@ export function ShareDialog({
             <div className="flex items-center gap-2 rounded-md border border-border bg-muted px-3 py-2">
               <p className="t-caption min-w-0 flex-1 truncate text-muted-foreground">{shareUrl}</p>
               <Button type="button" variant="ghost" size="sm" onClick={copyLink}>
-                {copied ? "Copied" : "Copy link"}
+                {copied ? labels.copied : labels.copyLink}
               </Button>
             </div>
           )}
           {!sharingEnabled && (
-            <p className="t-body text-muted-foreground">
-              Anyone with the link can view a read-only copy of this resume. Nothing is shared until
-              you turn sharing on.
-            </p>
+            <p className="t-body text-muted-foreground">{labels.shareDisabledHint}</p>
           )}
           {error && (
             <p role="alert" aria-live="polite" className="t-body text-destructive">
@@ -127,7 +127,7 @@ export function ShareDialog({
           )}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>
-              Done
+              {labels.shareDone}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -13,11 +13,23 @@ import { linkGithubAccountSchema } from "@/lib/validations/auth";
 const linkAccountFormSchema = linkGithubAccountSchema.omit({ email: true });
 type LinkAccountFormInput = { password: string };
 
+export type LinkAccountFormLabels = {
+  passwordLabel: string;
+  linking: string;
+  linkAccountAndSignIn: string;
+};
+
 // Reached only via src/auth.ts's signIn callback redirecting here instead
 // of silently linking a GitHub sign-in to an existing email+password
 // account — this proves the existing account's password before the link
 // (src/lib/auth/service.ts's linkGithubAccount) actually happens.
-export function LinkAccountForm({ email }: { email: string }) {
+export function LinkAccountForm({
+  email,
+  labels,
+}: {
+  email: string;
+  labels: LinkAccountFormLabels;
+}) {
   const [serverError, setServerError] = useState<string | null>(null);
   const {
     register,
@@ -43,7 +55,7 @@ export function LinkAccountForm({ email }: { email: string }) {
       className="flex w-full max-w-sm flex-col gap-4"
     >
       <div className="flex flex-col gap-1.5 text-left">
-        <Label htmlFor="password">Password</Label>
+        <Label htmlFor="password">{labels.passwordLabel}</Label>
         <Input
           id="password"
           type="password"
@@ -65,7 +77,7 @@ export function LinkAccountForm({ email }: { email: string }) {
         </p>
       )}
       <Button type="submit" disabled={isSubmitting}>
-        {isSubmitting ? "Linking…" : "Link account and sign in"}
+        {isSubmitting ? labels.linking : labels.linkAccountAndSignIn}
       </Button>
     </form>
   );

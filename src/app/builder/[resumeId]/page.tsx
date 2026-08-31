@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { BuilderShell } from "@/components/builder/builder-shell";
+import { getBuilderLabels } from "@/lib/resume/builder-labels";
 import { getActiveResume, resolveLinks, resolvePersonalDetails } from "@/lib/resume/service";
 import {
   DEFAULT_RESUME_NAME,
@@ -34,7 +35,7 @@ export default function BuilderResumePage({ params }: { params: Promise<{ resume
 
 async function BuilderData({ params }: { params: Promise<{ resumeId: string }> }) {
   const { resumeId } = await params;
-  const resume = await getActiveResume(resumeId);
+  const [resume, labels] = await Promise.all([getActiveResume(resumeId), getBuilderLabels()]);
   if (!resume) {
     notFound();
   }
@@ -42,6 +43,7 @@ async function BuilderData({ params }: { params: Promise<{ resumeId: string }> }
   return (
     <BuilderShell
       resumeId={resumeId}
+      labels={labels}
       initialName={resume.name ?? DEFAULT_RESUME_NAME}
       initialPersonalDetails={resolvePersonalDetails(resume.personalDetails)}
       initialLinks={resolveLinks(resume)}

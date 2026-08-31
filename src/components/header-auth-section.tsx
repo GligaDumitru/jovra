@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 
 import { logoutAction } from "@/app/actions/auth";
@@ -5,20 +6,20 @@ import { Button } from "@/components/ui/button";
 import { getSession } from "@/lib/auth/dal";
 
 export async function HeaderAuthSection() {
-  const session = await getSession();
+  const [session, t] = await Promise.all([getSession(), getTranslations("Header")]);
 
   if (session?.user) {
     return (
       <>
         <Link href="/dashboard" className="t-body text-muted-foreground hover:text-foreground">
-          My resumes
+          {t("myResumes")}
         </Link>
         <Link href="/account" className="t-body text-muted-foreground hover:text-foreground">
           {session.user.name ?? session.user.email}
         </Link>
         <form action={logoutAction}>
           <Button type="submit" variant="outline" size="sm">
-            Log out
+            {t("logOut")}
           </Button>
         </form>
       </>
@@ -28,10 +29,10 @@ export async function HeaderAuthSection() {
   return (
     <>
       <Link href="/login" className="t-body text-muted-foreground hover:text-foreground">
-        Sign in
+        {t("signIn")}
       </Link>
       <Link href="/register">
-        <Button size="sm">Register</Button>
+        <Button size="sm">{t("register")}</Button>
       </Link>
     </>
   );

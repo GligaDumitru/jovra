@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { BuilderShell } from "@/components/builder/builder-shell";
+import { getBuilderLabels } from "@/lib/resume/builder-labels";
 import {
   getActiveResume,
   resolveDefaultResumeId,
@@ -45,10 +46,11 @@ async function BuilderData() {
     redirect(`/builder/${defaultResumeId}`);
   }
 
-  const resume = await getActiveResume();
+  const [resume, labels] = await Promise.all([getActiveResume(), getBuilderLabels()]);
 
   return (
     <BuilderShell
+      labels={labels}
       initialName={resume?.name ?? DEFAULT_RESUME_NAME}
       initialPersonalDetails={resolvePersonalDetails(resume?.personalDetails)}
       initialLinks={resume ? resolveLinks(resume) : []}

@@ -13,7 +13,19 @@ import { resetPasswordSchema } from "@/lib/validations/auth";
 const resetPasswordFormSchema = resetPasswordSchema.omit({ token: true });
 type ResetPasswordFormInput = { password: string };
 
-export function ResetPasswordForm({ token }: { token: string }) {
+export type ResetPasswordFormLabels = {
+  newPasswordLabel: string;
+  resetting: string;
+  resetPassword: string;
+};
+
+export function ResetPasswordForm({
+  token,
+  labels,
+}: {
+  token: string;
+  labels: ResetPasswordFormLabels;
+}) {
   const [serverError, setServerError] = useState<string | null>(null);
   const {
     register,
@@ -39,7 +51,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
       className="flex w-full max-w-sm flex-col gap-4"
     >
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="password">New password</Label>
+        <Label htmlFor="password">{labels.newPasswordLabel}</Label>
         <Input
           id="password"
           type="password"
@@ -60,7 +72,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
         </p>
       )}
       <Button type="submit" disabled={isSubmitting}>
-        {isSubmitting ? "Resetting…" : "Reset password"}
+        {isSubmitting ? labels.resetting : labels.resetPassword}
       </Button>
     </form>
   );

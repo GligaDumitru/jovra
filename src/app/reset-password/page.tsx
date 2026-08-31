@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 
 import { AuthShell } from "@/components/auth/auth-shell";
@@ -26,23 +27,32 @@ export default function ResetPasswordPage({
 }
 
 async function ResetPasswordContent({ searchParams }: { searchParams: ResetPasswordSearchParams }) {
-  const { token } = await searchParams;
+  const [{ token }, t, f] = await Promise.all([
+    searchParams,
+    getTranslations("Auth"),
+    getTranslations("ResetPasswordForm"),
+  ]);
 
   if (!token) {
     return (
       <>
-        <h1 className="t-h2">Invalid reset link</h1>
-        <p className="t-body text-muted-foreground">
-          This password reset link is missing its token.
-        </p>
+        <h1 className="t-h2">{t("invalidResetLinkTitle")}</h1>
+        <p className="t-body text-muted-foreground">{t("invalidResetLinkDescription")}</p>
       </>
     );
   }
 
   return (
     <>
-      <h1 className="t-h2">Choose a new password</h1>
-      <ResetPasswordForm token={token} />
+      <h1 className="t-h2">{t("chooseNewPasswordTitle")}</h1>
+      <ResetPasswordForm
+        token={token}
+        labels={{
+          newPasswordLabel: f("newPasswordLabel"),
+          resetting: f("resetting"),
+          resetPassword: f("resetPassword"),
+        }}
+      />
     </>
   );
 }

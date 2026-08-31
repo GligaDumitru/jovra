@@ -41,6 +41,7 @@ import { ShareDialog } from "@/components/builder/share-dialog";
 import { SkillsForm } from "@/components/builder/skills-form";
 import { SortableBlock } from "@/components/builder/sortable-block";
 import { Button } from "@/components/ui/button";
+import type { BuilderLabels } from "@/lib/resume/builder-labels";
 import { ResumeIdProvider } from "@/lib/resume/resume-id-context";
 import { ResumeUpdatedAtProvider } from "@/lib/resume/resume-updated-at-context";
 import { TEMPLATE_METADATA } from "@/lib/resume/template-metadata";
@@ -64,20 +65,6 @@ import type {
 // value rather than synced via effect (see the git history on this file for
 // why: a setState-in-effect version of this tripped the hooks linter).
 
-// Static help copy shown under each built-in section's heading (Epic 17a) —
-// chrome explaining the section, not user content, so there's exactly one
-// string per built-in section type. Custom sections have no canonical copy
-// to write (they're user-labeled), so they're simply not in this map.
-const SECTION_DESCRIPTIONS: Record<string, string> = {
-  "personal-details": "How employers reach you and the first impression your resume makes.",
-  links: "Add your LinkedIn, portfolio, or any other link worth a click.",
-  employment: "Your work history sums up the value your experience will bring to a new job.",
-  education:
-    "A varied education on your resume sums up the value that your learnings and background will bring to job.",
-  skills: "The skills employers scan for first — keep it specific to the role you're targeting.",
-  languages: "Languages you speak — shown with a proficiency bar on the Essential template.",
-};
-
 function deriveSectionOrder(baseOrder: string[], customSections: CustomSectionInput[]) {
   const customKeys = customSections.map((section) => `custom:${section.id}`);
   const kept = baseOrder.filter((key) => !key.startsWith("custom:") || customKeys.includes(key));
@@ -93,6 +80,7 @@ function deriveSectionOrder(baseOrder: string[], customSections: CustomSectionIn
 
 export function BuilderShell({
   resumeId,
+  labels,
   initialName,
   initialPersonalDetails,
   initialLinks,
@@ -140,6 +128,7 @@ export function BuilderShell({
   // server-side on every save (see saveResumeSection). null on a brand-new
   // anon draft that's never been saved yet.
   initialUpdatedAt: string | null;
+  labels: BuilderLabels;
 }) {
   const [personalDetails, setPersonalDetails] = useState(initialPersonalDetails);
   const [links, setLinks] = useState(initialLinks);
@@ -263,6 +252,7 @@ export function BuilderShell({
     <ResumeIdProvider resumeId={resumeId}>
       <ResumeUpdatedAtProvider initialUpdatedAt={initialUpdatedAt}>
         <BuilderHeaderBar
+          labels={labels}
           initialName={initialName}
           allCollapsed={allCollapsed}
           onToggleAllCollapsed={toggleAllCollapsed}
@@ -311,8 +301,8 @@ export function BuilderShell({
             {activeTab === "edit" && (
               <>
                 <CollapsibleSection
-                  title="Personal details"
-                  description={SECTION_DESCRIPTIONS["personal-details"]}
+                  title={labels.personalDetailsTitle}
+                  description={labels.personalDetailsDescription}
                   collapsed={collapsedSections.has("personal-details")}
                   onToggleCollapsed={() => toggleSectionCollapsed("personal-details")}
                 >
@@ -322,8 +312,8 @@ export function BuilderShell({
                   />
                 </CollapsibleSection>
                 <CollapsibleSection
-                  title="Links"
-                  description={SECTION_DESCRIPTIONS.links}
+                  title={labels.linksTitle}
+                  description={labels.linksDescription}
                   collapsed={collapsedSections.has("links")}
                   onToggleCollapsed={() => toggleSectionCollapsed("links")}
                 >
@@ -347,8 +337,8 @@ export function BuilderShell({
                             <SortableBlock
                               key={key}
                               id={key}
-                              title="Experience"
-                              description={SECTION_DESCRIPTIONS.employment}
+                              title={labels.experienceTitle}
+                              description={labels.experienceDescription}
                               collapsed={collapsed}
                               onToggleCollapsed={onToggleCollapsed}
                             >
@@ -364,8 +354,8 @@ export function BuilderShell({
                             <SortableBlock
                               key={key}
                               id={key}
-                              title="Education"
-                              description={SECTION_DESCRIPTIONS.education}
+                              title={labels.educationTitle}
+                              description={labels.educationDescription}
                               collapsed={collapsed}
                               onToggleCollapsed={onToggleCollapsed}
                             >
@@ -381,8 +371,8 @@ export function BuilderShell({
                             <SortableBlock
                               key={key}
                               id={key}
-                              title="Skills"
-                              description={SECTION_DESCRIPTIONS.skills}
+                              title={labels.skillsTitle}
+                              description={labels.skillsDescription}
                               collapsed={collapsed}
                               onToggleCollapsed={onToggleCollapsed}
                             >
@@ -400,8 +390,8 @@ export function BuilderShell({
                             <SortableBlock
                               key={key}
                               id={key}
-                              title="Languages"
-                              description={SECTION_DESCRIPTIONS.languages}
+                              title={labels.languagesTitle}
+                              description={labels.languagesDescription}
                               collapsed={collapsed}
                               onToggleCollapsed={onToggleCollapsed}
                             >
@@ -424,7 +414,7 @@ export function BuilderShell({
                             <SortableBlock
                               key={key}
                               id={key}
-                              title="Custom section"
+                              title={labels.customSectionTitle}
                               collapsed={collapsed}
                               onToggleCollapsed={onToggleCollapsed}
                             >
@@ -443,7 +433,7 @@ export function BuilderShell({
                 </DndContext>
 
                 <Button type="button" variant="outline" onClick={addCustomSection}>
-                  Add custom section
+                  {labels.addCustomSection}
                 </Button>
                 <RecentlyDeletedPanel />
               </>
@@ -460,6 +450,7 @@ export function BuilderShell({
           <div className="min-w-0 flex-1 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pl-2">
             <div className="mb-4 flex items-center justify-between gap-4">
               <ShareDialog
+                labels={labels}
                 initialShareId={initialShareId}
                 initialSharingEnabled={initialSharingEnabled}
               />
@@ -469,7 +460,7 @@ export function BuilderShell({
                 nativeButton={false}
                 render={
                   <a href={exportHref} download>
-                    Export PDF
+                    {labels.exportPdf}
                   </a>
                 }
               />
@@ -484,7 +475,7 @@ export function BuilderShell({
                   nativeButton={false}
                   render={
                     <a href={exportDocxHref} download>
-                      Export DOCX
+                      {labels.exportDocx}
                     </a>
                   }
                 />
