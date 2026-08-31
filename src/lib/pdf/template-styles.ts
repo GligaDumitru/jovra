@@ -58,6 +58,30 @@ const PAGINATION_CSS = `
   }
 `;
 
+// Professional/Essential route their two columns through .sidebar-stack/
+// .main-stack (resume-preview.tsx) so each flows at its own independent
+// height instead of desyncing via shared CSS Grid rows — which also means
+// `.resume-sheet` itself stays `display: grid` there and can never be the
+// multi-column box PAGINATION_CSS above turns it into (a box can't be a
+// multicol formatting context and a grid container at once, and grid always
+// wins). But a *child* of a grid container is under no such restriction —
+// paginating each column element individually, rather than `.resume-sheet`
+// as a whole, sidesteps the conflict entirely. use-paged-preview.ts sets
+// these same --page-height/--page-column-width custom properties directly
+// on each column element (not `.resume-sheet`) once it's one of these two
+// templates, so this rule's job is only to turn that into an actual
+// multi-column box exactly like PAGINATION_CSS does above.
+const COLUMN_PAGINATION_CSS = `
+  .resume-sheet[data-paginated="true"] .sidebar-stack,
+  .resume-sheet[data-paginated="true"] .main-stack {
+    height: var(--page-height);
+    column-width: var(--page-column-width);
+    column-gap: 0;
+    column-fill: auto;
+    overflow: hidden;
+  }
+`;
+
 // So the column engine's automatic page-splitting never strands a single
 // Employment/Education/custom entry half on one page and half on the
 // next, or leaves a section heading orphaned at the very bottom of a page
@@ -228,34 +252,27 @@ const TEMPLATE_CSS: Record<TemplateId, string> = {
   `,
   // Epic 14 — the first template with a genuinely different *arrangement*
   // (a main column + a right-hand sidebar), not just different colors or
-  // fonts. Preserves the "one shared JSX tree, template = CSS only"
-  // invariant every other template already relies on: resume-preview.tsx
-  // never branches on templateId, it just tags every top-level piece with
-  // data-section, and these rules alone route each one to grid-column 1
-  // (main) or 2 (sidebar) via CSS Grid's own auto-placement, with no
-  // wrapper element grouping either column in the DOM.
+  // fonts.
   //
-  // grid-auto-flow: dense is load-bearing, not decorative — confirmed by
-  // removing it and watching the bug it fixes, not assumed from the spec.
-  // Sparse placement (the default) advances a single shared row cursor in
-  // document order regardless of column: since Employment/Education
-  // (column 1) appear before Skills/Languages (column 2) in the DOM, a
-  // long Experience section pushes the cursor many rows down before
-  // Skills is ever placed, and sparse placement never backtracks — Skills
-  // ends up stranded at whatever row Education happened to reach, not
-  // at the top of its own column. `dense` makes later items backfill the
-  // earliest open cell in their own column instead, which is what gives
-  // main and sidebar their own genuinely independent top-to-bottom flow.
+  // Originally routed each data-section straight to grid-column 1 or 2 as
+  // individual grid items (relying on grid-auto-flow: dense to backfill
+  // each column's own earliest open row). That produced a real bug: CSS
+  // Grid items sharing a row still share that row's *height* — a long
+  // Employment entry in the main column inflates whichever row Skills or
+  // Languages happened to land in, pushing them down (sometimes onto a
+  // second page) even with plenty of room left in the sidebar. No amount
+  // of dense-packing fixes this: it only ever changes *which* row an item
+  // starts in, never lets two columns' rows disagree on height.
+  // resume-preview.tsx now groups each column's sections into one
+  // .sidebar-stack/.main-stack element instead (the one deliberate
+  // exception to "template = CSS only": those two wrapper elements exist
+  // in the shared JSX only for this template and Professional). Each stack
+  // is a single grid item, so its internal block flow sizes it completely
+  // independently of the other column — no shared rows left to desync.
   essential: `
     .resume-sheet { font-family: Helvetica, Arial, sans-serif; color: #18181b; padding: var(--margin-tb, 48px) var(--margin-lr, 48px); line-height: var(--fit-line-height, var(--user-line-height, 1.4)); overflow-wrap: break-word; word-break: break-word; display: grid; grid-template-columns: 2fr 1fr; grid-auto-flow: dense; column-gap: 32px; align-content: start; }
-    .resume-sheet [data-section="name"] { grid-column: 1; }
-    .resume-sheet [data-section="details"] { grid-column: 2; }
-    .resume-sheet [data-section="summary"] { grid-column: 1; }
-    .resume-sheet [data-section="employment"] { grid-column: 1; }
-    .resume-sheet [data-section="education"] { grid-column: 1; }
-    .resume-sheet [data-section="skills"] { grid-column: 2; }
-    .resume-sheet [data-section="languages"] { grid-column: 2; }
-    .resume-sheet [data-section="custom"] { grid-column: 2; }
+    .resume-sheet .main-stack { grid-column: 1; }
+    .resume-sheet .sidebar-stack { grid-column: 2; }
     .resume-sheet .avatar { display: flex; align-items: center; justify-content: center; width: 56px; height: 56px; border-radius: 999px; background: var(--accent-color, #2563eb); color: #fff; font-size: 18px; font-weight: 600; margin: 0 0 8px; }
     .resume-sheet h1 { font-size: calc(22px * var(--fit-font-scale, var(--user-font-scale, 1))); font-weight: 700; margin: 0; }
     .resume-sheet .headline { color: #52525b; margin: 2px 0 0; }
@@ -295,18 +312,16 @@ const TEMPLATE_CSS: Record<TemplateId, string> = {
     .resume-sheet .level-bar[data-level="3"]::after { clip-path: inset(0 40% 0 0); }
     .resume-sheet .level-bar[data-level="4"]::after { clip-path: inset(0 20% 0 0); }
     .resume-sheet .level-bar[data-level="5"]::after { clip-path: inset(0 0 0 0); }
-    /* CSS multi-column pagination (Epic 13) fundamentally can't combine
-    with this template's CSS Grid layout — a box can't be a multicol
-    formatting context and a grid container at once, and grid wins here
-    (this rule sits earlier in the cascade than PAGINATION_CSS, but a
-    3-selector specificity beats that block's 2-selector one regardless
-    of order). Rather than let the pagination's own height/overflow:hidden
-    silently clip content that would have paginated cleanly on every
-    other template, Essential opts back out of the fixed-page-height
-    clip in the interactive builder and grows naturally instead — a real,
-    known scope limit: Essential doesn't get the page-flip pager, but it
-    never silently truncates a resume either. PDF export is unaffected
-    either way, since it never sets data-paginated at all. */
+    /* .resume-sheet itself stays display:grid even when paginated (a box
+    can't be a multicol formatting context and a grid container at once,
+    and grid always wins) — so it must opt out of PAGINATION_CSS's own
+    height/overflow:hidden, which would otherwise clip it to one page's
+    height outright. Pagination instead happens one level down, on
+    .sidebar-stack/.main-stack individually (COLUMN_PAGINATION_CSS) — each
+    is a plain block box, not a grid container itself, so each is free to
+    become its own multi-column page-flip surface. This rule just lets
+    .resume-sheet grow to whatever height its now individually-paginated
+    children need. */
     .resume-sheet[data-paginated="true"] { height: auto; overflow: visible; }
   `,
   // Pixel-matched to the user's own reference résumé (design-reference/
@@ -315,9 +330,10 @@ const TEMPLATE_CSS: Record<TemplateId, string> = {
   // name box in the main column, individually labeled detail fields and a
   // real clickable link list in the sidebar (not the shared flat `.contact`
   // line), and a dot-style proficiency rating instead of the dash bar every
-  // other template shares. Same CSS-Grid + data-section routing mechanism
-  // Essential established — see that block's own comment for why
-  // grid-auto-flow: dense is load-bearing, not decorative.
+  // other template shares. Same .sidebar-stack/.main-stack independent-
+  // column-flow mechanism Essential established — see that block's own
+  // comment for why (a real CSS Grid row-height-desync bug the wrapper
+  // elements exist to fix).
   //
   // The sidebar's background needs to bleed to the true left/top/bottom
   // edge of the page, not just the padding-inset content area (the
@@ -340,19 +356,13 @@ const TEMPLATE_CSS: Record<TemplateId, string> = {
     (Details) starting level with Profile, not at the very top of the
     page next to the name box. Grid auto-placement always looks for the
     next open cell: once row 1 is fully claimed by this spanning item,
-    every other section (auto-placed, no explicit grid-row of its own)
-    naturally starts from row 2 in both columns — no manual row-numbering
-    needed. Confirmed by direct comparison against the reference in
-    Chrome, not assumed. */
+    .sidebar-stack/.main-stack (auto-placed, no explicit grid-row of their
+    own) naturally start from row 2 in both columns — no manual
+    row-numbering needed. Confirmed by direct comparison against the
+    reference in Chrome, not assumed. */
     .resume-sheet [data-section="name"] { grid-column: 1 / -1; }
-    .resume-sheet [data-section="detail-fields"] { grid-column: 1; }
-    .resume-sheet [data-section="links-list"] { grid-column: 1; }
-    .resume-sheet [data-section="summary"] { grid-column: 2; }
-    .resume-sheet [data-section="employment"] { grid-column: 2; }
-    .resume-sheet [data-section="education"] { grid-column: 2; }
-    .resume-sheet [data-section="skills"] { grid-column: 1; }
-    .resume-sheet [data-section="languages"] { grid-column: 1; }
-    .resume-sheet [data-section="custom"] { grid-column: 2; }
+    .resume-sheet .sidebar-stack { grid-column: 1; }
+    .resume-sheet .main-stack { grid-column: 2; }
     .resume-sheet .contact { display: none; }
     .resume-sheet .avatar:has(img) { display: flex; width: 72px; height: 72px; border-radius: 999px; margin: 0 auto calc(12px * var(--fit-spacing-scale, 1)); }
     /* justify-self: end — the header spans the full row (both columns)
@@ -360,8 +370,12 @@ const TEMPLATE_CSS: Record<TemplateId, string> = {
     right-aligned to the page's own right margin, with the gray sidebar
     empty beside it at that height. Shrinks the item to its own content
     width and pins it to the row's end edge, rather than centering across
-    the full page width. */
-    .resume-sheet .header-block { display: flex; flex-direction: column; align-items: center; text-align: center; justify-self: end; margin-bottom: calc(8px * var(--fit-spacing-scale, 1)); }
+    the full page width. align-items/text-align: flex-end/right (not
+    center) so the headline underneath right-aligns flush with the name
+    box's own right edge too, instead of centering under it — a real user-
+    reported mismatch against the reference, confirmed by comparing an
+    exported PDF side-by-side with it. */
+    .resume-sheet .header-block { display: flex; flex-direction: column; align-items: flex-end; text-align: right; justify-self: end; margin-bottom: calc(8px * var(--fit-spacing-scale, 1)); }
     .resume-sheet h1 { display: inline-block; border: 1.5px solid #18181b; padding: 14px 32px; font-size: calc(20px * var(--fit-font-scale, var(--user-font-scale, 1))); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; margin: 0; }
     .resume-sheet .headline { margin: calc(10px * var(--fit-spacing-scale, 1)) 0 0; font-size: calc(11px * var(--fit-font-scale, var(--user-font-scale, 1))); letter-spacing: 0.12em; text-transform: uppercase; color: #52525b; }
     .resume-sheet .summary { font-size: calc(13px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: calc(16px * var(--fit-spacing-scale, 1)) 0 0; white-space: pre-line; }
@@ -438,7 +452,8 @@ export function getTemplateCss(templateId: TemplateId) {
     PAGE_BREAK_CSS +
     HIDDEN_BY_DEFAULT_CSS +
     AVATAR_IMG_CSS +
-    PAGINATION_CSS
+    PAGINATION_CSS +
+    COLUMN_PAGINATION_CSS
   );
 }
 

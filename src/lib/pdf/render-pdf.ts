@@ -37,6 +37,7 @@ export async function renderPdf({
   url,
   cookieHeader,
   format = "a4",
+  topBottomMarginPx = 48,
 }: {
   url: string;
   cookieHeader?: string | null;
@@ -45,6 +46,19 @@ export async function renderPdf({
   // "a4" and only the resume export route ever passes a resume's own
   // pageFormat through.
   format?: "a4" | "letter";
+  // The exported sheet's own top/bottom padding (--margin-tb, or the
+  // cover letter's fixed 56px) only wraps the *whole* flow once — real
+  // top/bottom breathing room at every internal page break, on a résumé
+  // long enough to span multiple physical pages, has to come from
+  // Puppeteer's own native per-page margin instead (it repeats on every
+  // page for free; a single element's CSS padding fundamentally can't).
+  // Left/right stays exactly as it already was — the sheet's own
+  // padding-left/right already renders identically on every physical page
+  // (it insets the one tall box's edges, which never move across a page
+  // break), and for the Professional template that padding also anchors
+  // the sidebar background-image's own calc() split point, so it must
+  // stay real CSS padding rather than move here.
+  topBottomMarginPx?: number;
 }): Promise<Buffer> {
   const browser = await launchBrowser();
   try {
@@ -55,8 +69,14 @@ export async function renderPdf({
     await page.goto(url, { waitUntil: "networkidle0" });
     // The print page still renders inside the app's normal root layout
     // (single shared layout.tsx, site-wide header) — hide the chrome that
-    // belongs to the browsable app, not the exported document.
-    await page.addStyleTag({ content: "header { display: none !important; }" });
+    // belongs to the browsable app, not the exported document. Also zero
+    // the sheet's own top/bottom padding here (print-only override) now
+    // that Puppeteer's native margin below owns that spacing instead —
+    // left/right is untouched, see the param comment above.
+    await page.addStyleTag({
+      content:
+        "header { display: none !important; } .resume-sheet, .cover-letter-sheet { padding-top: 0 !important; padding-bottom: 0 !important; }",
+    });
     // ResumePreview's one-page auto-fit (use-one-page-fit.ts) runs a
     // client-side measurement pass after hydration and marks itself ready
     // via data-fit-ready — wait for that specifically so the PDF captures
@@ -67,7 +87,12 @@ export async function renderPdf({
     await page.waitForSelector('.resume-sheet[data-fit-ready="true"], .cover-letter-sheet', {
       timeout: 10_000,
     });
-    const pdf = await page.pdf({ format, printBackground: true });
+    const margin = `${topBottomMarginPx}px`;
+    const pdf = await page.pdf({
+      format,
+      printBackground: true,
+      margin: { top: margin, bottom: margin, left: "0", right: "0" },
+    });
     return Buffer.from(pdf);
   } finally {
     await browser.close();

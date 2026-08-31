@@ -445,6 +445,34 @@ export function ResumePreview({
   const orderedKeys = [...sectionOrder, ...missingLanguagesKey, ...missingCustomKeys];
 
   const sheetRef = useRef<HTMLDivElement>(null);
+  // Professional/Essential route sections into a left/right split via CSS
+  // Grid — but as *individual* grid items sharing the grid's own rows, one
+  // column's row height desyncs badly the moment the other column's item in
+  // that row is much taller (a long Employment entry, say): CSS Grid has no
+  // way to let two columns flow at independent heights when their items
+  // remain siblings sharing row tracks, dense packing or not. Wrapping each
+  // column's sections into one .sidebar-stack/.main-stack element instead
+  // means each column is a *single* grid item — its own internal block flow
+  // sizes it independently, with no row-sharing left to desync. Every other
+  // template keeps today's flat, wrapper-free structure (unaffected either
+  // way, since they're single-column). See use-paged-preview.ts for why
+  // these two refs (rather than sheetRef alone) also fix live pagination.
+  const sidebarStackRef = useRef<HTMLDivElement>(null);
+  const mainStackRef = useRef<HTMLDivElement>(null);
+  const isTwoColumnTemplate = templateId === "professional" || templateId === "essential";
+  // Mirrors each template's own CSS grid-column routing in
+  // template-styles.ts (kept only here, for the two templates that need
+  // independent-column flow) — which loop-rendered section keys belong in
+  // the sidebar column vs. the main column.
+  const isSidebarLoopKey = (key: string): boolean => {
+    if (templateId === "professional") {
+      return key === "skills" || key === "languages";
+    }
+    if (templateId === "essential") {
+      return key === "skills" || key === "languages" || key.startsWith("custom:");
+    }
+    return false;
+  };
   // Deliberately excludes sectionOrder: reordering sections rearranges the
   // same content, it never changes total rendered height, so re-running the
   // measurement pass on an order-only change is both wasted work and (per a
@@ -476,6 +504,7 @@ export function ResumePreview({
   // effect, not the pre-compression one.
   const { page, totalPages, goToPage } = usePagedPreview(
     sheetRef,
+    isTwoColumnTemplate ? [sidebarStackRef, mainStackRef] : [sheetRef],
     Boolean(paginated),
     fitKey,
     pageFormat,
@@ -537,6 +566,78 @@ export function ResumePreview({
   // it already just reads whatever clientWidth turns out to be.
   const marginLr = layoutSettings?.marginLeftRight ? `${layoutSettings.marginLeftRight}in` : "48px";
 
+  // Extracted to plain variables (rather than inlined once per insertion
+  // point) so the two-column templates can each place it at a different
+  // spot in the tree — Professional's name box spans both columns above
+  // them, Essential's stays inside the main column alongside the sidebar —
+  // without duplicating the actual markup. Epic 10 — one shared wrapper
+  // (not three separately-positioned data-section="name" elements as
+  // before) so Essential's CSS Grid places avatar+name+headline as a
+  // single unit, same visual result, cleaner structure. The avatar itself
+  // stays hidden by default (template-styles.ts's shared
+  // HIDDEN_BY_DEFAULT_CSS rule): Essential's own CSS shows it
+  // unconditionally (initials-fallback is a permanent part of that
+  // template's design, per Epic 14); minimal/modern/classic only show it
+  // once it actually contains a real photo (`:has(img)`), per the
+  // "missing-photo graceful collapse" requirement — a template with no
+  // photo concept before this epic shouldn't suddenly grow a permanent
+  // decorative initials circle just because the field exists.
+  const nameBlock = (
+    <div className="header-block" data-section="name">
+      <div className="avatar" aria-hidden="true">
+        {personalDetails.photo?.url ? (
+          // This tree also server-renders standalone for PDF export
+          // (app/print/resume/page.tsx via Puppeteer), where next/image's
+          // optimizer/loader infrastructure isn't available.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={personalDetails.photo.url} alt="" width={480} height={480} />
+        ) : (
+          initials(personalDetails.fullName)
+        )}
+      </div>
+      <div className="name-block">
+        <h1>{personalDetails.fullName || "Your name"}</h1>
+        {personalDetails.headline && <p className="headline">{personalDetails.headline}</p>}
+      </div>
+    </div>
+  );
+
+  const contactBlock = contactLine.length > 0 && (
+    <p className="contact" data-section="details">
+      {contactLine.join(" · ")}
+    </p>
+  );
+
+  const summaryBlock = personalDetails.summary && (
+    <p className="summary" data-section="summary">
+      {personalDetails.summary}
+    </p>
+  );
+
+  function renderLoopSection(key: string) {
+    if (key === "employment") {
+      return <EmploymentSection key={key} items={employment} dateFormat={dateFormat} />;
+    }
+    if (key === "education") {
+      return <EducationSection key={key} items={education} dateFormat={dateFormat} />;
+    }
+    if (key === "skills") {
+      return <SkillsSection key={key} items={skills} showLevel={skillsShowLevel} />;
+    }
+    if (key === "languages") {
+      return <LanguagesSection key={key} items={languages} showLevel={languagesShowLevel} />;
+    }
+    if (key.startsWith("custom:")) {
+      const id = key.slice("custom:".length);
+      if (!customSectionIds.has(id)) {
+        return null;
+      }
+      const section = customSections.find((candidate) => candidate.id === id);
+      return section ? <CustomSection key={key} section={section} /> : null;
+    }
+    return null;
+  }
+
   const sheet = (
     <div
       className="resume-sheet"
@@ -551,70 +652,31 @@ export function ResumePreview({
       style={sheetStyle}
     >
       <style>{getTemplateCss(templateId)}</style>
-      {/* Epic 10 — one shared wrapper (not three separately-positioned
-      data-section="name" elements as before) so Essential's CSS Grid
-      places avatar+name+headline as a single unit, same visual result,
-      cleaner structure. The avatar itself stays hidden by default
-      (template-styles.ts's shared HIDDEN_BY_DEFAULT_CSS rule): Essential's
-      own CSS shows it unconditionally (initials-fallback is a permanent
-      part of that template's design, per Epic 14); minimal/modern/classic
-      only show it once it actually contains a real photo (`:has(img)`),
-      per the "missing-photo graceful collapse" requirement — a template
-      with no photo concept before this epic shouldn't suddenly grow a
-      permanent decorative initials circle just because the field exists. */}
-      <div className="header-block" data-section="name">
-        <div className="avatar" aria-hidden="true">
-          {personalDetails.photo?.url ? (
-            // This tree also server-renders standalone for PDF export
-            // (app/print/resume/page.tsx via Puppeteer), where next/image's
-            // optimizer/loader infrastructure isn't available.
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={personalDetails.photo.url} alt="" width={480} height={480} />
-          ) : (
-            initials(personalDetails.fullName)
-          )}
-        </div>
-        <div className="name-block">
-          <h1>{personalDetails.fullName || "Your name"}</h1>
-          {personalDetails.headline && <p className="headline">{personalDetails.headline}</p>}
-        </div>
-      </div>
-      {contactLine.length > 0 && (
-        <p className="contact" data-section="details">
-          {contactLine.join(" · ")}
-        </p>
+      {isTwoColumnTemplate ? (
+        <>
+          {templateId === "professional" && nameBlock}
+          <div className="sidebar-stack" ref={sidebarStackRef}>
+            {contactBlock}
+            <DetailFieldsSection personalDetails={personalDetails} />
+            <LinksListSection items={links} />
+            {orderedKeys.filter(isSidebarLoopKey).map(renderLoopSection)}
+          </div>
+          <div className="main-stack" ref={mainStackRef}>
+            {templateId === "essential" && nameBlock}
+            {summaryBlock}
+            {orderedKeys.filter((key) => !isSidebarLoopKey(key)).map(renderLoopSection)}
+          </div>
+        </>
+      ) : (
+        <>
+          {nameBlock}
+          {contactBlock}
+          <DetailFieldsSection personalDetails={personalDetails} />
+          <LinksListSection items={links} />
+          {summaryBlock}
+          {orderedKeys.map(renderLoopSection)}
+        </>
       )}
-      <DetailFieldsSection personalDetails={personalDetails} />
-      <LinksListSection items={links} />
-      {personalDetails.summary && (
-        <p className="summary" data-section="summary">
-          {personalDetails.summary}
-        </p>
-      )}
-
-      {orderedKeys.map((key) => {
-        if (key === "employment") {
-          return <EmploymentSection key={key} items={employment} dateFormat={dateFormat} />;
-        }
-        if (key === "education") {
-          return <EducationSection key={key} items={education} dateFormat={dateFormat} />;
-        }
-        if (key === "skills") {
-          return <SkillsSection key={key} items={skills} showLevel={skillsShowLevel} />;
-        }
-        if (key === "languages") {
-          return <LanguagesSection key={key} items={languages} showLevel={languagesShowLevel} />;
-        }
-        if (key.startsWith("custom:")) {
-          const id = key.slice("custom:".length);
-          if (!customSectionIds.has(id)) {
-            return null;
-          }
-          const section = customSections.find((candidate) => candidate.id === id);
-          return section ? <CustomSection key={key} section={section} /> : null;
-        }
-        return null;
-      })}
     </div>
   );
 
