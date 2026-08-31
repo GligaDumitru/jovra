@@ -1,0 +1,247 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+// The real "next-auth" package pulls in next/server, which isn't importable
+// outside a real Next.js process (see src/lib/auth/service.test.ts's own
+// note on this). Rather than skip this file's real business logic (GitHub
+// account-linking handoff, credentials authorize(), jwt/session
+// enrichment), mock the NextAuth()/Credentials() factories to capture the
+// config object they're called with, then exercise its callbacks/providers
+// directly — the same logic Auth.js would invoke at request time.
+vi.mock("next-auth", () => ({ default: vi.fn((config: unknown) => config) }));
+vi.mock("next-auth/providers/credentials", () => ({
+  default: vi.fn((config: unknown) => config),
+}));
+vi.mock("next-auth/providers/github", () => ({ default: { id: "github" } }));
+vi.mock("@/lib/auth/password", () => ({ verifyPassword: vi.fn() }));
+vi.mock("@/lib/auth/service", () => ({ verifyLoginCode: vi.fn() }));
+vi.mock("@/lib/db", () => ({ connectToDatabase: vi.fn().mockResolvedValue(undefined) }));
+vi.mock("@/models/User", () => ({
+  UserModel: { findOne: vi.fn(), create: vi.fn() },
+}));
+
+import NextAuth from "next-auth";
+
+import { verifyPassword } from "@/lib/auth/password";
+import { verifyLoginCode } from "@/lib/auth/service";
+import { UserModel } from "@/models/User";
+
+function queryMock(resolvedValue: unknown) {
+  return { lean: vi.fn().mockResolvedValue(resolvedValue) };
+}
+
+async function loadConfig() {
+  await import("@/auth");
+  const config = vi.mocked(NextAuth).mock.calls[0][0] as {
+    providers: Array<{ id?: string; authorize?: (raw: unknown) => Promise<unknown> }>;
+    callbacks: {
+      signIn: (args: { user: never; account: never }) => Promise<unknown>;
+      jwt: (args: { token: Record<string, unknown>; user: never }) => Promise<unknown>;
+      session: (args: {
+        session: Record<string, unknown>;
+        token: Record<string, unknown>;
+      }) => Promise<unknown>;
+    };
+  };
+  return config;
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.resetModules();
+});
+
+describe("password credentials provider", () => {
+  it("returns null for malformed input", async () => {
+    const config = await loadConfig();
+    const result = await config.providers[1].authorize?.({ email: "not-an-email", password: "x" });
+    expect(result).toBeNull();
+  });
+
+  it("returns null when no user exists", async () => {
+    vi.mocked(UserModel.findOne).mockResolvedValue(null as never);
+    const config = await loadConfig();
+    const result = await config.providers[1].authorize?.({
+      email: "a@b.com",
+      password: "correct-password",
+    });
+    expect(result).toBeNull();
+  });
+
+  it("returns null when the user has no password set (e.g. GitHub-only account)", async () => {
+    vi.mocked(UserModel.findOne).mockResolvedValue({
+      passwordHash: null,
+      emailVerifiedAt: new Date(),
+    } as never);
+    const config = await loadConfig();
+    const result = await config.providers[1].authorize?.({
+      email: "a@b.com",
+      password: "correct-password",
+    });
+    expect(result).toBeNull();
+  });
+
+  it("returns null when the email isn't verified", async () => {
+    vi.mocked(UserModel.findOne).mockResolvedValue({
+      passwordHash: "hash",
+      emailVerifiedAt: null,
+    } as never);
+    const config = await loadConfig();
+    const result = await config.providers[1].authorize?.({
+      email: "a@b.com",
+      password: "correct-password",
+    });
+    expect(result).toBeNull();
+  });
+
+  it("returns null on a wrong password", async () => {
+    vi.mocked(UserModel.findOne).mockResolvedValue({
+      passwordHash: "hash",
+      emailVerifiedAt: new Date(),
+    } as never);
+    vi.mocked(verifyPassword).mockResolvedValue(false);
+    const config = await loadConfig();
+    const result = await config.providers[1].authorize?.({ email: "a@b.com", password: "wrong" });
+    expect(result).toBeNull();
+  });
+
+  it("returns the user on a correct password", async () => {
+    vi.mocked(UserModel.findOne).mockResolvedValue({
+      _id: { toString: () => "u1" },
+      email: "a@b.com",
+      name: "Ana",
+      passwordHash: "hash",
+      emailVerifiedAt: new Date(),
+    } as never);
+    vi.mocked(verifyPassword).mockResolvedValue(true);
+    const config = await loadConfig();
+    const result = await config.providers[1].authorize?.({
+      email: "a@b.com",
+      password: "correct-password",
+    });
+    expect(result).toEqual({ id: "u1", email: "a@b.com", name: "Ana" });
+  });
+});
+
+describe("email-code credentials provider", () => {
+  it("returns null for malformed input", async () => {
+    const config = await loadConfig();
+    const result = await config.providers[2].authorize?.({ email: "not-an-email", code: "1" });
+    expect(result).toBeNull();
+  });
+
+  it("returns null when verifyLoginCode reports an error", async () => {
+    vi.mocked(verifyLoginCode).mockResolvedValue({ error: "Invalid or expired code." });
+    const config = await loadConfig();
+    const result = await config.providers[2].authorize?.({ email: "a@b.com", code: "123456" });
+    expect(result).toBeNull();
+  });
+
+  it("returns the user on a valid code", async () => {
+    vi.mocked(verifyLoginCode).mockResolvedValue({
+      user: { _id: { toString: () => "u1" }, email: "a@b.com", name: "Ana" },
+    } as never);
+    const config = await loadConfig();
+    const result = await config.providers[2].authorize?.({ email: "a@b.com", code: "123456" });
+    expect(result).toEqual({ id: "u1", email: "a@b.com", name: "Ana" });
+  });
+});
+
+describe("signIn callback", () => {
+  it("allows non-GitHub providers through unconditionally", async () => {
+    const config = await loadConfig();
+    const result = await config.callbacks.signIn({
+      user: { email: "a@b.com" } as never,
+      account: { provider: "credentials" } as never,
+    });
+    expect(result).toBe(true);
+  });
+
+  it("rejects a GitHub sign-in with no email", async () => {
+    const config = await loadConfig();
+    const result = await config.callbacks.signIn({
+      user: { email: null } as never,
+      account: { provider: "github" } as never,
+    });
+    expect(result).toBe(false);
+  });
+
+  it("creates a new user on first-time GitHub sign-in", async () => {
+    vi.mocked(UserModel.findOne).mockResolvedValue(null as never);
+    const config = await loadConfig();
+    const result = await config.callbacks.signIn({
+      user: { email: "new@b.com", name: "New", image: "img.png" } as never,
+      account: { provider: "github", providerAccountId: "gh1" } as never,
+    });
+    expect(UserModel.create).toHaveBeenCalledWith(
+      expect.objectContaining({ email: "new@b.com", githubId: "gh1" }),
+    );
+    expect(result).toBe(true);
+  });
+
+  it("signs in and refreshes the image for an already-linked GitHub account", async () => {
+    const existing = {
+      githubId: "gh1",
+      image: "old.png",
+      save: vi.fn().mockResolvedValue(undefined),
+    };
+    vi.mocked(UserModel.findOne).mockResolvedValue(existing as never);
+    const config = await loadConfig();
+    const result = await config.callbacks.signIn({
+      user: { email: "a@b.com", name: "Ana", image: "new.png" } as never,
+      account: { provider: "github", providerAccountId: "gh1" } as never,
+    });
+    expect(existing.image).toBe("new.png");
+    expect(existing.save).toHaveBeenCalled();
+    expect(result).toBe(true);
+  });
+
+  it("redirects to link-account instead of silently linking a different GitHub identity", async () => {
+    const existing = {
+      githubId: "gh-other",
+      save: vi.fn().mockResolvedValue(undefined),
+    };
+    vi.mocked(UserModel.findOne).mockResolvedValue(existing as never);
+    const config = await loadConfig();
+    const result = await config.callbacks.signIn({
+      user: { email: "a@b.com", image: "img.png" } as never,
+      account: { provider: "github", providerAccountId: "gh1" } as never,
+    });
+    expect(existing.save).toHaveBeenCalled();
+    expect((existing as Record<string, unknown>).pendingGithubId).toBe("gh1");
+    expect(result).toBe("/link-account?email=a%40b.com");
+  });
+});
+
+describe("jwt callback", () => {
+  it("sets token.sub from the DB user when a user is present", async () => {
+    vi.mocked(UserModel.findOne).mockReturnValue(
+      queryMock({ _id: { toString: () => "db-id" } }) as never,
+    );
+    const config = await loadConfig();
+    const token = await config.callbacks.jwt({
+      token: { sub: "old" },
+      user: { email: "a@b.com" } as never,
+    });
+    expect(token).toEqual({ sub: "db-id" });
+  });
+
+  it("leaves the token untouched when there's no user (subsequent requests)", async () => {
+    const config = await loadConfig();
+    const token = await config.callbacks.jwt({
+      token: { sub: "existing" },
+      user: undefined as never,
+    });
+    expect(token).toEqual({ sub: "existing" });
+  });
+});
+
+describe("session callback", () => {
+  it("copies token.sub onto session.user.id", async () => {
+    const config = await loadConfig();
+    const session = await config.callbacks.session({
+      session: { user: { email: "a@b.com" } },
+      token: { sub: "u1" },
+    });
+    expect((session as { user: { id: string } }).user.id).toBe("u1");
+  });
+});
