@@ -2,10 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import {
   forgotPasswordSchema,
+  linkGithubAccountSchema,
   loginSchema,
   registerSchema,
+  requestLoginCodeSchema,
   resetPasswordSchema,
   updateUserSchema,
+  verifyLoginCodeSchema,
 } from "@/lib/validations/auth";
 
 describe("registerSchema", () => {
@@ -72,6 +75,56 @@ describe("resetPasswordSchema", () => {
   it("requires a token", () => {
     const result = resetPasswordSchema.safeParse({ token: "", password: "long-enough-pw" });
     expect(result.success).toBe(false);
+  });
+});
+
+describe("requestLoginCodeSchema", () => {
+  it("accepts a valid email", () => {
+    expect(requestLoginCodeSchema.safeParse({ email: "ada@example.com" }).success).toBe(true);
+  });
+
+  it("rejects an invalid email", () => {
+    expect(requestLoginCodeSchema.safeParse({ email: "nope" }).success).toBe(false);
+  });
+});
+
+describe("verifyLoginCodeSchema", () => {
+  it("accepts a 6-digit code", () => {
+    expect(
+      verifyLoginCodeSchema.safeParse({ email: "ada@example.com", code: "123456" }).success,
+    ).toBe(true);
+  });
+
+  it("rejects a code shorter than 6 digits", () => {
+    expect(
+      verifyLoginCodeSchema.safeParse({ email: "ada@example.com", code: "12345" }).success,
+    ).toBe(false);
+  });
+
+  it("rejects a code longer than 6 digits", () => {
+    expect(
+      verifyLoginCodeSchema.safeParse({ email: "ada@example.com", code: "1234567" }).success,
+    ).toBe(false);
+  });
+
+  it("rejects a code with non-digit characters", () => {
+    expect(
+      verifyLoginCodeSchema.safeParse({ email: "ada@example.com", code: "12a456" }).success,
+    ).toBe(false);
+  });
+});
+
+describe("linkGithubAccountSchema", () => {
+  it("accepts a valid payload", () => {
+    expect(
+      linkGithubAccountSchema.safeParse({ email: "ada@example.com", password: "x" }).success,
+    ).toBe(true);
+  });
+
+  it("rejects an empty password", () => {
+    expect(
+      linkGithubAccountSchema.safeParse({ email: "ada@example.com", password: "" }).success,
+    ).toBe(false);
   });
 });
 
