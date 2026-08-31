@@ -28,8 +28,13 @@ test("a new visitor can register and is told to verify their email", async ({ pa
 });
 
 test("the seeded verified user can log in and log out", async ({ page }) => {
+  // The email/password wizard (login-wizard.tsx, see e2e/passwordless-login
+  // .spec.ts for its own dedicated coverage) — go through the email step
+  // and choose "Use password instead" before the Password field exists.
   await page.goto("/login");
   await page.getByLabel("Email").fill(E2E_TEST_USER.email);
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "Use password instead" }).click();
   await page.getByLabel("Password").fill(E2E_TEST_USER.password);
   await page.getByRole("button", { name: "Sign in" }).click();
 
@@ -45,6 +50,8 @@ test("the seeded verified user can log in and log out", async ({ page }) => {
 test("an unregistered login attempt is rejected with a friendly error", async ({ page }) => {
   await page.goto("/login");
   await page.getByLabel("Email").fill("nobody-e2e@jovra.test");
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "Use password instead" }).click();
   await page.getByLabel("Password").fill("WrongPassword1!");
   await page.getByRole("button", { name: "Sign in" }).click();
 

@@ -16,6 +16,8 @@ function resumeCards(page: import("@playwright/test").Page) {
 test.beforeEach(async ({ page }) => {
   await page.goto("/login");
   await page.getByLabel("Email").fill(E2E_DASHBOARD_USER.email);
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "Use password instead" }).click();
   await page.getByLabel("Password").fill(E2E_DASHBOARD_USER.password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL("/");

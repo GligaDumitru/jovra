@@ -2,10 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { githubSignInAction } from "@/app/actions/auth";
 import { AuthShell } from "@/components/auth/auth-shell";
-import { LoginForm } from "@/components/auth/login-form";
-import { Button } from "@/components/ui/button";
+import { LoginWizard } from "@/components/auth/login-wizard";
 
 export const metadata: Metadata = { title: "Sign in" };
 
@@ -28,13 +26,7 @@ export default function LoginPage({ searchParams }: { searchParams: LoginSearchP
         <LoginMessages searchParams={searchParams} />
       </Suspense>
 
-      <LoginForm />
-
-      <form action={githubSignInAction} className="w-full">
-        <Button type="submit" variant="outline" className="w-full">
-          Continue with GitHub
-        </Button>
-      </form>
+      <LoginWizard />
 
       <div className="t-body flex flex-col items-center gap-1 text-muted-foreground">
         <Link href="/forgot-password" className="hover:text-foreground">

@@ -6,6 +6,7 @@ import { UserModel } from "../src/models/User";
 import {
   E2E_BUILDER_USER,
   E2E_DASHBOARD_USER,
+  E2E_LINK_USER,
   E2E_MONGODB_URI,
   E2E_REORDER_USER,
   E2E_SHARE_USER,
@@ -43,7 +44,20 @@ export default async function globalSetup() {
     seedUser(E2E_SHARE_USER),
     seedUser(E2E_DASHBOARD_USER),
     seedUser(E2E_REORDER_USER),
+    seedUser(E2E_LINK_USER),
   ]);
+
+  // Attaches a pending GitHub identity exactly like src/auth.ts's signIn
+  // callback does mid-OAuth-flow — see E2E_LINK_USER's own comment for why
+  // this is seeded directly rather than driven through a real GitHub login.
+  await UserModel.findOneAndUpdate(
+    { email: E2E_LINK_USER.email },
+    {
+      pendingGithubId: "e2e-github-account-id",
+      pendingGithubImage: null,
+      pendingGithubLinkExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
+    },
+  );
 
   // Shared by every account below that needs to start from a real,
   // fully-empty resume every run — no leftover entries from a previous run

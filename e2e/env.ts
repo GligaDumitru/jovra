@@ -69,3 +69,15 @@ export const E2E_REORDER_USER = {
   password: "E2eTestPassw0rd!",
   name: "E2E Reorder User",
 };
+
+// GitHub-account-linking spec: a password account seeded with a *pending*
+// GitHub link already attached (global-setup.ts), simulating exactly what
+// src/auth.ts's signIn callback leaves behind on a real OAuth round-trip —
+// there's no way to drive a real GitHub OAuth handshake from Playwright, so
+// this is the same "seed the hard-to-reach precondition directly" approach
+// E2E_REORDER_USER already uses for its own always-zero-entries state.
+export const E2E_LINK_USER = {
+  email: "e2e-link@jovra.test",
+  password: "E2eTestPassw0rd!",
+  name: "E2E Link User",
+};
