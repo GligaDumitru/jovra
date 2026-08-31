@@ -7,6 +7,7 @@ import { Controller, useForm } from "react-hook-form";
 import { savePersonalDetailsAction } from "@/app/actions/resume";
 import { CharacterCounter } from "@/components/builder/character-counter";
 import { FieldLabel } from "@/components/builder/field-label";
+import { PhoneInput } from "@/components/builder/phone-input";
 import { PhotoField } from "@/components/builder/photo-field";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -183,14 +184,15 @@ export function PersonalDetailsForm({
         </div>
         <div className="flex flex-col gap-1.5">
           <FieldLabel htmlFor="phone">Phone</FieldLabel>
-          <Input
-            id="phone"
-            type="tel"
-            inputMode="tel"
-            autoComplete="tel"
-            aria-invalid={!!errors.phone}
-            aria-describedby={errors.phone ? "phone-error" : undefined}
-            {...register("phone")}
+          <PhoneInput
+            phone={values.phone}
+            phoneCountry={values.phoneCountry}
+            onChange={({ phone, phoneCountry }) => {
+              setValue("phone", phone, { shouldDirty: true });
+              setValue("phoneCountry", phoneCountry, { shouldDirty: true });
+            }}
+            invalid={!!errors.phone}
+            describedBy={errors.phone ? "phone-error" : undefined}
           />
           {errors.phone && (
             <p id="phone-error" className="t-body text-destructive">

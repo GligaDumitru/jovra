@@ -22,6 +22,7 @@ const SAMPLE_DATA = {
     headline: "Product Designer",
     email: "jordan@example.com",
     phone: "",
+    phoneCountry: "",
     location: "Remote",
     summary: "",
     locale: "" as const,
