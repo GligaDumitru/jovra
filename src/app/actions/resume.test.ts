@@ -26,13 +26,22 @@ import {
   renameResumeAction,
   restoreArchivedResumeAction,
   restoreDeletedEntryAction,
+  saveAccentColorAction,
   saveCoverLetterAction,
   saveCustomSectionsAction,
   saveEducationAction,
   saveEmploymentAction,
+  saveLanguagesAction,
+  saveLanguagesShowLevelAction,
+  saveLayoutSettingsAction,
+  saveLinksAction,
   savePersonalDetailsAction,
   saveResumeNameAction,
+  saveSectionOrderAction,
   saveSkillsAction,
+  saveSkillsShowLevelAction,
+  saveTemplateAction,
+  saveTextSettingsAction,
   setSharingAction,
 } from "@/app/actions/resume";
 import {
@@ -46,7 +55,11 @@ import {
   saveResumeSection,
   setSharing,
 } from "@/lib/resume/service";
-import { defaultPersonalDetails } from "@/lib/validations/resume";
+import {
+  defaultLayoutSettings,
+  defaultPersonalDetails,
+  defaultTextSettings,
+} from "@/lib/validations/resume";
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -354,5 +367,201 @@ describe("dashboard actions", () => {
     expect(await restoreArchivedResumeAction("r1")).toEqual({
       error: "Couldn't restore that resume.",
     });
+  });
+
+  it("duplicateResumeAction revalidates the dashboard and returns the new id on success", async () => {
+    const { revalidatePath } = await import("next/cache");
+    vi.mocked(duplicateResume).mockResolvedValue("copy-id");
+    expect(await duplicateResumeAction("r1")).toEqual({ id: "copy-id" });
+    expect(revalidatePath).toHaveBeenCalledWith("/dashboard");
+  });
+
+  it("renameResumeAction revalidates the dashboard on success (no error to surface)", async () => {
+    const { revalidatePath } = await import("next/cache");
+    vi.mocked(renameResume).mockResolvedValue(undefined as never);
+    const result = await renameResumeAction("r1", "New name");
+    expect(result).toBeUndefined();
+    expect(renameResume).toHaveBeenCalledWith("r1", "New name");
+    expect(revalidatePath).toHaveBeenCalledWith("/dashboard");
+  });
+
+  it("archiveResumeAction revalidates the dashboard on success", async () => {
+    const { revalidatePath } = await import("next/cache");
+    vi.mocked(archiveResume).mockResolvedValue(undefined as never);
+    expect(await archiveResumeAction("r1")).toBeUndefined();
+    expect(revalidatePath).toHaveBeenCalledWith("/dashboard");
+  });
+
+  it("restoreArchivedResumeAction revalidates the dashboard on success", async () => {
+    const { revalidatePath } = await import("next/cache");
+    vi.mocked(restoreArchivedResume).mockResolvedValue(undefined as never);
+    expect(await restoreArchivedResumeAction("r1")).toBeUndefined();
+    expect(revalidatePath).toHaveBeenCalledWith("/dashboard");
+  });
+});
+
+describe("saveLinksAction", () => {
+  it("rejects an invalid payload without touching the DB", async () => {
+    const result = await saveLinksAction([
+      { id: "1", label: "x".repeat(61), url: "", type: "other" },
+    ]);
+    expect(result).toEqual({ error: "Check the form for errors." });
+    expect(saveResumeSection).not.toHaveBeenCalled();
+  });
+
+  it("saves the parsed links on success", async () => {
+    vi.mocked(saveResumeSection).mockResolvedValue({
+      updatedAt: new Date("2024-01-01T00:00:00.000Z"),
+      conflict: false,
+    } as never);
+    const result = await saveLinksAction([
+      { id: "1", label: "Site", url: "example.com", type: "other" },
+    ]);
+    expect(result).toEqual({ updatedAt: "2024-01-01T00:00:00.000Z", conflict: false });
+  });
+});
+
+describe("saveLanguagesAction", () => {
+  it("rejects an invalid payload without touching the DB", async () => {
+    const result = await saveLanguagesAction([{ id: "1", name: "", level: 99 as never }]);
+    expect(result).toEqual({ error: "Check the form for errors." });
+    expect(saveResumeSection).not.toHaveBeenCalled();
+  });
+
+  it("saves successfully", async () => {
+    vi.mocked(saveResumeSection).mockResolvedValue({
+      updatedAt: new Date("2024-01-01T00:00:00.000Z"),
+      conflict: false,
+    } as never);
+    const result = await saveLanguagesAction([{ id: "1", name: "English", level: 3 }]);
+    expect(result).toEqual({ updatedAt: "2024-01-01T00:00:00.000Z", conflict: false });
+  });
+});
+
+describe("saveSectionOrderAction", () => {
+  it("saves successfully", async () => {
+    vi.mocked(saveResumeSection).mockResolvedValue({
+      updatedAt: new Date("2024-01-01T00:00:00.000Z"),
+      conflict: false,
+    } as never);
+    const result = await saveSectionOrderAction(["employment", "education"]);
+    expect(result).toEqual({ updatedAt: "2024-01-01T00:00:00.000Z", conflict: false });
+  });
+
+  it("reports 'resume not found' when the service returns null", async () => {
+    vi.mocked(saveResumeSection).mockResolvedValue(null);
+    const result = await saveSectionOrderAction(["employment"]);
+    expect(result).toEqual({ error: "That resume could no longer be found." });
+  });
+});
+
+describe("saveAccentColorAction", () => {
+  it("rejects an invalid hex color", async () => {
+    const result = await saveAccentColorAction("not-a-color");
+    expect(result).toEqual({ error: "Use a hex color like #2563eb." });
+    expect(saveResumeSection).not.toHaveBeenCalled();
+  });
+
+  it("saves a valid hex color", async () => {
+    vi.mocked(saveResumeSection).mockResolvedValue({
+      updatedAt: new Date("2024-01-01T00:00:00.000Z"),
+    } as never);
+    const result = await saveAccentColorAction("#2563eb");
+    expect(result).toEqual({ updatedAt: "2024-01-01T00:00:00.000Z" });
+  });
+
+  it("accepts null (clearing the accent color)", async () => {
+    vi.mocked(saveResumeSection).mockResolvedValue({
+      updatedAt: new Date("2024-01-01T00:00:00.000Z"),
+    } as never);
+    const result = await saveAccentColorAction(null);
+    expect(result).toEqual({ updatedAt: "2024-01-01T00:00:00.000Z" });
+  });
+});
+
+describe("saveSkillsShowLevelAction", () => {
+  it("reports 'resume not found' when the service returns null", async () => {
+    vi.mocked(saveResumeSection).mockResolvedValue(null);
+    expect(await saveSkillsShowLevelAction(true)).toEqual({
+      error: "That resume could no longer be found.",
+    });
+  });
+
+  it("saves the flag", async () => {
+    vi.mocked(saveResumeSection).mockResolvedValue({
+      updatedAt: new Date("2024-01-01T00:00:00.000Z"),
+    } as never);
+    expect(await saveSkillsShowLevelAction(false)).toEqual({
+      updatedAt: "2024-01-01T00:00:00.000Z",
+    });
+    expect(saveResumeSection).toHaveBeenCalledWith({ skillsShowLevel: false }, undefined);
+  });
+});
+
+describe("saveLanguagesShowLevelAction", () => {
+  it("saves the flag", async () => {
+    vi.mocked(saveResumeSection).mockResolvedValue({
+      updatedAt: new Date("2024-01-01T00:00:00.000Z"),
+    } as never);
+    expect(await saveLanguagesShowLevelAction(true)).toEqual({
+      updatedAt: "2024-01-01T00:00:00.000Z",
+    });
+    expect(saveResumeSection).toHaveBeenCalledWith({ languagesShowLevel: true }, undefined);
+  });
+});
+
+describe("saveTextSettingsAction", () => {
+  it("rejects an invalid payload without touching the DB", async () => {
+    const result = await saveTextSettingsAction({
+      ...defaultTextSettings,
+      lineHeight: 999 as never,
+    });
+    expect(result).toEqual({ error: "Check the text settings." });
+    expect(saveResumeSection).not.toHaveBeenCalled();
+  });
+
+  it("saves successfully", async () => {
+    vi.mocked(saveResumeSection).mockResolvedValue({
+      updatedAt: new Date("2024-01-01T00:00:00.000Z"),
+      conflict: false,
+    } as never);
+    const result = await saveTextSettingsAction(defaultTextSettings);
+    expect(result).toEqual({ updatedAt: "2024-01-01T00:00:00.000Z", conflict: false });
+  });
+});
+
+describe("saveLayoutSettingsAction", () => {
+  it("rejects an invalid payload without touching the DB", async () => {
+    const result = await saveLayoutSettingsAction({
+      ...defaultLayoutSettings,
+      marginTopBottom: -100 as never,
+    });
+    expect(result).toEqual({ error: "Check the layout settings." });
+    expect(saveResumeSection).not.toHaveBeenCalled();
+  });
+
+  it("saves successfully", async () => {
+    vi.mocked(saveResumeSection).mockResolvedValue({
+      updatedAt: new Date("2024-01-01T00:00:00.000Z"),
+      conflict: false,
+    } as never);
+    const result = await saveLayoutSettingsAction(defaultLayoutSettings);
+    expect(result).toEqual({ updatedAt: "2024-01-01T00:00:00.000Z", conflict: false });
+  });
+});
+
+describe("saveTemplateAction", () => {
+  it("rejects an invalid template id", async () => {
+    const result = await saveTemplateAction("not-a-real-template" as never);
+    expect(result).toEqual({ error: "Invalid template." });
+    expect(saveResumeSection).not.toHaveBeenCalled();
+  });
+
+  it("saves a valid template id", async () => {
+    vi.mocked(saveResumeSection).mockResolvedValue({
+      updatedAt: new Date("2024-01-01T00:00:00.000Z"),
+    } as never);
+    const result = await saveTemplateAction("modern");
+    expect(result).toEqual({ updatedAt: "2024-01-01T00:00:00.000Z" });
   });
 });
