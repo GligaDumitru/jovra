@@ -1,4 +1,4 @@
-import { Schema, model, models, type InferSchemaType } from "mongoose";
+import { Schema, model, models } from "mongoose";
 
 const personalDetailsSchema = new Schema(
   {
@@ -274,7 +274,5 @@ const resumeSchema = new Schema(
 
 const ARCHIVED_RESUME_RETENTION_SECONDS = 30 * 24 * 60 * 60;
 resumeSchema.index({ archivedAt: 1 }, { expireAfterSeconds: ARCHIVED_RESUME_RETENTION_SECONDS });
-
-export type Resume = InferSchemaType<typeof resumeSchema>;
 
 export const ResumeModel = models.Resume ?? model("Resume", resumeSchema);

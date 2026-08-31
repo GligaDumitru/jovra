@@ -14,6 +14,7 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
+    "knip": "knip",
     "prepare": "husky || true"
   },
   "lint-staged": {
@@ -75,17 +76,16 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/sanitize-html": "^2.16.1",
-    "@types/supertest": "^7.2.1",
     "eslint": "^9",
     "eslint-config-next": "16.3.3",
     "eslint-config-prettier": "^10.1.8",
     "husky": "^9.1.7",
+    "knip": "^6.33.0",
     "lint-staged": "^17.4.1",
     "prettier": "^3.9.6",
     "prettier-plugin-organize-imports": "^4.3.0",
     "prettier-plugin-tailwindcss": "^0.8.1",
     "puppeteer": "^25.9.0",
-    "supertest": "^7.2.2",
     "tailwindcss": "^4",
     "typescript": "^5",
     "vitest": "^4.1.11"

@@ -21,7 +21,7 @@ export const SOFT_TEXT_LIMIT = 2000;
 // hidden, same as any locale not in this list.
 export const TARGET_LOCALES = ["US", "UK", "CA", "DE", "AT", "CH", "FR"] as const;
 export type TargetLocale = (typeof TARGET_LOCALES)[number];
-export const targetLocaleSchema = z.union([z.literal(""), z.enum(TARGET_LOCALES)]);
+const targetLocaleSchema = z.union([z.literal(""), z.enum(TARGET_LOCALES)]);
 
 // Epic 10 — a real Vercel Blob asset, not just a bare URL string: keeping
 // `pathname` (the blob's own storage key) alongside `url` is what lets a
@@ -108,7 +108,7 @@ function withHttpsPrefix(value: string) {
 
 export const LINK_TYPES = ["linkedin", "portfolio", "other"] as const;
 export type LinkType = (typeof LINK_TYPES)[number];
-export const linkTypeSchema = z.enum(LINK_TYPES);
+const linkTypeSchema = z.enum(LINK_TYPES);
 export const LINK_TYPE_LABELS: Record<LinkType, string> = {
   linkedin: "LinkedIn",
   portfolio: "Portfolio",
@@ -319,18 +319,14 @@ export const PRESET_ACCENT_COLORS = [
 // accentColor already established.
 export const FONT_IDS = ["system-sans", "system-serif", "inter", "lora"] as const;
 export type FontId = (typeof FONT_IDS)[number];
-export const fontIdSchema = z.enum(FONT_IDS).nullable();
+const fontIdSchema = z.enum(FONT_IDS).nullable();
 
 // Percentage-based (100 = a template's own default 1.4 line-height), not a
 // raw CSS line-height number — keeps the slider's displayed value legible
 // ("120%") without the UI needing to know each template's own base figure.
 export const LINE_HEIGHT_MIN = 80;
 export const LINE_HEIGHT_MAX = 160;
-export const lineHeightPercentSchema = z
-  .number()
-  .min(LINE_HEIGHT_MIN)
-  .max(LINE_HEIGHT_MAX)
-  .nullable();
+const lineHeightPercentSchema = z.number().min(LINE_HEIGHT_MIN).max(LINE_HEIGHT_MAX).nullable();
 
 // Discrete stops (PRD reference shows a named readout, e.g. "S"), not a
 // free continuous value — simpler data model, and it avoids a user
@@ -338,7 +334,7 @@ export const lineHeightPercentSchema = z
 // would allow.
 export const FONT_SIZE_STEPS = ["s", "m", "l"] as const;
 export type FontSizeStep = (typeof FONT_SIZE_STEPS)[number];
-export const fontSizeStepSchema = z.enum(FONT_SIZE_STEPS).nullable();
+const fontSizeStepSchema = z.enum(FONT_SIZE_STEPS).nullable();
 
 export const textSettingsSchema = z.object({
   fontFamily: fontIdSchema,
@@ -353,17 +349,17 @@ export const defaultTextSettings: TextSettingsInput = {
 };
 
 // Layout customization (Epic 8c).
-export const PAGE_FORMATS = ["a4", "letter"] as const;
+const PAGE_FORMATS = ["a4", "letter"] as const;
 export type PageFormat = (typeof PAGE_FORMATS)[number];
-export const pageFormatSchema = z.enum(PAGE_FORMATS).nullable();
+const pageFormatSchema = z.enum(PAGE_FORMATS).nullable();
 
 // "Mar 2022" / "03/2022" / "2022-03" — swaps resume-preview.tsx's own
 // month-formatting function; the third option matches the raw <input
 // type="month"> value already stored, so it's a genuine no-op formatter,
 // not just "the default."
-export const DATE_FORMATS = ["short-month-year", "numeric-slash", "iso"] as const;
+const DATE_FORMATS = ["short-month-year", "numeric-slash", "iso"] as const;
 export type DateFormat = (typeof DATE_FORMATS)[number];
-export const dateFormatSchema = z.enum(DATE_FORMATS).nullable();
+const dateFormatSchema = z.enum(DATE_FORMATS).nullable();
 
 // Page margins, in inches — matches the reference's own unit for these
 // two controls. Reference also shows a third, separate "Header & Footer"
@@ -372,13 +368,13 @@ export const dateFormatSchema = z.enum(DATE_FORMATS).nullable();
 // there'd be nothing for a third control to actually move.
 export const PAGE_MARGIN_MIN = 0.25;
 export const PAGE_MARGIN_MAX = 1.5;
-export const pageMarginSchema = z.number().min(PAGE_MARGIN_MIN).max(PAGE_MARGIN_MAX).nullable();
+const pageMarginSchema = z.number().min(PAGE_MARGIN_MIN).max(PAGE_MARGIN_MAX).nullable();
 
 // Internal spacing, in pt — matches the reference's own unit for these
 // four controls.
 export const SPACING_PT_MIN = 0;
 export const SPACING_PT_MAX = 36;
-export const spacingPtSchema = z.number().min(SPACING_PT_MIN).max(SPACING_PT_MAX).nullable();
+const spacingPtSchema = z.number().min(SPACING_PT_MIN).max(SPACING_PT_MAX).nullable();
 
 export const layoutSettingsSchema = z.object({
   pageFormat: pageFormatSchema,
@@ -412,15 +408,6 @@ export const resumeNameSchema = z
   .min(1, "Give it a name")
   .max(120, "Keep it under 120 characters");
 
-// "languages" added for Epic 14 — a real, always-present built-in section
-// like the other three (shown in the edit form even with zero entries),
-// not gated behind having a language yet. Existing resumes predating
-// this field get it appended at read time in resume-preview.tsx and
-// builder-shell.tsx's own section-order derivation, the same
-// missing-key-append pattern already used there for custom sections.
-export const BUILT_IN_SECTIONS = ["employment", "education", "skills", "languages"] as const;
-export type BuiltInSection = (typeof BUILT_IN_SECTIONS)[number];
-
 // Order entries are either a built-in section key or "custom:<sectionId>".
 export const sectionOrderSchema = z.array(z.string());
 
@@ -428,7 +415,7 @@ export const defaultSectionOrder: string[] = ["employment", "education", "skills
 
 export const COVER_LETTER_TEMPLATE_IDS = ["formal", "modern"] as const;
 export type CoverLetterTemplateId = (typeof COVER_LETTER_TEMPLATE_IDS)[number];
-export const coverLetterTemplateIdSchema = z.enum(COVER_LETTER_TEMPLATE_IDS);
+const coverLetterTemplateIdSchema = z.enum(COVER_LETTER_TEMPLATE_IDS);
 
 // Resume Builder restyle (docs/restyle-backlog.md, Epic 6) — the Cover
 // Letter Builder's tone chips row. A real generation input, not decoration:
