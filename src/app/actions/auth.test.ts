@@ -1,0 +1,204 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+// next-auth's own package index pulls in `next/server` at import time (only
+// resolvable inside Next's own bundler, not plain Node/Vitest), and its
+// underlying @auth/core package isn't a direct dependency pnpm's isolated
+// node_modules will resolve from here — so "next-auth" itself is mocked.
+// The action file under test does `error instanceof AuthError` against
+// this exact same class reference (both sides import from "next-auth", now
+// this mock), so a plain Error subclass works identically to the real one.
+const AuthError = vi.hoisted(() => class AuthError extends Error {});
+vi.mock("next-auth", () => ({ AuthError }));
+vi.mock("@/auth", () => ({ signIn: vi.fn(), signOut: vi.fn() }));
+vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
+vi.mock("@/lib/auth/service", () => ({
+  registerUser: vi.fn(),
+  requestPasswordReset: vi.fn(),
+  resetPassword: vi.fn(),
+  requestLoginCode: vi.fn(),
+  linkGithubAccount: vi.fn(),
+}));
+
+import { redirect } from "next/navigation";
+
+import {
+  forgotPasswordAction,
+  githubSignInAction,
+  linkGithubAccountAction,
+  loginAction,
+  logoutAction,
+  registerAction,
+  requestLoginCodeAction,
+  resetPasswordAction,
+  verifyLoginCodeAction,
+} from "@/app/actions/auth";
+import { signIn, signOut } from "@/auth";
+import {
+  linkGithubAccount,
+  registerUser,
+  requestLoginCode,
+  requestPasswordReset,
+  resetPassword,
+} from "@/lib/auth/service";
+
+beforeEach(() => {
+  // resetAllMocks, not clearAllMocks — also clears any mockResolvedValue/
+  // mockRejectedValue implementation set by a previous test, not just call
+  // history (a rejection left over from one test otherwise leaks into the
+  // next one that calls the same mock without its own explicit setup).
+  vi.resetAllMocks();
+});
+
+describe("loginAction", () => {
+  it("rejects an invalid payload without calling signIn", async () => {
+    const result = await loginAction({ email: "not-an-email", password: "" });
+    expect(result).toEqual({ error: "Enter a valid email and password." });
+    expect(signIn).not.toHaveBeenCalled();
+  });
+
+  it("returns a friendly error on an AuthError (wrong credentials/unverified)", async () => {
+    vi.mocked(signIn).mockRejectedValue(new AuthError("CredentialsSignin"));
+    const result = await loginAction({ email: "a@b.com", password: "wrong" });
+    expect(result).toEqual({ error: "Invalid email or password, or account not yet verified." });
+  });
+
+  it("re-throws a non-AuthError", async () => {
+    vi.mocked(signIn).mockRejectedValue(new Error("db down"));
+    await expect(loginAction({ email: "a@b.com", password: "x" })).rejects.toThrow("db down");
+  });
+
+  it("calls signIn with the parsed credentials on success", async () => {
+    vi.mocked(signIn).mockResolvedValue(undefined as never);
+    await loginAction({ email: "a@b.com", password: "correct" });
+    expect(signIn).toHaveBeenCalledWith("credentials", {
+      email: "a@b.com",
+      password: "correct",
+      redirectTo: "/",
+    });
+  });
+});
+
+describe("registerAction", () => {
+  it("rejects an invalid payload without calling the service", async () => {
+    const result = await registerAction({ name: "", email: "bad", password: "short" });
+    expect(result).toEqual({ error: "Check the form for errors." });
+    expect(registerUser).not.toHaveBeenCalled();
+  });
+
+  it("surfaces the service's error (e.g. duplicate email)", async () => {
+    vi.mocked(registerUser).mockResolvedValue({
+      error: "An account with this email already exists.",
+      code: "email_taken",
+    });
+    const result = await registerAction({
+      name: "Ada",
+      email: "a@b.com",
+      password: "long-enough",
+    });
+    expect(result).toEqual({ error: "An account with this email already exists." });
+  });
+
+  it("redirects to the login page with a registered flag on success", async () => {
+    vi.mocked(registerUser).mockResolvedValue({ success: true });
+    await registerAction({ name: "Ada", email: "a@b.com", password: "long-enough" });
+    expect(redirect).toHaveBeenCalledWith("/login?registered=1");
+  });
+});
+
+describe("forgotPasswordAction", () => {
+  it("rejects an invalid email", async () => {
+    const result = await forgotPasswordAction({ email: "bad" });
+    expect(result).toEqual({ error: "Enter a valid email." });
+    expect(requestPasswordReset).not.toHaveBeenCalled();
+  });
+
+  it("returns the same generic message whether or not the account exists (no enumeration)", async () => {
+    const result = await forgotPasswordAction({ email: "a@b.com" });
+    expect(result).toEqual({ message: "If that email is registered, a reset link is on its way." });
+    expect(requestPasswordReset).toHaveBeenCalledWith("a@b.com");
+  });
+});
+
+describe("resetPasswordAction", () => {
+  it("surfaces the service's error", async () => {
+    vi.mocked(resetPassword).mockResolvedValue({ error: "Invalid or expired reset link." });
+    const result = await resetPasswordAction({ token: "bad", password: "long-enough" });
+    expect(result).toEqual({ error: "Invalid or expired reset link." });
+  });
+
+  it("redirects to login with a reset flag on success", async () => {
+    vi.mocked(resetPassword).mockResolvedValue({ success: true });
+    await resetPasswordAction({ token: "good", password: "long-enough" });
+    expect(redirect).toHaveBeenCalledWith("/login?reset=1");
+  });
+});
+
+describe("requestLoginCodeAction", () => {
+  it("rejects an invalid email", async () => {
+    const result = await requestLoginCodeAction({ email: "bad" });
+    expect(result).toEqual({ error: "Enter a valid email." });
+  });
+
+  it("returns a generic 'check your email' message", async () => {
+    const result = await requestLoginCodeAction({ email: "a@b.com" });
+    expect(result).toEqual({ message: "Check your email for the code." });
+    expect(requestLoginCode).toHaveBeenCalledWith("a@b.com");
+  });
+});
+
+describe("verifyLoginCodeAction", () => {
+  it("rejects a malformed code without calling signIn", async () => {
+    const result = await verifyLoginCodeAction({ email: "a@b.com", code: "12a" });
+    expect(result).toEqual({ error: "Enter the 6-digit code." });
+    expect(signIn).not.toHaveBeenCalled();
+  });
+
+  it("returns a friendly error on an invalid/expired code", async () => {
+    vi.mocked(signIn).mockRejectedValue(new AuthError("CredentialsSignin"));
+    const result = await verifyLoginCodeAction({ email: "a@b.com", code: "000000" });
+    expect(result).toEqual({ error: "That code is invalid or expired." });
+  });
+});
+
+describe("linkGithubAccountAction", () => {
+  it("surfaces the service's error (wrong password / expired link)", async () => {
+    vi.mocked(linkGithubAccount).mockResolvedValue({ error: "Incorrect password." });
+    const result = await linkGithubAccountAction({ email: "a@b.com", password: "wrong" });
+    expect(result).toEqual({ error: "Incorrect password." });
+    expect(signIn).not.toHaveBeenCalled();
+  });
+
+  it("signs in after a successful link", async () => {
+    vi.mocked(linkGithubAccount).mockResolvedValue({ success: true });
+    vi.mocked(signIn).mockResolvedValue(undefined as never);
+
+    await linkGithubAccountAction({ email: "a@b.com", password: "correct" });
+
+    expect(signIn).toHaveBeenCalledWith("credentials", {
+      email: "a@b.com",
+      password: "correct",
+      redirectTo: "/",
+    });
+  });
+
+  it("reports linked-but-signin-failed distinctly from a failed link", async () => {
+    vi.mocked(linkGithubAccount).mockResolvedValue({ success: true });
+    vi.mocked(signIn).mockRejectedValue(new AuthError("CredentialsSignin"));
+
+    const result = await linkGithubAccountAction({ email: "a@b.com", password: "correct" });
+
+    expect(result).toEqual({ error: "Linked, but sign-in failed — try signing in below." });
+  });
+});
+
+describe("githubSignInAction / logoutAction", () => {
+  it("githubSignInAction delegates to signIn with the github provider", async () => {
+    await githubSignInAction();
+    expect(signIn).toHaveBeenCalledWith("github", { redirectTo: "/" });
+  });
+
+  it("logoutAction delegates to signOut", async () => {
+    await logoutAction();
+    expect(signOut).toHaveBeenCalledWith({ redirectTo: "/" });
+  });
+});
