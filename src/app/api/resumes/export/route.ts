@@ -38,6 +38,13 @@ export async function GET(request: Request) {
     url: printUrl.toString(),
     cookieHeader,
     format: resume.layoutSettings?.pageFormat ?? "a4",
+    // Mirrors resume-preview.tsx's own --margin-tb fallback (48px) so a
+    // resume with no custom margin keeps the exact same top/bottom inset
+    // it always had; a custom marginTopBottom is stored in inches (see
+    // that component), so convert to the px Puppeteer's margin expects.
+    topBottomMarginPx: resume.layoutSettings?.marginTopBottom
+      ? resume.layoutSettings.marginTopBottom * 96
+      : undefined,
   });
   await markResumeExported(resumeId).catch((error: unknown) => console.error(error));
 

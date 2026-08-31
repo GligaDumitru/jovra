@@ -15,29 +15,35 @@ import { PAGE_FORMAT_ASPECT_RATIO } from "./use-one-page-fit";
 // compressed layout, not the pre-compression one.
 //
 // Mechanism: sets `--page-column-width`/`--page-height` custom properties
-// on the ref'd element (consumed by the `[data-paginated="true"]` CSS rule
-// in template-styles.ts, which turns the element into a CSS multi-column
-// container) — the browser's own column-breaking engine does the actual
-// height-based page-splitting, no custom pagination algorithm needed.
-// `column-width` is set to the element's own `clientWidth` — deliberately
-// matching the same number used as the horizontal scroll stride below, so
-// each full `scrollLeft` increment lands exactly on a column boundary with
-// no adjacent-column bleed. That's also why the `[data-paginated="true"]`
-// rule zeroes the element's own left/right padding: page margins and
-// column-width sharing one box only stay numerically equal if there's no
-// padding silently eating into the content width on one side of the
-// equation and not the other.
+// on each of `columnRefs` (consumed by the `[data-paginated="true"]` CSS
+// rules in template-styles.ts, which turn those elements into CSS
+// multi-column containers) — the browser's own column-breaking engine does
+// the actual height-based page-splitting, no custom pagination algorithm
+// needed. `column-width` is set to each column's own `clientWidth` —
+// deliberately matching the same number used as that column's horizontal
+// scroll stride below, so each full `scrollLeft` increment lands exactly on
+// a column boundary with no adjacent-column bleed.
 //
-// Known, deliberate limitation: left/right page-margin padding doesn't
-// render at all in this paginated builder view (top/bottom padding, by
-// contrast, is untouched and renders correctly on every page, since it
-// insets the shared vertical extent every column spans, not the part that
-// caused the mismatch). PDF export is completely unaffected — it never
-// sets data-paginated, runs its own independent useOnePageFit pass at its
-// own true page width, and always keeps real margins on every page via
-// Puppeteer's native pagination.
+// Single-column templates (minimal/modern/classic) pass `columnRefs =
+// [sheetRef]` — the same element as `pageRef`, reproducing the original
+// one-element behavior exactly. Professional/Essential pass `columnRefs =
+// [sidebarStackRef, mainStackRef]` instead: `.resume-sheet` itself stays a
+// CSS Grid container there (needed so the two columns can flow at
+// independent heights at all, see resume-preview.tsx's own comment), and a
+// box can't be a multi-column formatting context and a grid container at
+// once — but each *child* of a grid container is free to be its own
+// multi-column box, so paginating the two column elements individually,
+// rather than `.resume-sheet` as a whole, sidesteps that restriction
+// entirely. `pageRef` (always `.resume-sheet`) supplies the page dimensions
+// (a function of the *whole* page's width and the format's aspect ratio,
+// not either column's own narrower width); `totalPages` is the max page
+// count across every column, so the shorter column just shows trailing
+// blank space on the last page rather than capping navigation early; and
+// `goToPage` scrolls every column to the same page index together, using
+// each column's own `clientWidth` as its stride.
 export function usePagedPreview(
-  ref: RefObject<HTMLElement | null>,
+  pageRef: RefObject<HTMLElement | null>,
+  columnRefs: RefObject<HTMLElement | null>[],
   enabled: boolean,
   dependencyKey: string,
   pageFormat: PageFormat,
@@ -46,39 +52,53 @@ export function usePagedPreview(
   const [totalPages, setTotalPages] = useState(1);
 
   useEffect(() => {
-    const el = ref.current;
-    if (!enabled || !el) {
+    const pageEl = pageRef.current;
+    const columns = columnRefs
+      .map((ref) => ref.current)
+      .filter((el): el is HTMLElement => el !== null);
+    if (!enabled || !pageEl || columns.length === 0) {
       return;
     }
-    const width = el.clientWidth;
+    const width = pageEl.clientWidth;
     if (width === 0) {
       return;
     }
     const height = width * PAGE_FORMAT_ASPECT_RATIO[pageFormat];
-    el.style.setProperty("--page-column-width", `${width}px`);
-    el.style.setProperty("--page-height", `${height}px`);
+    pageEl.style.setProperty("--page-height", `${height}px`);
+
     // Reading scrollWidth right after setting the column properties forces
-    // a synchronous layout — deliberate, so this measures the real number
-    // of columns the browser actually generated, not a stale one.
-    const pages = Math.max(1, Math.round(el.scrollWidth / width));
+    // a synchronous layout per column — deliberate, so each is measured
+    // against the CSS it actually produced, not a stale one.
+    let pages = 1;
+    for (const column of columns) {
+      const columnWidth = column.clientWidth;
+      if (columnWidth === 0) {
+        continue;
+      }
+      column.style.setProperty("--page-height", `${height}px`);
+      column.style.setProperty("--page-column-width", `${columnWidth}px`);
+      pages = Math.max(pages, Math.round(column.scrollWidth / columnWidth));
+    }
     setTotalPages(pages);
     setPage((current) => Math.min(current, pages - 1));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled, dependencyKey, pageFormat]);
 
   const goToPage = (index: number) => {
-    const el = ref.current;
-    if (!el) {
-      return;
-    }
     const clamped = Math.max(0, Math.min(index, totalPages - 1));
-    // "smooth" doesn't reliably animate scrollLeft on an overflow:hidden
-    // box — confirmed directly (scrollTo({behavior:"smooth"}) silently
-    // stalls a few pixels in and never reaches its target here), unlike
-    // overflow:auto/scroll where it's well-supported. Instant jump instead
-    // of a broken/no-op "animation" that would otherwise leave the visible
-    // page permanently out of sync with the "n / N" label.
-    el.scrollTo({ left: clamped * el.clientWidth, behavior: "instant" });
+    for (const ref of columnRefs) {
+      const el = ref.current;
+      if (!el) {
+        continue;
+      }
+      // "smooth" doesn't reliably animate scrollLeft on an overflow:hidden
+      // box — confirmed directly (scrollTo({behavior:"smooth"}) silently
+      // stalls a few pixels in and never reaches its target here), unlike
+      // overflow:auto/scroll where it's well-supported. Instant jump instead
+      // of a broken/no-op "animation" that would otherwise leave the visible
+      // page permanently out of sync with the "n / N" label.
+      el.scrollTo({ left: clamped * el.clientWidth, behavior: "instant" });
+    }
     setPage(clamped);
   };
 
