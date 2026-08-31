@@ -334,8 +334,17 @@ const TEMPLATE_CSS: Record<TemplateId, string> = {
   // Chrome (not assumed), including with a non-default margin set via
   // Customize > Layout.
   professional: `
-    .resume-sheet { font-family: Helvetica, Arial, sans-serif; color: #18181b; padding: var(--margin-tb, 48px) var(--margin-lr, 48px); line-height: var(--fit-line-height, var(--user-line-height, 1.4)); overflow-wrap: break-word; word-break: break-word; display: grid; grid-template-columns: 220px 1fr; grid-auto-flow: dense; column-gap: 28px; align-content: start; background-image: linear-gradient(to right, #f1f0ee 0, #f1f0ee calc(var(--margin-lr, 48px) + 220px), #ffffff calc(var(--margin-lr, 48px) + 220px), #ffffff 100%); }
-    .resume-sheet [data-section="name"] { grid-column: 2; }
+    .resume-sheet { font-family: "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #18181b; padding: var(--margin-tb, 48px) var(--margin-lr, 48px); line-height: var(--fit-line-height, var(--user-line-height, 1.55)); overflow-wrap: break-word; word-break: break-word; display: grid; grid-template-columns: 220px 1fr; grid-auto-flow: dense; column-gap: 28px; align-content: start; background-image: linear-gradient(to right, #f1f0ee 0, #f1f0ee calc(var(--margin-lr, 48px) + 220px), #ffffff calc(var(--margin-lr, 48px) + 220px), #ffffff 100%); }
+    /* Spans both columns (not just column 2) so it occupies the *entire*
+    first grid row — the reference shows the sidebar's first section
+    (Details) starting level with Profile, not at the very top of the
+    page next to the name box. Grid auto-placement always looks for the
+    next open cell: once row 1 is fully claimed by this spanning item,
+    every other section (auto-placed, no explicit grid-row of its own)
+    naturally starts from row 2 in both columns — no manual row-numbering
+    needed. Confirmed by direct comparison against the reference in
+    Chrome, not assumed. */
+    .resume-sheet [data-section="name"] { grid-column: 1 / -1; }
     .resume-sheet [data-section="detail-fields"] { grid-column: 1; }
     .resume-sheet [data-section="links-list"] { grid-column: 1; }
     .resume-sheet [data-section="summary"] { grid-column: 2; }
@@ -346,7 +355,13 @@ const TEMPLATE_CSS: Record<TemplateId, string> = {
     .resume-sheet [data-section="custom"] { grid-column: 2; }
     .resume-sheet .contact { display: none; }
     .resume-sheet .avatar:has(img) { display: flex; width: 72px; height: 72px; border-radius: 999px; margin: 0 auto calc(12px * var(--fit-spacing-scale, 1)); }
-    .resume-sheet .header-block { display: flex; flex-direction: column; align-items: center; text-align: center; }
+    /* justify-self: end — the header spans the full row (both columns)
+    now, but the reference's box sits only in the white/main portion,
+    right-aligned to the page's own right margin, with the gray sidebar
+    empty beside it at that height. Shrinks the item to its own content
+    width and pins it to the row's end edge, rather than centering across
+    the full page width. */
+    .resume-sheet .header-block { display: flex; flex-direction: column; align-items: center; text-align: center; justify-self: end; margin-bottom: calc(8px * var(--fit-spacing-scale, 1)); }
     .resume-sheet h1 { display: inline-block; border: 1.5px solid #18181b; padding: 14px 32px; font-size: calc(20px * var(--fit-font-scale, var(--user-font-scale, 1))); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; margin: 0; }
     .resume-sheet .headline { margin: calc(10px * var(--fit-spacing-scale, 1)) 0 0; font-size: calc(11px * var(--fit-font-scale, var(--user-font-scale, 1))); letter-spacing: 0.12em; text-transform: uppercase; color: #52525b; }
     .resume-sheet .summary { font-size: calc(13px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: calc(16px * var(--fit-spacing-scale, 1)) 0 0; white-space: pre-line; }

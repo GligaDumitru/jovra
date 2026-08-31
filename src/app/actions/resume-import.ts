@@ -26,8 +26,9 @@ Rules:
 - If the document has no extractable résumé content at all, return the schema with every field empty rather than guessing.
 
 Every "description" field is rendered as rich text, not plain text — preserve the source document's own formatting instead of flattening it:
-- If the source uses a bulleted or numbered list for a role/entry's responsibilities (the overwhelmingly common case), emit real HTML: "<ul><li>First point</li><li>Second point</li></ul>" (or "<ol>" if the source is actually numbered, not bulleted). Never join list items into one paragraph, and never emit a literal "•", "-", or "1." character as plain text — use real "<li>" elements.
-- If the source is flowing prose with no list, use "<p>...</p>" (one per paragraph).
+- If the source uses a bulleted or numbered list for a role/entry's responsibilities (the overwhelmingly common case), emit real HTML: "<ul><li>First point</li><li>Second point</li></ul>" (or "<ol>" if the source is actually numbered, not bulleted). Never join list items into one paragraph, and never emit a literal "•", "-", or "1." character as plain text — use real "<li>" elements. Keep each bullet as its own separate "<li>" — don't merge multiple bullets into one, and don't split one bullet across several.
+- If any text within a bullet or paragraph is visually bold, italic, or underlined in the source (a very common pattern: a bolded lead-in phrase like "Frontend Development:" followed by plain-text detail, or a bolded key term mid-sentence), wrap exactly that emphasized span — not the whole line — in real "<strong>"/"<em>"/"<u>" markup. Don't flatten emphasis to plain text, and don't add emphasis that isn't actually there in the source.
+- If the source is flowing prose with no list, use "<p>...</p>" (one per paragraph) — preserve the source's own paragraph breaks; don't collapse separate paragraphs into one, and don't split one paragraph into several.
 - The only tags allowed anywhere in a description are: p, ul, ol, li, strong, em, u, a (with an href attribute). No other tags, no markdown, no attributes besides href.
 - An empty description is "" (no tags).`;
 
