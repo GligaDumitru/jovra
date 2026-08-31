@@ -38,14 +38,22 @@ export function CoverLetterPreview({
   return (
     <div className="cover-letter-sheet">
       <style>{getCoverLetterCss(templateId)}</style>
-      <p className="sender">{personalDetails.fullName || "Your name"}</p>
-      {contactLine.length > 0 && <p className="contact">{contactLine.join(" · ")}</p>}
+      <p className="sender" dir="auto">
+        {personalDetails.fullName || "Your name"}
+      </p>
+      {contactLine.length > 0 && (
+        <p className="contact" dir="auto">
+          {contactLine.join(" · ")}
+        </p>
+      )}
       <p className="date">{date}</p>
       {body ? (
         // Sanitized via DOMPurify at write time (saveCoverLetterAction), not
         // just trusted because it's self-authored — safe even though this is
         // now also the exact markup that gets rendered for PDF export.
-        <div className="body" dangerouslySetInnerHTML={{ __html: body }} />
+        // dir="auto" (PRD §6.9/§6.10 — per-field directionality) so a
+        // right-to-left letter body flows/aligns correctly.
+        <div className="body" dir="auto" dangerouslySetInnerHTML={{ __html: body }} />
       ) : (
         <p className="t-body text-muted-foreground">Your cover letter will appear here.</p>
       )}

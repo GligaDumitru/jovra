@@ -38,6 +38,7 @@ async function CoverLetterData() {
       initialCoverLetter={resume?.coverLetter ?? defaultCoverLetter}
       personalDetails={resolvePersonalDetails(resume?.personalDetails)}
       links={resume ? resolveLinks(resume) : []}
+      initialUpdatedAt={resume?.updatedAt ? resume.updatedAt.toISOString() : null}
     />
   );
 }

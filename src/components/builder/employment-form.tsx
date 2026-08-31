@@ -131,7 +131,9 @@ export function EmploymentForm({
   // silently kept showing stale/default data indefinitely).
   const items = useWatch({ control, name: "items" });
   const resumeId = useResumeId();
-  useAutosave(items, (value) => saveEmploymentAction(value, resumeId));
+  useAutosave(items, (value, expectedUpdatedAt) =>
+    saveEmploymentAction(value, resumeId, expectedUpdatedAt),
+  );
 
   const { pendingIds, requestRemove, undo } = useUndoableRemove(fields, remove, items, (entry) => {
     void recordDeletedEntryAction("employment", entry, undefined, resumeId);

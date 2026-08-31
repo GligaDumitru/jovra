@@ -16,6 +16,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useResumeId } from "@/lib/resume/resume-id-context";
+import { useResumeUpdatedAtRef } from "@/lib/resume/resume-updated-at-context";
 import { useAutosave } from "@/lib/resume/use-autosave";
 import { useUndoableRemove } from "@/lib/resume/use-undoable-remove";
 import { type SkillEntryInput, skillsSchema } from "@/lib/validations/resume";
@@ -53,7 +54,10 @@ export function SkillsForm({
   // comment in employment-form.tsx for why.
   const items = useWatch({ control, name: "items" });
   const resumeId = useResumeId();
-  useAutosave(items, (value) => saveSkillsAction(value, resumeId));
+  const updatedAtRef = useResumeUpdatedAtRef();
+  useAutosave(items, (value, expectedUpdatedAt) =>
+    saveSkillsAction(value, resumeId, expectedUpdatedAt),
+  );
 
   const { pendingIds, requestRemove, undo } = useUndoableRemove(fields, remove, items, (entry) => {
     void recordDeletedEntryAction("skills", entry, undefined, resumeId);
@@ -68,9 +72,12 @@ export function SkillsForm({
   // new value for the live preview" split TemplatePicker's own
   // selectAccentColor already established, not delegated up to
   // builder-shell.tsx.
-  function handleShowLevelChange(value: boolean) {
+  async function handleShowLevelChange(value: boolean) {
     onShowLevelChange(value);
-    void saveSkillsShowLevelAction(value, resumeId);
+    const result = await saveSkillsShowLevelAction(value, resumeId);
+    if (updatedAtRef && result?.updatedAt) {
+      updatedAtRef.current = result.updatedAt;
+    }
   }
 
   function addSkill() {

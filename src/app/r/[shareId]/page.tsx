@@ -5,7 +5,7 @@ import { cache, Suspense } from "react";
 
 import { ResumePreview } from "@/components/builder/resume-preview";
 import { LoadingSkeleton } from "@/components/ui/loading";
-import { getSharedResume, resolveLinks } from "@/lib/resume/service";
+import { getSharedResume, resolveLinks, resolvePersonalDetails } from "@/lib/resume/service";
 import {
   defaultLayoutSettings,
   defaultSectionOrder,
@@ -62,7 +62,9 @@ async function SharedResumeContent({ params }: { params: ShareParams }) {
     <main className="flex flex-1 flex-col items-center gap-6 bg-canvas px-6 py-12">
       <div className="elev-2 w-full max-w-2xl rounded-canvas">
         <ResumePreview
-          personalDetails={resume.personalDetails}
+          // Same real, pre-existing gap fixed in print/resume/page.tsx —
+          // see that file's comment.
+          personalDetails={resolvePersonalDetails(resume.personalDetails)}
           links={resolveLinks(resume)}
           employment={resume.employment}
           education={resume.education}

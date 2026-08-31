@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { ResumePreview } from "@/components/builder/resume-preview";
-import { getActiveResume, resolveLinks } from "@/lib/resume/service";
+import { getActiveResume, resolveLinks, resolvePersonalDetails } from "@/lib/resume/service";
 import {
   defaultLayoutSettings,
   defaultSectionOrder,
@@ -39,7 +39,16 @@ async function PrintResumeData({ searchParams }: { searchParams: Promise<{ resum
 
   return (
     <ResumePreview
-      personalDetails={resume.personalDetails}
+      // Real, pre-existing gap found while adding showPhoto (§5.4/§8.8's
+      // read-time migration, see resolvePersonalDetails' own comment) —
+      // this route read the raw stored document directly, unlike
+      // builder/page.tsx, so any resume predating a personalDetails field
+      // (locale/dateOfBirth/showDateOfBirth/showMaritalStatus/nationality/
+      // now showPhoto) would silently render differently in an exported
+      // PDF than in the live preview that produced it — exactly the
+      // preview/export drift this app's whole architecture exists to
+      // prevent (PRD §13.2).
+      personalDetails={resolvePersonalDetails(resume.personalDetails)}
       links={resolveLinks(resume)}
       employment={resume.employment}
       education={resume.education}

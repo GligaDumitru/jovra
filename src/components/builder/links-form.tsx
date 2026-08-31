@@ -43,7 +43,9 @@ export function LinksForm({
   // comment in employment-form.tsx for why.
   const items = useWatch({ control, name: "items" });
   const resumeId = useResumeId();
-  useAutosave(items, (value) => saveLinksAction(value, resumeId));
+  useAutosave(items, (value, expectedUpdatedAt) =>
+    saveLinksAction(value, resumeId, expectedUpdatedAt),
+  );
 
   const { pendingIds, requestRemove, undo } = useUndoableRemove(fields, remove, items, (entry) => {
     void recordDeletedEntryAction("links", entry, undefined, resumeId);

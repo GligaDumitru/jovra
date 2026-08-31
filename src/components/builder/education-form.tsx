@@ -117,7 +117,9 @@ export function EducationForm({
   // silently kept showing stale/default data indefinitely).
   const items = useWatch({ control, name: "items" });
   const resumeId = useResumeId();
-  useAutosave(items, (value) => saveEducationAction(value, resumeId));
+  useAutosave(items, (value, expectedUpdatedAt) =>
+    saveEducationAction(value, resumeId, expectedUpdatedAt),
+  );
 
   const { pendingIds, requestRemove, undo } = useUndoableRemove(fields, remove, items, (entry) => {
     void recordDeletedEntryAction("education", entry, undefined, resumeId);
