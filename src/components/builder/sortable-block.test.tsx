@@ -3,16 +3,18 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@dnd-kit/sortable", () => ({
-  useSortable: () => ({
+  useSortable: vi.fn(() => ({
     attributes: {},
     listeners: {},
     setNodeRef: () => {},
     transform: null,
     transition: undefined,
     isDragging: false,
-  }),
+  })),
 }));
 vi.mock("@dnd-kit/utilities", () => ({ CSS: { Transform: { toString: () => undefined } } }));
+
+import { useSortable } from "@dnd-kit/sortable";
 
 import { SortableBlock } from "@/components/builder/sortable-block";
 
@@ -43,5 +45,22 @@ describe("SortableBlock", () => {
       </SortableBlock>,
     );
     expect(screen.queryByText("form fields")).not.toBeInTheDocument();
+  });
+
+  it("dims itself while actively being dragged", () => {
+    vi.mocked(useSortable).mockReturnValueOnce({
+      attributes: {},
+      listeners: {},
+      setNodeRef: () => {},
+      transform: null,
+      transition: undefined,
+      isDragging: true,
+    } as never);
+    const { container } = render(
+      <SortableBlock id="1" title="Experience" collapsed={false} onToggleCollapsed={vi.fn()}>
+        <p>form fields</p>
+      </SortableBlock>,
+    );
+    expect(container.firstElementChild).toHaveClass("opacity-50");
   });
 });

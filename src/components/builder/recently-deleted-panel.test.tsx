@@ -85,6 +85,82 @@ describe("RecentlyDeletedPanel", () => {
     expect(await screen.findByText("Skill")).toBeInTheDocument();
   });
 
+  it("describes an education entry by degree/school, falling back when empty", async () => {
+    vi.mocked(getRecentlyDeletedEntriesAction).mockResolvedValue([
+      {
+        id: "1",
+        section: "education",
+        customSectionId: null,
+        data: { degree: "BSc", school: "MIT" },
+        deletedAt: new Date(),
+      },
+      { id: "2", section: "education", customSectionId: null, data: {}, deletedAt: new Date() },
+    ]);
+    render(<RecentlyDeletedPanel />);
+    await userEvent.click(screen.getByRole("button", { name: "Recently deleted" }));
+    expect(await screen.findByText("BSc · MIT")).toBeInTheDocument();
+    expect(screen.getByText("Education entry")).toBeInTheDocument();
+  });
+
+  it("describes a language entry by name, falling back when empty", async () => {
+    vi.mocked(getRecentlyDeletedEntriesAction).mockResolvedValue([
+      {
+        id: "1",
+        section: "languages",
+        customSectionId: null,
+        data: { name: "French" },
+        deletedAt: new Date(),
+      },
+      { id: "2", section: "languages", customSectionId: null, data: {}, deletedAt: new Date() },
+    ]);
+    render(<RecentlyDeletedPanel />);
+    await userEvent.click(screen.getByRole("button", { name: "Recently deleted" }));
+    expect(await screen.findByText("French")).toBeInTheDocument();
+    expect(screen.getByText("Language")).toBeInTheDocument();
+  });
+
+  it("describes a link entry by label, falling back to its URL then a generic label", async () => {
+    vi.mocked(getRecentlyDeletedEntriesAction).mockResolvedValue([
+      {
+        id: "1",
+        section: "links",
+        customSectionId: null,
+        data: { label: "Portfolio", url: "https://x.dev" },
+        deletedAt: new Date(),
+      },
+      {
+        id: "2",
+        section: "links",
+        customSectionId: null,
+        data: { url: "https://y.dev" },
+        deletedAt: new Date(),
+      },
+      { id: "3", section: "links", customSectionId: null, data: {}, deletedAt: new Date() },
+    ]);
+    render(<RecentlyDeletedPanel />);
+    await userEvent.click(screen.getByRole("button", { name: "Recently deleted" }));
+    expect(await screen.findByText("Portfolio")).toBeInTheDocument();
+    expect(screen.getByText("https://y.dev")).toBeInTheDocument();
+    expect(screen.getByText("Link")).toBeInTheDocument();
+  });
+
+  it("describes a custom section item by heading, falling back when empty", async () => {
+    vi.mocked(getRecentlyDeletedEntriesAction).mockResolvedValue([
+      {
+        id: "1",
+        section: "custom",
+        customSectionId: "cs1",
+        data: { heading: "Volunteer Award" },
+        deletedAt: new Date(),
+      },
+      { id: "2", section: "custom", customSectionId: "cs1", data: {}, deletedAt: new Date() },
+    ]);
+    render(<RecentlyDeletedPanel />);
+    await userEvent.click(screen.getByRole("button", { name: "Recently deleted" }));
+    expect(await screen.findByText("Volunteer Award")).toBeInTheDocument();
+    expect(screen.getByText("Custom section item")).toBeInTheDocument();
+  });
+
   it("restoring an entry calls the restore action and reloads the page", async () => {
     vi.mocked(getRecentlyDeletedEntriesAction).mockResolvedValue([
       {
