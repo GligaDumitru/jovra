@@ -62,7 +62,9 @@ export function PersonalDetailsForm({
 
   const values = watch();
   const resumeId = useResumeId();
-  useAutosave(values, (value) => savePersonalDetailsAction(value, resumeId));
+  useAutosave(values, (value, expectedUpdatedAt) =>
+    savePersonalDetailsAction(value, resumeId, expectedUpdatedAt),
+  );
 
   useEffect(() => {
     onValuesChange(values);
@@ -94,14 +96,44 @@ export function PersonalDetailsForm({
     const defaults = getLocaleVisibilityDefaults(locale);
     setValue("showDateOfBirth", defaults.showDateOfBirth, { shouldDirty: true });
     setValue("showMaritalStatus", defaults.showMaritalStatus, { shouldDirty: true });
+    setValue("showPhoto", defaults.showPhoto, { shouldDirty: true });
   }
 
   return (
     <div className="flex flex-col gap-4">
       <PhotoField
         value={values.photo}
-        onChange={(photo) => setValue("photo", photo, { shouldDirty: true })}
+        onChange={(photo) => {
+          setValue("photo", photo, { shouldDirty: true });
+          // A successful upload is a deliberate, effortful action (crop,
+          // confirm) someone takes specifically because they want a photo
+          // on their resume right now — unlike the locale-suggested
+          // default below (which exists for the *unset*, ambiguous case),
+          // there's nothing ambiguous about intent here, so this always
+          // wins over whatever showPhoto happened to be. Removing the
+          // photo (photo === null) leaves showPhoto untouched — it's moot
+          // either way once there's no photo to show.
+          if (photo) {
+            setValue("showPhoto", true, { shouldDirty: true });
+          }
+        }}
       />
+      {/* Only meaningful once a photo actually exists — toggling visibility
+      of a photo that isn't there yet has nothing to show or hide. Same
+      locale-suggested, always-overridable pattern as showDateOfBirth/
+      showMaritalStatus below (PRD §5.4/§8.8). */}
+      {values.photo?.url && (
+        <Controller
+          control={control}
+          name="showPhoto"
+          render={({ field }) => (
+            <Label className="t-body gap-2 font-normal">
+              <Checkbox checked={field.value} onCheckedChange={field.onChange} />
+              Show photo on resume
+            </Label>
+          )}
+        />
+      )}
       <div className="flex flex-col gap-1.5">
         <FieldLabel htmlFor="fullName">Full name</FieldLabel>
         <Input
@@ -223,8 +255,8 @@ export function PersonalDetailsForm({
           )}
         />
         <p className="t-caption text-muted-foreground">
-          Suggests whether date of birth / marital status show on your resume by default — hiring
-          norms vary by country. Always overridable below, either way.
+          Suggests whether date of birth / marital status / photo show on your resume by default —
+          hiring norms vary by country. Always overridable, either way.
         </p>
       </div>
       <div className="grid grid-cols-2 gap-4">

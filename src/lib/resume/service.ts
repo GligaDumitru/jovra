@@ -148,7 +148,18 @@ export async function resolveDefaultResumeId(): Promise<string | null> {
 export function resolvePersonalDetails(
   personalDetails: Partial<PersonalDetailsInput> | undefined,
 ): PersonalDetailsInput {
-  return { ...defaultPersonalDetails, ...personalDetails };
+  const resolved = { ...defaultPersonalDetails, ...personalDetails };
+  // Backward-compat for a resume with a photo uploaded before `showPhoto`
+  // existed (Epic 10 shipped first, this field later) — its absence on
+  // that stored document must not read as "hide a photo the user already
+  // made visible." defaultPersonalDetails' blanket `showPhoto: false` is
+  // correct for a genuinely new resume (matches showDateOfBirth/
+  // showMaritalStatus's own hidden-until-suggested default), but would
+  // silently disappear every pre-existing photo overnight without this.
+  if (personalDetails?.showPhoto === undefined && personalDetails?.photo?.url) {
+    resolved.showPhoto = true;
+  }
+  return resolved;
 }
 
 // Read-time migration: personalDetails.website (removed from the Zod schema,
@@ -196,7 +207,21 @@ export type ResumeSectionUpdate = {
 // matches nothing returns null rather than silently creating a new
 // document at a caller-supplied id, so a stale/foreign id fails loudly
 // instead of writing into existence a resume nobody asked for.
-export async function saveResumeSection(input: ResumeSectionUpdate, resumeId?: string) {
+// `expectedUpdatedAt` backs stale-write detection across two tabs editing
+// the same document (PRD §6.11) — advisory only, never a gate: the write
+// below always proceeds regardless of what the pre-read finds, matching
+// this project's advisory-first pattern everywhere else (see
+// docs/jovra-vs-resume-io-prd-gap-analysis-3.md). The pre-read and the
+// update aren't atomic with each other on purpose — this only needs to
+// warn the user their tab's view was stale, not actually prevent the
+// write (which per-field $set already makes safe for any *other* section,
+// see that same doc's own note on why the real risk is narrow: two tabs
+// editing the *same* section concurrently).
+export async function saveResumeSection(
+  input: ResumeSectionUpdate,
+  resumeId?: string,
+  expectedUpdatedAt?: string,
+) {
   const session = await getSession();
   await connectToDatabase();
 
@@ -208,11 +233,47 @@ export async function saveResumeSection(input: ResumeSectionUpdate, resumeId?: s
   }
 
   const filter = resumeFilter(userId, anonId, resumeId);
-  return ResumeModel.findOneAndUpdate(
+
+  const before = expectedUpdatedAt
+    ? await ResumeModel.findOne(filter).select("updatedAt").lean()
+    : null;
+
+  // runValidators — off by default on findOneAndUpdate — is what actually
+  // makes the skills path's dedup validator (Resume.ts) fire on this write
+  // path; without it, Mongoose schema validators never run here at all. A
+  // real regression found the hard way (an E2E test genuinely broke, not
+  // assumed): turning it on unconditionally also re-enables Mongoose's own
+  // `required: true` on unrelated paths this app's own Zod validation
+  // deliberately treats as advisory/non-blocking mid-edit (e.g. a brand
+  // new employment entry's startDate, still blank while its title/company
+  // are being typed) — every other section's save started throwing on
+  // fields nobody was even touching. Scoped to only the `skills` path
+  // actually being written this specific call, so nothing else regresses.
+  const saved = await ResumeModel.findOneAndUpdate(
     filter,
     { $set: input },
-    { upsert: !resumeId, new: true },
+    { upsert: !resumeId, new: true, runValidators: "skills" in input, context: "query" },
   ).lean();
+
+  if (!saved) {
+    return null;
+  }
+
+  // .getTime() on both sides, not a string/Date equality check — and
+  // expectedUpdatedAt must be a real ISO string (Date.prototype.toString(),
+  // used briefly here during development, truncates to *second*
+  // precision, silently discarding milliseconds — every comparison would
+  // then "mismatch" whenever the true value's ms component wasn't exactly
+  // .000, which is nearly always. A real, 100%-reproducible false-positive
+  // bug, not a race condition — confirmed by logging both sides during
+  // development, not assumed. Every caller must pass/return `.toISOString()`.
+  const conflict = Boolean(
+    expectedUpdatedAt &&
+    before?.updatedAt &&
+    new Date(before.updatedAt).getTime() !== new Date(expectedUpdatedAt).getTime(),
+  );
+
+  return { ...saved, conflict };
 }
 
 export async function setSharing(enabled: boolean, resumeId?: string) {
@@ -238,7 +299,11 @@ export async function setSharing(enabled: boolean, resumeId?: string) {
   resume.sharingEnabled = enabled;
   await resume.save({ validateModifiedOnly: true });
 
-  return { shareId: resume.shareId, sharingEnabled: resume.sharingEnabled };
+  return {
+    shareId: resume.shareId,
+    sharingEnabled: resume.sharingEnabled,
+    updatedAt: resume.updatedAt.toISOString(),
+  };
 }
 
 // Epic 10 — sets/clears personalDetails.photo directly (immediate, like
@@ -272,16 +337,25 @@ export async function setPhoto(photo: PhotoInput, resumeId?: string) {
   }
 
   const filter = resumeFilter(userId, anonId, resumeId);
-  const previous = await ResumeModel.findOneAndUpdate(
-    filter,
-    { $set: { "personalDetails.photo": photo } },
-    { upsert: !resumeId },
-  ).lean();
+  // {new: true} to also hand back the post-update updatedAt (stale-write
+  // detection, PRD §6.11 — see saveResumeSection's identical reasoning)
+  // means the pre-update photo has to come from a separate read first,
+  // rather than the single findOneAndUpdate call this used to be.
+  const previous = await ResumeModel.findOne(filter).select("personalDetails.photo").lean();
   if (!previous && resumeId) {
     throw new Error("No resume to attach a photo to yet");
   }
 
-  return { previousPhoto: previous?.personalDetails?.photo ?? null };
+  const saved = await ResumeModel.findOneAndUpdate(
+    filter,
+    { $set: { "personalDetails.photo": photo } },
+    { upsert: !resumeId, new: true },
+  ).lean();
+
+  return {
+    previousPhoto: previous?.personalDetails?.photo ?? null,
+    updatedAt: saved?.updatedAt ? saved.updatedAt.toISOString() : null,
+  };
 }
 
 // Marks the resume as freshly exported (Epic 7's dashboard "last exported"

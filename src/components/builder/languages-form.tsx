@@ -16,6 +16,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useResumeId } from "@/lib/resume/resume-id-context";
+import { useResumeUpdatedAtRef } from "@/lib/resume/resume-updated-at-context";
 import { useAutosave } from "@/lib/resume/use-autosave";
 import { useUndoableRemove } from "@/lib/resume/use-undoable-remove";
 import { type LanguageEntryInput, languagesSchema } from "@/lib/validations/resume";
@@ -50,7 +51,10 @@ export function LanguagesForm({
 
   const items = useWatch({ control, name: "items" });
   const resumeId = useResumeId();
-  useAutosave(items, (value) => saveLanguagesAction(value, resumeId));
+  const updatedAtRef = useResumeUpdatedAtRef();
+  useAutosave(items, (value, expectedUpdatedAt) =>
+    saveLanguagesAction(value, resumeId, expectedUpdatedAt),
+  );
 
   const { pendingIds, requestRemove, undo } = useUndoableRemove(fields, remove, items, (entry) => {
     void recordDeletedEntryAction("languages", entry, undefined, resumeId);
@@ -61,9 +65,12 @@ export function LanguagesForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [JSON.stringify(items)]);
 
-  function handleShowLevelChange(value: boolean) {
+  async function handleShowLevelChange(value: boolean) {
     onShowLevelChange(value);
-    void saveLanguagesShowLevelAction(value, resumeId);
+    const result = await saveLanguagesShowLevelAction(value, resumeId);
+    if (updatedAtRef && result?.updatedAt) {
+      updatedAtRef.current = result.updatedAt;
+    }
   }
 
   function addLanguage() {

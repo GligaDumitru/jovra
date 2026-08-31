@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { Toggle } from "@/components/ui/toggle";
 import { useResumeId } from "@/lib/resume/resume-id-context";
+import { useResumeUpdatedAtRef } from "@/lib/resume/resume-updated-at-context";
 
 // window.location.origin doesn't exist during SSR and never changes once
 // the page has loaded, so there's nothing to subscribe to — this only
@@ -50,6 +51,7 @@ export function ShareDialog({
 
   const origin = useSyncExternalStore(subscribeToNothing, getOrigin, getServerOrigin);
   const resumeId = useResumeId();
+  const updatedAtRef = useResumeUpdatedAtRef();
 
   function toggle() {
     const next = !sharingEnabled;
@@ -62,6 +64,9 @@ export function ShareDialog({
       setError(null);
       setSharingEnabled(result.sharingEnabled);
       setShareId(result.shareId);
+      if (updatedAtRef && result.updatedAt) {
+        updatedAtRef.current = result.updatedAt;
+      }
     });
   }
 

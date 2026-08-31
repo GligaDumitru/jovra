@@ -6,6 +6,7 @@ import { saveAccentColorAction, saveTemplateAction } from "@/app/actions/resume"
 import { ResumePreview } from "@/components/builder/resume-preview";
 import { Button } from "@/components/ui/button";
 import { useResumeId } from "@/lib/resume/resume-id-context";
+import { useResumeUpdatedAtRef } from "@/lib/resume/resume-updated-at-context";
 import {
   TEMPLATE_FILTERS,
   TEMPLATE_METADATA,
@@ -30,6 +31,7 @@ const SAMPLE_DATA = {
     showMaritalStatus: false,
     nationality: "",
     photo: null,
+    showPhoto: false,
   },
   links: [],
   employment: [
@@ -71,10 +73,17 @@ export function TemplatePicker({
   const [filter, setFilter] = useState<TemplateFilter>("all");
   const visibleTemplates = TEMPLATE_IDS.filter((id) => matchesFilter(id, filter));
   const resumeId = useResumeId();
+  // Direct per-click saves (this component's own top comment) bypass
+  // useAutosave entirely, so they update the shared stale-write ref
+  // themselves — see resume-updated-at-context.tsx.
+  const updatedAtRef = useResumeUpdatedAtRef();
 
-  function selectAccentColor(color: string | null) {
+  async function selectAccentColor(color: string | null) {
     onAccentColorChange(color);
-    void saveAccentColorAction(color, resumeId);
+    const result = await saveAccentColorAction(color, resumeId);
+    if (updatedAtRef && result?.updatedAt) {
+      updatedAtRef.current = result.updatedAt;
+    }
   }
 
   return (
@@ -146,9 +155,12 @@ export function TemplatePicker({
                 <button
                   key={id}
                   type="button"
-                  onClick={() => {
+                  onClick={async () => {
                     onValueChange(id);
-                    void saveTemplateAction(id, resumeId);
+                    const result = await saveTemplateAction(id, resumeId);
+                    if (updatedAtRef && result?.updatedAt) {
+                      updatedAtRef.current = result.updatedAt;
+                    }
                   }}
                   className={cn(
                     "flex flex-col gap-2 rounded-lg border-2 p-2 text-left transition-colors",

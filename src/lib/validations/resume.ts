@@ -61,6 +61,12 @@ export const personalDetailsSchema = z.object({
   // (immediate, like accentColor/templateId), never typed into by the
   // regular personal-details autosave path.
   photo: photoSchema,
+  // PRD §5.4/§8.8 groups photo with dateOfBirth/maritalStatus under the
+  // same locale-norm rule — independent of whether `photo` itself is set,
+  // same as showDateOfBirth is independent of dateOfBirth's own value, so
+  // a photo uploaded for one target locale can be hidden without deleting
+  // it if the user re-targets to a market where it's a liability.
+  showPhoto: z.boolean(),
 });
 
 export type PersonalDetailsInput = z.infer<typeof personalDetailsSchema>;
@@ -79,6 +85,7 @@ export const defaultPersonalDetails: PersonalDetailsInput = {
   showMaritalStatus: false,
   nationality: "",
   photo: null,
+  showPhoto: false,
 };
 
 // Auto-prefixes a missing scheme rather than rejecting the input — a link

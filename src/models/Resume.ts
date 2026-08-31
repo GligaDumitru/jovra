@@ -33,6 +33,13 @@ const personalDetailsSchema = new Schema(
       type: new Schema({ url: String, pathname: String }, { _id: false }),
       default: null,
     },
+    // PRD §5.4/§8.8 groups photo with dateOfBirth/maritalStatus under the
+    // same locale-norm default-visibility rule, independent of photo's own
+    // value — see resolvePersonalDetails' backward-compat comment in
+    // service.ts for why this can't just default `false` blindly the way
+    // showDateOfBirth/showMaritalStatus safely did (those were brand-new
+    // fields with nothing to regress; photo already had visible uploads).
+    showPhoto: { type: Boolean, default: false },
   },
   { _id: false },
 );
@@ -192,7 +199,31 @@ const resumeSchema = new Schema(
     links: { type: [linkEntrySchema], default: [] },
     employment: { type: [employmentEntrySchema], default: [] },
     education: { type: [educationEntrySchema], default: [] },
-    skills: { type: [skillEntrySchema], default: [] },
+    // Case-insensitive dedup (PRD §5.9) is already enforced client-side
+    // (skills-form.tsx, before this ever reaches a save) — this is a
+    // defense-in-depth backstop at the persistence layer, catching a
+    // duplicate written via any path that bypasses that form (e.g. a
+    // direct API call), not a replacement for it. Only saveResumeSection's
+    // own findOneAndUpdate({ runValidators: true }) actually triggers this
+    // — Mongoose skips schema validators on findOneAndUpdate by default.
+    skills: {
+      type: [skillEntrySchema],
+      default: [],
+      validate: {
+        validator(items: { name: string }[]) {
+          const seen = new Set<string>();
+          for (const item of items) {
+            const key = item.name.trim().toLowerCase();
+            if (seen.has(key)) {
+              return false;
+            }
+            seen.add(key);
+          }
+          return true;
+        },
+        message: "Duplicate skill names are not allowed.",
+      },
+    },
     languages: { type: [languageEntrySchema], default: [] },
     customSections: { type: [customSectionSchema], default: [] },
     sectionOrder: {

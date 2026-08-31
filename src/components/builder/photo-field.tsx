@@ -7,6 +7,7 @@ import { PhotoUploadDialog } from "@/components/builder/photo-upload-dialog";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { useResumeId } from "@/lib/resume/resume-id-context";
+import { useResumeUpdatedAtRef } from "@/lib/resume/resume-updated-at-context";
 import type { PhotoInput } from "@/lib/validations/resume";
 
 // Epic 10 — deliberately NOT part of the regular debounced-autosave
@@ -25,6 +26,10 @@ export function PhotoField({
   onChange: (photo: PhotoInput) => void;
 }) {
   const resumeId = useResumeId();
+  // Bypasses the debounced-autosave/useAutosave path entirely (see this
+  // component's own top comment), so it has to update the shared
+  // stale-write ref itself — see resume-updated-at-context.tsx.
+  const updatedAtRef = useResumeUpdatedAtRef();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [selectedImageSrc, setSelectedImageSrc] = useState<string | null>(null);
   const [removing, setRemoving] = useState(false);
@@ -48,6 +53,9 @@ export function PhotoField({
       setError(result.error);
       return;
     }
+    if (updatedAtRef && result.updatedAt) {
+      updatedAtRef.current = result.updatedAt;
+    }
     onChange(result.photo);
   }
 
@@ -56,9 +64,12 @@ export function PhotoField({
     setError(null);
     const result = await removePhotoAction(resumeId);
     setRemoving(false);
-    if (result?.error) {
+    if ("error" in result) {
       setError(result.error);
       return;
+    }
+    if (updatedAtRef && result.updatedAt) {
+      updatedAtRef.current = result.updatedAt;
     }
     onChange(null);
   }

@@ -36,6 +36,7 @@ async function CoverLetterData({ params }: { params: Promise<{ resumeId: string 
       initialCoverLetter={resume.coverLetter ?? defaultCoverLetter}
       personalDetails={resolvePersonalDetails(resume.personalDetails)}
       links={resolveLinks(resume)}
+      initialUpdatedAt={resume.updatedAt ? resume.updatedAt.toISOString() : null}
     />
   );
 }

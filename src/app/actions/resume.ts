@@ -1,5 +1,6 @@
 "use server";
 
+import mongoose from "mongoose";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
@@ -53,7 +54,12 @@ import {
   textSettingsSchema,
 } from "@/lib/validations/resume";
 
-export type SaveResult = { error?: string } | undefined;
+// `updatedAt`/`conflict` back stale-write detection (PRD §6.11) — only
+// populated by the content-bearing autosave actions below (the ones a user
+// can lose real typed work from), not the direct single-value saves
+// (template/accent-color/level-toggles) where last-write-wins has no real
+// content-loss risk worth the extra plumbing.
+export type SaveResult = { error?: string; updatedAt?: string; conflict?: boolean } | undefined;
 
 // Epic 7 — every save action below takes an optional trailing `resumeId`,
 // threaded through from useResumeId() at each call site (see
@@ -65,36 +71,45 @@ export type SaveResult = { error?: string } | undefined;
 export async function savePersonalDetailsAction(
   input: PersonalDetailsInput,
   resumeId?: string,
+  expectedUpdatedAt?: string,
 ): Promise<SaveResult> {
   const parsed = personalDetailsSchema.safeParse(input);
   if (!parsed.success) {
     return { error: "Check the form for errors." };
   }
 
-  const saved = await saveResumeSection({ personalDetails: parsed.data }, resumeId);
+  const saved = await saveResumeSection(
+    { personalDetails: parsed.data },
+    resumeId,
+    expectedUpdatedAt,
+  );
   if (!saved) {
     return { error: "That resume could no longer be found." };
   }
+  return { updatedAt: saved.updatedAt.toISOString(), conflict: saved.conflict };
 }
 
 export async function saveLinksAction(
   input: LinkEntryInput[],
   resumeId?: string,
+  expectedUpdatedAt?: string,
 ): Promise<SaveResult> {
   const parsed = linksSchema.safeParse(input);
   if (!parsed.success) {
     return { error: "Check the form for errors." };
   }
 
-  const saved = await saveResumeSection({ links: parsed.data }, resumeId);
+  const saved = await saveResumeSection({ links: parsed.data }, resumeId, expectedUpdatedAt);
   if (!saved) {
     return { error: "That resume could no longer be found." };
   }
+  return { updatedAt: saved.updatedAt.toISOString(), conflict: saved.conflict };
 }
 
 export async function saveEmploymentAction(
   input: EmploymentEntryInput[],
   resumeId?: string,
+  expectedUpdatedAt?: string,
 ): Promise<SaveResult> {
   const parsed = employmentSchema.safeParse(input);
   if (!parsed.success) {
@@ -108,15 +123,17 @@ export async function saveEmploymentAction(
     ...entry,
     description: sanitizeHtml(entry.description),
   }));
-  const saved = await saveResumeSection({ employment }, resumeId);
+  const saved = await saveResumeSection({ employment }, resumeId, expectedUpdatedAt);
   if (!saved) {
     return { error: "That resume could no longer be found." };
   }
+  return { updatedAt: saved.updatedAt.toISOString(), conflict: saved.conflict };
 }
 
 export async function saveEducationAction(
   input: EducationEntryInput[],
   resumeId?: string,
+  expectedUpdatedAt?: string,
 ): Promise<SaveResult> {
   const parsed = educationSchema.safeParse(input);
   if (!parsed.success) {
@@ -127,45 +144,61 @@ export async function saveEducationAction(
     ...entry,
     description: sanitizeHtml(entry.description),
   }));
-  const saved = await saveResumeSection({ education }, resumeId);
+  const saved = await saveResumeSection({ education }, resumeId, expectedUpdatedAt);
   if (!saved) {
     return { error: "That resume could no longer be found." };
   }
+  return { updatedAt: saved.updatedAt.toISOString(), conflict: saved.conflict };
 }
 
 export async function saveSkillsAction(
   input: SkillEntryInput[],
   resumeId?: string,
+  expectedUpdatedAt?: string,
 ): Promise<SaveResult> {
   const parsed = skillsSchema.safeParse(input);
   if (!parsed.success) {
     return { error: "Check the form for errors." };
   }
 
-  const saved = await saveResumeSection({ skills: parsed.data }, resumeId);
-  if (!saved) {
-    return { error: "That resume could no longer be found." };
+  try {
+    const saved = await saveResumeSection({ skills: parsed.data }, resumeId, expectedUpdatedAt);
+    if (!saved) {
+      return { error: "That resume could no longer be found." };
+    }
+    return { updatedAt: saved.updatedAt.toISOString(), conflict: saved.conflict };
+  } catch (error) {
+    // Backstop only — skills-form.tsx already dedupes case-insensitively
+    // before this is ever called, so this should be unreachable in normal
+    // use (see Resume.ts's own comment on the skills path's validator).
+    if (error instanceof mongoose.Error.ValidationError) {
+      return { error: "You already have a skill with that name." };
+    }
+    throw error;
   }
 }
 
 export async function saveLanguagesAction(
   input: LanguageEntryInput[],
   resumeId?: string,
+  expectedUpdatedAt?: string,
 ): Promise<SaveResult> {
   const parsed = languagesSchema.safeParse(input);
   if (!parsed.success) {
     return { error: "Check the form for errors." };
   }
 
-  const saved = await saveResumeSection({ languages: parsed.data }, resumeId);
+  const saved = await saveResumeSection({ languages: parsed.data }, resumeId, expectedUpdatedAt);
   if (!saved) {
     return { error: "That resume could no longer be found." };
   }
+  return { updatedAt: saved.updatedAt.toISOString(), conflict: saved.conflict };
 }
 
 export async function saveCustomSectionsAction(
   input: CustomSectionInput[],
   resumeId?: string,
+  expectedUpdatedAt?: string,
 ): Promise<SaveResult> {
   const parsed = customSectionsSchema.safeParse(input);
   if (!parsed.success) {
@@ -176,25 +209,28 @@ export async function saveCustomSectionsAction(
     ...section,
     items: section.items.map((item) => ({ ...item, description: sanitizeHtml(item.description) })),
   }));
-  const saved = await saveResumeSection({ customSections }, resumeId);
+  const saved = await saveResumeSection({ customSections }, resumeId, expectedUpdatedAt);
   if (!saved) {
     return { error: "That resume could no longer be found." };
   }
+  return { updatedAt: saved.updatedAt.toISOString(), conflict: saved.conflict };
 }
 
 export async function saveSectionOrderAction(
   input: string[],
   resumeId?: string,
+  expectedUpdatedAt?: string,
 ): Promise<SaveResult> {
   const parsed = sectionOrderSchema.safeParse(input);
   if (!parsed.success) {
     return { error: "Check the section order." };
   }
 
-  const saved = await saveResumeSection({ sectionOrder: parsed.data }, resumeId);
+  const saved = await saveResumeSection({ sectionOrder: parsed.data }, resumeId, expectedUpdatedAt);
   if (!saved) {
     return { error: "That resume could no longer be found." };
   }
+  return { updatedAt: saved.updatedAt.toISOString(), conflict: saved.conflict };
 }
 
 export async function saveResumeNameAction(input: string, resumeId?: string): Promise<SaveResult> {
@@ -207,6 +243,7 @@ export async function saveResumeNameAction(input: string, resumeId?: string): Pr
   if (!saved) {
     return { error: "That resume could no longer be found." };
   }
+  return { updatedAt: saved.updatedAt.toISOString() };
 }
 
 export async function saveAccentColorAction(
@@ -222,6 +259,7 @@ export async function saveAccentColorAction(
   if (!saved) {
     return { error: "That resume could no longer be found." };
   }
+  return { updatedAt: saved.updatedAt.toISOString() };
 }
 
 // Skill/language level display toggles (resume.io-style redesign) — same
@@ -236,6 +274,7 @@ export async function saveSkillsShowLevelAction(
   if (!saved) {
     return { error: "That resume could no longer be found." };
   }
+  return { updatedAt: saved.updatedAt.toISOString() };
 }
 
 export async function saveLanguagesShowLevelAction(
@@ -246,36 +285,45 @@ export async function saveLanguagesShowLevelAction(
   if (!saved) {
     return { error: "That resume could no longer be found." };
   }
+  return { updatedAt: saved.updatedAt.toISOString() };
 }
 
 export async function saveTextSettingsAction(
   input: TextSettingsInput,
   resumeId?: string,
+  expectedUpdatedAt?: string,
 ): Promise<SaveResult> {
   const parsed = textSettingsSchema.safeParse(input);
   if (!parsed.success) {
     return { error: "Check the text settings." };
   }
 
-  const saved = await saveResumeSection({ textSettings: parsed.data }, resumeId);
+  const saved = await saveResumeSection({ textSettings: parsed.data }, resumeId, expectedUpdatedAt);
   if (!saved) {
     return { error: "That resume could no longer be found." };
   }
+  return { updatedAt: saved.updatedAt.toISOString(), conflict: saved.conflict };
 }
 
 export async function saveLayoutSettingsAction(
   input: LayoutSettingsInput,
   resumeId?: string,
+  expectedUpdatedAt?: string,
 ): Promise<SaveResult> {
   const parsed = layoutSettingsSchema.safeParse(input);
   if (!parsed.success) {
     return { error: "Check the layout settings." };
   }
 
-  const saved = await saveResumeSection({ layoutSettings: parsed.data }, resumeId);
+  const saved = await saveResumeSection(
+    { layoutSettings: parsed.data },
+    resumeId,
+    expectedUpdatedAt,
+  );
   if (!saved) {
     return { error: "That resume could no longer be found." };
   }
+  return { updatedAt: saved.updatedAt.toISOString(), conflict: saved.conflict };
 }
 
 export async function saveTemplateAction(
@@ -291,11 +339,13 @@ export async function saveTemplateAction(
   if (!saved) {
     return { error: "That resume could no longer be found." };
   }
+  return { updatedAt: saved.updatedAt.toISOString() };
 }
 
 export async function saveCoverLetterAction(
   input: CoverLetterInput,
   resumeId?: string,
+  expectedUpdatedAt?: string,
 ): Promise<SaveResult> {
   const parsed = coverLetterSchema.safeParse(input);
   if (!parsed.success) {
@@ -305,16 +355,23 @@ export async function saveCoverLetterAction(
   const saved = await saveResumeSection(
     { coverLetter: { ...parsed.data, body: sanitizeHtml(parsed.data.body) } },
     resumeId,
+    expectedUpdatedAt,
   );
   if (!saved) {
     return { error: "That resume could no longer be found." };
   }
+  return { updatedAt: saved.updatedAt.toISOString(), conflict: saved.conflict };
 }
 
 export async function setSharingAction(
   enabled: boolean,
   resumeId?: string,
-): Promise<{ shareId: string | null; sharingEnabled: boolean; error?: string }> {
+): Promise<{
+  shareId: string | null;
+  sharingEnabled: boolean;
+  updatedAt?: string;
+  error?: string;
+}> {
   try {
     return await setSharing(enabled, resumeId);
   } catch (error) {

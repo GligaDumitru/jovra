@@ -108,7 +108,7 @@ function EmploymentSection({
       {items.map((item) => (
         <div key={item.id} className="entry">
           <div className="entry-row">
-            <span className="entry-title">
+            <span className="entry-title" dir="auto">
               {item.title || "Untitled role"}
               {item.company && ` · ${item.company}`}
             </span>
@@ -118,7 +118,11 @@ function EmploymentSection({
             only the professional template (pixel-matched to the user's
             reference PDF, which shows each role's location on its own
             header line) shows it. */}
-            {item.location && <span className="entry-location">{item.location}</span>}
+            {item.location && (
+              <span className="entry-location" dir="auto">
+                {item.location}
+              </span>
+            )}
             <span className="entry-meta">
               {dateRange(item.startDate, item.endDate, item.current, dateFormat)}
             </span>
@@ -126,9 +130,16 @@ function EmploymentSection({
           {/* Real Tiptap HTML now (Epic 17c), sanitized at write time
           (saveEmploymentAction) — same pattern cover-letter-preview.tsx
           already uses for its own rich-text body, and free for PDF export
-          too, since export renders this exact component (Epic 1). */}
+          too, since export renders this exact component (Epic 1). dir="auto"
+          (PRD §6.9/§6.10 — per-field directionality, not a whole-document
+          flag) so a right-to-left bullet flows and aligns correctly without
+          needing to know the document's other content is LTR. */}
           {item.description && (
-            <div className="entry-desc" dangerouslySetInnerHTML={{ __html: item.description }} />
+            <div
+              className="entry-desc"
+              dir="auto"
+              dangerouslySetInnerHTML={{ __html: item.description }}
+            />
           )}
         </div>
       ))}
@@ -153,7 +164,7 @@ function EducationSection({
       {items.map((item) => (
         <div key={item.id} className="entry">
           <div className="entry-row">
-            <span className="entry-title">
+            <span className="entry-title" dir="auto">
               {item.degree || "Untitled program"}
               {item.school && ` · ${item.school}`}
             </span>
@@ -162,7 +173,11 @@ function EducationSection({
             </span>
           </div>
           {item.description && (
-            <div className="entry-desc" dangerouslySetInnerHTML={{ __html: item.description }} />
+            <div
+              className="entry-desc"
+              dir="auto"
+              dangerouslySetInnerHTML={{ __html: item.description }}
+            />
           )}
         </div>
       ))}
@@ -192,7 +207,9 @@ function ProficiencyList({
     <ul className="proficiency-list">
       {items.map((item) => (
         <li key={item.id} className="proficiency-item">
-          <span className="proficiency-name">{item.name}</span>
+          <span className="proficiency-name" dir="auto">
+            {item.name}
+          </span>
           {showLevel && item.level != null && (
             <span
               className="level-bar"
@@ -275,7 +292,9 @@ function DetailFieldsSection({ personalDetails }: { personalDetails: PersonalDet
       {fields.map((field) => (
         <div key={field.label} className="detail-field">
           <span className="detail-label">{field.label}</span>
-          <span className="detail-value">{field.value}</span>
+          <span className="detail-value" dir="auto">
+            {field.value}
+          </span>
         </div>
       ))}
     </section>
@@ -303,7 +322,7 @@ function LinksListSection({ items }: { items: LinkEntryInput[] }) {
     <section className="links-list" data-section="links-list">
       <h3>Links</h3>
       {items.map((link) => (
-        <a key={link.id} href={link.url} className="links-list-item">
+        <a key={link.id} href={link.url} className="links-list-item" dir="auto">
           {link.label || LINK_TYPE_LABELS[link.type]}
         </a>
       ))}
@@ -318,18 +337,22 @@ function CustomSection({ section }: { section: CustomSectionInput }) {
 
   return (
     <section data-section="custom">
-      <h3>{section.title || "Section"}</h3>
+      <h3 dir="auto">{section.title || "Section"}</h3>
       {section.items.map((item) => (
         <div key={item.id} className="entry">
           <div className="entry-row">
-            <span className="entry-title">
+            <span className="entry-title" dir="auto">
               {item.heading || "Untitled"}
               {item.subheading && ` · ${item.subheading}`}
             </span>
             {item.dateRange && <span className="entry-meta">{item.dateRange}</span>}
           </div>
           {item.description && (
-            <div className="entry-desc" dangerouslySetInnerHTML={{ __html: item.description }} />
+            <div
+              className="entry-desc"
+              dir="auto"
+              dangerouslySetInnerHTML={{ __html: item.description }}
+            />
           )}
         </div>
       ))}
@@ -585,10 +608,14 @@ export function ResumePreview({
   const nameBlock = (
     <div className="header-block" data-section="name">
       <div className="avatar" aria-hidden="true">
-        {personalDetails.photo?.url ? (
+        {personalDetails.photo?.url && personalDetails.showPhoto ? (
           // This tree also server-renders standalone for PDF export
           // (app/print/resume/page.tsx via Puppeteer), where next/image's
-          // optimizer/loader infrastructure isn't available.
+          // optimizer/loader infrastructure isn't available. showPhoto
+          // (PRD §5.4/§8.8) — a photo can exist but be hidden for a given
+          // target locale without deleting it, same as showDateOfBirth/
+          // showMaritalStatus already work; falls through to the same
+          // initials/hidden fallback a template with no photo at all uses.
           // eslint-disable-next-line @next/next/no-img-element
           <img src={personalDetails.photo.url} alt="" width={480} height={480} />
         ) : (
@@ -596,20 +623,24 @@ export function ResumePreview({
         )}
       </div>
       <div className="name-block">
-        <h1>{personalDetails.fullName || "Your name"}</h1>
-        {personalDetails.headline && <p className="headline">{personalDetails.headline}</p>}
+        <h1 dir="auto">{personalDetails.fullName || "Your name"}</h1>
+        {personalDetails.headline && (
+          <p className="headline" dir="auto">
+            {personalDetails.headline}
+          </p>
+        )}
       </div>
     </div>
   );
 
   const contactBlock = contactLine.length > 0 && (
-    <p className="contact" data-section="details">
+    <p className="contact" data-section="details" dir="auto">
       {contactLine.join(" · ")}
     </p>
   );
 
   const summaryBlock = personalDetails.summary && (
-    <p className="summary" data-section="summary">
+    <p className="summary" data-section="summary" dir="auto">
       {personalDetails.summary}
     </p>
   );

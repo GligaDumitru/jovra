@@ -17,7 +17,7 @@ const ALLOWED_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 export async function uploadPhotoAction(
   formData: FormData,
   resumeId?: string,
-): Promise<{ photo: PhotoInput } | { error: string }> {
+): Promise<{ photo: PhotoInput; updatedAt: string | null } | { error: string }> {
   const file = formData.get("photo");
   if (!(file instanceof File)) {
     return { error: "No photo file received." };
@@ -43,7 +43,7 @@ export async function uploadPhotoAction(
     });
 
     const photo: PhotoInput = { url: blob.url, pathname: blob.pathname };
-    const { previousPhoto } = await setPhoto(photo, resumeId);
+    const { previousPhoto, updatedAt } = await setPhoto(photo, resumeId);
     // Best-effort: a failure to clean up the old blob shouldn't fail the
     // upload the user is actively waiting on — same "don't block the real
     // outcome on a housekeeping step" reasoning as markResumeExported.
@@ -51,19 +51,22 @@ export async function uploadPhotoAction(
       await del(previousPhoto.pathname).catch((error: unknown) => console.error(error));
     }
 
-    return { photo };
+    return { photo, updatedAt };
   } catch (error) {
     console.error(error);
     return { error: "Couldn't upload that photo. Try again." };
   }
 }
 
-export async function removePhotoAction(resumeId?: string): Promise<{ error: string } | undefined> {
+export async function removePhotoAction(
+  resumeId?: string,
+): Promise<{ error: string } | { updatedAt: string | null }> {
   try {
-    const { previousPhoto } = await setPhoto(null, resumeId);
+    const { previousPhoto, updatedAt } = await setPhoto(null, resumeId);
     if (previousPhoto) {
       await del(previousPhoto.pathname).catch((error: unknown) => console.error(error));
     }
+    return { updatedAt };
   } catch (error) {
     console.error(error);
     return { error: "Couldn't remove that photo." };
