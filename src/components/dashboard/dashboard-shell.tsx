@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -122,6 +121,7 @@ function ResumeCard({
 }) {
   const [name, setName] = useState(resume.name);
   const [busy, setBusy] = useState(false);
+  const router = useRouter();
 
   function commitRename() {
     const trimmed = name.trim();
@@ -135,9 +135,27 @@ function ResumeCard({
   return (
     <Card>
       <CardContent className="flex flex-col gap-2">
-        <Link href={`/builder/${resume.id}`}>
+        {/* Not a real <Link> (an <a>): ResumeThumbnail renders a live
+        ResumePreview, which can itself contain real <a> links (the
+        resume's own LinkedIn/portfolio entries) — nesting an <a> inside
+        an <a> is invalid HTML and threw a real hydration warning once a
+        resume had any links. A button-role div with a router.push
+        click/keyboard handler gets the same "click the card to open it"
+        behavior without that nesting. */}
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => router.push(`/builder/${resume.id}`)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              router.push(`/builder/${resume.id}`);
+            }
+          }}
+          className="cursor-pointer rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
           <ResumeThumbnail resume={resume} />
-        </Link>
+        </div>
         <Input
           value={name}
           onChange={(event) => setName(event.target.value)}
