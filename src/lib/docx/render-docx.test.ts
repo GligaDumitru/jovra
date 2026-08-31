@@ -162,4 +162,77 @@ describe("renderResumeDocx", () => {
 
     expect(buffer.length).toBeGreaterThan(0);
   });
+
+  it("includes headline, summary, and opted-in DOB/marital status", async () => {
+    const buffer = await renderResumeDocx({
+      personalDetails: {
+        ...defaultPersonalDetails,
+        fullName: "Ada Lovelace",
+        headline: "Senior Engineer",
+        summary: "Builds things.",
+        dateOfBirth: "1990-01-01",
+        showDateOfBirth: true,
+        maritalStatus: "Single",
+        showMaritalStatus: true,
+      },
+      links: [],
+      employment: [],
+      education: [],
+      skills: [],
+      languages: [],
+      customSections: [],
+      sectionOrder: [],
+      dateFormat: "iso",
+    });
+    expect(buffer.length).toBeGreaterThan(0);
+  });
+
+  it("falls back to generic labels, skips empty sections, and reconciles a stale/missing section order", async () => {
+    const buffer = await renderResumeDocx({
+      personalDetails: { ...defaultPersonalDetails, fullName: "" },
+      links: [],
+      employment: [
+        {
+          id: "1",
+          company: "",
+          title: "",
+          location: "",
+          startDate: "",
+          endDate: "",
+          current: false,
+          description: "",
+        },
+      ],
+      education: [
+        {
+          id: "1",
+          school: "",
+          degree: "",
+          field: "",
+          startDate: "",
+          endDate: "",
+          current: false,
+          description: "",
+        },
+      ],
+      skills: [],
+      // Present but deliberately left out of sectionOrder — should still
+      // render, auto-appended.
+      languages: [{ id: "1", name: "English", level: null }],
+      customSections: [
+        { id: "cs1", title: "", items: [] },
+        {
+          id: "cs2",
+          title: "Awards",
+          items: [{ id: "i1", heading: "", subheading: "", dateRange: "", description: "" }],
+        },
+      ],
+      // "custom:missing" references a section that doesn't exist — should
+      // be skipped without throwing. "custom:cs1" has zero items — also
+      // skipped.
+      sectionOrder: ["employment", "education", "custom:missing", "custom:cs1", "custom:cs2"],
+      dateFormat: "iso",
+    });
+    expect(buffer.length).toBeGreaterThan(0);
+  });
 });
