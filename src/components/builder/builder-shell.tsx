@@ -65,7 +65,7 @@ import type {
 // value rather than synced via effect (see the git history on this file for
 // why: a setState-in-effect version of this tripped the hooks linter).
 
-function deriveSectionOrder(baseOrder: string[], customSections: CustomSectionInput[]) {
+export function deriveSectionOrder(baseOrder: string[], customSections: CustomSectionInput[]) {
   const customKeys = customSections.map((section) => `custom:${section.id}`);
   const kept = baseOrder.filter((key) => !key.startsWith("custom:") || customKeys.includes(key));
   // "languages" (Epic 14) is a real always-present built-in section, same
