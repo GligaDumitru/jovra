@@ -67,6 +67,19 @@ export const TEMPLATE_METADATA: Record<TemplateId, TemplateCapabilities> = {
     atsFriendly: false,
     supportsDocxExport: false,
   },
+  // Pixel-matched to the user's own reference résumé (design-reference/
+  // Gliga_Dumitru_-_Senior_Software_Engineer-3.pdf, kept locally, never
+  // committed) — a left sidebar (bordered name box in the main column,
+  // labeled detail fields, individual link list, dot-style proficiency)
+  // rather than Essential's right one. Same reading-order concern as
+  // Essential, same answer.
+  professional: {
+    label: "Professional",
+    supportsPhoto: true,
+    columns: 2,
+    atsFriendly: false,
+    supportsDocxExport: false,
+  },
 };
 
 // "Experts"/"Customizable"/"Free" from the reference's filter-chip row

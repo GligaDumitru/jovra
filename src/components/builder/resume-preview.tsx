@@ -112,6 +112,13 @@ function EmploymentSection({
               {item.title || "Untitled role"}
               {item.company && ` · ${item.company}`}
             </span>
+            {/* Existing employment.location field, never rendered anywhere
+            before this — hidden by default (HIDDEN_BY_DEFAULT_CSS) so
+            every existing template's layout is byte-for-byte unaffected;
+            only the professional template (pixel-matched to the user's
+            reference PDF, which shows each role's location on its own
+            header line) shows it. */}
+            {item.location && <span className="entry-location">{item.location}</span>}
             <span className="entry-meta">
               {dateRange(item.startDate, item.endDate, item.current, dateFormat)}
             </span>
@@ -228,6 +235,78 @@ function LanguagesSection({
     <section data-section="languages">
       <h3>Languages</h3>
       <ProficiencyList items={items} showLevel={showLevel} />
+    </section>
+  );
+}
+
+// Personal-details fields rendered as individually labeled rows, instead
+// of the existing `.contact` paragraph's single "·"-joined line — the
+// professional template's reference PDF shows each detail (address, phone,
+// email, date of birth, nationality) as its own labeled block in a sidebar,
+// which a flat joined string can't be restyled into with CSS alone.
+// Default-hidden (HIDDEN_BY_DEFAULT_CSS), same convention as
+// avatar/level-bar: every other template keeps rendering `.contact`
+// exactly as before, completely unaffected by this existing alongside it.
+function DetailFieldsSection({ personalDetails }: { personalDetails: PersonalDetailsInput }) {
+  const fields: { label: string; value: string }[] = [
+    { label: "Address", value: personalDetails.location },
+    { label: "Phone", value: personalDetails.phone },
+    { label: "Email", value: personalDetails.email },
+    // Same show*-flag gating as the existing contactLine (PRD §5.4/§8.8) —
+    // never rendered just because a value exists.
+    {
+      label: "Date of birth",
+      value: personalDetails.showDateOfBirth ? personalDetails.dateOfBirth : "",
+    },
+    {
+      label: "Marital status",
+      value: personalDetails.showMaritalStatus ? personalDetails.maritalStatus : "",
+    },
+    { label: "Nationality", value: personalDetails.nationality },
+  ].filter((field) => field.value);
+
+  if (fields.length === 0) {
+    return null;
+  }
+
+  return (
+    <section className="detail-fields" data-section="detail-fields">
+      <h3>Details</h3>
+      {fields.map((field) => (
+        <div key={field.label} className="detail-field">
+          <span className="detail-label">{field.label}</span>
+          <span className="detail-value">{field.value}</span>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+// Fallback display text for a link with no explicit label — the reference
+// PDF shows each link by its type ("Linkedin", "Website", "Github"), not
+// its raw URL.
+const LINK_TYPE_LABELS: Record<LinkEntryInput["type"], string> = {
+  linkedin: "LinkedIn",
+  portfolio: "Portfolio",
+  other: "Website",
+};
+
+// Links rendered as their own clickable list — the existing `.contact`
+// line only ever includes link *URLs* inline as plain text (never a real
+// <a href>). Same default-hidden convention as DetailFieldsSection above.
+function LinksListSection({ items }: { items: LinkEntryInput[] }) {
+  if (items.length === 0) {
+    return null;
+  }
+
+  return (
+    <section className="links-list" data-section="links-list">
+      <h3>Links</h3>
+      {items.map((link) => (
+        <a key={link.id} href={link.url} className="links-list-item">
+          {link.label || LINK_TYPE_LABELS[link.type]}
+        </a>
+      ))}
     </section>
   );
 }
@@ -505,6 +584,8 @@ export function ResumePreview({
           {contactLine.join(" · ")}
         </p>
       )}
+      <DetailFieldsSection personalDetails={personalDetails} />
+      <LinksListSection items={links} />
       {personalDetails.summary && (
         <p className="summary" data-section="summary">
           {personalDetails.summary}

@@ -79,6 +79,9 @@ const PAGE_BREAK_CSS = `
 const HIDDEN_BY_DEFAULT_CSS = `
   .resume-sheet .avatar { display: none; }
   .resume-sheet .level-bar { display: none; }
+  .resume-sheet .entry-location { display: none; }
+  .resume-sheet .detail-fields { display: none; }
+  .resume-sheet .links-list { display: none; }
 `;
 
 // Epic 10 — universal once an .avatar actually contains a photo <img>,
@@ -304,6 +307,93 @@ const TEMPLATE_CSS: Record<TemplateId, string> = {
     known scope limit: Essential doesn't get the page-flip pager, but it
     never silently truncates a resume either. PDF export is unaffected
     either way, since it never sets data-paginated at all. */
+    .resume-sheet[data-paginated="true"] { height: auto; overflow: visible; }
+  `,
+  // Pixel-matched to the user's own reference résumé (design-reference/
+  // Gliga_Dumitru_-_Senior_Software_Engineer-3.pdf, kept locally, never
+  // committed): a left sidebar (Essential's is on the right), a bordered
+  // name box in the main column, individually labeled detail fields and a
+  // real clickable link list in the sidebar (not the shared flat `.contact`
+  // line), and a dot-style proficiency rating instead of the dash bar every
+  // other template shares. Same CSS-Grid + data-section routing mechanism
+  // Essential established — see that block's own comment for why
+  // grid-auto-flow: dense is load-bearing, not decorative.
+  //
+  // The sidebar's background needs to bleed to the true left/top/bottom
+  // edge of the page, not just the padding-inset content area (the
+  // reference's own gray reaches every edge) — achieved without any extra
+  // wrapper element by painting the split directly on .resume-sheet's own
+  // background (which, by CSS's own default background-origin:padding-box,
+  // already covers the full box including its padding) rather than on a
+  // grid child. The split point has to fall exactly on the sidebar
+  // column's own right edge for the color change to land where the grid
+  // actually breaks: grid-template-columns' fixed 220px is measured from
+  // the *content* box (inside the padding), so the gradient's stop is
+  // `var(--margin-lr) + 220px` from the *padding* box's edge — not just
+  // 220px — to account for that offset. Confirmed by direct measurement in
+  // Chrome (not assumed), including with a non-default margin set via
+  // Customize > Layout.
+  professional: `
+    .resume-sheet { font-family: Helvetica, Arial, sans-serif; color: #18181b; padding: var(--margin-tb, 48px) var(--margin-lr, 48px); line-height: var(--fit-line-height, var(--user-line-height, 1.4)); overflow-wrap: break-word; word-break: break-word; display: grid; grid-template-columns: 220px 1fr; grid-auto-flow: dense; column-gap: 28px; align-content: start; background-image: linear-gradient(to right, #f1f0ee 0, #f1f0ee calc(var(--margin-lr, 48px) + 220px), #ffffff calc(var(--margin-lr, 48px) + 220px), #ffffff 100%); }
+    .resume-sheet [data-section="name"] { grid-column: 2; }
+    .resume-sheet [data-section="detail-fields"] { grid-column: 1; }
+    .resume-sheet [data-section="links-list"] { grid-column: 1; }
+    .resume-sheet [data-section="summary"] { grid-column: 2; }
+    .resume-sheet [data-section="employment"] { grid-column: 2; }
+    .resume-sheet [data-section="education"] { grid-column: 2; }
+    .resume-sheet [data-section="skills"] { grid-column: 1; }
+    .resume-sheet [data-section="languages"] { grid-column: 1; }
+    .resume-sheet [data-section="custom"] { grid-column: 2; }
+    .resume-sheet .contact { display: none; }
+    .resume-sheet .avatar:has(img) { display: flex; width: 72px; height: 72px; border-radius: 999px; margin: 0 auto calc(12px * var(--fit-spacing-scale, 1)); }
+    .resume-sheet .header-block { display: flex; flex-direction: column; align-items: center; text-align: center; }
+    .resume-sheet h1 { display: inline-block; border: 1.5px solid #18181b; padding: 14px 32px; font-size: calc(20px * var(--fit-font-scale, var(--user-font-scale, 1))); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; margin: 0; }
+    .resume-sheet .headline { margin: calc(10px * var(--fit-spacing-scale, 1)) 0 0; font-size: calc(11px * var(--fit-font-scale, var(--user-font-scale, 1))); letter-spacing: 0.12em; text-transform: uppercase; color: #52525b; }
+    .resume-sheet .summary { font-size: calc(13px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: calc(16px * var(--fit-spacing-scale, 1)) 0 0; white-space: pre-line; }
+    /* No <h3> exists for the summary paragraph in the shared JSX (every
+    other template just runs straight from the header into an unlabeled
+    paragraph) — the reference needs a real "Profile" section label there,
+    so this is generated as CSS content on a ::before pseudo-element rather
+    than adding a heading no other template wants, keeping the change
+    scoped to this one template's own CSS block. */
+    .resume-sheet [data-section="summary"]::before { content: "Profile"; display: block; font-size: calc(11px * var(--fit-font-scale, var(--user-font-scale, 1))); font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: var(--accent-color, #18181b); margin: 0 0 var(--title-gap, 10px); padding-bottom: 6px; border-bottom: 1.5px solid #d4d4d8; }
+    .resume-sheet section { margin-top: calc(var(--section-gap, 24px) * var(--fit-spacing-scale, 1)); }
+    .resume-sheet h3 { font-size: calc(11px * var(--fit-font-scale, var(--user-font-scale, 1))); font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: var(--accent-color, #18181b); margin: 0 0 var(--title-gap, 10px); padding-bottom: 6px; border-bottom: 1.5px solid #d4d4d8; }
+    .resume-sheet .entry { margin-bottom: calc(var(--entry-gap, 14px) * var(--fit-spacing-scale, 1)); }
+    .resume-sheet .entry-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 16px; }
+    .resume-sheet .entry-title { font-weight: 700; font-size: calc(13px * var(--fit-font-scale, var(--user-font-scale, 1))); }
+    .resume-sheet .entry-location { display: inline; font-size: calc(11px * var(--fit-font-scale, var(--user-font-scale, 1))); color: #52525b; }
+    .resume-sheet .entry-meta { flex-basis: 100%; order: 3; font-size: calc(11px * var(--fit-font-scale, var(--user-font-scale, 1))); color: #71717a; }
+    .resume-sheet .entry-desc { font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: var(--content-gap, 6px) 0 0; }
+    .resume-sheet .entry-desc p { margin: 0 0 4px; }
+    .resume-sheet .entry-desc p:last-child { margin-bottom: 0; }
+    .resume-sheet .entry-desc ul { margin: 4px 0 0; padding-left: 18px; list-style-type: disc; }
+    .resume-sheet .entry-desc ol { margin: 4px 0 0; padding-left: 18px; list-style-type: decimal; }
+    .resume-sheet .entry-desc a { color: inherit; text-decoration: underline; }
+    .resume-sheet .detail-fields, .resume-sheet .links-list { display: block; }
+    .resume-sheet .detail-field { font-size: calc(11px * var(--fit-font-scale, var(--user-font-scale, 1))); margin-bottom: calc(10px * var(--fit-spacing-scale, 1)); }
+    .resume-sheet .detail-label { display: block; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; font-size: calc(9px * var(--fit-font-scale, var(--user-font-scale, 1))); color: #71717a; margin-bottom: 2px; }
+    .resume-sheet .detail-value { display: block; overflow-wrap: break-word; }
+    .resume-sheet .links-list-item { display: block; font-size: calc(11px * var(--fit-font-scale, var(--user-font-scale, 1))); color: var(--accent-color, #18181b); text-decoration: underline; margin-bottom: calc(6px * var(--fit-spacing-scale, 1)); }
+    .resume-sheet [data-section="skills"] .proficiency-list,
+    .resume-sheet [data-section="languages"] .proficiency-list { display: block; margin: 0; padding: 0; list-style: none; }
+    .resume-sheet [data-section="skills"] .proficiency-item,
+    .resume-sheet [data-section="languages"] .proficiency-item { display: block; font-size: calc(11px * var(--fit-font-scale, var(--user-font-scale, 1))); margin-bottom: calc(8px * var(--fit-spacing-scale, 1)); }
+    /* Dot-style proficiency rating, matching the reference's own filled/
+    hollow-circle scale — same two-layer track+::after-overlay clip-path
+    technique the shared dash design (minimal/modern/classic/essential)
+    uses, just with five explicit radial-gradient circles standing in for
+    the dashes' single repeating-linear-gradient, since a circle can't be
+    expressed as a repeating *linear* pattern the way a dash can. */
+    .resume-sheet .level-bar { display: block; position: relative; width: 46px; height: 6px; margin-top: 4px; background-image: radial-gradient(circle 3px at 3px 3px, #d4d4d8 99%, transparent 100%), radial-gradient(circle 3px at 13px 3px, #d4d4d8 99%, transparent 100%), radial-gradient(circle 3px at 23px 3px, #d4d4d8 99%, transparent 100%), radial-gradient(circle 3px at 33px 3px, #d4d4d8 99%, transparent 100%), radial-gradient(circle 3px at 43px 3px, #d4d4d8 99%, transparent 100%); }
+    .resume-sheet .level-bar::after { content: ""; position: absolute; inset: 0; background-image: radial-gradient(circle 3px at 3px 3px, var(--accent-color, #18181b) 99%, transparent 100%), radial-gradient(circle 3px at 13px 3px, var(--accent-color, #18181b) 99%, transparent 100%), radial-gradient(circle 3px at 23px 3px, var(--accent-color, #18181b) 99%, transparent 100%), radial-gradient(circle 3px at 33px 3px, var(--accent-color, #18181b) 99%, transparent 100%), radial-gradient(circle 3px at 43px 3px, var(--accent-color, #18181b) 99%, transparent 100%); }
+    .resume-sheet .level-bar[data-level="1"]::after { clip-path: inset(0 80% 0 0); }
+    .resume-sheet .level-bar[data-level="2"]::after { clip-path: inset(0 60% 0 0); }
+    .resume-sheet .level-bar[data-level="3"]::after { clip-path: inset(0 40% 0 0); }
+    .resume-sheet .level-bar[data-level="4"]::after { clip-path: inset(0 20% 0 0); }
+    .resume-sheet .level-bar[data-level="5"]::after { clip-path: inset(0 0 0 0); }
+    /* Same CSS-Grid/multicol-pagination incompatibility as Essential —
+    see that template's own comment for the full reasoning. */
     .resume-sheet[data-paginated="true"] { height: auto; overflow: visible; }
   `,
 };
