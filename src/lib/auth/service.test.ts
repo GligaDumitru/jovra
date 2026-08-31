@@ -42,7 +42,7 @@ function queryMock(resolvedValue: unknown) {
 }
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  vi.resetAllMocks();
 });
 
 describe("registerUser", () => {

@@ -38,6 +38,14 @@ export default defineConfig({
         "src/app/**/icon.tsx",
         "src/middleware.ts",
         "src/proxy.ts",
+        // Real headless-browser (Puppeteer/@sparticuz-chromium) and
+        // browser-Canvas orchestration — no extractable pure logic (read
+        // the file: it's launch/navigate/waitForSelector/pdf() calls, or
+        // draw-to-canvas/toBlob), and genuinely exercised for real by E2E
+        // ("exporting the resume/cover letter returns a real PDF") rather
+        // than a unit test that would just be re-mocking a browser.
+        "src/lib/pdf/render-pdf.ts",
+        "src/lib/photo/crop-image-client.ts",
       ],
       thresholds: {
         lines: 90,

@@ -55,7 +55,7 @@ function cookieJar(entries: Record<string, string> = {}) {
 }
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  vi.resetAllMocks();
 });
 
 describe("getActiveResume", () => {

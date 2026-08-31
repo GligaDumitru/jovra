@@ -21,7 +21,7 @@ import type {
 // share that tree here. Reopens the preview/export-drift risk Epic 1
 // closed for PDF, deliberately, as a documented and scoped trade-off.
 
-function formatMonthYear(value: string, format: DateFormat): string {
+export function formatMonthYear(value: string, format: DateFormat): string {
   const match = /^(\d{4})-(\d{2})$/.exec(value);
   if (!match) {
     return value;
@@ -51,7 +51,12 @@ function formatMonthYear(value: string, format: DateFormat): string {
   return value;
 }
 
-function dateRange(start: string, end: string, current: boolean, format: DateFormat): string {
+export function dateRange(
+  start: string,
+  end: string,
+  current: boolean,
+  format: DateFormat,
+): string {
   if (!start && !end && !current) {
     return "";
   }
@@ -73,7 +78,7 @@ type DescriptionBlock = { text: string; bullet: boolean };
 // order; nested <p> inside <li> collapses into that <li>'s block, not a
 // separate one, since the regex's own match range (up to the matching
 // </li>) is consumed before scanning resumes.
-function htmlToDocxBlocks(html: string): DescriptionBlock[] {
+export function htmlToDocxBlocks(html: string): DescriptionBlock[] {
   const blocks: DescriptionBlock[] = [];
   const blockPattern = /<(p|li|h[1-6])[^>]*>([\s\S]*?)<\/\1>/gi;
   let match: RegExpExecArray | null;
