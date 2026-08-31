@@ -10,7 +10,6 @@ import {
   duplicateResume,
   getRecentlyDeletedEntries,
   listArchivedResumes,
-  listUserResumes,
   recordDeletedEntry,
   renameResume,
   restoreArchivedResume,
@@ -454,11 +453,6 @@ function toSummary(resume: {
     updatedAt: resume.updatedAt ?? new Date(),
     lastExportedAt: resume.lastExportedAt ?? null,
   };
-}
-
-export async function listResumesAction(): Promise<ResumeSummary[]> {
-  const resumes = await listUserResumes();
-  return resumes.map(toSummary);
 }
 
 export async function listArchivedResumesAction(): Promise<ResumeSummary[]> {

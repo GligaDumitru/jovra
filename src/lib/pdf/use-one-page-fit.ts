@@ -21,7 +21,7 @@ export const PAGE_FORMAT_ASPECT_RATIO: Record<PageFormat, number> = {
   letter: 11 / 8.5,
 };
 
-export const MAX_FIT_LEVEL = 3;
+const MAX_FIT_LEVEL = 3;
 
 // Progressively tightens line-height, then spacing, then font-size — fixed
 // priority order per the PRD (§5.6), each level a superset of the last
