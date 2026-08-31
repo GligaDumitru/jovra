@@ -29,7 +29,7 @@ describe("CoverLetterPreview", () => {
           phone: "+40 700 000 000",
           location: "Bucharest",
         }}
-        links={[{ label: "Site", url: "https://ana.dev" }]}
+        links={[{ id: "1", label: "Site", url: "https://ana.dev", type: "portfolio" }]}
         body="<p>Dear hiring manager</p>"
         templateId="modern"
       />,

@@ -7,7 +7,7 @@ import { requireUser } from "@/lib/auth/dal";
 
 describe("requireUser", () => {
   it("returns null when there's no session", async () => {
-    vi.mocked(auth).mockResolvedValue(null);
+    vi.mocked(auth).mockResolvedValue(null as never);
     expect(await requireUser()).toBeNull();
   });
 

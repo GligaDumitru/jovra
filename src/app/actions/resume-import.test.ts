@@ -38,6 +38,7 @@ describe("importResumeFromPdfAction", () => {
     const result = await importResumeFromPdfAction(
       formDataWith("resume", fakePdf({ type: "image/png" })),
     );
+    if (!("error" in result)) throw new Error("expected an error result");
     expect(result.error).toContain("isn't a PDF");
     expect(isAiConfigured).not.toHaveBeenCalled();
   });
@@ -46,12 +47,14 @@ describe("importResumeFromPdfAction", () => {
     const result = await importResumeFromPdfAction(
       formDataWith("resume", fakePdf({ size: 16 * 1024 * 1024 })),
     );
+    if (!("error" in result)) throw new Error("expected an error result");
     expect(result.error).toContain("too large");
   });
 
   it("reports when AI features aren't configured", async () => {
     vi.mocked(isAiConfigured).mockReturnValue(false);
     const result = await importResumeFromPdfAction(formDataWith("resume", fakePdf()));
+    if (!("error" in result)) throw new Error("expected an error result");
     expect(result.error).toContain("AI_GATEWAY_API_KEY");
   });
 

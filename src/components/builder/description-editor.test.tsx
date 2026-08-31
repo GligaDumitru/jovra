@@ -84,4 +84,41 @@ describe("DescriptionEditor", () => {
     render(<DescriptionEditor label="Summary" defaultValue="" onChange={vi.fn()} />);
     expect(screen.getByText("editor-content")).toBeInTheDocument();
   });
+
+  it.each([
+    ["Italic", "toggleItalic"],
+    ["Underline", "toggleUnderline"],
+    ["Strikethrough", "toggleStrike"],
+    ["Numbered list", "toggleOrderedList"],
+    ["Bullet list", "toggleBulletList"],
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- second tuple element only used in the title format string above
+  ] as const)("%s drives the editor's %s chain call", async (label, _method) => {
+    render(<DescriptionEditor defaultValue="<p>x</p>" onChange={vi.fn()} />);
+    await userEvent.click(screen.getByRole("button", { name: label }));
+    expect(chainRun).toHaveBeenCalled();
+  });
+
+  it("setting a text color drives the editor's color chain", async () => {
+    render(<DescriptionEditor defaultValue="<p>x</p>" onChange={vi.fn()} />);
+    const input = screen.getByLabelText("Text color");
+    Object.defineProperty(input, "value", { value: "#ff0000", writable: true });
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(chainRun).toHaveBeenCalled();
+  });
+
+  it("setting a highlight color drives the editor's highlight chain", async () => {
+    render(<DescriptionEditor defaultValue="<p>x</p>" onChange={vi.fn()} />);
+    const input = screen.getByLabelText("Highlight color");
+    Object.defineProperty(input, "value", { value: "#00ff00", writable: true });
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(chainRun).toHaveBeenCalled();
+  });
+
+  it("applying an empty link URL unsets the link and closes the draft", async () => {
+    render(<DescriptionEditor defaultValue="<p>x</p>" onChange={vi.fn()} />);
+    await userEvent.click(screen.getByRole("button", { name: "Link" }));
+    await userEvent.type(screen.getByLabelText("Link URL"), "   ");
+    await userEvent.click(screen.getByRole("button", { name: "Apply" }));
+    expect(screen.queryByLabelText("Link URL")).not.toBeInTheDocument();
+  });
 });

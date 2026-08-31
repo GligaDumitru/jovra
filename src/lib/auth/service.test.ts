@@ -195,7 +195,11 @@ describe("requestLoginCode", () => {
   });
 
   it("sends a fresh code once the cooldown has elapsed", async () => {
-    const user = {
+    const user: {
+      loginCodeLastSentAt: Date;
+      loginCodeAttempts?: number;
+      save: () => Promise<void>;
+    } = {
       loginCodeLastSentAt: new Date(Date.now() - 61_000),
       save: vi.fn().mockResolvedValue(undefined),
     };

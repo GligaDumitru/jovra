@@ -31,7 +31,7 @@ function queryMock(resolvedValue: unknown) {
 
 async function loadConfig() {
   await import("@/auth");
-  const config = vi.mocked(NextAuth).mock.calls[0][0] as {
+  const config = vi.mocked(NextAuth).mock.calls[0][0] as unknown as {
     providers: Array<{ id?: string; authorize?: (raw: unknown) => Promise<unknown> }>;
     callbacks: {
       signIn: (args: { user: never; account: never }) => Promise<unknown>;
