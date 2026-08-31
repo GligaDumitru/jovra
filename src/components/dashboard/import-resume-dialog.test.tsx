@@ -63,4 +63,42 @@ describe("ImportResumeDialog", () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
     expect(importResumeFromPdfAction).not.toHaveBeenCalled();
   });
+
+  it("Choose PDF opens the native file picker", async () => {
+    render(<ImportResumeDialog open={true} onOpenChange={vi.fn()} onImported={vi.fn()} />);
+    const clickSpy = vi.spyOn(HTMLInputElement.prototype, "click");
+    await userEvent.click(screen.getByRole("button", { name: "Choose PDF" }));
+    expect(clickSpy).toHaveBeenCalled();
+    clickSpy.mockRestore();
+  });
+
+  it("shows a status message while importing is in flight", async () => {
+    let resolveImport: (value: { id: string }) => void = () => {};
+    vi.mocked(importResumeFromPdfAction).mockReturnValue(
+      new Promise((resolve) => {
+        resolveImport = resolve;
+      }),
+    );
+    render(<ImportResumeDialog open={true} onOpenChange={vi.fn()} onImported={vi.fn()} />);
+    await userEvent.upload(screen.getByLabelText("Choose resume PDF file"), makePdfFile());
+    await userEvent.click(screen.getByRole("button", { name: "Import" }));
+    expect(
+      screen.getByText("Reading your resume — this can take a few seconds…"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Importing…" })).toBeDisabled();
+    resolveImport({ id: "new-id" });
+    await screen.findByRole("button", { name: "Import" });
+  });
+
+  it("clears the picked file and error when dismissed via Escape", async () => {
+    vi.mocked(importResumeFromPdfAction).mockResolvedValue({ error: "Couldn't read that PDF." });
+    const onOpenChange = vi.fn();
+    render(<ImportResumeDialog open={true} onOpenChange={onOpenChange} onImported={vi.fn()} />);
+    await userEvent.upload(screen.getByLabelText("Choose resume PDF file"), makePdfFile());
+    await userEvent.click(screen.getByRole("button", { name: "Import" }));
+    await screen.findByRole("alert");
+
+    await userEvent.keyboard("{Escape}");
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
 });

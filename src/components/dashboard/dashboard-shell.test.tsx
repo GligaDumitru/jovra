@@ -16,8 +16,19 @@ vi.mock("@/components/builder/resume-preview", () => ({
   ResumePreview: () => <div>resume-preview</div>,
 }));
 vi.mock("@/components/dashboard/import-resume-dialog", () => ({
-  ImportResumeDialog: ({ open }: { open: boolean }) =>
-    open ? <div>import-dialog-open</div> : null,
+  ImportResumeDialog: ({
+    open,
+    onImported,
+  }: {
+    open: boolean;
+    onImported: (id: string) => void;
+  }) =>
+    open ? (
+      <div>
+        import-dialog-open
+        <button onClick={() => onImported("imported-id")}>simulate-import</button>
+      </div>
+    ) : null,
 }));
 
 import { useRouter } from "next/navigation";
@@ -28,6 +39,7 @@ import {
   duplicateResumeAction,
   listArchivedResumesAction,
   renameResumeAction,
+  restoreArchivedResumeAction,
 } from "@/app/actions/resume";
 import {
   DashboardShell,
@@ -90,6 +102,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(useRouter).mockReturnValue({ push, refresh } as never);
   vi.mocked(listArchivedResumesAction).mockResolvedValue([]);
+  vi.mocked(restoreArchivedResumeAction).mockResolvedValue(undefined);
 });
 
 describe("DashboardShell", () => {
@@ -191,5 +204,39 @@ describe("DashboardShell", () => {
     render(<DashboardShell initialResumes={[makeResume()]} labels={labels} />);
     await userEvent.click(screen.getByRole("button", { name: "Recently deleted" }));
     expect(await screen.findByText("Nothing deleted in the last 30 days.")).toBeInTheDocument();
+  });
+
+  it("shows an error and refreshes when deleting fails", async () => {
+    vi.mocked(archiveResumeAction).mockResolvedValue({ error: "Couldn't delete that resume." });
+    render(<DashboardShell initialResumes={[makeResume()]} labels={labels} />);
+    await userEvent.click(screen.getByRole("button", { name: "Delete" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't delete that resume.");
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("importing a resume closes the dialog and navigates to the new resume", async () => {
+    render(<DashboardShell initialResumes={[]} labels={labels} />);
+    await userEvent.click(screen.getAllByRole("button", { name: "Import from PDF" })[0]);
+    await userEvent.click(screen.getByRole("button", { name: "simulate-import" }));
+    expect(push).toHaveBeenCalledWith("/builder/imported-id");
+    expect(screen.queryByText("import-dialog-open")).not.toBeInTheDocument();
+  });
+
+  it("restoring a recently-deleted resume removes it from the list and refreshes", async () => {
+    vi.mocked(listArchivedResumesAction).mockResolvedValue([
+      {
+        id: "d1",
+        name: "Deleted Resume",
+        templateId: "minimal",
+        updatedAt: new Date(),
+        lastExportedAt: null,
+      },
+    ]);
+    render(<DashboardShell initialResumes={[makeResume()]} labels={labels} />);
+    await userEvent.click(screen.getByRole("button", { name: "Recently deleted" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Restore" }));
+    expect(restoreArchivedResumeAction).toHaveBeenCalledWith("d1");
+    await waitFor(() => expect(screen.queryByText("Deleted Resume")).not.toBeInTheDocument());
+    expect(refresh).toHaveBeenCalled();
   });
 });
