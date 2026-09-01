@@ -14,7 +14,24 @@ export default defineConfig({
     baseURL: E2E_BASE_URL,
     trace: "on-first-retry",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [
+    // Regular specs run on desktop only; `*.mobile.spec.ts` files run only
+    // on the "mobile" project below (see the mirrored testMatch there) —
+    // keeps the mobile-native redesign's own coverage from doubling every
+    // existing desktop spec's CI time for surfaces that never change
+    // between the two.
+    { name: "chromium", use: { ...devices["Desktop Chrome"] }, testIgnore: /.*\.mobile\.spec\.ts/ },
+    {
+      // Pixel 7, not an iPhone preset — deliberately stays on the
+      // `chromium` engine (its `defaultBrowserType`) so this project
+      // doesn't need CI to install and maintain a second browser engine
+      // (webkit) just for one viewport-size concern; the mobile-native
+      // redesign is a CSS/layout/JS concern, not a rendering-engine one.
+      name: "mobile",
+      use: { ...devices["Pixel 7"] },
+      testMatch: /.*\.mobile\.spec\.ts/,
+    },
+  ],
   // Tests run against a production build, not `next dev` — matching Next's
   // own recommendation, and doubly important here: two of this session's
   // three real production incidents (a jsdom/Turbopack bundling crash, plus

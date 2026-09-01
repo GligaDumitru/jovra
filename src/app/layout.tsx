@@ -43,12 +43,17 @@ export const metadata: Metadata = {
 
 // Matches --background in globals.css (Paper light / Ink dark) so the
 // browser chrome (mobile status bar, PWA task switcher) doesn't clash
-// with the page itself.
+// with the page itself. `viewportFit: "cover"` lets the page draw under
+// the iOS notch/home-indicator instead of leaving a hard letterboxed bar
+// there — required for `env(safe-area-inset-*)` to resolve to anything
+// other than 0 at all (the mobile-native redesign's bottom sheet, tab
+// bar, and pager all depend on this).
 export const viewport: Viewport = {
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#faf9f7" },
     { media: "(prefers-color-scheme: dark)", color: "#171614" },
   ],
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
