@@ -54,7 +54,7 @@ describe("MobileTabBar", () => {
     vi.mocked(usePathname).mockReturnValue("/dashboard");
     vi.mocked(createResumeAction).mockResolvedValue({ id: "r1" });
     render(<MobileTabBar />);
-    await userEvent.click(screen.getByRole("button", { name: "New resume" }));
+    await userEvent.click(screen.getByRole("button", { name: "Create new resume" }));
     expect(createResumeAction).toHaveBeenCalledOnce();
     expect(push).toHaveBeenCalledWith("/builder/r1");
   });
@@ -63,7 +63,7 @@ describe("MobileTabBar", () => {
     vi.mocked(usePathname).mockReturnValue("/dashboard");
     vi.mocked(createResumeAction).mockResolvedValue({ error: "Something went wrong" });
     render(<MobileTabBar />);
-    await userEvent.click(screen.getByRole("button", { name: "New resume" }));
+    await userEvent.click(screen.getByRole("button", { name: "Create new resume" }));
     expect(push).not.toHaveBeenCalled();
   });
 });

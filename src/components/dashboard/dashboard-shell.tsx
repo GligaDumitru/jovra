@@ -358,7 +358,15 @@ export function DashboardShell({
           <Button type="button" variant="outline" onClick={() => setImportOpen(true)}>
             {labels.importFromPdf}
           </Button>
-          <Button type="button" onClick={handleCreate} disabled={creating}>
+          {/* Hidden below lg — MobileTabBar's own "+ New" action
+          (mobile-tab-bar.tsx) already covers plain resume creation there;
+          Import from PDF has no tab-bar equivalent, so it stays. */}
+          <Button
+            type="button"
+            onClick={handleCreate}
+            disabled={creating}
+            className="hidden lg:inline-flex"
+          >
             {creating ? labels.creatingResume : labels.newResume}
           </Button>
         </div>
@@ -390,7 +398,10 @@ export function DashboardShell({
           }
         />
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        // md (768px, true tablet width), not sm (640px) — sm still fires
+        // on a lot of large phones, which don't have room for a real 2-up
+        // card grid the way an actual tablet does.
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           {resumes.map((resume) => (
             <ResumeCard
               key={resume.id}

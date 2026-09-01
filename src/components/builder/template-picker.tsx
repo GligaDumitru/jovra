@@ -146,10 +146,16 @@ export function TemplatePicker({
             </button>
           ))}
         </div>
+        {/* Was a hardcoded grid-cols-3 with zero responsive breakpoints —
+        3 template thumbnails is comfortable on desktop but cramped on any
+        phone width; 2-up below md, 3-up from true tablet width up.
+        Thumbnails themselves already scale to their own cell's width (the
+        w-[310%]/scale-[0.32] pair below), so this is a pure layout
+        change, not a distortion risk. */}
         {visibleTemplates.length === 0 ? (
           <p className="t-body text-muted-foreground">No templates match this filter yet.</p>
         ) : (
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
             {visibleTemplates.map((id) => {
               const caps = TEMPLATE_METADATA[id];
               return (

@@ -112,4 +112,11 @@ describe("TemplatePicker", () => {
     expect(minimalCard).toHaveTextContent("ATS");
     expect(essentialCard).not.toHaveTextContent("ATS");
   });
+
+  it("shows 2 columns below md, 3 from tablet width up (not a fixed 3-up)", () => {
+    const { container } = renderPicker();
+    const grid = container.querySelector(".grid")!;
+    expect(grid).toHaveClass("grid-cols-2");
+    expect(grid).toHaveClass("md:grid-cols-3");
+  });
 });

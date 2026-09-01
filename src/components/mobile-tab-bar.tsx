@@ -66,7 +66,11 @@ export function MobileTabBar() {
         type="button"
         onClick={handleCreate}
         disabled={creating}
-        aria-label="New resume"
+        // Distinct from dashboard-shell.tsx's own "New resume" button
+        // (still in the DOM below lg, just CSS-hidden) — two on-screen
+        // controls sharing one accessible name would be indistinguishable
+        // to a screen reader.
+        aria-label="Create new resume"
         className="-mt-6 flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg disabled:opacity-50"
       >
         <PlusIcon className="size-6" aria-hidden="true" />

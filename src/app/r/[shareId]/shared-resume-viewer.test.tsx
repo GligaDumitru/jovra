@@ -90,4 +90,17 @@ describe("SharedResumeViewer", () => {
     const wrapper = container.querySelector(".elev-2") as HTMLElement;
     expect(wrapper.style.maxWidth).toBe("816px");
   });
+
+  it("wraps the preview in a content element always rendered at the full physical page width, for the mobile scale-to-fit transform", () => {
+    // Same technique builder-shell.tsx wires in (Phase 2) — ResumePreview
+    // must always measure the untouched physical width (794/816px), never
+    // a viewport-squeezed one, or its own pagination math would drift
+    // from the real PDF export's page count on a narrow phone. The
+    // scale-to-fit is a pure CSS transform on this wrapper, not a change
+    // to ResumePreview's own rendered width.
+    const { container } = render(<SharedResumeViewer {...baseProps()} />);
+    const wrapper = container.querySelector(".elev-2") as HTMLElement;
+    const content = wrapper.firstElementChild as HTMLElement;
+    expect(content.style.width).toBe("794px");
+  });
 });

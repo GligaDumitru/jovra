@@ -239,4 +239,20 @@ describe("DashboardShell", () => {
     await waitFor(() => expect(screen.queryByText("Deleted Resume")).not.toBeInTheDocument());
     expect(refresh).toHaveBeenCalled();
   });
+
+  it("uses a tablet-width (md) breakpoint for the 2-up card grid, not the narrower sm", () => {
+    const { container } = render(
+      <DashboardShell initialResumes={[makeResume()]} labels={labels} />,
+    );
+    const grid = container.querySelector(".grid")!;
+    expect(grid).toHaveClass("md:grid-cols-2");
+    expect(grid).not.toHaveClass("sm:grid-cols-2");
+  });
+
+  it("hides the header's own New-resume button below lg — MobileTabBar's + New already covers it there", () => {
+    render(<DashboardShell initialResumes={[makeResume()]} labels={labels} />);
+    const headerButton = screen.getByRole("button", { name: "New resume" });
+    expect(headerButton).toHaveClass("hidden");
+    expect(headerButton).toHaveClass("lg:inline-flex");
+  });
 });
