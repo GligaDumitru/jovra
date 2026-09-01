@@ -45,6 +45,18 @@ export const E2E_SHARE_USER = {
   name: "E2E Share User",
 };
 
+// Its own account, not E2E_SHARE_USER — "DOCX export 404s for a template
+// that doesn't support it" (builder.spec.ts) switches E2E_SHARE_USER's
+// templateId to Classic and never switches it back (global-setup.ts's own
+// upsert doesn't reset templateId on an existing document, only on
+// insert), which would otherwise make this account's own template a moving
+// target the pagination spec can't rely on staying pagination-compatible.
+export const E2E_SHARE_PAGINATED_USER = {
+  email: "e2e-share-paginated@jovra.test",
+  password: "E2eTestPassw0rd!",
+  name: "E2E Share Paginated User",
+};
+
 // Epic 7 — dashboard tests create/duplicate/delete resumes under this
 // account, which would otherwise make the builder-user's own single
 // resume ambiguous (resolveDefaultResumeId() would no longer know which

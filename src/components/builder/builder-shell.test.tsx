@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({ useSearchParams: vi.fn() }));
+vi.mock("@/lib/download-file", () => ({ downloadFile: vi.fn() }));
 let capturedOnDragEnd: ((event: unknown) => void) | undefined;
 vi.mock("@dnd-kit/core", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@dnd-kit/core")>();
@@ -141,6 +142,7 @@ import { useSearchParams } from "next/navigation";
 
 import { saveCustomSectionsAction, saveSectionOrderAction } from "@/app/actions/resume";
 import { BuilderShell, deriveSectionOrder } from "@/components/builder/builder-shell";
+import { downloadFile } from "@/lib/download-file";
 import type { BuilderLabels } from "@/lib/resume/builder-labels";
 import {
   defaultLayoutSettings,
@@ -175,6 +177,9 @@ const labels: BuilderLabels = {
   addCustomSection: "Add custom section",
   exportPdf: "Export PDF",
   exportDocx: "Export DOCX",
+  exportingPdf: "Exporting PDF…",
+  exportingDocx: "Exporting DOCX…",
+  exportFailed: "Couldn't export your resume. Try again.",
   share: "",
   shared: "",
   shareTitle: "",
@@ -299,20 +304,40 @@ describe("BuilderShell", () => {
     await waitFor(() => expect(saveSectionOrderAction).toHaveBeenCalled(), { timeout: 2000 });
   });
 
-  it("points the export links at the anon-draft route when there's no resumeId", () => {
+  it("exporting a PDF downloads the anon-draft route when there's no resumeId", async () => {
+    vi.mocked(downloadFile).mockResolvedValue(undefined);
     render(<BuilderShell {...baseProps()} resumeId={undefined} />);
-    expect(screen.getByRole("button", { name: "Export PDF" })).toHaveAttribute(
-      "href",
-      "/api/resumes/export",
-    );
+    await userEvent.click(screen.getByRole("button", { name: "Export PDF" }));
+    expect(downloadFile).toHaveBeenCalledWith("/api/resumes/export");
   });
 
-  it("points the export links at the resume-scoped route when there is a resumeId", () => {
+  it("exporting a PDF downloads the resume-scoped route when there is a resumeId", async () => {
+    vi.mocked(downloadFile).mockResolvedValue(undefined);
     render(<BuilderShell {...baseProps()} />);
-    expect(screen.getByRole("button", { name: "Export PDF" })).toHaveAttribute(
-      "href",
-      "/api/resumes/export?resumeId=r1",
+    await userEvent.click(screen.getByRole("button", { name: "Export PDF" }));
+    expect(downloadFile).toHaveBeenCalledWith("/api/resumes/export?resumeId=r1");
+  });
+
+  it("shows a loading label while the PDF export is in flight, then restores it", async () => {
+    let resolveDownload: () => void = () => {};
+    vi.mocked(downloadFile).mockReturnValue(
+      new Promise((resolve) => {
+        resolveDownload = () => resolve(undefined);
+      }),
     );
+    render(<BuilderShell {...baseProps()} />);
+    await userEvent.click(screen.getByRole("button", { name: "Export PDF" }));
+    expect(screen.getByRole("button", { name: "Exporting PDF…" })).toBeDisabled();
+
+    resolveDownload();
+    expect(await screen.findByRole("button", { name: "Export PDF" })).toBeEnabled();
+  });
+
+  it("shows an error and restores the label when a PDF export fails", async () => {
+    vi.mocked(downloadFile).mockRejectedValue(new Error("network error"));
+    render(<BuilderShell {...baseProps()} />);
+    await userEvent.click(screen.getByRole("button", { name: "Export PDF" }));
+    expect(await screen.findByRole("button", { name: "Export PDF" })).toBeEnabled();
   });
 
   it("shows the DOCX export button for a template that supports it", () => {
@@ -323,6 +348,30 @@ describe("BuilderShell", () => {
   it("hides the DOCX export button for a template that doesn't support it", () => {
     render(<BuilderShell {...baseProps()} initialTemplateId="modern" />);
     expect(screen.queryByRole("button", { name: "Export DOCX" })).not.toBeInTheDocument();
+  });
+
+  it("exporting a DOCX downloads the DOCX route independently of the PDF button", async () => {
+    vi.mocked(downloadFile).mockResolvedValue(undefined);
+    render(<BuilderShell {...baseProps()} />);
+    await userEvent.click(screen.getByRole("button", { name: "Export DOCX" }));
+    expect(downloadFile).toHaveBeenCalledWith("/api/resumes/export-docx?resumeId=r1");
+  });
+
+  it("renders the preview at the real physical page width for the resume's format, defaulting to A4", () => {
+    const { container } = render(<BuilderShell {...baseProps()} />);
+    const wrapper = container.querySelector(".elev-paper") as HTMLElement;
+    expect(wrapper.style.maxWidth).toBe("794px");
+  });
+
+  it("renders the preview at Letter's physical width when that's the resume's page format", () => {
+    const { container } = render(
+      <BuilderShell
+        {...baseProps()}
+        initialLayoutSettings={{ ...defaultLayoutSettings, pageFormat: "letter" }}
+      />,
+    );
+    const wrapper = container.querySelector(".elev-paper") as HTMLElement;
+    expect(wrapper.style.maxWidth).toBe("816px");
   });
 
   it("toggling one section's collapse state leaves the others alone", async () => {

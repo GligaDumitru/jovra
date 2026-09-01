@@ -126,7 +126,10 @@
     "customSectionTitle": "Section personnalisée",
     "addCustomSection": "Ajouter une section personnalisée",
     "exportPdf": "Exporter en PDF",
-    "exportDocx": "Exporter en DOCX"
+    "exportDocx": "Exporter en DOCX",
+    "exportingPdf": "Export du PDF…",
+    "exportingDocx": "Export du DOCX…",
+    "exportFailed": "Impossible d'exporter votre CV. Réessayez."
   },
   "ShareDialog": {
     "share": "Partager",

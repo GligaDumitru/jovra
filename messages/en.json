@@ -126,7 +126,10 @@
     "customSectionTitle": "Custom section",
     "addCustomSection": "Add custom section",
     "exportPdf": "Export PDF",
-    "exportDocx": "Export DOCX"
+    "exportDocx": "Export DOCX",
+    "exportingPdf": "Exporting PDF…",
+    "exportingDocx": "Exporting DOCX…",
+    "exportFailed": "Couldn't export your resume. Try again."
   },
   "ShareDialog": {
     "share": "Share",

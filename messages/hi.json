@@ -126,7 +126,10 @@
     "customSectionTitle": "कस्टम सेक्शन",
     "addCustomSection": "कस्टम सेक्शन जोड़ें",
     "exportPdf": "PDF एक्सपोर्ट करें",
-    "exportDocx": "DOCX एक्सपोर्ट करें"
+    "exportDocx": "DOCX एक्सपोर्ट करें",
+    "exportingPdf": "PDF एक्सपोर्ट हो रहा है…",
+    "exportingDocx": "DOCX एक्सपोर्ट हो रहा है…",
+    "exportFailed": "आपका रिज़्यूमे एक्सपोर्ट नहीं हो सका। फिर से कोशिश करें।"
   },
   "ShareDialog": {
     "share": "साझा करें",

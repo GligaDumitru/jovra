@@ -41,11 +41,13 @@ import { ShareDialog } from "@/components/builder/share-dialog";
 import { SkillsForm } from "@/components/builder/skills-form";
 import { SortableBlock } from "@/components/builder/sortable-block";
 import { Button } from "@/components/ui/button";
+import { PAGE_FORMAT_WIDTH_PX } from "@/lib/pdf/page-dimensions";
 import type { BuilderLabels } from "@/lib/resume/builder-labels";
 import { ResumeIdProvider } from "@/lib/resume/resume-id-context";
 import { ResumeUpdatedAtProvider } from "@/lib/resume/resume-updated-at-context";
 import { TEMPLATE_METADATA } from "@/lib/resume/template-metadata";
 import { useAutosave } from "@/lib/resume/use-autosave";
+import { useExportDownload } from "@/lib/resume/use-export-download";
 import type {
   CustomSectionInput,
   EducationEntryInput,
@@ -247,6 +249,14 @@ export function BuilderShell({
   const exportDocxHref = resumeId
     ? `/api/resumes/export-docx?resumeId=${resumeId}`
     : "/api/resumes/export-docx";
+  const { pending: exportPending, exportFile } = useExportDownload();
+  // Real physical page width (page-dimensions.ts), not an arbitrary
+  // design-panel size — this preview and the actual exported PDF must
+  // render .resume-sheet at the exact same width, or the paginated
+  // preview's page count silently drifts from the real export's (text
+  // wrapping is fundamentally width-dependent; confirmed directly, not
+  // assumed — see that file's own comment).
+  const previewMaxWidth = PAGE_FORMAT_WIDTH_PX[layoutSettings.pageFormat ?? "a4"];
 
   return (
     <ResumeIdProvider resumeId={resumeId}>
@@ -455,30 +465,28 @@ export function BuilderShell({
                 initialSharingEnabled={initialSharingEnabled}
               />
               <Button
+                type="button"
                 variant="outline"
                 size="sm"
-                nativeButton={false}
-                render={
-                  <a href={exportHref} download>
-                    {labels.exportPdf}
-                  </a>
-                }
-              />
+                disabled={exportPending === "pdf"}
+                onClick={() => exportFile("pdf", exportHref, labels.exportFailed)}
+              >
+                {exportPending === "pdf" ? labels.exportingPdf : labels.exportPdf}
+              </Button>
               {/* Epic 11 — DOCX export is per-template, not universal (see
             template-metadata.ts's own comment on why): only shown once
             the selected template has actually earned supportsDocxExport,
             rather than linking to a route that would just 404. */}
               {TEMPLATE_METADATA[templateId].supportsDocxExport && (
                 <Button
+                  type="button"
                   variant="outline"
                   size="sm"
-                  nativeButton={false}
-                  render={
-                    <a href={exportDocxHref} download>
-                      {labels.exportDocx}
-                    </a>
-                  }
-                />
+                  disabled={exportPending === "docx"}
+                  onClick={() => exportFile("docx", exportDocxHref, labels.exportFailed)}
+                >
+                  {exportPending === "docx" ? labels.exportingDocx : labels.exportDocx}
+                </Button>
               )}
             </div>
             {/* --canvas surface the paper page sits on, per the Resume Builder
@@ -486,7 +494,10 @@ export function BuilderShell({
           gets .elev-paper's exact shadow value rather than the generic
           elev-1/2 scale. */}
             <div className="rounded-canvas bg-canvas p-4">
-              <div className="elev-paper relative mx-auto max-w-[820px] overflow-hidden rounded-md bg-card text-card-foreground">
+              <div
+                className="elev-paper relative mx-auto overflow-hidden rounded-md bg-card text-card-foreground"
+                style={{ maxWidth: previewMaxWidth }}
+              >
                 <ResumePreview
                   personalDetails={personalDetails}
                   links={links}

@@ -3,7 +3,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache, Suspense } from "react";
 
-import { ResumePreview } from "@/components/builder/resume-preview";
 import { LoadingSkeleton } from "@/components/ui/loading";
 import { getSharedResume, resolveLinks, resolvePersonalDetails } from "@/lib/resume/service";
 import {
@@ -11,6 +10,8 @@ import {
   defaultSectionOrder,
   defaultTextSettings,
 } from "@/lib/validations/resume";
+
+import { SharedResumeViewer } from "./shared-resume-viewer";
 
 // Shared between generateMetadata and the page component below — React's
 // cache() dedupes it to a single DB read per request instead of two.
@@ -60,26 +61,24 @@ async function SharedResumeContent({ params }: { params: ShareParams }) {
 
   return (
     <main className="flex flex-1 flex-col items-center gap-6 bg-canvas px-6 py-12">
-      <div className="elev-2 w-full max-w-2xl rounded-canvas">
-        <ResumePreview
-          // Same real, pre-existing gap fixed in print/resume/page.tsx —
-          // see that file's comment.
-          personalDetails={resolvePersonalDetails(resume.personalDetails)}
-          links={resolveLinks(resume)}
-          employment={resume.employment}
-          education={resume.education}
-          skills={resume.skills}
-          skillsShowLevel={resume.skillsShowLevel ?? true}
-          languages={resume.languages ?? []}
-          languagesShowLevel={resume.languagesShowLevel ?? true}
-          customSections={resume.customSections}
-          sectionOrder={resume.sectionOrder ?? defaultSectionOrder}
-          templateId={resume.templateId ?? "minimal"}
-          accentColor={resume.accentColor ?? null}
-          textSettings={resume.textSettings ?? defaultTextSettings}
-          layoutSettings={resume.layoutSettings ?? defaultLayoutSettings}
-        />
-      </div>
+      <SharedResumeViewer
+        // Same real, pre-existing gap fixed in print/resume/page.tsx —
+        // see that file's comment.
+        personalDetails={resolvePersonalDetails(resume.personalDetails)}
+        links={resolveLinks(resume)}
+        employment={resume.employment}
+        education={resume.education}
+        skills={resume.skills}
+        skillsShowLevel={resume.skillsShowLevel ?? true}
+        languages={resume.languages ?? []}
+        languagesShowLevel={resume.languagesShowLevel ?? true}
+        customSections={resume.customSections}
+        sectionOrder={resume.sectionOrder ?? defaultSectionOrder}
+        templateId={resume.templateId ?? "minimal"}
+        accentColor={resume.accentColor ?? null}
+        textSettings={resume.textSettings ?? defaultTextSettings}
+        layoutSettings={resume.layoutSettings ?? defaultLayoutSettings}
+      />
       <p className="t-label text-muted-foreground">
         Made with{" "}
         <Link href="/" className="underline underline-offset-4 hover:text-foreground">

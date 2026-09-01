@@ -1158,6 +1158,24 @@ test("exporting the resume returns a real PDF", async ({ page }) => {
   expect(body.subarray(0, 5).toString("ascii")).toBe("%PDF-");
 });
 
+// Regression guard for the "clicking Export PDF feels stuck" bug — the
+// button used to be a bare `<a href download>` with zero client-side
+// visibility into progress, so nothing on screen changed while Puppeteer
+// spent several real seconds generating the PDF server-side. It's now a
+// fetch-as-blob download (download-file.ts) specifically so this button
+// has a promise to show a loading state against.
+test("clicking Export PDF shows a loading state and produces a real download", async ({ page }) => {
+  const exportButton = page.getByRole("button", { name: "Export PDF" });
+  const downloadPromise = page.waitForEvent("download");
+  await exportButton.click();
+
+  await expect(page.getByRole("button", { name: "Exporting PDF…" })).toBeDisabled();
+
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/\.pdf$/);
+  await expect(exportButton).toBeEnabled({ timeout: 15_000 });
+});
+
 test("exporting the cover letter returns a real PDF", async ({ page }) => {
   const response = await page.request.get("/api/resumes/export-cover-letter");
   expect(response.status()).toBe(200);

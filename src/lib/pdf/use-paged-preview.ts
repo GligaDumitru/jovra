@@ -4,7 +4,7 @@ import { type RefObject, useEffect, useState } from "react";
 
 import type { PageFormat } from "@/lib/validations/resume";
 
-import { PAGE_FORMAT_ASPECT_RATIO } from "./use-one-page-fit";
+import { PAGE_FORMAT_HEIGHT_PX } from "./page-dimensions";
 
 // Layers CSS-multi-column page-browsing on top of useOnePageFit's own
 // compression pass (Epic 5, unchanged) — this hook only decides how to
@@ -34,11 +34,15 @@ import { PAGE_FORMAT_ASPECT_RATIO } from "./use-one-page-fit";
 // once — but each *child* of a grid container is free to be its own
 // multi-column box, so paginating the two column elements individually,
 // rather than `.resume-sheet` as a whole, sidesteps that restriction
-// entirely. `pageRef` (always `.resume-sheet`) supplies the page dimensions
-// (a function of the *whole* page's width and the format's aspect ratio,
-// not either column's own narrower width); `totalPages` is the max page
-// count across every column, so the shorter column just shows trailing
-// blank space on the last page rather than capping navigation early; and
+// entirely. `pageRef` (always `.resume-sheet`) is only used as a liveness
+// check (its own clientWidth being nonzero, confirming it's actually laid
+// out) — the page *height* itself comes from the fixed
+// PAGE_FORMAT_HEIGHT_PX constant, not from pageRef's own width, since
+// `.resume-sheet`'s clientWidth in paginated mode no longer represents the
+// whole page's width (see page-dimensions.ts's comment on the
+// resume-sheet-page-frame wrapper). `totalPages` is the max page count
+// across every column, so the shorter column just shows trailing blank
+// space on the last page rather than capping navigation early; and
 // `goToPage` scrolls every column to the same page index together, using
 // each column's own `clientWidth` as its stride.
 export function usePagedPreview(
@@ -59,11 +63,14 @@ export function usePagedPreview(
     if (!enabled || !pageEl || columns.length === 0) {
       return;
     }
-    const width = pageEl.clientWidth;
-    if (width === 0) {
+    if (pageEl.clientWidth === 0) {
       return;
     }
-    const height = width * PAGE_FORMAT_ASPECT_RATIO[pageFormat];
+    // The full physical page height (page-dimensions.ts), not derived
+    // from pageEl's own clientWidth — see that file's own comment for
+    // why a fixed value is correct here specifically, unlike
+    // useOnePageFit's still-width-relative aspect-ratio check.
+    const height = PAGE_FORMAT_HEIGHT_PX[pageFormat];
     pageEl.style.setProperty("--page-height", `${height}px`);
 
     // Reading scrollWidth right after setting the column properties forces
