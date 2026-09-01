@@ -117,6 +117,55 @@ describe("CoverLetterShell", () => {
     expect(await screen.findByRole("button", { name: "Export PDF" })).toBeEnabled();
   });
 
+  it("defaults to the Edit tab, with the preview column hidden below lg", () => {
+    const { container } = render(
+      <CoverLetterShell
+        resumeId="r1"
+        initialCoverLetter={{ templateId: "formal", body: "" }}
+        personalDetails={defaultPersonalDetails}
+        links={[]}
+        initialUpdatedAt={null}
+      />,
+    );
+    const main = container.querySelector("main")!;
+    // main's children: mode-switcher, edit column, preview column.
+    const previewColumn = main.children[2] as HTMLElement;
+    expect(previewColumn).toHaveClass("hidden");
+    expect(previewColumn).toHaveClass("lg:block");
+  });
+
+  it("switching to Preview shows the preview column and hides the form (but not Export) below lg", async () => {
+    const { container } = renderShell();
+    await userEvent.click(screen.getByRole("button", { name: "Preview" }));
+
+    const main = container.querySelector("main")!;
+    const previewColumn = main.children[2] as HTMLElement;
+    expect(previewColumn).toHaveClass("block");
+    expect(previewColumn).not.toHaveClass("hidden");
+
+    // The form wrapper (job-desc card + tone chips + editor) is the edit
+    // column's second child, after the h1/back-link row — jsdom has no
+    // real Tailwind stylesheet loaded, so assert the `hidden` class
+    // directly rather than toBeVisible() (which can't see it).
+    const editColumn = main.children[1] as HTMLElement;
+    const formWrapper = editColumn.children[1] as HTMLElement;
+    expect(formWrapper).toHaveClass("hidden");
+  });
+
+  it("Export PDF stays reachable on the Preview tab, not only the Edit tab", async () => {
+    vi.mocked(downloadFile).mockResolvedValue(undefined);
+    renderShell();
+    await userEvent.click(screen.getByRole("button", { name: "Preview" }));
+    await userEvent.click(screen.getByRole("button", { name: "Export PDF" }));
+    expect(downloadFile).toHaveBeenCalledWith("/api/resumes/export-cover-letter?resumeId=r1");
+  });
+
+  it("renders the preview at the canonical A4 physical page width, same as the resume builder's own preview", () => {
+    const { container } = renderShell();
+    const wrapper = container.querySelector(".elev-paper") as HTMLElement;
+    expect(wrapper.style.maxWidth).toBe("794px");
+  });
+
   it("autosaves edits made through the editor", async () => {
     vi.mocked(generateCoverLetterAction).mockResolvedValue({ data: "<p>New body</p>" });
     renderShell();

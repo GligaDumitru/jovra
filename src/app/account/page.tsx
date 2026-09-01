@@ -25,7 +25,9 @@ async function AccountData() {
   const profile = await getProfile(user.id);
 
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-6 px-6 py-12">
+    // pb-24 (extra below lg's own py-12) — clears the fixed MobileTabBar
+    // (mobile-tab-bar.tsx) on a phone.
+    <main className="flex flex-1 flex-col items-center justify-center gap-6 px-6 py-12 pb-24 lg:pb-12">
       <h1 className="t-h1">Your account</h1>
       <dl className="t-body grid w-full max-w-sm grid-cols-[auto_1fr] gap-x-4 gap-y-3">
         <dt className="t-label text-muted-foreground">Name</dt>
@@ -41,7 +43,9 @@ async function AccountData() {
 
 function AccountSkeleton() {
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-6 px-6 py-12">
+    // pb-24 (extra below lg's own py-12) — clears the fixed MobileTabBar
+    // (mobile-tab-bar.tsx) on a phone.
+    <main className="flex flex-1 flex-col items-center justify-center gap-6 px-6 py-12 pb-24 lg:pb-12">
       <div className="flex w-full max-w-sm flex-col gap-3">
         <LoadingSkeleton className="h-8 w-40" />
         <LoadingSkeleton className="h-6 w-full" />
