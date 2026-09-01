@@ -1,0 +1,681 @@
+import mongoose from "mongoose";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@/lib/resume/service", () => ({
+  saveResumeSection: vi.fn(),
+  setSharing: vi.fn(),
+  recordDeletedEntry: vi.fn(),
+  getRecentlyDeletedEntries: vi.fn(),
+  restoreDeletedEntry: vi.fn(),
+  listArchivedResumes: vi.fn(),
+  createResume: vi.fn(),
+  duplicateResume: vi.fn(),
+  renameResume: vi.fn(),
+  archiveResume: vi.fn(),
+  restoreArchivedResume: vi.fn(),
+}));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+
+import {
+  archiveResumeAction,
+  createResumeAction,
+  duplicateResumeAction,
+  getRecentlyDeletedEntriesAction,
+  listArchivedResumesAction,
+  recordDeletedEntryAction,
+  renameResumeAction,
+  restoreArchivedResumeAction,
+  restoreDeletedEntryAction,
+  saveAccentColorAction,
+  saveCoverLetterAction,
+  saveCustomSectionsAction,
+  saveEducationAction,
+  saveEmploymentAction,
+  saveLanguagesAction,
+  saveLanguagesShowLevelAction,
+  saveLayoutSettingsAction,
+  saveLinksAction,
+  savePersonalDetailsAction,
+  saveResumeNameAction,
+  saveSectionOrderAction,
+  saveSkillsAction,
+  saveSkillsShowLevelAction,
+  saveTemplateAction,
+  saveTextSettingsAction,
+  setSharingAction,
+} from "@/app/actions/resume";
+import {
+  archiveResume,
+  createResume,
+  duplicateResume,
+  getRecentlyDeletedEntries,
+  renameResume,
+  restoreArchivedResume,
+  restoreDeletedEntry,
+  saveResumeSection,
+  setSharing,
+} from "@/lib/resume/service";
+import {
+  defaultLayoutSettings,
+  defaultPersonalDetails,
+  defaultTextSettings,
+} from "@/lib/validations/resume";
+
+beforeEach(() => {
+  vi.resetAllMocks();
+});
+
+describe("savePersonalDetailsAction", () => {
+  it("rejects an invalid payload without touching the DB", async () => {
+    const result = await savePersonalDetailsAction({
+      ...defaultPersonalDetails,
+      email: "not-an-email",
+    });
+    expect(result).toEqual({ error: "Check the form for errors." });
+    expect(saveResumeSection).not.toHaveBeenCalled();
+  });
+
+  it("reports 'resume not found' when the service returns null", async () => {
+    vi.mocked(saveResumeSection).mockResolvedValue(null);
+    const result = await savePersonalDetailsAction(defaultPersonalDetails, "r1");
+    expect(result).toEqual({ error: "That resume could no longer be found." });
+  });
+
+  it("returns the updatedAt/conflict on success", async () => {
+    vi.mocked(saveResumeSection).mockResolvedValue({
+      updatedAt: new Date("2024-01-01T00:00:00.000Z"),
+      conflict: false,
+    } as never);
+
+    const result = await savePersonalDetailsAction(defaultPersonalDetails, "r1");
+
+    expect(result).toEqual({ updatedAt: "2024-01-01T00:00:00.000Z", conflict: false });
+  });
+});
+
+describe("saveEmploymentAction", () => {
+  it("sanitizes the description HTML before saving", async () => {
+    vi.mocked(saveResumeSection).mockResolvedValue({
+      updatedAt: new Date(),
+      conflict: false,
+    } as never);
+
+    await saveEmploymentAction([
+      {
+        id: "1",
+        company: "Acme",
+        title: "Eng",
+        location: "",
+        startDate: "2020-01",
+        endDate: "",
+        current: true,
+        description: "<script>alert(1)</script><p>Did stuff.</p>",
+      },
+    ]);
+
+    const arg = vi.mocked(saveResumeSection).mock.calls[0][0] as {
+      employment: { description: string }[];
+    };
+    expect(arg.employment[0].description).toBe("<p>Did stuff.</p>");
+  });
+
+  it("reports 'resume not found' when the service returns null", async () => {
+    vi.mocked(saveResumeSection).mockResolvedValue(null);
+    const result = await saveEmploymentAction([
+      {
+        id: "1",
+        company: "Acme",
+        title: "Eng",
+        location: "",
+        startDate: "2020-01",
+        endDate: "",
+        current: true,
+        description: "",
+      },
+    ]);
+    expect(result).toEqual({ error: "That resume could no longer be found." });
+  });
+});
+
+describe("saveEducationAction", () => {
+  it("rejects an end date before the start date", async () => {
+    const result = await saveEducationAction([
+      {
+        id: "1",
+        school: "MIT",
+        degree: "BSc",
+        field: "",
+        startDate: "2023-06",
+        endDate: "2023-01",
+        current: false,
+        description: "",
+      },
+    ]);
+    expect(result).toEqual({ error: "Check the form for errors." });
+  });
+
+  it("reports 'resume not found' when the service returns null", async () => {
+    vi.mocked(saveResumeSection).mockResolvedValue(null);
+    const result = await saveEducationAction([
+      {
+        id: "1",
+        school: "MIT",
+        degree: "BSc",
+        field: "",
+        startDate: "2020-01",
+        endDate: "",
+        current: true,
+        description: "",
+      },
+    ]);
+    expect(result).toEqual({ error: "That resume could no longer be found." });
+  });
+});
+
+describe("saveSkillsAction", () => {
+  it("returns a friendly error when the DB validator rejects a duplicate skill", async () => {
+    const validationError = new mongoose.Error.ValidationError();
+    vi.mocked(saveResumeSection).mockRejectedValue(validationError);
+
+    const result = await saveSkillsAction([{ id: "1", name: "Go", level: null }]);
+
+    expect(result).toEqual({ error: "You already have a skill with that name." });
+  });
+
+  it("re-throws an unrelated error rather than swallowing it", async () => {
+    vi.mocked(saveResumeSection).mockRejectedValue(new Error("db down"));
+
+    await expect(saveSkillsAction([{ id: "1", name: "Go", level: null }])).rejects.toThrow(
+      "db down",
+    );
+  });
+
+  it("saves successfully when there's no duplicate", async () => {
+    vi.mocked(saveResumeSection).mockResolvedValue({
+      updatedAt: new Date("2024-01-01T00:00:00.000Z"),
+      conflict: false,
+    } as never);
+
+    const result = await saveSkillsAction([{ id: "1", name: "Go", level: null }]);
+    expect(result).toEqual({ updatedAt: "2024-01-01T00:00:00.000Z", conflict: false });
+  });
+
+  it("reports 'resume not found' when the service returns null", async () => {
+    vi.mocked(saveResumeSection).mockResolvedValue(null);
+    const result = await saveSkillsAction([{ id: "1", name: "Go", level: null }]);
+    expect(result).toEqual({ error: "That resume could no longer be found." });
+  });
+});
+
+describe("saveCustomSectionsAction", () => {
+  it("sanitizes every item's description", async () => {
+    vi.mocked(saveResumeSection).mockResolvedValue({
+      updatedAt: new Date(),
+      conflict: false,
+    } as never);
+
+    await saveCustomSectionsAction([
+      {
+        id: "s1",
+        title: "Awards",
+        items: [
+          {
+            id: "i1",
+            heading: "Best in Show",
+            subheading: "",
+            dateRange: "",
+            description: "<img src=x onerror=alert(1)><p>Won it.</p>",
+          },
+        ],
+      },
+    ]);
+
+    const arg = vi.mocked(saveResumeSection).mock.calls[0][0] as {
+      customSections: { items: { description: string }[] }[];
+    };
+    expect(arg.customSections[0].items[0].description).toBe("<p>Won it.</p>");
+  });
+
+  it("reports 'resume not found' when the service returns null", async () => {
+    vi.mocked(saveResumeSection).mockResolvedValue(null);
+    const result = await saveCustomSectionsAction([{ id: "s1", title: "Awards", items: [] }]);
+    expect(result).toEqual({ error: "That resume could no longer be found." });
+  });
+});
+
+describe("saveCoverLetterAction", () => {
+  it("sanitizes the body HTML before saving", async () => {
+    vi.mocked(saveResumeSection).mockResolvedValue({
+      updatedAt: new Date(),
+      conflict: false,
+    } as never);
+
+    await saveCoverLetterAction({
+      templateId: "formal",
+      body: "<script>alert(1)</script><p>Dear hiring manager,</p>",
+    });
+
+    const arg = vi.mocked(saveResumeSection).mock.calls[0][0] as {
+      coverLetter: { body: string };
+    };
+    expect(arg.coverLetter.body).toBe("<p>Dear hiring manager,</p>");
+  });
+
+  it("reports 'resume not found' when the service returns null", async () => {
+    vi.mocked(saveResumeSection).mockResolvedValue(null);
+    const result = await saveCoverLetterAction({ templateId: "formal", body: "" });
+    expect(result).toEqual({ error: "That resume could no longer be found." });
+  });
+});
+
+describe("saveResumeNameAction", () => {
+  it("rejects an empty name with the schema's own message", async () => {
+    const result = await saveResumeNameAction("");
+    expect(result?.error).toBe("Give it a name");
+  });
+});
+
+describe("setSharingAction", () => {
+  it("returns a friendly error and disabled state when the service throws", async () => {
+    vi.mocked(setSharing).mockRejectedValue(new Error("no resume"));
+    const result = await setSharingAction(true, "r1");
+    expect(result).toEqual({
+      shareId: null,
+      sharingEnabled: false,
+      error: "Couldn't update sharing.",
+    });
+  });
+
+  it("passes through the service's result on success", async () => {
+    vi.mocked(setSharing).mockResolvedValue({
+      shareId: "abc",
+      sharingEnabled: true,
+      updatedAt: "2024-01-01T00:00:00.000Z",
+    });
+    const result = await setSharingAction(true, "r1");
+    expect(result).toEqual({
+      shareId: "abc",
+      sharingEnabled: true,
+      updatedAt: "2024-01-01T00:00:00.000Z",
+    });
+  });
+});
+
+describe("recordDeletedEntryAction", () => {
+  it("silently does nothing when the data doesn't match the section's schema", async () => {
+    await recordDeletedEntryAction("employment", { not: "a valid employment entry" });
+    expect(
+      vi.mocked(await import("@/lib/resume/service")).recordDeletedEntry,
+    ).not.toHaveBeenCalled();
+  });
+
+  it("records a valid entry using the right schema for its section", async () => {
+    await recordDeletedEntryAction("skills", { id: "1", name: "Go", level: null }, undefined, "r1");
+    const { recordDeletedEntry } = await import("@/lib/resume/service");
+    expect(recordDeletedEntry).toHaveBeenCalledWith({
+      section: "skills",
+      data: { id: "1", name: "Go", level: null },
+      customSectionId: undefined,
+      resumeId: "r1",
+    });
+  });
+});
+
+describe("getRecentlyDeletedEntriesAction", () => {
+  it("normalizes Mongo ObjectId-shaped entries to plain JSON-safe objects", async () => {
+    vi.mocked(getRecentlyDeletedEntries).mockResolvedValue([
+      {
+        _id: "mongo-id-1",
+        section: "skills",
+        customSectionId: null,
+        data: { name: "Go" },
+        deletedAt: new Date("2024-01-01T00:00:00.000Z"),
+      },
+    ] as never);
+
+    const result = await getRecentlyDeletedEntriesAction("r1");
+
+    expect(result).toEqual([
+      {
+        id: "mongo-id-1",
+        section: "skills",
+        customSectionId: null,
+        data: { name: "Go" },
+        deletedAt: new Date("2024-01-01T00:00:00.000Z"),
+      },
+    ]);
+  });
+});
+
+describe("restoreDeletedEntryAction", () => {
+  it("returns an error when nothing was restored (expired/already restored)", async () => {
+    vi.mocked(restoreDeletedEntry).mockResolvedValue(null);
+    const result = await restoreDeletedEntryAction("t1");
+    expect(result).toEqual({ error: "That item can no longer be restored." });
+  });
+
+  it("returns undefined on success (no error to surface)", async () => {
+    vi.mocked(restoreDeletedEntry).mockResolvedValue({ section: "skills" } as never);
+    const result = await restoreDeletedEntryAction("t1");
+    expect(result).toBeUndefined();
+  });
+});
+
+describe("dashboard actions", () => {
+  it("listArchivedResumesAction maps to plain summaries with a fallback name", async () => {
+    const { listArchivedResumes } = await import("@/lib/resume/service");
+    vi.mocked(listArchivedResumes).mockResolvedValue([
+      { _id: "1", name: "", templateId: "modern", updatedAt: new Date(), lastExportedAt: null },
+    ] as never);
+
+    const result = await listArchivedResumesAction();
+    expect(result[0].name).toBe("Resume");
+  });
+
+  it("listArchivedResumesAction fills in defaults when templateId/updatedAt are missing", async () => {
+    const { listArchivedResumes } = await import("@/lib/resume/service");
+    vi.mocked(listArchivedResumes).mockResolvedValue([
+      { _id: "1", name: "Old Resume", lastExportedAt: null },
+    ] as never);
+
+    const result = await listArchivedResumesAction();
+    expect(result[0].templateId).toBe("minimal");
+    expect(result[0].updatedAt).toBeInstanceOf(Date);
+  });
+
+  it("createResumeAction returns a friendly error and doesn't revalidate on failure", async () => {
+    const { revalidatePath } = await import("next/cache");
+    vi.mocked(createResume).mockRejectedValue(new Error("db down"));
+
+    const result = await createResumeAction();
+
+    expect(result).toEqual({ error: "Couldn't create a new resume." });
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("createResumeAction revalidates the dashboard on success", async () => {
+    const { revalidatePath } = await import("next/cache");
+    vi.mocked(createResume).mockResolvedValue("new-id");
+
+    const result = await createResumeAction();
+
+    expect(result).toEqual({ id: "new-id" });
+    expect(revalidatePath).toHaveBeenCalledWith("/dashboard");
+  });
+
+  it("duplicateResumeAction returns a friendly error on failure", async () => {
+    vi.mocked(duplicateResume).mockRejectedValue(new Error("not found"));
+    expect(await duplicateResumeAction("r1")).toEqual({ error: "Couldn't duplicate that resume." });
+  });
+
+  it("renameResumeAction rejects an invalid name before calling the service", async () => {
+    const result = await renameResumeAction("r1", "");
+    expect(result?.error).toBe("Give it a name");
+    expect(renameResume).not.toHaveBeenCalled();
+  });
+
+  it("renameResumeAction returns a friendly error when the service throws", async () => {
+    vi.mocked(renameResume).mockRejectedValue(new Error("not found"));
+    const result = await renameResumeAction("r1", "New name");
+    expect(result).toEqual({ error: "Couldn't rename that resume." });
+  });
+
+  it("archiveResumeAction returns a friendly error on failure", async () => {
+    vi.mocked(archiveResume).mockRejectedValue(new Error("not found"));
+    expect(await archiveResumeAction("r1")).toEqual({ error: "Couldn't delete that resume." });
+  });
+
+  it("restoreArchivedResumeAction returns a friendly error on failure", async () => {
+    vi.mocked(restoreArchivedResume).mockRejectedValue(new Error("not found"));
+    expect(await restoreArchivedResumeAction("r1")).toEqual({
+      error: "Couldn't restore that resume.",
+    });
+  });
+
+  it("duplicateResumeAction revalidates the dashboard and returns the new id on success", async () => {
+    const { revalidatePath } = await import("next/cache");
+    vi.mocked(duplicateResume).mockResolvedValue("copy-id");
+    expect(await duplicateResumeAction("r1")).toEqual({ id: "copy-id" });
+    expect(revalidatePath).toHaveBeenCalledWith("/dashboard");
+  });
+
+  it("renameResumeAction revalidates the dashboard on success (no error to surface)", async () => {
+    const { revalidatePath } = await import("next/cache");
+    vi.mocked(renameResume).mockResolvedValue(undefined as never);
+    const result = await renameResumeAction("r1", "New name");
+    expect(result).toBeUndefined();
+    expect(renameResume).toHaveBeenCalledWith("r1", "New name");
+    expect(revalidatePath).toHaveBeenCalledWith("/dashboard");
+  });
+
+  it("archiveResumeAction revalidates the dashboard on success", async () => {
+    const { revalidatePath } = await import("next/cache");
+    vi.mocked(archiveResume).mockResolvedValue(undefined as never);
+    expect(await archiveResumeAction("r1")).toBeUndefined();
+    expect(revalidatePath).toHaveBeenCalledWith("/dashboard");
+  });
+
+  it("restoreArchivedResumeAction revalidates the dashboard on success", async () => {
+    const { revalidatePath } = await import("next/cache");
+    vi.mocked(restoreArchivedResume).mockResolvedValue(undefined as never);
+    expect(await restoreArchivedResumeAction("r1")).toBeUndefined();
+    expect(revalidatePath).toHaveBeenCalledWith("/dashboard");
+  });
+});
+
+describe("saveLinksAction", () => {
+  it("rejects an invalid payload without touching the DB", async () => {
+    const result = await saveLinksAction([
+      { id: "1", label: "x".repeat(61), url: "", type: "other" },
+    ]);
+    expect(result).toEqual({ error: "Check the form for errors." });
+    expect(saveResumeSection).not.toHaveBeenCalled();
+  });
+
+  it("saves the parsed links on success", async () => {
+    vi.mocked(saveResumeSection).mockResolvedValue({
+      updatedAt: new Date("2024-01-01T00:00:00.000Z"),
+      conflict: false,
+    } as never);
+    const result = await saveLinksAction([
+      { id: "1", label: "Site", url: "example.com", type: "other" },
+    ]);
+    expect(result).toEqual({ updatedAt: "2024-01-01T00:00:00.000Z", conflict: false });
+  });
+
+  it("reports 'resume not found' when the service returns null", async () => {
+    vi.mocked(saveResumeSection).mockResolvedValue(null);
+    const result = await saveLinksAction([
+      { id: "1", label: "Site", url: "example.com", type: "other" },
+    ]);
+    expect(result).toEqual({ error: "That resume could no longer be found." });
+  });
+});
+
+describe("saveLanguagesAction", () => {
+  it("rejects an invalid payload without touching the DB", async () => {
+    const result = await saveLanguagesAction([{ id: "1", name: "", level: 99 as never }]);
+    expect(result).toEqual({ error: "Check the form for errors." });
+    expect(saveResumeSection).not.toHaveBeenCalled();
+  });
+
+  it("saves successfully", async () => {
+    vi.mocked(saveResumeSection).mockResolvedValue({
+      updatedAt: new Date("2024-01-01T00:00:00.000Z"),
+      conflict: false,
+    } as never);
+    const result = await saveLanguagesAction([{ id: "1", name: "English", level: 3 }]);
+    expect(result).toEqual({ updatedAt: "2024-01-01T00:00:00.000Z", conflict: false });
+  });
+
+  it("reports 'resume not found' when the service returns null", async () => {
+    vi.mocked(saveResumeSection).mockResolvedValue(null);
+    const result = await saveLanguagesAction([{ id: "1", name: "English", level: 3 }]);
+    expect(result).toEqual({ error: "That resume could no longer be found." });
+  });
+});
+
+describe("saveSectionOrderAction", () => {
+  it("rejects a non-array-of-strings payload without touching the DB", async () => {
+    const result = await saveSectionOrderAction([123] as never);
+    expect(result).toEqual({ error: "Check the section order." });
+    expect(saveResumeSection).not.toHaveBeenCalled();
+  });
+
+  it("saves successfully", async () => {
+    vi.mocked(saveResumeSection).mockResolvedValue({
+      updatedAt: new Date("2024-01-01T00:00:00.000Z"),
+      conflict: false,
+    } as never);
+    const result = await saveSectionOrderAction(["employment", "education"]);
+    expect(result).toEqual({ updatedAt: "2024-01-01T00:00:00.000Z", conflict: false });
+  });
+
+  it("reports 'resume not found' when the service returns null", async () => {
+    vi.mocked(saveResumeSection).mockResolvedValue(null);
+    const result = await saveSectionOrderAction(["employment"]);
+    expect(result).toEqual({ error: "That resume could no longer be found." });
+  });
+});
+
+describe("saveAccentColorAction", () => {
+  it("rejects an invalid hex color", async () => {
+    const result = await saveAccentColorAction("not-a-color");
+    expect(result).toEqual({ error: "Use a hex color like #2563eb." });
+    expect(saveResumeSection).not.toHaveBeenCalled();
+  });
+
+  it("saves a valid hex color", async () => {
+    vi.mocked(saveResumeSection).mockResolvedValue({
+      updatedAt: new Date("2024-01-01T00:00:00.000Z"),
+    } as never);
+    const result = await saveAccentColorAction("#2563eb");
+    expect(result).toEqual({ updatedAt: "2024-01-01T00:00:00.000Z" });
+  });
+
+  it("accepts null (clearing the accent color)", async () => {
+    vi.mocked(saveResumeSection).mockResolvedValue({
+      updatedAt: new Date("2024-01-01T00:00:00.000Z"),
+    } as never);
+    const result = await saveAccentColorAction(null);
+    expect(result).toEqual({ updatedAt: "2024-01-01T00:00:00.000Z" });
+  });
+
+  it("reports 'resume not found' when the service returns null", async () => {
+    vi.mocked(saveResumeSection).mockResolvedValue(null);
+    const result = await saveAccentColorAction("#2563eb");
+    expect(result).toEqual({ error: "That resume could no longer be found." });
+  });
+});
+
+describe("saveSkillsShowLevelAction", () => {
+  it("reports 'resume not found' when the service returns null", async () => {
+    vi.mocked(saveResumeSection).mockResolvedValue(null);
+    expect(await saveSkillsShowLevelAction(true)).toEqual({
+      error: "That resume could no longer be found.",
+    });
+  });
+
+  it("saves the flag", async () => {
+    vi.mocked(saveResumeSection).mockResolvedValue({
+      updatedAt: new Date("2024-01-01T00:00:00.000Z"),
+    } as never);
+    expect(await saveSkillsShowLevelAction(false)).toEqual({
+      updatedAt: "2024-01-01T00:00:00.000Z",
+    });
+    expect(saveResumeSection).toHaveBeenCalledWith({ skillsShowLevel: false }, undefined);
+  });
+});
+
+describe("saveLanguagesShowLevelAction", () => {
+  it("saves the flag", async () => {
+    vi.mocked(saveResumeSection).mockResolvedValue({
+      updatedAt: new Date("2024-01-01T00:00:00.000Z"),
+    } as never);
+    expect(await saveLanguagesShowLevelAction(true)).toEqual({
+      updatedAt: "2024-01-01T00:00:00.000Z",
+    });
+    expect(saveResumeSection).toHaveBeenCalledWith({ languagesShowLevel: true }, undefined);
+  });
+
+  it("reports 'resume not found' when the service returns null", async () => {
+    vi.mocked(saveResumeSection).mockResolvedValue(null);
+    expect(await saveLanguagesShowLevelAction(true)).toEqual({
+      error: "That resume could no longer be found.",
+    });
+  });
+});
+
+describe("saveTextSettingsAction", () => {
+  it("rejects an invalid payload without touching the DB", async () => {
+    const result = await saveTextSettingsAction({
+      ...defaultTextSettings,
+      lineHeight: 999 as never,
+    });
+    expect(result).toEqual({ error: "Check the text settings." });
+    expect(saveResumeSection).not.toHaveBeenCalled();
+  });
+
+  it("saves successfully", async () => {
+    vi.mocked(saveResumeSection).mockResolvedValue({
+      updatedAt: new Date("2024-01-01T00:00:00.000Z"),
+      conflict: false,
+    } as never);
+    const result = await saveTextSettingsAction(defaultTextSettings);
+    expect(result).toEqual({ updatedAt: "2024-01-01T00:00:00.000Z", conflict: false });
+  });
+
+  it("reports 'resume not found' when the service returns null", async () => {
+    vi.mocked(saveResumeSection).mockResolvedValue(null);
+    const result = await saveTextSettingsAction(defaultTextSettings);
+    expect(result).toEqual({ error: "That resume could no longer be found." });
+  });
+});
+
+describe("saveLayoutSettingsAction", () => {
+  it("rejects an invalid payload without touching the DB", async () => {
+    const result = await saveLayoutSettingsAction({
+      ...defaultLayoutSettings,
+      marginTopBottom: -100 as never,
+    });
+    expect(result).toEqual({ error: "Check the layout settings." });
+    expect(saveResumeSection).not.toHaveBeenCalled();
+  });
+
+  it("saves successfully", async () => {
+    vi.mocked(saveResumeSection).mockResolvedValue({
+      updatedAt: new Date("2024-01-01T00:00:00.000Z"),
+      conflict: false,
+    } as never);
+    const result = await saveLayoutSettingsAction(defaultLayoutSettings);
+    expect(result).toEqual({ updatedAt: "2024-01-01T00:00:00.000Z", conflict: false });
+  });
+
+  it("reports 'resume not found' when the service returns null", async () => {
+    vi.mocked(saveResumeSection).mockResolvedValue(null);
+    const result = await saveLayoutSettingsAction(defaultLayoutSettings);
+    expect(result).toEqual({ error: "That resume could no longer be found." });
+  });
+});
+
+describe("saveTemplateAction", () => {
+  it("rejects an invalid template id", async () => {
+    const result = await saveTemplateAction("not-a-real-template" as never);
+    expect(result).toEqual({ error: "Invalid template." });
+    expect(saveResumeSection).not.toHaveBeenCalled();
+  });
+
+  it("saves a valid template id", async () => {
+    vi.mocked(saveResumeSection).mockResolvedValue({
+      updatedAt: new Date("2024-01-01T00:00:00.000Z"),
+    } as never);
+    const result = await saveTemplateAction("modern");
+    expect(result).toEqual({ updatedAt: "2024-01-01T00:00:00.000Z" });
+  });
+
+  it("reports 'resume not found' when the service returns null", async () => {
+    vi.mocked(saveResumeSection).mockResolvedValue(null);
+    const result = await saveTemplateAction("modern");
+    expect(result).toEqual({ error: "That resume could no longer be found." });
+  });
+});

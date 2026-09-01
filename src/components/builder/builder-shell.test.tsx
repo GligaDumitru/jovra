@@ -1,0 +1,372 @@
+// @vitest-environment jsdom
+import { act, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("next/navigation", () => ({ useSearchParams: vi.fn() }));
+let capturedOnDragEnd: ((event: unknown) => void) | undefined;
+vi.mock("@dnd-kit/core", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@dnd-kit/core")>();
+  return {
+    ...actual,
+    DndContext: ({
+      children,
+      onDragEnd,
+    }: {
+      children: React.ReactNode;
+      onDragEnd: (event: unknown) => void;
+    }) => {
+      capturedOnDragEnd = onDragEnd;
+      return children;
+    },
+  };
+});
+vi.mock("@/app/actions/resume", () => ({
+  saveCustomSectionsAction: vi.fn().mockResolvedValue(undefined),
+  saveLayoutSettingsAction: vi.fn().mockResolvedValue(undefined),
+  saveSectionOrderAction: vi.fn().mockResolvedValue(undefined),
+  saveTextSettingsAction: vi.fn().mockResolvedValue(undefined),
+  saveResumeNameAction: vi.fn().mockResolvedValue(undefined),
+}));
+
+// Every section/form/panel below is independently unit-tested elsewhere
+// (see their own *.test.tsx files) — this suite is only about BuilderShell's
+// own orchestration: tab switching, section-order derivation, custom-section
+// CRUD, collapse-all, export hrefs, and autosave wiring. Each stub renders
+// a recognizable marker plus enough of its real props to assert against.
+vi.mock("@/components/builder/builder-header-bar", () => ({
+  BuilderHeaderBar: ({
+    allCollapsed,
+    onToggleAllCollapsed,
+  }: {
+    allCollapsed: boolean;
+    onToggleAllCollapsed: () => void;
+  }) => (
+    <button onClick={onToggleAllCollapsed}>
+      header-bar (allCollapsed: {String(allCollapsed)})
+    </button>
+  ),
+}));
+vi.mock("@/components/builder/collapsible-section", () => ({
+  CollapsibleSection: ({
+    title,
+    collapsed,
+    onToggleCollapsed,
+    children,
+  }: {
+    title: string;
+    collapsed: boolean;
+    onToggleCollapsed: () => void;
+    children: React.ReactNode;
+  }) => (
+    <div>
+      section:{title}:{String(collapsed)}
+      <button onClick={onToggleCollapsed}>toggle-{title}</button>
+      {children}
+    </div>
+  ),
+}));
+vi.mock("@/components/builder/custom-section-editor", () => ({
+  CustomSectionEditor: ({
+    value,
+    onRemove,
+    onValuesChange,
+  }: {
+    value: { id: string; title: string; items: never[] };
+    onRemove: () => void;
+    onValuesChange: (value: { id: string; title: string; items: never[] }) => void;
+  }) => (
+    <div>
+      custom-section:{value.id}:{value.title}
+      <button onClick={onRemove}>remove-custom-{value.id}</button>
+      <button onClick={() => onValuesChange({ ...value, title: "Renamed" })}>
+        rename-custom-{value.id}
+      </button>
+    </div>
+  ),
+}));
+vi.mock("@/components/builder/customize-panel", () => ({
+  CustomizePanel: () => <div>customize-panel</div>,
+}));
+vi.mock("@/components/builder/education-form", () => ({
+  EducationForm: () => <div>education-form</div>,
+}));
+vi.mock("@/components/builder/employment-form", () => ({
+  EmploymentForm: () => <div>employment-form</div>,
+}));
+vi.mock("@/components/builder/languages-form", () => ({
+  LanguagesForm: () => <div>languages-form</div>,
+}));
+vi.mock("@/components/builder/links-form", () => ({ LinksForm: () => <div>links-form</div> }));
+vi.mock("@/components/builder/personal-details-form", () => ({
+  PersonalDetailsForm: () => <div>personal-details-form</div>,
+}));
+vi.mock("@/components/builder/recently-deleted-panel", () => ({
+  RecentlyDeletedPanel: () => <div>recently-deleted-panel</div>,
+}));
+vi.mock("@/components/builder/resume-pager", () => ({
+  ResumePager: () => <div>resume-pager</div>,
+}));
+vi.mock("@/components/builder/resume-preview", () => ({
+  ResumePreview: () => <div>resume-preview</div>,
+}));
+vi.mock("@/components/builder/share-dialog", () => ({
+  ShareDialog: () => <div>share-dialog</div>,
+}));
+vi.mock("@/components/builder/skills-form", () => ({ SkillsForm: () => <div>skills-form</div> }));
+vi.mock("@/components/builder/sortable-block", () => ({
+  SortableBlock: ({
+    id,
+    title,
+    collapsed,
+    onToggleCollapsed,
+    children,
+  }: {
+    id: string;
+    title: string;
+    collapsed: boolean;
+    onToggleCollapsed: () => void;
+    children: React.ReactNode;
+  }) => (
+    <div>
+      sortable:{id}:{title}:{String(collapsed)}
+      <button onClick={onToggleCollapsed}>toggle-sortable-{id}</button>
+      {children}
+    </div>
+  ),
+}));
+vi.mock("@/components/builder/ai-tools-fab", () => ({ AiToolsFab: () => <div>ai-tools-fab</div> }));
+
+import { useSearchParams } from "next/navigation";
+
+import { saveCustomSectionsAction, saveSectionOrderAction } from "@/app/actions/resume";
+import { BuilderShell, deriveSectionOrder } from "@/components/builder/builder-shell";
+import type { BuilderLabels } from "@/lib/resume/builder-labels";
+import {
+  defaultLayoutSettings,
+  defaultPersonalDetails,
+  defaultSectionOrder,
+  defaultTextSettings,
+} from "@/lib/validations/resume";
+
+const labels: BuilderLabels = {
+  myResumes: "My resumes",
+  untitled: "Untitled",
+  renameAriaLabel: "Rename {name}",
+  documentNameAriaLabel: "Document name",
+  edit: "Edit",
+  customize: "Customize",
+  expandAll: "Expand all",
+  collapseAll: "Collapse all",
+  coverLetter: "Cover letter",
+  personalDetailsTitle: "Personal details",
+  personalDetailsDescription: "",
+  linksTitle: "Links",
+  linksDescription: "",
+  experienceTitle: "Experience",
+  experienceDescription: "",
+  educationTitle: "Education",
+  educationDescription: "",
+  skillsTitle: "Skills",
+  skillsDescription: "",
+  languagesTitle: "Languages",
+  languagesDescription: "",
+  customSectionTitle: "Custom section",
+  addCustomSection: "Add custom section",
+  exportPdf: "Export PDF",
+  exportDocx: "Export DOCX",
+  share: "",
+  shared: "",
+  shareTitle: "",
+  sharingOn: "",
+  sharingOff: "",
+  copyLink: "",
+  copied: "",
+  shareDisabledHint: "",
+  shareDone: "",
+};
+
+function baseProps() {
+  return {
+    resumeId: "r1",
+    labels,
+    initialName: "My Resume",
+    initialPersonalDetails: defaultPersonalDetails,
+    initialLinks: [],
+    initialEmployment: [],
+    initialEducation: [],
+    initialSkills: [],
+    initialSkillsShowLevel: true,
+    initialLanguages: [],
+    initialLanguagesShowLevel: true,
+    initialCustomSections: [],
+    initialSectionOrder: defaultSectionOrder,
+    initialTemplateId: "minimal" as const,
+    initialAccentColor: null,
+    initialTextSettings: defaultTextSettings,
+    initialLayoutSettings: defaultLayoutSettings,
+    initialShareId: null,
+    initialSharingEnabled: false,
+    initialUpdatedAt: null,
+  };
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.mocked(useSearchParams).mockReturnValue(new URLSearchParams() as never);
+  vi.mocked(saveCustomSectionsAction).mockResolvedValue(undefined);
+  vi.mocked(saveSectionOrderAction).mockResolvedValue(undefined);
+});
+
+describe("deriveSectionOrder", () => {
+  it("appends languages when it's missing from a legacy stored order", () => {
+    expect(deriveSectionOrder(["employment", "education", "skills"], [])).toEqual([
+      "employment",
+      "education",
+      "skills",
+      "languages",
+    ]);
+  });
+
+  it("drops custom-section keys whose section no longer exists", () => {
+    expect(deriveSectionOrder(["employment", "custom:stale", "languages"], [])).toEqual([
+      "employment",
+      "languages",
+    ]);
+  });
+
+  it("appends custom-section keys for sections not yet in the stored order", () => {
+    expect(
+      deriveSectionOrder(["employment", "languages"], [{ id: "new1", title: "", items: [] }]),
+    ).toEqual(["employment", "languages", "custom:new1"]);
+  });
+
+  it("keeps an already-ordered custom section in place", () => {
+    expect(
+      deriveSectionOrder(
+        ["employment", "custom:c1", "languages"],
+        [{ id: "c1", title: "", items: [] }],
+      ),
+    ).toEqual(["employment", "custom:c1", "languages"]);
+  });
+});
+
+describe("BuilderShell", () => {
+  it("renders the Edit tab's sections in order by default", () => {
+    render(<BuilderShell {...baseProps()} />);
+    expect(screen.getByText("personal-details-form")).toBeInTheDocument();
+    expect(screen.getByText("links-form")).toBeInTheDocument();
+    expect(screen.getByText("employment-form")).toBeInTheDocument();
+    expect(screen.getByText("education-form")).toBeInTheDocument();
+    expect(screen.getByText("skills-form")).toBeInTheDocument();
+    expect(screen.getByText("languages-form")).toBeInTheDocument();
+    expect(screen.queryByText("customize-panel")).not.toBeInTheDocument();
+  });
+
+  it("shows the Customize tab instead when ?tab=customize", () => {
+    vi.mocked(useSearchParams).mockReturnValue(new URLSearchParams("tab=customize") as never);
+    render(<BuilderShell {...baseProps()} />);
+    expect(screen.getByText("customize-panel")).toBeInTheDocument();
+    expect(screen.queryByText("personal-details-form")).not.toBeInTheDocument();
+  });
+
+  it("toggling 'collapse all' from the header bar collapses every section", async () => {
+    render(<BuilderShell {...baseProps()} />);
+    expect(screen.getByText(/section:Personal details:false/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /header-bar/ }));
+    expect(screen.getByText(/section:Personal details:true/)).toBeInTheDocument();
+    expect(screen.getByText(/sortable:employment:Experience:true/)).toBeInTheDocument();
+  });
+
+  it("adding a custom section renders an editor for it and autosaves", async () => {
+    render(<BuilderShell {...baseProps()} />);
+    await userEvent.click(screen.getByRole("button", { name: "Add custom section" }));
+    expect(screen.getByText(/custom-section:/)).toBeInTheDocument();
+    await waitFor(() => expect(saveCustomSectionsAction).toHaveBeenCalled(), { timeout: 2000 });
+  });
+
+  it("removing a custom section drops it from the order and re-derives sectionOrder autosave", async () => {
+    render(
+      <BuilderShell
+        {...baseProps()}
+        initialCustomSections={[{ id: "c1", title: "Volunteering", items: [] }]}
+        initialSectionOrder={[...defaultSectionOrder, "custom:c1"]}
+      />,
+    );
+    expect(screen.getByText("custom-section:c1:Volunteering")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "remove-custom-c1" }));
+    expect(screen.queryByText("custom-section:c1:Volunteering")).not.toBeInTheDocument();
+    await waitFor(() => expect(saveSectionOrderAction).toHaveBeenCalled(), { timeout: 2000 });
+  });
+
+  it("points the export links at the anon-draft route when there's no resumeId", () => {
+    render(<BuilderShell {...baseProps()} resumeId={undefined} />);
+    expect(screen.getByRole("button", { name: "Export PDF" })).toHaveAttribute(
+      "href",
+      "/api/resumes/export",
+    );
+  });
+
+  it("points the export links at the resume-scoped route when there is a resumeId", () => {
+    render(<BuilderShell {...baseProps()} />);
+    expect(screen.getByRole("button", { name: "Export PDF" })).toHaveAttribute(
+      "href",
+      "/api/resumes/export?resumeId=r1",
+    );
+  });
+
+  it("shows the DOCX export button for a template that supports it", () => {
+    render(<BuilderShell {...baseProps()} initialTemplateId="minimal" />);
+    expect(screen.getByRole("button", { name: "Export DOCX" })).toBeInTheDocument();
+  });
+
+  it("hides the DOCX export button for a template that doesn't support it", () => {
+    render(<BuilderShell {...baseProps()} initialTemplateId="modern" />);
+    expect(screen.queryByRole("button", { name: "Export DOCX" })).not.toBeInTheDocument();
+  });
+
+  it("toggling one section's collapse state leaves the others alone", async () => {
+    render(<BuilderShell {...baseProps()} />);
+    await userEvent.click(screen.getByRole("button", { name: "toggle-Personal details" }));
+    expect(screen.getByText(/section:Personal details:true/)).toBeInTheDocument();
+    expect(screen.getByText(/sortable:employment:Experience:false/)).toBeInTheDocument();
+  });
+
+  it("editing a custom section updates it in place", async () => {
+    render(
+      <BuilderShell
+        {...baseProps()}
+        initialCustomSections={[{ id: "c1", title: "Old", items: [] }]}
+        initialSectionOrder={[...defaultSectionOrder, "custom:c1"]}
+      />,
+    );
+    expect(screen.getByText("custom-section:c1:Old")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "rename-custom-c1" }));
+    expect(screen.getByText("custom-section:c1:Renamed")).toBeInTheDocument();
+  });
+
+  it("dragging a section reorders it and autosaves the new order", async () => {
+    render(<BuilderShell {...baseProps()} />);
+    expect(capturedOnDragEnd).toBeTruthy();
+
+    await act(async () => {
+      capturedOnDragEnd?.({ active: { id: "employment" }, over: { id: "skills" } });
+    });
+
+    await waitFor(() =>
+      expect(saveSectionOrderAction).toHaveBeenCalledWith(
+        expect.arrayContaining(["skills", "employment"]),
+        "r1",
+        undefined,
+      ),
+    );
+  });
+
+  it("a drag with no drop target is a no-op", async () => {
+    render(<BuilderShell {...baseProps()} />);
+    await act(async () => {
+      capturedOnDragEnd?.({ active: { id: "employment" }, over: null });
+    });
+    expect(saveSectionOrderAction).not.toHaveBeenCalled();
+  });
+});
