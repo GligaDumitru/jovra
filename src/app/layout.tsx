@@ -1,3 +1,4 @@
+import { MobileTabBar } from "@/components/mobile-tab-bar";
 import { SiteHeader } from "@/components/site-header";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/toast";
@@ -7,6 +8,7 @@ import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, Instrument_Serif, Manrope } from "next/font/google";
+import { Suspense } from "react";
 import "./globals.css";
 
 // Brand identity rollout — app-chrome typography (wordmark, headings, UI,
@@ -81,6 +83,16 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             {children}
           </div>
         </ThemeProvider>
+        {/* usePathname() (MobileTabBar) is a client hook that blocks
+        static-shell prerendering for Cache Components/PPR pages (e.g.
+        /builder/[resumeId]) unless wrapped in Suspense — same requirement
+        Next.js already documents for useSearchParams in this exact
+        situation. No fallback content: the bar's own route check already
+        renders null on most routes, so an empty gap during the dynamic
+        phase is correct, not a placeholder standing in for something. */}
+        <Suspense>
+          <MobileTabBar />
+        </Suspense>
         <Analytics />
         <SpeedInsights />
         <Toaster />

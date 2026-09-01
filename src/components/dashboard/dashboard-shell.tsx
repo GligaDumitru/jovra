@@ -348,7 +348,10 @@ export function DashboardShell({
   }
 
   return (
-    <main className="flex flex-1 flex-col gap-6 px-6 py-8">
+    // pb-24 (extra below lg's own py-8) — clears the fixed MobileTabBar
+    // (mobile-tab-bar.tsx), which would otherwise sit on top of this
+    // page's last row of content on a phone.
+    <main className="flex flex-1 flex-col gap-6 px-6 py-8 pb-24 lg:pb-8">
       <div className="flex items-center justify-between">
         <h1 className="t-h1">{labels.title}</h1>
         <div className="flex items-center gap-2">
