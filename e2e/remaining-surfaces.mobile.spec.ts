@@ -67,6 +67,15 @@ test("the public share page scales the preview to fit a phone viewport without h
   const shareTrigger = page.getByRole("button", { name: /^Share(d)?$/ });
   await shareTrigger.scrollIntoViewIfNeeded();
   await shareTrigger.click({ force: true });
+  // Let the sheet's own slide-in-from-bottom open transition
+  // (sheet.tsx's `duration-150`) finish before touching anything inside
+  // it — confirmed on CI: interacting immediately can land mid-animation,
+  // where the switch's real click target hasn't reached its final
+  // position yet and the (identically-sized, same-z-index) overlay
+  // behind it intercepts instead. A real transition to wait out, not the
+  // scroll-actionability quirk documented above.
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.waitForTimeout(300);
   const offSwitch = page.getByRole("switch", { name: "Sharing off" });
   if (await offSwitch.isVisible()) {
     await offSwitch.click();
