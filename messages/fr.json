@@ -107,6 +107,7 @@
     "renameAriaLabel": "Renommer {name}",
     "documentNameAriaLabel": "Nom du document",
     "edit": "Modifier",
+    "preview": "Aperçu",
     "customize": "Personnaliser",
     "expandAll": "Tout développer",
     "collapseAll": "Tout réduire",

@@ -15,6 +15,7 @@ const labels: BuilderLabels = {
   renameAriaLabel: "Rename {name}",
   documentNameAriaLabel: "Document name",
   edit: "Edit",
+  preview: "Preview",
   customize: "Customize",
   expandAll: "Expand all",
   collapseAll: "Collapse all",

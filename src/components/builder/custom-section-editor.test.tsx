@@ -160,6 +160,40 @@ describe("CustomSectionEditor", () => {
     vi.useRealTimers();
   });
 
+  it("on mobile, Move up/down reorders items instead of showing a drag handle", async () => {
+    window.matchMedia = vi.fn().mockReturnValue({
+      matches: true,
+      media: "",
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+    }) as unknown as typeof window.matchMedia;
+    render(
+      <CustomSectionEditor
+        value={makeSection({
+          items: [
+            { id: "i1", heading: "AWS Certified", subheading: "", dateRange: "", description: "" },
+            { id: "i2", heading: "PMP Certified", subheading: "", dateRange: "", description: "" },
+          ],
+        })}
+        onValuesChange={vi.fn()}
+        onRemove={vi.fn()}
+      />,
+    );
+    expect(screen.queryByRole("button", { name: "Drag to reorder" })).not.toBeInTheDocument();
+    const summaryOf = () => screen.getAllByRole("button", { name: /Certified/ });
+    expect(summaryOf()[0]).toHaveTextContent("AWS Certified");
+
+    await userEvent.click(screen.getAllByRole("button", { name: "Move down" })[0]);
+
+    expect(summaryOf()[0]).toHaveTextContent("PMP Certified");
+    // @ts-expect-error -- test-only cleanup of a stubbed global
+    delete window.matchMedia;
+  });
+
   it("calls onValuesChange as fields are edited", async () => {
     const onValuesChange = vi.fn();
     render(

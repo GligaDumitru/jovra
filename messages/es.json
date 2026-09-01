@@ -107,6 +107,7 @@
     "renameAriaLabel": "Renombrar {name}",
     "documentNameAriaLabel": "Nombre del documento",
     "edit": "Editar",
+    "preview": "Vista previa",
     "customize": "Personalizar",
     "expandAll": "Expandir todo",
     "collapseAll": "Contraer todo",

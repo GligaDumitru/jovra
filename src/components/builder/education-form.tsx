@@ -164,6 +164,10 @@ export function EducationForm({
                 compact
                 collapsed={collapsedIds.has(field.id)}
                 onToggleCollapsed={() => toggleCollapsed(field.id)}
+                onMoveUp={() => move(index, index - 1)}
+                onMoveDown={() => move(index, index + 1)}
+                canMoveUp={index > 0}
+                canMoveDown={index < fields.length - 1}
                 actions={
                   <Button
                     type="button"

@@ -21,6 +21,7 @@ const labels: BuilderLabels = {
   renameAriaLabel: "Rename {name}",
   documentNameAriaLabel: "Document name",
   edit: "Edit",
+  preview: "Preview",
   customize: "Customize",
   expandAll: "Expand all",
   collapseAll: "Collapse all",
@@ -147,6 +148,45 @@ describe("BuilderHeaderBar", () => {
       />,
     );
     expect(screen.getByText("Customize")).toHaveClass("bg-foreground");
+  });
+
+  it("shows 'Preview' as active when tab=preview", () => {
+    vi.mocked(useSearchParams).mockReturnValue(new URLSearchParams("tab=preview") as never);
+    render(
+      <BuilderHeaderBar
+        labels={labels}
+        initialName="x"
+        allCollapsed={false}
+        onToggleAllCollapsed={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("Preview")).toHaveClass("bg-foreground");
+  });
+
+  it("the Preview tab link is mobile-only (lg:hidden)", () => {
+    render(
+      <BuilderHeaderBar
+        labels={labels}
+        initialName="x"
+        allCollapsed={false}
+        onToggleAllCollapsed={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("Preview")).toHaveClass("lg:hidden");
+  });
+
+  it("hides expand-all/collapse-all and cover-letter controls on the Preview tab too", () => {
+    vi.mocked(useSearchParams).mockReturnValue(new URLSearchParams("tab=preview") as never);
+    render(
+      <BuilderHeaderBar
+        labels={labels}
+        initialName="x"
+        allCollapsed={false}
+        onToggleAllCollapsed={vi.fn()}
+      />,
+    );
+    expect(screen.queryByText("Expand all")).not.toBeInTheDocument();
+    expect(screen.queryByText("Cover letter")).not.toBeInTheDocument();
   });
 
   it("hides expand-all/collapse-all and cover-letter controls on the Customize tab", () => {

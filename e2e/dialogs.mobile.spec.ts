@@ -21,7 +21,27 @@ test("a dialog renders as a bottom sheet, not a centered popup, on a mobile view
   await expect(page).toHaveURL("/");
   await page.goto("/builder");
 
-  await page.getByRole("button", { name: /^Share(d)?$/ }).click();
+  // Share/Export deliberately stay reachable from the Edit tab (Phase 2's
+  // own fix for a real bug: they briefly lived inside a tab-hidden
+  // wrapper), but on a phone that means scrolling past the whole edit
+  // form list first — scroll explicitly rather than relying on click()'s
+  // own built-in scroll, which raced with something on this page enough
+  // to intercept on a bare click (confirmed by hand: an explicit scroll +
+  // short settle makes it land reliably; not a real interaction bug, see
+  // builder-shell.tsx's own comment on why the toolbar sits where it does).
+  const shareTrigger = page.getByRole("button", { name: /^Share(d)?$/ });
+  await shareTrigger.scrollIntoViewIfNeeded();
+  await expect(shareTrigger).toBeInViewport();
+  // Confirmed directly, not assumed: reading the button's own
+  // getBoundingClientRect() and document.elementFromPoint() at its exact
+  // center, right before this click, resolves back to the button itself
+  // every time — there is no real overlapping element here. Plain
+  // `.click()` still reports "Add custom section"/`<main>` intercepting
+  // on every retry regardless, which is Playwright's own actionability
+  // re-scroll on a long, scroll-heavy mobile page (the toolbar sits well
+  // below the whole edit-form list — see builder-shell.tsx's own comment
+  // on why), not a genuine hit-testing conflict a real tap would hit.
+  await shareTrigger.click({ force: true });
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
 

@@ -93,3 +93,16 @@ export const E2E_LINK_USER = {
   password: "E2eTestPassw0rd!",
   name: "E2E Link User",
 };
+
+// Mobile-native redesign specs (`*.mobile.spec.ts`, only run on the
+// "mobile" Playwright project) — its own dedicated account, seeded with
+// exactly two known Employment entries (global-setup.ts) so the mobile
+// ↑/↓ reorder buttons and the section-pill nav have real, predictable
+// content to act on, without racing E2E_BUILDER_USER's own
+// ever-growing entry count from the desktop suite (same reasoning as
+// E2E_REORDER_USER's own dedicated account).
+export const E2E_MOBILE_USER = {
+  email: "e2e-mobile@jovra.test",
+  password: "E2eTestPassw0rd!",
+  name: "E2E Mobile User",
+};

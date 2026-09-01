@@ -194,4 +194,40 @@ describe("EmploymentForm", () => {
     );
     vi.useRealTimers();
   });
+
+  it("on mobile, Move down reorders entries via the same ↑/↓ buttons links-form.tsx uses", async () => {
+    window.matchMedia = vi.fn().mockReturnValue({
+      matches: true,
+      media: "",
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+    }) as unknown as typeof window.matchMedia;
+    render(
+      <EmploymentForm
+        defaultValues={[
+          makeEntry({ company: "Acme", title: "Engineer" }),
+          makeEntry({ company: "Widgets Inc", title: "Manager" }),
+        ]}
+        onValuesChange={vi.fn()}
+      />,
+    );
+    const summaryOf = () => screen.getAllByRole("button", { name: /at (Acme|Widgets Inc)/ });
+    expect(summaryOf().map((el) => el.textContent)).toEqual([
+      "Engineer at Acme · 2020-01 – 2022-01",
+      "Manager at Widgets Inc · 2020-01 – 2022-01",
+    ]);
+
+    await userEvent.click(screen.getAllByRole("button", { name: "Move down" })[0]);
+
+    expect(summaryOf().map((el) => el.textContent)).toEqual([
+      "Manager at Widgets Inc · 2020-01 – 2022-01",
+      "Engineer at Acme · 2020-01 – 2022-01",
+    ]);
+    // @ts-expect-error -- test-only cleanup of a stubbed global
+    delete window.matchMedia;
+  });
 });
