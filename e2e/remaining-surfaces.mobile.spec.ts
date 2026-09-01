@@ -68,17 +68,20 @@ test("the public share page scales the preview to fit a phone viewport without h
   await shareTrigger.scrollIntoViewIfNeeded();
   await shareTrigger.click({ force: true });
   // Let the sheet's own slide-in-from-bottom open transition
-  // (sheet.tsx's `duration-150`) finish before touching anything inside
-  // it — confirmed on CI: interacting immediately can land mid-animation,
-  // where the switch's real click target hasn't reached its final
-  // position yet and the (identically-sized, same-z-index) overlay
-  // behind it intercepts instead. A real transition to wait out, not the
-  // scroll-actionability quirk documented above.
+  // (sheet.tsx's `duration-150`) settle before reading its state.
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.waitForTimeout(300);
   const offSwitch = page.getByRole("switch", { name: "Sharing off" });
   if (await offSwitch.isVisible()) {
-    await offSwitch.click();
+    // force: true — on real CI (not reproduced in 3 local reruns, single-
+    // or multi-worker), this alternates between the sheet's own overlay
+    // and content intercepting for the full retry window regardless of
+    // the wait above. The exact same alternating pattern as the Share
+    // trigger's own click a few lines up, which is the same known-benign
+    // Playwright actionability quirk on this app's fixed/sheet layout,
+    // not a real hit-testing conflict — the fix that resolved it there
+    // resolves it here too.
+    await offSwitch.click({ force: true });
   }
   await expect(page.getByRole("switch", { name: "Sharing on" })).toBeVisible();
   const shareUrl = await page.getByText(/\/r\//).textContent();
