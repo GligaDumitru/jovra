@@ -24,7 +24,13 @@ export function ResumePager({
   }
 
   return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center">
+    // bottom offset includes env(safe-area-inset-bottom) — on the public
+    // share page (shared-resume-viewer.tsx) this card can end up close to
+    // the actual viewport bottom with no app chrome below it, so a little
+    // extra breathing room here keeps the pill clear of a phone's
+    // home-indicator gesture bar in that case, and is a harmless no-op
+    // (env() resolves to 0) everywhere else.
+    <div className="pointer-events-none absolute inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] flex justify-center">
       <div className="t-body pointer-events-auto flex items-center gap-2 rounded-full bg-zinc-900/90 px-3 py-1 text-white shadow-lg">
         <Button
           variant="ghost"

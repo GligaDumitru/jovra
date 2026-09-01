@@ -117,4 +117,35 @@ describe("EducationForm", () => {
     );
     vi.useRealTimers();
   });
+
+  it("on mobile, Move up/down reorders entries instead of showing a drag handle", async () => {
+    window.matchMedia = vi.fn().mockReturnValue({
+      matches: true,
+      media: "",
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+    }) as unknown as typeof window.matchMedia;
+    render(
+      <EducationForm
+        defaultValues={[
+          makeEntry({ school: "MIT", degree: "BSc" }),
+          makeEntry({ school: "Stanford", degree: "MSc" }),
+        ]}
+        onValuesChange={vi.fn()}
+      />,
+    );
+    expect(screen.queryByRole("button", { name: "Drag to reorder" })).not.toBeInTheDocument();
+    const summaryOf = () => screen.getAllByRole("button", { name: /at (MIT|Stanford)/ });
+    expect(summaryOf()[0]).toHaveTextContent("BSc at MIT");
+
+    await userEvent.click(screen.getAllByRole("button", { name: "Move down" })[0]);
+
+    expect(summaryOf()[0]).toHaveTextContent("MSc at Stanford");
+    // @ts-expect-error -- test-only cleanup of a stubbed global
+    delete window.matchMedia;
+  });
 });

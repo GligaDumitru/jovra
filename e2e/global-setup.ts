@@ -7,6 +7,7 @@ import {
   E2E_BUILDER_USER,
   E2E_DASHBOARD_USER,
   E2E_LINK_USER,
+  E2E_MOBILE_USER,
   E2E_MONGODB_URI,
   E2E_REORDER_USER,
   E2E_SHARE_PAGINATED_USER,
@@ -39,7 +40,7 @@ async function seedUser(user: { email: string; password: string; name: string })
 export default async function globalSetup() {
   await mongoose.connect(E2E_MONGODB_URI);
 
-  const [, builderUser, shareUser, dashboardUser, reorderUser, , sharePaginatedUser] =
+  const [, builderUser, shareUser, dashboardUser, reorderUser, , sharePaginatedUser, mobileUser] =
     await Promise.all([
       seedUser(E2E_TEST_USER),
       seedUser(E2E_BUILDER_USER),
@@ -48,6 +49,7 @@ export default async function globalSetup() {
       seedUser(E2E_REORDER_USER),
       seedUser(E2E_LINK_USER),
       seedUser(E2E_SHARE_PAGINATED_USER),
+      seedUser(E2E_MOBILE_USER),
     ]);
 
   // Attaches a pending GitHub identity exactly like src/auth.ts's signIn
@@ -152,6 +154,41 @@ export default async function globalSetup() {
     userId: dashboardUser._id,
     name: "Dashboard Test Resume",
   });
+
+  // Mobile spec's own account (see E2E_MOBILE_USER's comment) — two known,
+  // ordered Employment entries every run, so the mobile ↑/↓ reorder
+  // buttons and the section-pill nav have real content without depending
+  // on any other spec's own accumulated state.
+  await ResumeModel.findOneAndUpdate(
+    { userId: mobileUser._id },
+    {
+      ...cleanSlateResume(mobileUser._id),
+      personalDetails: { fullName: "E2E Mobile User", headline: "QA Engineer" },
+      employment: [
+        {
+          id: "mobile-job-1",
+          company: "Acme",
+          title: "Engineer",
+          location: "",
+          startDate: "2020-01",
+          endDate: "2022-01",
+          current: false,
+          description: "",
+        },
+        {
+          id: "mobile-job-2",
+          company: "Widgets Inc",
+          title: "Manager",
+          location: "",
+          startDate: "2022-02",
+          endDate: "",
+          current: true,
+          description: "",
+        },
+      ],
+    },
+    { upsert: true },
+  );
 
   await mongoose.disconnect();
 }

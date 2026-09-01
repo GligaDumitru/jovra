@@ -16,7 +16,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import {
   saveCustomSectionsAction,
@@ -33,6 +33,7 @@ import { EducationForm } from "@/components/builder/education-form";
 import { EmploymentForm } from "@/components/builder/employment-form";
 import { LanguagesForm } from "@/components/builder/languages-form";
 import { LinksForm } from "@/components/builder/links-form";
+import { MobileSectionNav } from "@/components/builder/mobile-section-nav";
 import { PersonalDetailsForm } from "@/components/builder/personal-details-form";
 import { RecentlyDeletedPanel } from "@/components/builder/recently-deleted-panel";
 import { ResumePager } from "@/components/builder/resume-pager";
@@ -42,12 +43,14 @@ import { SkillsForm } from "@/components/builder/skills-form";
 import { SortableBlock } from "@/components/builder/sortable-block";
 import { Button } from "@/components/ui/button";
 import { PAGE_FORMAT_WIDTH_PX } from "@/lib/pdf/page-dimensions";
+import { useContainerScale } from "@/lib/pdf/use-container-scale";
 import type { BuilderLabels } from "@/lib/resume/builder-labels";
 import { ResumeIdProvider } from "@/lib/resume/resume-id-context";
 import { ResumeUpdatedAtProvider } from "@/lib/resume/resume-updated-at-context";
 import { TEMPLATE_METADATA } from "@/lib/resume/template-metadata";
 import { useAutosave } from "@/lib/resume/use-autosave";
 import { useExportDownload } from "@/lib/resume/use-export-download";
+import { cn } from "@/lib/utils";
 import type {
   CustomSectionInput,
   EducationEntryInput,
@@ -167,7 +170,14 @@ export function BuilderShell({
   // Customize renders CustomizePanel (Epic 8) — Template & Colors (8a),
   // Text (8b), and Layout (8c) are all real now.
   const searchParams = useSearchParams();
-  const activeTab = searchParams.get("tab") === "customize" ? "customize" : "edit";
+  const tabParam = searchParams.get("tab");
+  // "preview" (mobile-only, see builder-header-bar.tsx's matching comment)
+  // is the mode-switcher's third state — below `lg`, the column-visibility
+  // classes on the two columns further down treat it as "show the preview
+  // column instead of the edit column"; at `lg`+ both columns always show
+  // together regardless of this value.
+  const activeTab =
+    tabParam === "customize" ? "customize" : tabParam === "preview" ? "preview" : "edit";
 
   // Collapse state (Epic 16b), lifted here rather than owned per-section —
   // that's what lets a single "Collapse all" toggle control every section
@@ -194,6 +204,54 @@ export function BuilderShell({
   function toggleAllCollapsed() {
     setCollapsedSections(allCollapsed ? new Set() : new Set(allSectionKeys));
   }
+
+  // Expands (never collapses) — the mobile section-pill nav below always
+  // wants "make sure this is visible," not a toggle; toggling would
+  // collapse an already-open section out from under someone who just
+  // tapped its own pill.
+  function expandSection(key: string) {
+    setCollapsedSections((current) => {
+      if (!current.has(key)) {
+        return current;
+      }
+      const next = new Set(current);
+      next.delete(key);
+      return next;
+    });
+  }
+
+  // MobileSectionNav's targets — each id matches the `id="section-<key>"`
+  // wrapper below (Personal details/Links) or SortableBlock's own
+  // `scrollAnchorId` prop (the reorderable sections), so the header row is
+  // always in the DOM to scroll to regardless of collapsed state.
+  function jumpToSection(key: string) {
+    expandSection(key);
+    document
+      .getElementById(`section-${key}`)
+      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  const mobileNavSections = [
+    { key: "personal-details", label: labels.personalDetailsTitle },
+    { key: "links", label: labels.linksTitle },
+    ...sectionOrder.map((key) => {
+      if (key === "employment") {
+        return { key, label: labels.experienceTitle };
+      }
+      if (key === "education") {
+        return { key, label: labels.educationTitle };
+      }
+      if (key === "skills") {
+        return { key, label: labels.skillsTitle };
+      }
+      if (key === "languages") {
+        return { key, label: labels.languagesTitle };
+      }
+      const id = key.slice("custom:".length);
+      const section = customSections.find((candidate) => candidate.id === id);
+      return { key, label: section?.title || labels.customSectionTitle };
+    }),
+  ];
   useAutosave(sectionOrder, (value, expectedUpdatedAt) =>
     saveSectionOrderAction(value, resumeId, expectedUpdatedAt),
   );
@@ -257,6 +315,21 @@ export function BuilderShell({
   // wrapping is fundamentally width-dependent; confirmed directly, not
   // assumed — see that file's own comment).
   const previewMaxWidth = PAGE_FORMAT_WIDTH_PX[layoutSettings.pageFormat ?? "a4"];
+  // Display-only scale-to-fit for narrow (mobile/tablet) viewports — see
+  // use-container-scale.ts's own comment. `previewContainerRef` is the
+  // flexible-width card; `previewContentRef` always renders at the full
+  // physical page width regardless of viewport, so ResumePreview's own
+  // pagination math never sees a squeezed container (that was a real,
+  // mobile-only page-count-parity bug this fixes, not just cosmetic).
+  // Reduces to a no-op at `lg`+ (scale caps at 1 the moment the container
+  // is at least as wide as the page), so desktop is unaffected.
+  const previewContainerRef = useRef<HTMLDivElement | null>(null);
+  const previewContentRef = useRef<HTMLDivElement | null>(null);
+  const { scale: previewScale, scaledHeight: previewScaledHeight } = useContainerScale(
+    previewContainerRef,
+    previewContentRef,
+    layoutSettings.pageFormat ?? "a4",
+  );
 
   return (
     <ResumeIdProvider resumeId={resumeId}>
@@ -271,20 +344,21 @@ export function BuilderShell({
       exactly the viewport space below SiteHeader (h-16 = 4rem) +
       BuilderHeaderBar (h-14 = 3.5rem, together 7.5rem) so the *page*
       never scrolls — each column below scrolls independently instead.
-      Below lg, none of this applies: the builder keeps its existing
-      natural single-column stacked scroll, since two independent panes
-      make no sense stacked vertically on a phone. Underscores, not
-      spaces, inside the arbitrary value: Tailwind's bracket syntax
-      requires them (a literal space would be parsed as ending the
-      class), and calc()'s +/- operators are invalid CSS without
-      whitespace on both sides either way. lg:flex-none is load-bearing,
-      not cosmetic: flex-1 sets flex-basis:0%, which overrides an
-      explicit height for sizing purposes on a flex container's main
-      axis (body here is flex-col) — with flex-1 still active, the
-      explicit height above is silently ignored and main just grows to
-      fit its content again, the exact bug this is fixing. Confirmed by
-      testing both ways directly, not assumed from CSS spec-reading
-      alone. */}
+      Below lg, the two columns are no longer both permanently stacked —
+      the mode-switcher (Edit/Preview/Customize, see activeTab above) now
+      shows exactly one at a time via each column's own `hidden`/`flex`
+      or `hidden`/`block` classes below, so two independent panes never
+      need to coexist on one phone screen. Underscores, not spaces, inside
+      the arbitrary value: Tailwind's bracket syntax requires them (a
+      literal space would be parsed as ending the class), and calc()'s
+      +/- operators are invalid CSS without whitespace on both sides
+      either way. lg:flex-none is load-bearing, not cosmetic: flex-1 sets
+      flex-basis:0%, which overrides an explicit height for sizing
+      purposes on a flex container's main axis (body here is flex-col) —
+      with flex-1 still active, the explicit height above is silently
+      ignored and main just grows to fit its content again, the exact bug
+      this is fixing. Confirmed by testing both ways directly, not
+      assumed from CSS spec-reading alone. */}
         <main className="flex flex-1 flex-col gap-8 px-6 py-8 lg:h-[calc(100dvh_-_7.5rem)] lg:flex-none lg:flex-row lg:gap-12 lg:overflow-hidden">
           {/* min-w-0: flex items default to min-width:auto, so unbroken-enough
           content (a very long summary/description with no natural wrap
@@ -295,7 +369,15 @@ export function BuilderShell({
           content's height, so lg:overflow-y-auto below would never
           actually kick in — the column would just grow past the row's
           bounded height instead of scrolling internally. */}
-          <div className="flex min-w-0 flex-1 flex-col gap-(--rhythm-lg) lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pr-2">
+          <div
+            className={cn(
+              "min-w-0 flex-1 flex-col gap-(--rhythm-lg) lg:flex lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pr-2",
+              activeTab === "preview" ? "hidden" : "flex",
+            )}
+          >
+            {activeTab === "edit" && (
+              <MobileSectionNav sections={mobileNavSections} onSelect={jumpToSection} />
+            )}
             {activeTab === "customize" && (
               <CustomizePanel
                 templateId={templateId}
@@ -310,25 +392,29 @@ export function BuilderShell({
             )}
             {activeTab === "edit" && (
               <>
-                <CollapsibleSection
-                  title={labels.personalDetailsTitle}
-                  description={labels.personalDetailsDescription}
-                  collapsed={collapsedSections.has("personal-details")}
-                  onToggleCollapsed={() => toggleSectionCollapsed("personal-details")}
-                >
-                  <PersonalDetailsForm
-                    defaultValues={personalDetails}
-                    onValuesChange={setPersonalDetails}
-                  />
-                </CollapsibleSection>
-                <CollapsibleSection
-                  title={labels.linksTitle}
-                  description={labels.linksDescription}
-                  collapsed={collapsedSections.has("links")}
-                  onToggleCollapsed={() => toggleSectionCollapsed("links")}
-                >
-                  <LinksForm defaultValues={links} onValuesChange={setLinks} />
-                </CollapsibleSection>
+                <div id="section-personal-details">
+                  <CollapsibleSection
+                    title={labels.personalDetailsTitle}
+                    description={labels.personalDetailsDescription}
+                    collapsed={collapsedSections.has("personal-details")}
+                    onToggleCollapsed={() => toggleSectionCollapsed("personal-details")}
+                  >
+                    <PersonalDetailsForm
+                      defaultValues={personalDetails}
+                      onValuesChange={setPersonalDetails}
+                    />
+                  </CollapsibleSection>
+                </div>
+                <div id="section-links">
+                  <CollapsibleSection
+                    title={labels.linksTitle}
+                    description={labels.linksDescription}
+                    collapsed={collapsedSections.has("links")}
+                    onToggleCollapsed={() => toggleSectionCollapsed("links")}
+                  >
+                    <LinksForm defaultValues={links} onValuesChange={setLinks} />
+                  </CollapsibleSection>
+                </div>
 
                 <DndContext
                   id="builder-section-order"
@@ -347,6 +433,7 @@ export function BuilderShell({
                             <SortableBlock
                               key={key}
                               id={key}
+                              scrollAnchorId={`section-${key}`}
                               title={labels.experienceTitle}
                               description={labels.experienceDescription}
                               collapsed={collapsed}
@@ -364,6 +451,7 @@ export function BuilderShell({
                             <SortableBlock
                               key={key}
                               id={key}
+                              scrollAnchorId={`section-${key}`}
                               title={labels.educationTitle}
                               description={labels.educationDescription}
                               collapsed={collapsed}
@@ -381,6 +469,7 @@ export function BuilderShell({
                             <SortableBlock
                               key={key}
                               id={key}
+                              scrollAnchorId={`section-${key}`}
                               title={labels.skillsTitle}
                               description={labels.skillsDescription}
                               collapsed={collapsed}
@@ -400,6 +489,7 @@ export function BuilderShell({
                             <SortableBlock
                               key={key}
                               id={key}
+                              scrollAnchorId={`section-${key}`}
                               title={labels.languagesTitle}
                               description={labels.languagesDescription}
                               collapsed={collapsed}
@@ -424,6 +514,7 @@ export function BuilderShell({
                             <SortableBlock
                               key={key}
                               id={key}
+                              scrollAnchorId={`section-${key}`}
                               title={labels.customSectionTitle}
                               collapsed={collapsed}
                               onToggleCollapsed={onToggleCollapsed}
@@ -457,70 +548,105 @@ export function BuilderShell({
           height — at that point sticky just lets go and this column
           scrolls with the page after all. A genuinely independent
           overflow-y-auto region doesn't have that failure mode. */}
-          <div className="min-w-0 flex-1 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pl-2">
-            <div className="mb-4 flex items-center justify-between gap-4">
+          <div className="min-w-0 flex-1 lg:block lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pl-2">
+            {/* Deliberately NOT tab-gated, unlike the canvas below — Share/
+            Export/DOCX must stay reachable from the Edit tab too, not only
+            once a mobile user switches to Preview (this lived inside the
+            same tab-hidden wrapper as the canvas at first and made Export
+            unreachable from Edit below `lg`; caught by a real E2E test
+            against a real mobile viewport, not a hypothetical). flex-col
+            below lg (Share full-width, Export buttons in their own row) —
+            a lg:flex-row justify-between three-button row crowds badly at
+            phone widths; unchanged at lg+. */}
+            <div className="mb-4 flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between lg:gap-4">
               <ShareDialog
                 labels={labels}
                 initialShareId={initialShareId}
                 initialSharingEnabled={initialSharingEnabled}
               />
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={exportPending === "pdf"}
-                onClick={() => exportFile("pdf", exportHref, labels.exportFailed)}
-              >
-                {exportPending === "pdf" ? labels.exportingPdf : labels.exportPdf}
-              </Button>
-              {/* Epic 11 — DOCX export is per-template, not universal (see
-            template-metadata.ts's own comment on why): only shown once
-            the selected template has actually earned supportsDocxExport,
-            rather than linking to a route that would just 404. */}
-              {TEMPLATE_METADATA[templateId].supportsDocxExport && (
+              <div className="flex gap-2">
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  disabled={exportPending === "docx"}
-                  onClick={() => exportFile("docx", exportDocxHref, labels.exportFailed)}
+                  disabled={exportPending === "pdf"}
+                  onClick={() => exportFile("pdf", exportHref, labels.exportFailed)}
                 >
-                  {exportPending === "docx" ? labels.exportingDocx : labels.exportDocx}
+                  {exportPending === "pdf" ? labels.exportingPdf : labels.exportPdf}
                 </Button>
-              )}
+                {/* Epic 11 — DOCX export is per-template, not universal (see
+              template-metadata.ts's own comment on why): only shown once
+              the selected template has actually earned supportsDocxExport,
+              rather than linking to a route that would just 404. */}
+                {TEMPLATE_METADATA[templateId].supportsDocxExport && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={exportPending === "docx"}
+                    onClick={() => exportFile("docx", exportDocxHref, labels.exportFailed)}
+                  >
+                    {exportPending === "docx" ? labels.exportingDocx : labels.exportDocx}
+                  </Button>
+                )}
+              </div>
             </div>
             {/* --canvas surface the paper page sits on, per the Resume Builder
           screen spec (docs/restyle-backlog.md, Epic 6) — the page itself
           gets .elev-paper's exact shadow value rather than the generic
-          elev-1/2 scale. */}
-            <div className="rounded-canvas bg-canvas p-4">
+          elev-1/2 scale. Tab-gated below `lg` (hidden unless Preview is
+          active) — always visible at `lg`+, unchanged. */}
+            <div
+              className={cn(
+                "rounded-canvas bg-canvas p-4 lg:block",
+                activeTab === "preview" ? "block" : "hidden",
+              )}
+            >
               <div
+                ref={previewContainerRef}
                 className="elev-paper relative mx-auto overflow-hidden rounded-md bg-card text-card-foreground"
-                style={{ maxWidth: previewMaxWidth }}
+                style={{ maxWidth: previewMaxWidth, height: previewScaledHeight ?? undefined }}
               >
-                <ResumePreview
-                  personalDetails={personalDetails}
-                  links={links}
-                  employment={employment}
-                  education={education}
-                  skills={skills}
-                  skillsShowLevel={skillsShowLevel}
-                  languages={languages}
-                  languagesShowLevel={languagesShowLevel}
-                  customSections={customSections}
-                  sectionOrder={sectionOrder}
-                  templateId={templateId}
-                  accentColor={accentColor}
-                  textSettings={textSettings}
-                  layoutSettings={layoutSettings}
-                  paginated
-                  onPageChange={setPagerInfo}
-                />
-                <ResumePager
-                  page={pagerInfo?.page ?? 0}
-                  totalPages={pagerInfo?.totalPages ?? 1}
-                  onNavigate={(page) => pagerInfo?.goToPage(page)}
-                />
+                {/* Always rendered at the true physical page width
+                (previewMaxWidth), regardless of previewContainerRef's own
+                (possibly much narrower, mobile) width — previewScale below
+                visually shrinks this whole block to fit via a CSS
+                transform, which doesn't touch layout-box measurements
+                (clientWidth/scrollHeight), so ResumePreview's own
+                pagination math still measures the untouched, correct
+                physical dimensions. See use-container-scale.ts. */}
+                <div
+                  ref={previewContentRef}
+                  style={{
+                    width: previewMaxWidth,
+                    transform: previewScale !== 1 ? `scale(${previewScale})` : undefined,
+                    transformOrigin: "top left",
+                  }}
+                >
+                  <ResumePreview
+                    personalDetails={personalDetails}
+                    links={links}
+                    employment={employment}
+                    education={education}
+                    skills={skills}
+                    skillsShowLevel={skillsShowLevel}
+                    languages={languages}
+                    languagesShowLevel={languagesShowLevel}
+                    customSections={customSections}
+                    sectionOrder={sectionOrder}
+                    templateId={templateId}
+                    accentColor={accentColor}
+                    textSettings={textSettings}
+                    layoutSettings={layoutSettings}
+                    paginated
+                    onPageChange={setPagerInfo}
+                  />
+                  <ResumePager
+                    page={pagerInfo?.page ?? 0}
+                    totalPages={pagerInfo?.totalPages ?? 1}
+                    onNavigate={(page) => pagerInfo?.goToPage(page)}
+                  />
+                </div>
               </div>
             </div>
           </div>

@@ -107,6 +107,7 @@
     "renameAriaLabel": "重命名 {name}",
     "documentNameAriaLabel": "文档名称",
     "edit": "编辑",
+    "preview": "预览",
     "customize": "自定义",
     "expandAll": "全部展开",
     "collapseAll": "全部折叠",

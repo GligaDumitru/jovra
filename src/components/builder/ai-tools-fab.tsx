@@ -33,7 +33,10 @@ export function AiToolsFab() {
         onClick={() => setOpen(true)}
         aria-label="AI tools"
         size="icon"
-        className="fixed right-6 bottom-6 z-40 h-12 w-12 rounded-full shadow-lg"
+        // fixed to the viewport (unlike ResumePager, which floats within
+        // the preview card) — env(safe-area-inset-bottom) here genuinely
+        // keeps it clear of a phone's home-indicator gesture bar.
+        className="fixed right-6 bottom-[max(1.5rem,calc(env(safe-area-inset-bottom)+1rem))] z-40 h-12 w-12 rounded-full shadow-lg"
       >
         <SparklesIcon aria-hidden="true" />
       </Button>

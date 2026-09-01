@@ -1,12 +1,13 @@
 "use client";
 
-import { PencilIcon } from "lucide-react";
+import { EllipsisIcon, PencilIcon } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 
 import { saveResumeNameAction } from "@/app/actions/resume";
 import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { formatMessage } from "@/lib/i18n/format";
 import type { BuilderLabels } from "@/lib/resume/builder-labels";
 import { useResumeId } from "@/lib/resume/resume-id-context";
@@ -49,7 +50,28 @@ export function BuilderHeaderBar({
   useAutosave(name, (value) => saveResumeNameAction(value, resumeId));
 
   const searchParams = useSearchParams();
-  const activeTab = searchParams.get("tab") === "customize" ? "customize" : "edit";
+  const tabParam = searchParams.get("tab");
+  // "preview" is a real third state, not just a mobile CSS trick — below
+  // `lg`, builder-shell.tsx shows only one column at a time, and this is
+  // how a mobile user switches from editing to seeing the live preview.
+  // At `lg`+ both columns already show side by side, so the Preview link
+  // itself is `lg:hidden` below — a desktop viewer can't reach this state
+  // through the UI, though a deep link or a resize-from-mobile could still
+  // land here, which builder-shell.tsx's own column-visibility classes
+  // handle gracefully (treated the same as "edit" at `lg`+).
+  const activeTab =
+    tabParam === "customize" ? "customize" : tabParam === "preview" ? "preview" : "edit";
+  // Mobile overflow sheet (Expand/Collapse-all + Cover letter) — below
+  // `lg`, this row genuinely doesn't fit "My resumes" + name + 3 tabs +
+  // these two secondary actions inline (confirmed directly: the name's
+  // rename-pencil icon and the Preview tab visually overlapped at a real
+  // Pixel-7-width viewport once the third tab was added, an
+  // opacity:0-but-still-hit-testable element intercepting clicks meant for
+  // a sibling — not a hypothetical, a reproduced click-interception bug).
+  // Moving these two lower-frequency actions behind a "···" trigger below
+  // `lg` removes enough shrink-0 width from the row to fit; desktop's
+  // inline row is untouched (`hidden lg:flex` below).
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   // Epic 7 — the anon-draft /builder route has no id in the URL at all;
   // the signed-in /builder/[resumeId] route needs it on every tab link so
   // switching tabs (or reloading) doesn't lose which document you're on.
@@ -95,8 +117,11 @@ export function BuilderHeaderBar({
             className="group/rename flex min-w-0 flex-1 items-center gap-1.5 rounded px-1 text-left outline-none hover:bg-muted focus-visible:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 sm:flex-none"
           >
             <span className="t-body min-w-0 truncate font-medium">{name || labels.untitled}</span>
+            {/* Hover doesn't exist on touch — dimly visible by default
+            below `lg` so mobile has some rename affordance at all;
+            desktop keeps the original hover-only reveal unchanged. */}
             <PencilIcon
-              className="size-3.5 shrink-0 text-muted-foreground opacity-0 group-hover/rename:opacity-100"
+              className="size-3.5 shrink-0 text-muted-foreground opacity-0 group-hover/rename:opacity-100 max-lg:opacity-60"
               aria-hidden="true"
             />
           </button>
@@ -115,6 +140,20 @@ export function BuilderHeaderBar({
           >
             {labels.edit}
           </Link>
+          {/* Mobile-only third tab — see the activeTab comment above for
+          why `lg`+ never needs this: both columns already show together
+          there. */}
+          <Link
+            href={`${basePath}?tab=preview`}
+            className={cn(
+              "t-body rounded-md px-3 py-1.5 font-medium lg:hidden",
+              activeTab === "preview"
+                ? "bg-foreground text-background"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {labels.preview}
+          </Link>
           <Link
             href={`${basePath}?tab=customize`}
             className={cn(
@@ -129,16 +168,56 @@ export function BuilderHeaderBar({
         </div>
         {activeTab === "edit" && (
           <>
-            <div className="h-4 w-px bg-border" aria-hidden="true" />
-            <Button type="button" variant="ghost" size="sm" onClick={onToggleAllCollapsed}>
-              {allCollapsed ? labels.expandAll : labels.collapseAll}
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              nativeButton={false}
-              render={<Link href={coverLetterHref}>{labels.coverLetter}</Link>}
-            />
+            {/* Desktop: inline, exactly as before. Mobile: the same two
+            actions move into the overflow sheet below instead. */}
+            <div className="hidden items-center gap-2 lg:flex">
+              <div className="h-4 w-px bg-border" aria-hidden="true" />
+              <Button type="button" variant="ghost" size="sm" onClick={onToggleAllCollapsed}>
+                {allCollapsed ? labels.expandAll : labels.collapseAll}
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                nativeButton={false}
+                render={<Link href={coverLetterHref}>{labels.coverLetter}</Link>}
+              />
+            </div>
+            <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
+              <SheetTrigger
+                render={
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label="More actions"
+                    className="lg:hidden"
+                  >
+                    <EllipsisIcon aria-hidden="true" />
+                  </Button>
+                }
+              />
+              <SheetContent>
+                <SheetTitle>More actions</SheetTitle>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="justify-start"
+                  onClick={() => {
+                    onToggleAllCollapsed();
+                    setMobileMenuOpen(false);
+                  }}
+                >
+                  {allCollapsed ? labels.expandAll : labels.collapseAll}
+                </Button>
+                <Button
+                  variant="ghost"
+                  className="justify-start"
+                  nativeButton={false}
+                  onClick={() => setMobileMenuOpen(false)}
+                  render={<Link href={coverLetterHref}>{labels.coverLetter}</Link>}
+                />
+              </SheetContent>
+            </Sheet>
           </>
         )}
       </div>

@@ -17,6 +17,7 @@ export async function getBuilderLabels() {
     renameAriaLabel: b.raw("renameAriaLabel"),
     documentNameAriaLabel: b("documentNameAriaLabel"),
     edit: b("edit"),
+    preview: b("preview"),
     customize: b("customize"),
     expandAll: b("expandAll"),
     collapseAll: b("collapseAll"),

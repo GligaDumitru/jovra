@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({ useSearchParams: vi.fn() }));
 vi.mock("@/lib/download-file", () => ({ downloadFile: vi.fn() }));
@@ -157,6 +157,7 @@ const labels: BuilderLabels = {
   renameAriaLabel: "Rename {name}",
   documentNameAriaLabel: "Document name",
   edit: "Edit",
+  preview: "Preview",
   customize: "Customize",
   expandAll: "Expand all",
   collapseAll: "Collapse all",
@@ -221,6 +222,28 @@ beforeEach(() => {
   vi.mocked(useSearchParams).mockReturnValue(new URLSearchParams() as never);
   vi.mocked(saveCustomSectionsAction).mockResolvedValue(undefined);
   vi.mocked(saveSectionOrderAction).mockResolvedValue(undefined);
+});
+
+// MobileSectionNav (real, not mocked above) renders nothing unless
+// useIsMobile() is true — stub matchMedia for the tests that exercise it,
+// matching use-is-mobile.test.ts's own stub pattern. Cleaned up in
+// afterEach so it doesn't leak into every other test in this file.
+function stubMobile(matches: boolean) {
+  window.matchMedia = vi.fn().mockReturnValue({
+    matches,
+    media: "",
+    onchange: null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+    dispatchEvent: () => false,
+  }) as unknown as typeof window.matchMedia;
+}
+
+afterEach(() => {
+  // @ts-expect-error -- test-only cleanup of a stubbed global
+  delete window.matchMedia;
 });
 
 describe("deriveSectionOrder", () => {
@@ -417,5 +440,86 @@ describe("BuilderShell", () => {
       capturedOnDragEnd?.({ active: { id: "employment" }, over: null });
     });
     expect(saveSectionOrderAction).not.toHaveBeenCalled();
+  });
+
+  it("defaults to showing the edit column and hiding the preview column below lg", () => {
+    const { container } = render(<BuilderShell {...baseProps()} />);
+    const main = container.querySelector("main")!;
+    const [editColumn] = Array.from(main.children) as HTMLElement[];
+    const canvas = container.querySelector(".rounded-canvas") as HTMLElement;
+    expect(editColumn).toHaveClass("flex");
+    expect(editColumn).not.toHaveClass("hidden");
+    // The Share/Export toolbar (a sibling of .rounded-canvas, inside the
+    // same preview column) is deliberately never tab-gated — only the
+    // canvas/resume-sheet itself is, so Export stays reachable from Edit.
+    expect(canvas).toHaveClass("hidden");
+    expect(canvas).toHaveClass("lg:block");
+    expect(screen.getByRole("button", { name: "Export PDF" })).toBeVisible();
+  });
+
+  it("?tab=preview shows the preview canvas and hides the edit column below lg", () => {
+    vi.mocked(useSearchParams).mockReturnValue(new URLSearchParams("tab=preview") as never);
+    const { container } = render(<BuilderShell {...baseProps()} />);
+    const main = container.querySelector("main")!;
+    const [editColumn] = Array.from(main.children) as HTMLElement[];
+    const canvas = container.querySelector(".rounded-canvas") as HTMLElement;
+    expect(editColumn).toHaveClass("hidden");
+    expect(editColumn).toHaveClass("lg:flex");
+    expect(canvas).toHaveClass("block");
+    expect(canvas).not.toHaveClass("hidden");
+  });
+
+  it("Share and Export stay reachable on the Edit tab, not only once switched to Preview", () => {
+    // Regression guard: the Share/Export toolbar briefly lived inside the
+    // same tab-hidden wrapper as the preview canvas, which made Export
+    // completely unreachable from the Edit tab below `lg` — caught by a
+    // real E2E test against a real mobile viewport (dialogs.mobile.spec.ts
+    // couldn't even find the Share button), not a hypothetical. jsdom has
+    // no real Tailwind stylesheet loaded, so toBeVisible() can't see a
+    // `hidden` class the way a browser would — assert the toolbar's own
+    // wrapper never carries that class, the same way the column-visibility
+    // tests above do.
+    const { container } = render(<BuilderShell {...baseProps()} />);
+    expect(screen.getByText("share-dialog")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Export PDF" })).toBeInTheDocument();
+    const shareDialog = screen.getByText("share-dialog");
+    let node: HTMLElement | null = shareDialog;
+    while (node && node !== container) {
+      expect(node).not.toHaveClass("hidden");
+      node = node.parentElement;
+    }
+  });
+
+  it("shows a mobile pill for every Edit-tab section, but not on the Customize tab", () => {
+    stubMobile(true);
+    const { rerender } = render(<BuilderShell {...baseProps()} />);
+    expect(screen.getByRole("button", { name: "Personal details" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Experience" })).toBeInTheDocument();
+
+    vi.mocked(useSearchParams).mockReturnValue(new URLSearchParams("tab=customize") as never);
+    rerender(<BuilderShell {...baseProps()} />);
+    expect(screen.queryByRole("button", { name: "Personal details" })).not.toBeInTheDocument();
+  });
+
+  it("clicking a mobile section pill expands that section if it was collapsed", async () => {
+    stubMobile(true);
+    render(<BuilderShell {...baseProps()} />);
+    await userEvent.click(screen.getByRole("button", { name: "toggle-sortable-employment" }));
+    expect(screen.getByText(/sortable:employment:Experience:true/)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Experience" }));
+    expect(screen.getByText(/sortable:employment:Experience:false/)).toBeInTheDocument();
+  });
+
+  it("shows the custom section's own title in the mobile pill nav", () => {
+    stubMobile(true);
+    render(
+      <BuilderShell
+        {...baseProps()}
+        initialCustomSections={[{ id: "c1", title: "Volunteering", items: [] }]}
+        initialSectionOrder={[...defaultSectionOrder, "custom:c1"]}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Volunteering" })).toBeInTheDocument();
   });
 });
