@@ -73,4 +73,21 @@ describe("SharedResumeViewer", () => {
     await userEvent.click(screen.getByRole("button", { name: "Next page" }));
     expect(goToPage).toHaveBeenCalledWith(1);
   });
+
+  it("renders at the real physical page width for the resume's format, defaulting to A4", () => {
+    const { container } = render(<SharedResumeViewer {...baseProps()} />);
+    const wrapper = container.querySelector(".elev-2") as HTMLElement;
+    expect(wrapper.style.maxWidth).toBe("794px");
+  });
+
+  it("renders at Letter's physical width when that's the resume's page format", () => {
+    const { container } = render(
+      <SharedResumeViewer
+        {...baseProps()}
+        layoutSettings={{ ...defaultLayoutSettings, pageFormat: "letter" }}
+      />,
+    );
+    const wrapper = container.querySelector(".elev-2") as HTMLElement;
+    expect(wrapper.style.maxWidth).toBe("816px");
+  });
 });

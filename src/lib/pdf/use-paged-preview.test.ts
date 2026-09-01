@@ -3,6 +3,7 @@ import { act, renderHook } from "@testing-library/react";
 import { useRef } from "react";
 import { describe, expect, it } from "vitest";
 
+import { PAGE_FORMAT_HEIGHT_PX } from "@/lib/pdf/page-dimensions";
 import { usePagedPreview } from "@/lib/pdf/use-paged-preview";
 
 function makeEl({ clientWidth, scrollWidth }: { clientWidth: number; scrollWidth: number }) {
@@ -64,13 +65,24 @@ describe("usePagedPreview", () => {
     expect(result.current.totalPages).toBe(4);
   });
 
-  it("sets the --page-height custom property based on the page's own width and aspect ratio", () => {
+  it("sets the --page-height custom property to the fixed physical page height for the format", () => {
     const pageEl = makeEl({ clientWidth: 800, scrollWidth: 800 });
     const column = makeEl({ clientWidth: 800, scrollWidth: 800 });
 
     renderPaged({ pageEl, columns: [column] });
 
-    expect(pageEl.style.getPropertyValue("--page-height")).toBe(`${800 * (297 / 210)}px`);
+    expect(pageEl.style.getPropertyValue("--page-height")).toBe(`${PAGE_FORMAT_HEIGHT_PX.a4}px`);
+  });
+
+  it("uses Letter's own physical page height when that's the format", () => {
+    const pageEl = makeEl({ clientWidth: 800, scrollWidth: 800 });
+    const column = makeEl({ clientWidth: 800, scrollWidth: 800 });
+
+    renderPaged({ pageEl, columns: [column], pageFormat: "letter" });
+
+    expect(pageEl.style.getPropertyValue("--page-height")).toBe(
+      `${PAGE_FORMAT_HEIGHT_PX.letter}px`,
+    );
   });
 
   it("does nothing when disabled", () => {

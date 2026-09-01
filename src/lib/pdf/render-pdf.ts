@@ -1,6 +1,8 @@
 import type { Browser } from "puppeteer-core";
 import "server-only";
 
+import { PAGE_FORMAT_WIDTH_PX } from "./page-dimensions";
+
 // @sparticuz/chromium ships an Amazon-Linux binary meant for Vercel/Lambda —
 // it won't run on a local dev machine or a local `next start` (NODE_ENV is
 // "production" in both, but neither is the Lambda environment this binary
@@ -63,6 +65,16 @@ export async function renderPdf({
   const browser = await launchBrowser();
   try {
     const page = await browser.newPage();
+    // Confirmed empirically, not assumed: page.pdf() genuinely reflows
+    // text at this viewport's width, not some print-media-only physical
+    // width independent of it (the same content at a 672px viewport
+    // produced a real 1-page PDF; at 800px+, 2 pages). Puppeteer's own
+    // default viewport (800x600, unset otherwise) doesn't match either
+    // page format's true physical width, and every render site of
+    // .resume-sheet must agree on this exact number for the paginated
+    // preview (use-paged-preview.ts) to show the same page count as the
+    // real export — see page-dimensions.ts.
+    await page.setViewport({ width: PAGE_FORMAT_WIDTH_PX[format], height: 1200 });
     if (cookieHeader) {
       await page.setExtraHTTPHeaders({ Cookie: cookieHeader });
     }

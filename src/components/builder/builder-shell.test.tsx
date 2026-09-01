@@ -357,6 +357,23 @@ describe("BuilderShell", () => {
     expect(downloadFile).toHaveBeenCalledWith("/api/resumes/export-docx?resumeId=r1");
   });
 
+  it("renders the preview at the real physical page width for the resume's format, defaulting to A4", () => {
+    const { container } = render(<BuilderShell {...baseProps()} />);
+    const wrapper = container.querySelector(".elev-paper") as HTMLElement;
+    expect(wrapper.style.maxWidth).toBe("794px");
+  });
+
+  it("renders the preview at Letter's physical width when that's the resume's page format", () => {
+    const { container } = render(
+      <BuilderShell
+        {...baseProps()}
+        initialLayoutSettings={{ ...defaultLayoutSettings, pageFormat: "letter" }}
+      />,
+    );
+    const wrapper = container.querySelector(".elev-paper") as HTMLElement;
+    expect(wrapper.style.maxWidth).toBe("816px");
+  });
+
   it("toggling one section's collapse state leaves the others alone", async () => {
     render(<BuilderShell {...baseProps()} />);
     await userEvent.click(screen.getByRole("button", { name: "toggle-Personal details" }));

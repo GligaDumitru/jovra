@@ -53,7 +53,7 @@ test("enabling sharing produces a working public link, disabling it 404s that li
 // count — pagination here is pure CSS multi-column layout (use-paged-
 // preview.ts), not a per-page re-render — so this also guards against the
 // header appearing to repeat on page 2+.
-test("a shared resume that overflows one page shows a working pager, with the header rendered only once", async ({
+test("a shared resume that overflows one page shows a working pager matching the real exported PDF's page count, with the header rendered only once", async ({
   page,
   browser,
 }) => {
@@ -79,7 +79,7 @@ test("a shared resume that overflows one page shows a working pager, with the he
   // Deliberately huge, same technique as builder.spec.ts's own overflow
   // test — enough to overflow one page even after every compression level
   // (use-one-page-fit.ts) has been tried.
-  const hugeSummary = "This sentence exists purely to force page overflow in a test. ".repeat(120);
+  const hugeSummary = "This sentence exists purely to force page overflow in a test. ".repeat(200);
   await page.getByLabel("Summary").fill(hugeSummary);
   const summarySaved = page.waitForResponse(
     (response) => response.request().method() === "POST" && response.status() === 200,
@@ -113,7 +113,28 @@ test("a shared resume that overflows one page shows a working pager, with the he
 
   const nextPageButton = publicPage.getByRole("button", { name: "Next page" });
   await expect(nextPageButton).toBeVisible({ timeout: 10_000 });
-  await expect(publicPage.getByText(/^1 \/ \d+$/)).toBeVisible();
+  const pagerLabel = publicPage.getByText(/^1 \/ \d+$/);
+  await expect(pagerLabel).toBeVisible();
+
+  // Regression guard for the exact bug this session's own fix addresses:
+  // the pager's page count used to silently diverge from the real
+  // exported PDF's actual page count, because .resume-sheet rendered at a
+  // different pixel width in each place (builder ~820px, share page
+  // ~672px, Puppeteer's unset default 800px viewport) — and text wrapping
+  // is width-dependent, so the same content produced a genuinely
+  // different number of pages in each. All three now render at the same
+  // real physical page width (page-dimensions.ts). A crude but reliable
+  // page-count signal straight from the PDF's own raw bytes — no PDF
+  // parsing library in this project's dependencies, and this project
+  // already trusts "%PDF-"/zip-magic-number checks elsewhere (see
+  // builder.spec.ts's own export tests) for "is this a real X," so the
+  // same level of rigor applies here.
+  const pagerTotalPages = Number((await pagerLabel.textContent())!.split("/")[1].trim());
+  const pdfResponse = await page.request.get("/api/resumes/export");
+  expect(pdfResponse.status()).toBe(200);
+  const pdfBuffer = await pdfResponse.body();
+  const pdfPageCount = (pdfBuffer.toString("latin1").match(/\/Type\s*\/Page[^s]/g) ?? []).length;
+  expect(pdfPageCount).toBe(pagerTotalPages);
 
   const preview = publicPage.locator(".resume-sheet[data-paginated]").last();
   const scrollLeftBefore = await preview.evaluate((el) => el.scrollLeft);

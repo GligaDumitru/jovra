@@ -41,6 +41,7 @@ import { ShareDialog } from "@/components/builder/share-dialog";
 import { SkillsForm } from "@/components/builder/skills-form";
 import { SortableBlock } from "@/components/builder/sortable-block";
 import { Button } from "@/components/ui/button";
+import { PAGE_FORMAT_WIDTH_PX } from "@/lib/pdf/page-dimensions";
 import type { BuilderLabels } from "@/lib/resume/builder-labels";
 import { ResumeIdProvider } from "@/lib/resume/resume-id-context";
 import { ResumeUpdatedAtProvider } from "@/lib/resume/resume-updated-at-context";
@@ -249,6 +250,13 @@ export function BuilderShell({
     ? `/api/resumes/export-docx?resumeId=${resumeId}`
     : "/api/resumes/export-docx";
   const { pending: exportPending, exportFile } = useExportDownload();
+  // Real physical page width (page-dimensions.ts), not an arbitrary
+  // design-panel size — this preview and the actual exported PDF must
+  // render .resume-sheet at the exact same width, or the paginated
+  // preview's page count silently drifts from the real export's (text
+  // wrapping is fundamentally width-dependent; confirmed directly, not
+  // assumed — see that file's own comment).
+  const previewMaxWidth = PAGE_FORMAT_WIDTH_PX[layoutSettings.pageFormat ?? "a4"];
 
   return (
     <ResumeIdProvider resumeId={resumeId}>
@@ -486,7 +494,10 @@ export function BuilderShell({
           gets .elev-paper's exact shadow value rather than the generic
           elev-1/2 scale. */}
             <div className="rounded-canvas bg-canvas p-4">
-              <div className="elev-paper relative mx-auto max-w-[820px] overflow-hidden rounded-md bg-card text-card-foreground">
+              <div
+                className="elev-paper relative mx-auto overflow-hidden rounded-md bg-card text-card-foreground"
+                style={{ maxWidth: previewMaxWidth }}
+              >
                 <ResumePreview
                   personalDetails={personalDetails}
                   links={links}
