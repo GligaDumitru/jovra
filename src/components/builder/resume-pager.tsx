@@ -4,11 +4,12 @@ import { Button } from "@/components/ui/button";
 
 // The floating dark pill control from the reference screenshots
 // (design-reference/resume-io-essential/), fixed at the bottom of the
-// resume sheet — rendered from builder-shell.tsx as an absolutely
-// positioned sibling over the ResumePreview it wraps (see that file),
-// not inside ResumePreview itself, so this component stays entirely
-// builder-only with no risk of it ever reaching PDF export/the share
-// page/template-picker thumbnails.
+// resume sheet — rendered as an absolutely positioned sibling over the
+// ResumePreview it wraps (see builder-shell.tsx and the public share
+// page's shared-resume-viewer.tsx), not inside ResumePreview itself.
+// Not used by PDF export or the template-picker thumbnails — both keep
+// rendering the plain vertical flow, per ResumePreview's own `paginated`
+// prop comment.
 export function ResumePager({
   page,
   totalPages,

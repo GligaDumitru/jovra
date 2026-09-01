@@ -426,9 +426,12 @@ export function ResumePreview({
   onFitChange?: (info: { level: number; overflowing: boolean }) => void;
   // Epic 13 — opt-in true paginated preview (CSS multi-column page-
   // browsing, layered on top of the compression above). Same opt-in-prop
-  // shape as onFitChange: only the interactive builder preview passes
-  // `paginated`/`onPageChange`, since PDF export/share page/thumbnails
-  // must keep rendering the plain vertical flow they already use.
+  // shape as onFitChange: the interactive builder preview and the public
+  // share page (shared-resume-viewer.tsx) both pass `paginated`/
+  // `onPageChange`; PDF export and the template-picker thumbnails must
+  // keep rendering the plain vertical flow they already use — export in
+  // particular relies on Puppeteer's own native page-break pagination,
+  // a separate mechanism from this CSS-multicol one (see render-pdf.ts).
   paginated?: boolean;
   onPageChange?: (info: {
     page: number;

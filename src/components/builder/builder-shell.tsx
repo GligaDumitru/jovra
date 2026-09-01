@@ -46,6 +46,7 @@ import { ResumeIdProvider } from "@/lib/resume/resume-id-context";
 import { ResumeUpdatedAtProvider } from "@/lib/resume/resume-updated-at-context";
 import { TEMPLATE_METADATA } from "@/lib/resume/template-metadata";
 import { useAutosave } from "@/lib/resume/use-autosave";
+import { useExportDownload } from "@/lib/resume/use-export-download";
 import type {
   CustomSectionInput,
   EducationEntryInput,
@@ -247,6 +248,7 @@ export function BuilderShell({
   const exportDocxHref = resumeId
     ? `/api/resumes/export-docx?resumeId=${resumeId}`
     : "/api/resumes/export-docx";
+  const { pending: exportPending, exportFile } = useExportDownload();
 
   return (
     <ResumeIdProvider resumeId={resumeId}>
@@ -455,30 +457,28 @@ export function BuilderShell({
                 initialSharingEnabled={initialSharingEnabled}
               />
               <Button
+                type="button"
                 variant="outline"
                 size="sm"
-                nativeButton={false}
-                render={
-                  <a href={exportHref} download>
-                    {labels.exportPdf}
-                  </a>
-                }
-              />
+                disabled={exportPending === "pdf"}
+                onClick={() => exportFile("pdf", exportHref, labels.exportFailed)}
+              >
+                {exportPending === "pdf" ? labels.exportingPdf : labels.exportPdf}
+              </Button>
               {/* Epic 11 — DOCX export is per-template, not universal (see
             template-metadata.ts's own comment on why): only shown once
             the selected template has actually earned supportsDocxExport,
             rather than linking to a route that would just 404. */}
               {TEMPLATE_METADATA[templateId].supportsDocxExport && (
                 <Button
+                  type="button"
                   variant="outline"
                   size="sm"
-                  nativeButton={false}
-                  render={
-                    <a href={exportDocxHref} download>
-                      {labels.exportDocx}
-                    </a>
-                  }
-                />
+                  disabled={exportPending === "docx"}
+                  onClick={() => exportFile("docx", exportDocxHref, labels.exportFailed)}
+                >
+                  {exportPending === "docx" ? labels.exportingDocx : labels.exportDocx}
+                </Button>
               )}
             </div>
             {/* --canvas surface the paper page sits on, per the Resume Builder

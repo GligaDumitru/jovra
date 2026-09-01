@@ -126,7 +126,10 @@
     "customSectionTitle": "自定义板块",
     "addCustomSection": "添加自定义板块",
     "exportPdf": "导出 PDF",
-    "exportDocx": "导出 DOCX"
+    "exportDocx": "导出 DOCX",
+    "exportingPdf": "正在导出 PDF…",
+    "exportingDocx": "正在导出 DOCX…",
+    "exportFailed": "简历导出失败，请重试。"
   },
   "ShareDialog": {
     "share": "分享",

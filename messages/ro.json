@@ -126,7 +126,10 @@
     "customSectionTitle": "Secțiune personalizată",
     "addCustomSection": "Adaugă secțiune personalizată",
     "exportPdf": "Exportă PDF",
-    "exportDocx": "Exportă DOCX"
+    "exportDocx": "Exportă DOCX",
+    "exportingPdf": "Se exportă PDF-ul…",
+    "exportingDocx": "Se exportă DOCX-ul…",
+    "exportFailed": "CV-ul nu a putut fi exportat. Încearcă din nou."
   },
   "ShareDialog": {
     "share": "Distribuie",

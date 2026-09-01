@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { E2E_SHARE_USER } from "./env";
+import { E2E_SHARE_PAGINATED_USER, E2E_SHARE_USER } from "./env";
 
 test("enabling sharing produces a working public link, disabling it 404s that link", async ({
   page,
@@ -41,6 +41,95 @@ test("enabling sharing produces a working public link, disabling it 404s that li
   await expect(
     publicPage.getByRole("heading", { name: "This page didn't make the cut" }),
   ).toBeVisible();
+
+  await publicContext.close();
+});
+
+// Direct user feedback: the public share page used to render as one long
+// vertical scroll no matter how much content a resume had, unlike the
+// builder's own live preview (a real page-by-page pager, resume-pager.tsx).
+// It now opts into the same paginated mode (shared-resume-viewer.tsx). The
+// header/name block only ever renders once in the DOM regardless of page
+// count — pagination here is pure CSS multi-column layout (use-paged-
+// preview.ts), not a per-page re-render — so this also guards against the
+// header appearing to repeat on page 2+.
+test("a shared resume that overflows one page shows a working pager, with the header rendered only once", async ({
+  page,
+  browser,
+}) => {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(E2E_SHARE_PAGINATED_USER.email);
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "Use password instead" }).click();
+  await page.getByLabel("Password").fill(E2E_SHARE_PAGINATED_USER.password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL("/");
+  await page.goto("/builder");
+
+  // Belt-and-suspenders on top of global-setup.ts pinning this dedicated
+  // account's templateId to "minimal" on every run — Essential
+  // deliberately never shows this pager (its CSS Grid layout can't
+  // combine with multi-column pagination, see template-styles.ts), so an
+  // explicit re-select here keeps this test honest even if that seed ever
+  // drifts.
+  await page.getByRole("link", { name: "Customize" }).click();
+  await page.getByRole("button", { name: "Minimal" }).click();
+  await page.getByRole("link", { name: "Edit" }).click();
+
+  // Deliberately huge, same technique as builder.spec.ts's own overflow
+  // test — enough to overflow one page even after every compression level
+  // (use-one-page-fit.ts) has been tried.
+  const hugeSummary = "This sentence exists purely to force page overflow in a test. ".repeat(120);
+  await page.getByLabel("Summary").fill(hugeSummary);
+  const summarySaved = page.waitForResponse(
+    (response) => response.request().method() === "POST" && response.status() === 200,
+  );
+  await page.getByLabel("Full name").click(); // blur to trigger autosave
+  // The debounced autosave landing client-side (asserted by the pager
+  // appearing in the live preview) is not the same moment the write has
+  // actually reached the DB — the public share page below reads straight
+  // from Mongo, not from this page's own React state, so it must wait for
+  // the real network round trip too, not just the client-visible effect.
+  await expect(page.getByRole("button", { name: "Next page" })).toBeVisible({ timeout: 10_000 });
+  await summarySaved;
+
+  await page.getByRole("button", { name: /^Share(d)?$/ }).click();
+  const offSwitch = page.getByRole("switch", { name: "Sharing off" });
+  if (await offSwitch.isVisible()) {
+    await offSwitch.click();
+  }
+  await expect(page.getByRole("switch", { name: "Sharing on" })).toBeVisible();
+  const shareUrl = await page.getByText(/\/r\//).textContent();
+  expect(shareUrl).toBeTruthy();
+  await page.getByRole("button", { name: "Done" }).click();
+
+  const publicContext = await browser.newContext();
+  const publicPage = await publicContext.newPage();
+  await publicPage.goto(shareUrl!.trim());
+
+  const heading = publicPage.getByRole("heading", { name: "E2E Share Paginated User" });
+  await expect(heading).toBeVisible();
+  await expect(heading).toHaveCount(1);
+
+  const nextPageButton = publicPage.getByRole("button", { name: "Next page" });
+  await expect(nextPageButton).toBeVisible({ timeout: 10_000 });
+  await expect(publicPage.getByText(/^1 \/ \d+$/)).toBeVisible();
+
+  const preview = publicPage.locator(".resume-sheet[data-paginated]").last();
+  const scrollLeftBefore = await preview.evaluate((el) => el.scrollLeft);
+  await nextPageButton.click();
+  await expect(publicPage.getByText(/^2 \/ \d+$/)).toBeVisible();
+  // Same DOM-stays-put-only-scrollLeft-moves reasoning as builder.spec.ts's
+  // own pager test — every page's content is always in the DOM at once.
+  await expect(async () => {
+    const scrollLeftAfter = await preview.evaluate((el) => el.scrollLeft);
+    expect(scrollLeftAfter).toBeGreaterThan(scrollLeftBefore);
+  }).toPass({ timeout: 5_000 });
+
+  // The header/name is part of that one continuous flowing DOM subtree
+  // (resume-preview.tsx), not repeated per page — still exactly one on
+  // screen after navigating to page 2.
+  await expect(heading).toHaveCount(1);
 
   await publicContext.close();
 });

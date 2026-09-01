@@ -126,7 +126,10 @@
     "customSectionTitle": "Sección personalizada",
     "addCustomSection": "Añadir sección personalizada",
     "exportPdf": "Exportar PDF",
-    "exportDocx": "Exportar DOCX"
+    "exportDocx": "Exportar DOCX",
+    "exportingPdf": "Exportando PDF…",
+    "exportingDocx": "Exportando DOCX…",
+    "exportFailed": "No se pudo exportar tu currículum. Inténtalo de nuevo."
   },
   "ShareDialog": {
     "share": "Compartir",

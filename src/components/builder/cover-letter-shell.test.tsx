@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/app/actions/ai", () => ({ generateCoverLetterAction: vi.fn() }));
 vi.mock("@/app/actions/resume", () => ({ saveCoverLetterAction: vi.fn() }));
+vi.mock("@/lib/download-file", () => ({ downloadFile: vi.fn() }));
 vi.mock("@/components/builder/cover-letter-editor", () => ({
   CoverLetterEditor: ({ defaultValues }: { defaultValues: { body: string } }) => (
     <div>editor-body:{defaultValues.body}</div>
@@ -17,6 +18,7 @@ vi.mock("@/components/builder/cover-letter-preview", () => ({
 import { generateCoverLetterAction } from "@/app/actions/ai";
 import { saveCoverLetterAction } from "@/app/actions/resume";
 import { CoverLetterShell } from "@/components/builder/cover-letter-shell";
+import { downloadFile } from "@/lib/download-file";
 import { defaultPersonalDetails } from "@/lib/validations/resume";
 
 beforeEach(() => {
@@ -93,12 +95,26 @@ describe("CoverLetterShell", () => {
     expect(screen.getByText("editor-body:")).toBeInTheDocument();
   });
 
-  it("links the export button to the cover letter export endpoint for this resume", () => {
+  it("exporting downloads the cover letter export endpoint for this resume", async () => {
+    vi.mocked(downloadFile).mockResolvedValue(undefined);
     renderShell();
-    expect(screen.getByRole("button", { name: "Export PDF" })).toHaveAttribute(
-      "href",
-      "/api/resumes/export-cover-letter?resumeId=r1",
+    await userEvent.click(screen.getByRole("button", { name: "Export PDF" }));
+    expect(downloadFile).toHaveBeenCalledWith("/api/resumes/export-cover-letter?resumeId=r1");
+  });
+
+  it("shows a loading label while the export is in flight, then restores it", async () => {
+    let resolveDownload: () => void = () => {};
+    vi.mocked(downloadFile).mockReturnValue(
+      new Promise((resolve) => {
+        resolveDownload = () => resolve(undefined);
+      }),
     );
+    renderShell();
+    await userEvent.click(screen.getByRole("button", { name: "Export PDF" }));
+    expect(screen.getByRole("button", { name: "Exporting PDF…" })).toBeDisabled();
+
+    resolveDownload();
+    expect(await screen.findByRole("button", { name: "Export PDF" })).toBeEnabled();
   });
 
   it("autosaves edits made through the editor", async () => {

@@ -15,6 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ResumeIdProvider } from "@/lib/resume/resume-id-context";
 import { ResumeUpdatedAtProvider } from "@/lib/resume/resume-updated-at-context";
 import { useAutosave } from "@/lib/resume/use-autosave";
+import { useExportDownload } from "@/lib/resume/use-export-download";
 import { htmlToPlainText } from "@/lib/rich-text";
 import {
   COVER_LETTER_TONES,
@@ -89,6 +90,7 @@ export function CoverLetterShell({
   const exportHref = resumeId
     ? `/api/resumes/export-cover-letter?resumeId=${resumeId}`
     : "/api/resumes/export-cover-letter";
+  const { pending: exportPending, exportFile } = useExportDownload();
 
   return (
     <ResumeIdProvider resumeId={resumeId}>
@@ -173,14 +175,15 @@ export function CoverLetterShell({
                   {generating ? "Regenerating…" : "Regenerate"}
                 </Button>
                 <Button
+                  type="button"
                   size="sm"
-                  nativeButton={false}
-                  render={
-                    <a href={exportHref} download>
-                      Export PDF
-                    </a>
+                  disabled={exportPending === "pdf"}
+                  onClick={() =>
+                    exportFile("pdf", exportHref, "Couldn't export your cover letter. Try again.")
                   }
-                />
+                >
+                  {exportPending === "pdf" ? "Exporting PDF…" : "Export PDF"}
+                </Button>
               </div>
             </div>
           </div>

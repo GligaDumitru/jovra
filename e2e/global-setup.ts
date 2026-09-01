@@ -9,6 +9,7 @@ import {
   E2E_LINK_USER,
   E2E_MONGODB_URI,
   E2E_REORDER_USER,
+  E2E_SHARE_PAGINATED_USER,
   E2E_SHARE_USER,
   E2E_TEST_USER,
 } from "./env";
@@ -38,14 +39,16 @@ async function seedUser(user: { email: string; password: string; name: string })
 export default async function globalSetup() {
   await mongoose.connect(E2E_MONGODB_URI);
 
-  const [, builderUser, shareUser, dashboardUser, reorderUser] = await Promise.all([
-    seedUser(E2E_TEST_USER),
-    seedUser(E2E_BUILDER_USER),
-    seedUser(E2E_SHARE_USER),
-    seedUser(E2E_DASHBOARD_USER),
-    seedUser(E2E_REORDER_USER),
-    seedUser(E2E_LINK_USER),
-  ]);
+  const [, builderUser, shareUser, dashboardUser, reorderUser, , sharePaginatedUser] =
+    await Promise.all([
+      seedUser(E2E_TEST_USER),
+      seedUser(E2E_BUILDER_USER),
+      seedUser(E2E_SHARE_USER),
+      seedUser(E2E_DASHBOARD_USER),
+      seedUser(E2E_REORDER_USER),
+      seedUser(E2E_LINK_USER),
+      seedUser(E2E_SHARE_PAGINATED_USER),
+    ]);
 
   // Attaches a pending GitHub identity exactly like src/auth.ts's signIn
   // callback does mid-OAuth-flow — see E2E_LINK_USER's own comment for why
@@ -117,6 +120,21 @@ export default async function globalSetup() {
     {
       userId: shareUser._id,
       personalDetails: { fullName: "E2E Share User", headline: "QA Engineer" },
+      sharingEnabled: false,
+    },
+    { upsert: true, setDefaultsOnInsert: true },
+  );
+
+  // Pagination spec's own dedicated account (see E2E_SHARE_PAGINATED_USER's
+  // comment) — templateId pinned to "minimal" on every run, not just on
+  // insert, since the whole point is that this account's template must
+  // never be left on whatever a prior run's test happened to switch it to.
+  await ResumeModel.findOneAndUpdate(
+    { userId: sharePaginatedUser._id },
+    {
+      userId: sharePaginatedUser._id,
+      personalDetails: { fullName: "E2E Share Paginated User", headline: "QA Engineer" },
+      templateId: "minimal",
       sharingEnabled: false,
     },
     { upsert: true, setDefaultsOnInsert: true },
