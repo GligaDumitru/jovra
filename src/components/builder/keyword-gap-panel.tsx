@@ -5,6 +5,7 @@ import { useState } from "react";
 import { analyzeJobDescriptionAction } from "@/app/actions/ai";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { LoadingSkeleton } from "@/components/ui/loading";
 import { Textarea } from "@/components/ui/textarea";
 import { useResumeId } from "@/lib/resume/resume-id-context";
 import type { KeywordGap } from "@/lib/validations/ai";
@@ -76,6 +77,26 @@ export function KeywordGapPanel() {
         <p role="alert" aria-live="polite" className="t-caption text-destructive">
           {error}
         </p>
+      )}
+      {loading && (
+        <div aria-live="polite" className="flex flex-col gap-3">
+          <p className="sr-only">Analyzing…</p>
+          <div>
+            <LoadingSkeleton className="mb-1.5 h-3 w-40" />
+            <div className="flex flex-wrap gap-1.5">
+              <LoadingSkeleton className="h-5 w-16 rounded-full" />
+              <LoadingSkeleton className="h-5 w-20 rounded-full" />
+              <LoadingSkeleton className="h-5 w-14 rounded-full" />
+            </div>
+          </div>
+          <div>
+            <LoadingSkeleton className="mb-1.5 h-3 w-36" />
+            <div className="flex flex-wrap gap-1.5">
+              <LoadingSkeleton className="h-5 w-16 rounded-full" />
+              <LoadingSkeleton className="h-5 w-20 rounded-full" />
+            </div>
+          </div>
+        </div>
       )}
       {result && (
         <div aria-live="polite" className="flex flex-col gap-3">
