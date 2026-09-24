@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
-import Link from "next/link";
 import { Suspense } from "react";
 
 import { AuthFormSkeleton } from "@/components/auth/auth-form-skeleton";
@@ -48,39 +47,22 @@ async function LoginBody({ searchParams }: { searchParams: LoginSearchParams }) 
           next: w("next"),
           or: w("or"),
           continueWithGithub: w("continueWithGithub"),
-          edit: w("edit"),
-          sendingCode: w("sendingCode"),
-          sendEmailCode: w("sendEmailCode"),
-          usePasswordInstead: w("usePasswordInstead"),
+          sendingLink: w("sendingLink"),
           passwordLabel: w("passwordLabel"),
           signingIn: w("signingIn"),
           signIn: w("signIn"),
           back: w("back"),
-          // .raw(), not w() — {email}/{seconds} are only known client-side
-          // and get formatMessage()'d there; see dashboard/page.tsx's
-          // comment on the same pattern.
-          codeSentMessage: w.raw("codeSentMessage"),
-          codeLabel: w("codeLabel"),
-          verifying: w("verifying"),
-          verify: w("verify"),
-          resendCode: w("resendCode"),
-          resendCodeCooldown: w.raw("resendCodeCooldown"),
+          linkSentTitle: w("linkSentTitle"),
+          // .raw(), not w() — {email} is only known client-side and gets
+          // formatMessage()'d there; see dashboard/page.tsx's comment on
+          // the same pattern.
+          linkSentMessage: w.raw("linkSentMessage"),
+          usePasswordInstead: w("usePasswordInstead"),
+          forgotPassword: t("forgotPassword"),
+          noAccount: t("noAccount"),
+          registerLink: t("registerLink"),
         }}
       />
-      <div className="t-body flex flex-col items-center gap-1 text-muted-foreground">
-        <Link href="/forgot-password" className="hover:text-foreground">
-          {t("forgotPassword")}
-        </Link>
-        <span>
-          {t("noAccount")}{" "}
-          <Link
-            href="/register"
-            className="text-foreground underline underline-offset-4 hover:text-primary"
-          >
-            {t("registerLink")}
-          </Link>
-        </span>
-      </div>
     </>
   );
 }

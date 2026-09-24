@@ -1,25 +1,23 @@
 import "server-only";
 
 import { connectToDatabase } from "@/lib/db";
-import { sendLoginCodeEmail, sendPasswordResetEmail, sendVerificationEmail } from "@/lib/email";
+import { sendLoginLinkEmail, sendPasswordResetEmail, sendVerificationEmail } from "@/lib/email";
 import { env } from "@/lib/env";
 import type {
   LinkGithubAccountInput,
   RegisterInput,
   ResetPasswordInput,
   UpdateUserInput,
-  VerifyLoginCodeInput,
 } from "@/lib/validations/auth";
 import { UserModel } from "@/models/User";
 
 import { hashPassword, verifyPassword } from "./password";
-import { generateLoginCode, generateToken, hashToken } from "./tokens";
+import { generateToken, hashToken } from "./tokens";
 
 const VERIFICATION_TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
 const RESET_TOKEN_TTL_MS = 60 * 60 * 1000;
-const LOGIN_CODE_TTL_MS = 10 * 60 * 1000;
-const LOGIN_CODE_RESEND_COOLDOWN_MS = 60 * 1000;
-const LOGIN_CODE_MAX_ATTEMPTS = 5;
+const LOGIN_LINK_TTL_MS = 10 * 60 * 1000;
+const LOGIN_LINK_RESEND_COOLDOWN_MS = 60 * 1000;
 
 export async function registerUser(input: RegisterInput) {
   await connectToDatabase();
@@ -138,11 +136,11 @@ export async function updateProfile(userId: string, input: UpdateUserInput) {
   );
 }
 
-// Passwordless email-code sign-in (Disney-style wizard, login-wizard.tsx).
-// Completing the code for an email with no account yet creates one —
-// deliberate passwordless signup, not just passwordless login — so this
-// never signals whether the email was already registered.
-export async function requestLoginCode(email: string) {
+// Passwordless magic-link sign-in (login-wizard.tsx). Completing the link
+// for an email with no account yet creates one — deliberate passwordless
+// signup, not just passwordless login — so this never signals whether the
+// email was already registered.
+export async function requestLoginLink(email: string) {
   await connectToDatabase();
 
   let user = await UserModel.findOne({ email });
@@ -151,53 +149,45 @@ export async function requestLoginCode(email: string) {
   }
 
   if (
-    user.loginCodeLastSentAt &&
-    Date.now() - user.loginCodeLastSentAt.getTime() < LOGIN_CODE_RESEND_COOLDOWN_MS
+    user.loginLinkLastSentAt &&
+    Date.now() - user.loginLinkLastSentAt.getTime() < LOGIN_LINK_RESEND_COOLDOWN_MS
   ) {
     // Cooldown — no-op rather than resend or error, so the client sees the
     // same generic "check your email" outcome either way.
     return;
   }
 
-  const { raw, hash } = generateLoginCode();
-  user.loginCodeHash = hash;
-  user.loginCodeExpiresAt = new Date(Date.now() + LOGIN_CODE_TTL_MS);
-  user.loginCodeAttempts = 0;
-  user.loginCodeLastSentAt = new Date();
+  const { raw, hash } = generateToken();
+  user.loginLinkTokenHash = hash;
+  user.loginLinkTokenExpiresAt = new Date(Date.now() + LOGIN_LINK_TTL_MS);
+  user.loginLinkLastSentAt = new Date();
   await user.save();
 
+  const loginUrl = `${env.APP_URL}/api/auth/login-link?token=${raw}`;
   try {
-    await sendLoginCodeEmail(email, raw);
+    await sendLoginLinkEmail(email, loginUrl);
   } catch (error) {
     // Same non-throwing pattern as requestPasswordReset — never let a
     // delivery failure leak anything beyond the generic client message.
-    console.error("Failed to send login code email", error);
+    console.error("Failed to send login link email", error);
   }
 }
 
-export async function verifyLoginCode(input: VerifyLoginCodeInput) {
+export async function verifyLoginLinkToken(token: string) {
   await connectToDatabase();
 
-  const user = await UserModel.findOne({ email: input.email });
-  if (
-    !user?.loginCodeHash ||
-    !user.loginCodeExpiresAt ||
-    user.loginCodeExpiresAt < new Date() ||
-    user.loginCodeAttempts >= LOGIN_CODE_MAX_ATTEMPTS
-  ) {
-    return { error: "Invalid or expired code." as const };
+  const user = await UserModel.findOne({
+    loginLinkTokenHash: hashToken(token),
+    loginLinkTokenExpiresAt: { $gt: new Date() },
+  });
+
+  if (!user) {
+    return { error: "Invalid or expired link." as const };
   }
 
-  if (user.loginCodeHash !== hashToken(input.code)) {
-    user.loginCodeAttempts += 1;
-    await user.save();
-    return { error: "Invalid or expired code." as const };
-  }
-
-  user.loginCodeHash = null;
-  user.loginCodeExpiresAt = null;
-  user.loginCodeAttempts = 0;
-  // The code itself just proved ownership of this inbox — the same signal
+  user.loginLinkTokenHash = null;
+  user.loginLinkTokenExpiresAt = null;
+  // The link itself just proved ownership of this inbox — the same signal
   // email-verification's own token flow proves, so this is the moment to
   // set it here too, not something a separate step still needs to gate.
   if (!user.emailVerifiedAt) {

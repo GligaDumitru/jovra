@@ -7,7 +7,7 @@ vi.mock("@/lib/env", () => ({
 vi.mock("@/lib/email", () => ({
   sendVerificationEmail: vi.fn().mockResolvedValue(undefined),
   sendPasswordResetEmail: vi.fn().mockResolvedValue(undefined),
-  sendLoginCodeEmail: vi.fn().mockResolvedValue(undefined),
+  sendLoginLinkEmail: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("@/models/User", () => ({
   UserModel: {
@@ -22,13 +22,13 @@ vi.mock("@/models/User", () => ({
 import {
   linkGithubAccount,
   registerUser,
-  requestLoginCode,
+  requestLoginLink,
   requestPasswordReset,
   resetPassword,
   verifyEmailToken,
-  verifyLoginCode,
+  verifyLoginLinkToken,
 } from "@/lib/auth/service";
-import { sendLoginCodeEmail, sendPasswordResetEmail, sendVerificationEmail } from "@/lib/email";
+import { sendLoginLinkEmail, sendPasswordResetEmail, sendVerificationEmail } from "@/lib/email";
 import { UserModel } from "@/models/User";
 
 function queryMock(resolvedValue: unknown) {
@@ -169,127 +169,83 @@ describe("resetPassword", () => {
   });
 });
 
-describe("requestLoginCode", () => {
+describe("requestLoginLink", () => {
   it("creates a new user (passwordless signup) when the email has no account", async () => {
     vi.mocked(UserModel.findOne).mockResolvedValue(null as never);
-    const created = { loginCodeLastSentAt: null, save: vi.fn().mockResolvedValue(undefined) };
+    const created = { loginLinkLastSentAt: null, save: vi.fn().mockResolvedValue(undefined) };
     vi.mocked(UserModel.create).mockResolvedValue(created as never);
 
-    await requestLoginCode("new@x.com");
+    await requestLoginLink("new@x.com");
 
     expect(UserModel.create).toHaveBeenCalledWith({ email: "new@x.com", name: "new" });
-    expect(sendLoginCodeEmail).toHaveBeenCalledWith("new@x.com", expect.stringMatching(/^\d{6}$/));
+    expect(sendLoginLinkEmail).toHaveBeenCalledWith(
+      "new@x.com",
+      expect.stringContaining("https://jovra.test/api/auth/login-link?token="),
+    );
   });
 
   it("no-ops (doesn't resend) within the cooldown window", async () => {
     const user = {
-      loginCodeLastSentAt: new Date(),
+      loginLinkLastSentAt: new Date(),
       save: vi.fn().mockResolvedValue(undefined),
     };
     vi.mocked(UserModel.findOne).mockResolvedValue(user as never);
 
-    await requestLoginCode("a@b.com");
+    await requestLoginLink("a@b.com");
 
     expect(user.save).not.toHaveBeenCalled();
-    expect(sendLoginCodeEmail).not.toHaveBeenCalled();
+    expect(sendLoginLinkEmail).not.toHaveBeenCalled();
   });
 
-  it("sends a fresh code once the cooldown has elapsed", async () => {
-    const user: {
-      loginCodeLastSentAt: Date;
-      loginCodeAttempts?: number;
-      save: () => Promise<void>;
-    } = {
-      loginCodeLastSentAt: new Date(Date.now() - 61_000),
+  it("sends a fresh link once the cooldown has elapsed", async () => {
+    const user = {
+      loginLinkLastSentAt: new Date(Date.now() - 61_000),
       save: vi.fn().mockResolvedValue(undefined),
     };
     vi.mocked(UserModel.findOne).mockResolvedValue(user as never);
 
-    await requestLoginCode("a@b.com");
+    await requestLoginLink("a@b.com");
 
     expect(user.save).toHaveBeenCalled();
-    expect(user.loginCodeAttempts).toBe(0);
-    expect(sendLoginCodeEmail).toHaveBeenCalled();
+    expect(sendLoginLinkEmail).toHaveBeenCalled();
   });
 });
 
-describe("verifyLoginCode", () => {
-  it("rejects when there's no pending code at all", async () => {
-    vi.mocked(UserModel.findOne).mockResolvedValue({ loginCodeHash: null } as never);
-    expect(await verifyLoginCode({ email: "a@b.com", code: "123456" })).toEqual({
-      error: "Invalid or expired code.",
+describe("verifyLoginLinkToken", () => {
+  it("rejects when the token doesn't match any pending link (unknown or expired)", async () => {
+    vi.mocked(UserModel.findOne).mockResolvedValue(null as never);
+    expect(await verifyLoginLinkToken("bad-token")).toEqual({
+      error: "Invalid or expired link.",
     });
   });
 
-  it("rejects an expired code", async () => {
-    vi.mocked(UserModel.findOne).mockResolvedValue({
-      loginCodeHash: "hash",
-      loginCodeExpiresAt: new Date(Date.now() - 1000),
-      loginCodeAttempts: 0,
-    } as never);
-    expect(await verifyLoginCode({ email: "a@b.com", code: "123456" })).toEqual({
-      error: "Invalid or expired code.",
-    });
-  });
-
-  it("rejects once max attempts is reached, even with time left on the clock", async () => {
-    vi.mocked(UserModel.findOne).mockResolvedValue({
-      loginCodeHash: "hash",
-      loginCodeExpiresAt: new Date(Date.now() + 60_000),
-      loginCodeAttempts: 5,
-    } as never);
-    expect(await verifyLoginCode({ email: "a@b.com", code: "123456" })).toEqual({
-      error: "Invalid or expired code.",
-    });
-  });
-
-  it("increments attempts and rejects on a wrong code", async () => {
+  it("succeeds, clears the token, and marks the email verified on first success", async () => {
     const user = {
-      loginCodeHash: "correct-hash",
-      loginCodeExpiresAt: new Date(Date.now() + 60_000),
-      loginCodeAttempts: 1,
-      save: vi.fn().mockResolvedValue(undefined),
-    };
-    vi.mocked(UserModel.findOne).mockResolvedValue(user as never);
-
-    const result = await verifyLoginCode({ email: "a@b.com", code: "000000" });
-
-    expect(result).toEqual({ error: "Invalid or expired code." });
-    expect(user.loginCodeAttempts).toBe(2);
-    expect(user.save).toHaveBeenCalled();
-  });
-
-  it("succeeds, clears the code, and marks the email verified on first success", async () => {
-    const { hashToken } = await import("@/lib/auth/tokens");
-    const user = {
-      loginCodeHash: hashToken("123456"),
-      loginCodeExpiresAt: new Date(Date.now() + 60_000),
-      loginCodeAttempts: 0,
+      loginLinkTokenHash: "hash",
+      loginLinkTokenExpiresAt: new Date(Date.now() + 60_000),
       emailVerifiedAt: null,
       save: vi.fn().mockResolvedValue(undefined),
     };
     vi.mocked(UserModel.findOne).mockResolvedValue(user as never);
 
-    const result = await verifyLoginCode({ email: "a@b.com", code: "123456" });
+    const result = await verifyLoginLinkToken("good-token");
 
     expect(result.success).toBe(true);
-    expect(user.loginCodeHash).toBeNull();
+    expect(user.loginLinkTokenHash).toBeNull();
     expect(user.emailVerifiedAt).toBeInstanceOf(Date);
   });
 
   it("doesn't overwrite an already-set emailVerifiedAt", async () => {
-    const { hashToken } = await import("@/lib/auth/tokens");
     const originalDate = new Date("2020-01-01T00:00:00.000Z");
     const user = {
-      loginCodeHash: hashToken("123456"),
-      loginCodeExpiresAt: new Date(Date.now() + 60_000),
-      loginCodeAttempts: 0,
+      loginLinkTokenHash: "hash",
+      loginLinkTokenExpiresAt: new Date(Date.now() + 60_000),
       emailVerifiedAt: originalDate,
       save: vi.fn().mockResolvedValue(undefined),
     };
     vi.mocked(UserModel.findOne).mockResolvedValue(user as never);
 
-    await verifyLoginCode({ email: "a@b.com", code: "123456" });
+    await verifyLoginLinkToken("good-token");
 
     expect(user.emailVerifiedAt).toBe(originalDate);
   });

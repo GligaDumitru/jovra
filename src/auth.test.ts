@@ -13,7 +13,7 @@ vi.mock("next-auth/providers/credentials", () => ({
 }));
 vi.mock("next-auth/providers/github", () => ({ default: { id: "github" } }));
 vi.mock("@/lib/auth/password", () => ({ verifyPassword: vi.fn() }));
-vi.mock("@/lib/auth/service", () => ({ verifyLoginCode: vi.fn() }));
+vi.mock("@/lib/auth/service", () => ({ verifyLoginLinkToken: vi.fn() }));
 vi.mock("@/lib/db", () => ({ connectToDatabase: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("@/models/User", () => ({
   UserModel: { findOne: vi.fn(), create: vi.fn() },
@@ -22,7 +22,7 @@ vi.mock("@/models/User", () => ({
 import NextAuth from "next-auth";
 
 import { verifyPassword } from "@/lib/auth/password";
-import { verifyLoginCode } from "@/lib/auth/service";
+import { verifyLoginLinkToken } from "@/lib/auth/service";
 import { UserModel } from "@/models/User";
 
 function queryMock(resolvedValue: unknown) {
@@ -122,26 +122,27 @@ describe("password credentials provider", () => {
   });
 });
 
-describe("email-code credentials provider", () => {
-  it("returns null for malformed input", async () => {
+describe("login-link credentials provider", () => {
+  it("returns null when no token is given", async () => {
     const config = await loadConfig();
-    const result = await config.providers[2].authorize?.({ email: "not-an-email", code: "1" });
+    const result = await config.providers[2].authorize?.({});
     expect(result).toBeNull();
   });
 
-  it("returns null when verifyLoginCode reports an error", async () => {
-    vi.mocked(verifyLoginCode).mockResolvedValue({ error: "Invalid or expired code." });
+  it("returns null when verifyLoginLinkToken reports an error", async () => {
+    vi.mocked(verifyLoginLinkToken).mockResolvedValue({ error: "Invalid or expired link." });
     const config = await loadConfig();
-    const result = await config.providers[2].authorize?.({ email: "a@b.com", code: "123456" });
+    const result = await config.providers[2].authorize?.({ token: "bad-token" });
     expect(result).toBeNull();
   });
 
-  it("returns the user on a valid code", async () => {
-    vi.mocked(verifyLoginCode).mockResolvedValue({
+  it("returns the user on a valid token", async () => {
+    vi.mocked(verifyLoginLinkToken).mockResolvedValue({
+      success: true,
       user: { _id: { toString: () => "u1" }, email: "a@b.com", name: "Ana" },
     } as never);
     const config = await loadConfig();
-    const result = await config.providers[2].authorize?.({ email: "a@b.com", code: "123456" });
+    const result = await config.providers[2].authorize?.({ token: "good-token" });
     expect(result).toEqual({ id: "u1", email: "a@b.com", name: "Ana" });
   });
 });
