@@ -28,7 +28,7 @@ describe("LanguageSwitcherMenu", () => {
     render(<LanguageSwitcherMenu currentLocale="en" ariaLabel="Language" />);
     await userEvent.click(screen.getByRole("combobox", { name: "Language" }));
     expect(await screen.findByRole("option", { name: /Română/ })).toBeInTheDocument();
-    expect(screen.getByRole("option", { name: /中文/ })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: /Français/ })).toBeInTheDocument();
   });
 
   it("selecting a new locale sets the cookie and refreshes the router", async () => {
