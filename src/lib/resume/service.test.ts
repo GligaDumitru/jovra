@@ -559,6 +559,39 @@ describe("dashboard functions (signed-in only)", () => {
     expect(ResumeModel.create).toHaveBeenCalledWith({ userId: "u1" });
   });
 
+  it("createResumeFromOnboarding throws when signed out", async () => {
+    vi.mocked(getSession).mockResolvedValue(null);
+    await expect(
+      service.createResumeFromOnboarding({
+        templateId: "minimal",
+        fullName: "Ada",
+        email: "ada@example.com",
+      }),
+    ).rejects.toThrow("Sign in required");
+  });
+
+  it("createResumeFromOnboarding creates a resume prefilled with the wizard's data", async () => {
+    vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(ResumeModel.create).mockResolvedValue({ _id: "new-id" } as never);
+
+    const id = await service.createResumeFromOnboarding({
+      templateId: "minimal",
+      fullName: "Ada Lovelace",
+      email: "ada@example.com",
+    });
+
+    expect(id).toBe("new-id");
+    const createArg = vi.mocked(ResumeModel.create).mock.calls[0][0] as {
+      userId: string;
+      templateId: string;
+      personalDetails: { fullName: string; email: string };
+    };
+    expect(createArg.userId).toBe("u1");
+    expect(createArg.templateId).toBe("minimal");
+    expect(createArg.personalDetails.fullName).toBe("Ada Lovelace");
+    expect(createArg.personalDetails.email).toBe("ada@example.com");
+  });
+
   it("duplicateResume throws when the original isn't found (wrong owner or id)", async () => {
     vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
     vi.mocked(ResumeModel.findOne).mockReturnValue(queryMock(null) as never);

@@ -29,9 +29,13 @@ describe("HeaderAuthSection", () => {
     expect(screen.getByRole("link", { name: "ana@example.com" })).toBeInTheDocument();
   });
 
-  it("shows a sign-in link when signed out", async () => {
+  it("shows a sign-in link and a Create my resume CTA when signed out", async () => {
     vi.mocked(getSession).mockResolvedValue(null as never);
     render(await HeaderAuthSection());
     expect(screen.getByRole("link", { name: "Header.signIn" })).toHaveAttribute("href", "/login");
+    expect(screen.getByRole("link", { name: "Header.createMyResume" })).toHaveAttribute(
+      "href",
+      "/builder/new",
+    );
   });
 });

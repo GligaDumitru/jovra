@@ -227,6 +227,13 @@ describe("githubSignInAction / logoutAction", () => {
     expect(signIn).toHaveBeenCalledWith("github", { redirectTo: "/" });
   });
 
+  it("githubSignInAction passes a custom redirect through to signIn", async () => {
+    await githubSignInAction("/builder/new?step=name&template=minimal");
+    expect(signIn).toHaveBeenCalledWith("github", {
+      redirectTo: "/builder/new?step=name&template=minimal",
+    });
+  });
+
   it("logoutAction delegates to signOut", async () => {
     await logoutAction();
     expect(signOut).toHaveBeenCalledWith({ redirectTo: "/" });

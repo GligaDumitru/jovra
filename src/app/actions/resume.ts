@@ -7,6 +7,7 @@ import { z } from "zod";
 import {
   archiveResume,
   createResume,
+  createResumeFromOnboarding,
   duplicateResume,
   getRecentlyDeletedEntries,
   listArchivedResumes,
@@ -468,6 +469,35 @@ export async function createResumeAction(): Promise<{ id: string } | { error: st
   } catch (error) {
     console.error(error);
     return { error: "Couldn't create a new resume." };
+  }
+}
+
+// Onboarding wizard's final step (/builder/new) — requires a signed-in
+// session, established just before this by either GitHub or
+// claimEmailAction's onboarding-claim provider.
+export async function finishOnboardingAction(input: {
+  templateId: TemplateId;
+  fullName: string;
+  email: string;
+}): Promise<{ id: string } | { error: string }> {
+  const parsed = z
+    .object({
+      templateId: templateIdSchema,
+      fullName: z.string().trim().max(120),
+      email: z.union([z.literal(""), z.email()]),
+    })
+    .safeParse(input);
+  if (!parsed.success) {
+    return { error: "Check the form for errors." };
+  }
+
+  try {
+    const id = await createResumeFromOnboarding(parsed.data);
+    revalidatePath("/dashboard");
+    return { id };
+  } catch (error) {
+    console.error(error);
+    return { error: "Couldn't create your resume." };
   }
 }
 
