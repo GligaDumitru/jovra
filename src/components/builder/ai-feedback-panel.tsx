@@ -3,8 +3,21 @@
 import { useEffect, useState } from "react";
 
 import { critiqueResumeAction } from "@/app/actions/ai";
+import { LoadingSkeleton } from "@/components/ui/loading";
 import { useResumeId } from "@/lib/resume/resume-id-context";
 import type { ResumeCritique } from "@/lib/validations/ai";
+
+function ScoreRowSkeleton() {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-baseline justify-between">
+        <LoadingSkeleton className="h-3.5 w-16" />
+        <LoadingSkeleton className="h-3.5 w-8" />
+      </div>
+      <LoadingSkeleton className="h-2.5 w-full" />
+    </div>
+  );
+}
 
 function ScoreRow({ label, score, feedback }: { label: string; score: number; feedback: string }) {
   return (
@@ -55,7 +68,14 @@ export function AiFeedbackPanel() {
 
   return (
     <div className="flex flex-col gap-3" aria-live="polite">
-      {loading && <p className="t-body text-muted-foreground">Reviewing your resume…</p>}
+      {loading && (
+        <>
+          <p className="sr-only">Reviewing your resume…</p>
+          <ScoreRowSkeleton />
+          <ScoreRowSkeleton />
+          <ScoreRowSkeleton />
+        </>
+      )}
       {error && <p className="t-body text-destructive">{error}</p>}
       {critique && (
         <>

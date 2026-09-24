@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { getRecentlyDeletedEntriesAction, restoreDeletedEntryAction } from "@/app/actions/resume";
 import { Button } from "@/components/ui/button";
+import { LoadingSkeleton } from "@/components/ui/loading";
 import { useResumeId } from "@/lib/resume/resume-id-context";
 import type { DeletedEntrySection } from "@/lib/validations/resume";
 
@@ -55,7 +56,16 @@ export function RecentlyDeletedPanel() {
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-dashed border-border p-3">
       <span className="t-body font-medium text-muted-foreground">Recently deleted</span>
-      {loading && <p className="t-caption text-muted-foreground">Loading…</p>}
+      {loading && (
+        <div className="flex flex-col gap-2" role="status" aria-label="Loading">
+          {Array.from({ length: 2 }, (_, i) => (
+            <div key={i} className="flex items-center justify-between gap-2">
+              <LoadingSkeleton className="h-4 w-32" />
+              <LoadingSkeleton className="h-7 w-16 rounded-md" />
+            </div>
+          ))}
+        </div>
+      )}
       {!loading && entries?.length === 0 && (
         <p className="t-caption text-muted-foreground">Nothing removed in the last 24 hours.</p>
       )}

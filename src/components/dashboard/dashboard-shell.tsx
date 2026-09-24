@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
+import { LoadingSkeleton } from "@/components/ui/loading";
 import { formatMessage } from "@/lib/i18n/format";
 import type {
   CustomSectionInput,
@@ -249,7 +250,16 @@ function RecentlyDeletedResumes({
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-dashed border-border p-3">
       <span className="t-body font-medium text-muted-foreground">{labels.recentlyDeleted}</span>
-      {loading && <p className="t-caption text-muted-foreground">{labels.loading}</p>}
+      {loading && (
+        <div className="flex flex-col gap-2" role="status" aria-label={labels.loading}>
+          {Array.from({ length: 2 }, (_, i) => (
+            <div key={i} className="flex items-center justify-between gap-2">
+              <LoadingSkeleton className="h-4 w-32" />
+              <LoadingSkeleton className="h-7 w-16 rounded-md" />
+            </div>
+          ))}
+        </div>
+      )}
       {!loading && entries?.length === 0 && (
         <p className="t-caption text-muted-foreground">{labels.nothingDeleted}</p>
       )}
