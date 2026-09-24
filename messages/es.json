@@ -11,11 +11,9 @@
     "signIn": "Iniciar sesión"
   },
   "Header": {
-    "builder": "Editor",
     "myResumes": "Mis currículums",
     "logOut": "Cerrar sesión",
     "signIn": "Iniciar sesión",
-    "register": "Registrarse",
     "language": "Idioma"
   },
   "Auth": {

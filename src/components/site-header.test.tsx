@@ -2,11 +2,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@/components/header-nav-link", () => ({
-  HeaderNavLink: ({ children }: { children: React.ReactNode }) => (
-    <span role="link">{children}</span>
-  ),
-}));
 vi.mock("@/components/theme-toggle", () => ({ ThemeToggle: () => <button>theme-toggle</button> }));
 vi.mock("@/components/language-switcher", () => ({
   LanguageSwitcher: () => <div>language-switcher</div>,

@@ -11,11 +11,9 @@
     "signIn": "Autentificare"
   },
   "Header": {
-    "builder": "Editor",
     "myResumes": "CV-urile mele",
     "logOut": "Deconectare",
     "signIn": "Autentificare",
-    "register": "Înregistrare",
     "language": "Limbă"
   },
   "Auth": {
