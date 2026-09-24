@@ -2,6 +2,7 @@ import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 
 import { HomeCta } from "@/components/home-cta";
+import { LoadingSkeleton } from "@/components/ui/loading";
 
 // Website hero rebuild (docs/restyle-backlog.md, Epic 6 — the last item in
 // the restyle backlog's screen list). The spec mocks a marketing site with
@@ -69,6 +70,15 @@ export default function Home() {
   );
 }
 
+function HomeCtaSkeleton() {
+  return (
+    <div className="flex gap-3">
+      <LoadingSkeleton className="h-11 w-32 rounded-md" />
+      <LoadingSkeleton className="h-11 w-28 rounded-md" />
+    </div>
+  );
+}
+
 async function HeroCopy() {
   const t = await getTranslations("Marketing");
   return (
@@ -76,7 +86,7 @@ async function HeroCopy() {
       <p className="t-label text-primary">{t("eyebrow")}</p>
       <h1 className="t-display text-foreground">{t("headline")}</h1>
       <p className="max-w-[440px] text-base text-muted-foreground">{t("description")}</p>
-      <Suspense fallback={<div className="h-11 w-64" />}>
+      <Suspense fallback={<HomeCtaSkeleton />}>
         <HomeCta />
       </Suspense>
       <p className="t-label text-muted-foreground">{t("trustLine")}</p>
@@ -93,7 +103,7 @@ function HeroCopyFallback() {
         Jovra helps you put together a resume, cover letter, and career story you&apos;re proud of —
         live preview as you type, and a real PDF export, not a locked preview.
       </p>
-      <Suspense fallback={<div className="h-11 w-64" />}>
+      <Suspense fallback={<HomeCtaSkeleton />}>
         <HomeCta />
       </Suspense>
       <p className="t-label text-muted-foreground">

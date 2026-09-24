@@ -2,16 +2,16 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 
+import { AuthFormSkeleton } from "@/components/auth/auth-form-skeleton";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { ForgotPasswordForm } from "@/components/auth/forgot-password-form";
-import { LoadingSkeleton } from "@/components/ui/loading";
 
 export const metadata: Metadata = { title: "Forgot password" };
 
 export default function ForgotPasswordPage() {
   return (
     <AuthShell>
-      <Suspense fallback={<LoadingSkeleton className="h-40 w-full" />}>
+      <Suspense fallback={<AuthFormSkeleton fields={1} />}>
         <ForgotPasswordBody />
       </Suspense>
     </AuthShell>

@@ -3,9 +3,9 @@ import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { AuthFormSkeleton } from "@/components/auth/auth-form-skeleton";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { LinkAccountForm } from "@/components/auth/link-account-form";
-import { LoadingSkeleton } from "@/components/ui/loading";
 
 export const metadata: Metadata = { title: "Link your account" };
 
@@ -23,7 +23,7 @@ export default function LinkAccountPage({
 }) {
   return (
     <AuthShell>
-      <Suspense fallback={<LoadingSkeleton className="h-40 w-full" />}>
+      <Suspense fallback={<AuthFormSkeleton fields={1} />}>
         <LinkAccountContent searchParams={searchParams} />
       </Suspense>
     </AuthShell>

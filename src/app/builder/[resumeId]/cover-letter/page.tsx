@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+import { BuilderRouteSkeleton } from "@/components/builder/builder-route-skeleton";
 import { CoverLetterShell } from "@/components/builder/cover-letter-shell";
 import { getActiveResume, resolveLinks, resolvePersonalDetails } from "@/lib/resume/service";
 import { defaultCoverLetter } from "@/lib/validations/resume";
@@ -17,7 +18,7 @@ export default function CoverLetterResumePage({
   params: Promise<{ resumeId: string }>;
 }) {
   return (
-    <Suspense fallback={<CoverLetterSkeleton />}>
+    <Suspense fallback={<BuilderRouteSkeleton />}>
       <CoverLetterData params={params} />
     </Suspense>
   );
@@ -38,14 +39,5 @@ async function CoverLetterData({ params }: { params: Promise<{ resumeId: string 
       links={resolveLinks(resume)}
       initialUpdatedAt={resume.updatedAt ? resume.updatedAt.toISOString() : null}
     />
-  );
-}
-
-function CoverLetterSkeleton() {
-  return (
-    <div className="flex flex-1 flex-col gap-8 px-6 py-8 lg:flex-row lg:gap-12">
-      <div className="h-96 flex-1 animate-pulse rounded-lg bg-muted/50" />
-      <div className="h-96 flex-1 animate-pulse rounded-lg bg-muted/50" />
-    </div>
   );
 }

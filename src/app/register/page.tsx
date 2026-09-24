@@ -3,16 +3,16 @@ import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { AuthFormSkeleton } from "@/components/auth/auth-form-skeleton";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { RegisterForm } from "@/components/auth/register-form";
-import { LoadingSkeleton } from "@/components/ui/loading";
 
 export const metadata: Metadata = { title: "Register" };
 
 export default function RegisterPage() {
   return (
     <AuthShell>
-      <Suspense fallback={<LoadingSkeleton className="h-40 w-full" />}>
+      <Suspense fallback={<AuthFormSkeleton fields={3} />}>
         <RegisterBody />
       </Suspense>
     </AuthShell>
