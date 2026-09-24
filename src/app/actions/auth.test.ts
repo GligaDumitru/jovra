@@ -15,7 +15,7 @@ vi.mock("@/lib/auth/service", () => ({
   registerUser: vi.fn(),
   requestPasswordReset: vi.fn(),
   resetPassword: vi.fn(),
-  requestLoginCode: vi.fn(),
+  requestLoginLink: vi.fn(),
   linkGithubAccount: vi.fn(),
 }));
 
@@ -28,15 +28,14 @@ import {
   loginAction,
   logoutAction,
   registerAction,
-  requestLoginCodeAction,
+  requestLoginLinkAction,
   resetPasswordAction,
-  verifyLoginCodeAction,
 } from "@/app/actions/auth";
 import { signIn, signOut } from "@/auth";
 import {
   linkGithubAccount,
   registerUser,
-  requestLoginCode,
+  requestLoginLink,
   requestPasswordReset,
   resetPassword,
 } from "@/lib/auth/service";
@@ -133,30 +132,16 @@ describe("resetPasswordAction", () => {
   });
 });
 
-describe("requestLoginCodeAction", () => {
+describe("requestLoginLinkAction", () => {
   it("rejects an invalid email", async () => {
-    const result = await requestLoginCodeAction({ email: "bad" });
+    const result = await requestLoginLinkAction({ email: "bad" });
     expect(result).toEqual({ error: "Enter a valid email." });
   });
 
   it("returns a generic 'check your email' message", async () => {
-    const result = await requestLoginCodeAction({ email: "a@b.com" });
-    expect(result).toEqual({ message: "Check your email for the code." });
-    expect(requestLoginCode).toHaveBeenCalledWith("a@b.com");
-  });
-});
-
-describe("verifyLoginCodeAction", () => {
-  it("rejects a malformed code without calling signIn", async () => {
-    const result = await verifyLoginCodeAction({ email: "a@b.com", code: "12a" });
-    expect(result).toEqual({ error: "Enter the 6-digit code." });
-    expect(signIn).not.toHaveBeenCalled();
-  });
-
-  it("returns a friendly error on an invalid/expired code", async () => {
-    vi.mocked(signIn).mockRejectedValue(new AuthError("CredentialsSignin"));
-    const result = await verifyLoginCodeAction({ email: "a@b.com", code: "000000" });
-    expect(result).toEqual({ error: "That code is invalid or expired." });
+    const result = await requestLoginLinkAction({ email: "a@b.com" });
+    expect(result).toEqual({ message: "Check your email for the link." });
+    expect(requestLoginLink).toHaveBeenCalledWith("a@b.com");
   });
 });
 

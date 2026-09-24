@@ -7,7 +7,7 @@ import { signIn, signOut } from "@/auth";
 import {
   linkGithubAccount,
   registerUser,
-  requestLoginCode,
+  requestLoginLink,
   requestPasswordReset,
   resetPassword,
 } from "@/lib/auth/service";
@@ -16,18 +16,16 @@ import type {
   LinkGithubAccountInput,
   LoginInput,
   RegisterInput,
-  RequestLoginCodeInput,
+  RequestLoginLinkInput,
   ResetPasswordInput,
-  VerifyLoginCodeInput,
 } from "@/lib/validations/auth";
 import {
   forgotPasswordSchema,
   linkGithubAccountSchema,
   loginSchema,
   registerSchema,
-  requestLoginCodeSchema,
+  requestLoginLinkSchema,
   resetPasswordSchema,
-  verifyLoginCodeSchema,
 } from "@/lib/validations/auth";
 
 export type ActionResult = { error?: string; message?: string } | undefined;
@@ -95,35 +93,15 @@ export async function resetPasswordAction(input: ResetPasswordInput): Promise<Ac
   redirect("/login?reset=1");
 }
 
-export async function requestLoginCodeAction(input: RequestLoginCodeInput): Promise<ActionResult> {
-  const parsed = requestLoginCodeSchema.safeParse(input);
+export async function requestLoginLinkAction(input: RequestLoginLinkInput): Promise<ActionResult> {
+  const parsed = requestLoginLinkSchema.safeParse(input);
   if (!parsed.success) {
     return { error: "Enter a valid email." };
   }
 
-  await requestLoginCode(parsed.data.email);
+  await requestLoginLink(parsed.data.email);
 
-  return { message: "Check your email for the code." };
-}
-
-export async function verifyLoginCodeAction(input: VerifyLoginCodeInput): Promise<ActionResult> {
-  const parsed = verifyLoginCodeSchema.safeParse(input);
-  if (!parsed.success) {
-    return { error: "Enter the 6-digit code." };
-  }
-
-  try {
-    await signIn("email-code", {
-      email: parsed.data.email,
-      code: parsed.data.code,
-      redirectTo: "/",
-    });
-  } catch (error) {
-    if (error instanceof AuthError) {
-      return { error: "That code is invalid or expired." };
-    }
-    throw error;
-  }
+  return { message: "Check your email for the link." };
 }
 
 export async function linkGithubAccountAction(

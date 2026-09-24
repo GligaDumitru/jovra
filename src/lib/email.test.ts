@@ -10,7 +10,7 @@ vi.mock("@/lib/env", () => ({
   env: { RESEND_API_KEY: "key", EMAIL_FROM: "noreply@jovra.test" },
 }));
 
-import { sendLoginCodeEmail, sendPasswordResetEmail, sendVerificationEmail } from "@/lib/email";
+import { sendLoginLinkEmail, sendPasswordResetEmail, sendVerificationEmail } from "@/lib/email";
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -52,17 +52,19 @@ describe("sendPasswordResetEmail", () => {
   });
 });
 
-describe("sendLoginCodeEmail", () => {
-  it("sends with the code in the body", async () => {
+describe("sendLoginLinkEmail", () => {
+  it("sends with the login URL in the body", async () => {
     send.mockResolvedValue({ error: null });
-    await sendLoginCodeEmail("a@b.com", "123456");
+    await sendLoginLinkEmail("a@b.com", "https://jovra.test/api/auth/login-link?token=x");
     expect(send).toHaveBeenCalledWith(
-      expect.objectContaining({ html: expect.stringContaining("123456") }),
+      expect.objectContaining({
+        html: expect.stringContaining("https://jovra.test/api/auth/login-link?token=x"),
+      }),
     );
   });
 
   it("throws when Resend reports an error", async () => {
     send.mockResolvedValue({ error: { message: "bounced" } });
-    await expect(sendLoginCodeEmail("a@b.com", "123456")).rejects.toThrow(/bounced/);
+    await expect(sendLoginLinkEmail("a@b.com", "url")).rejects.toThrow(/bounced/);
   });
 });

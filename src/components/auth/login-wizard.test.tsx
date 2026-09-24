@@ -6,11 +6,10 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/app/actions/auth", () => ({
   githubSignInAction: vi.fn(),
   loginAction: vi.fn(),
-  requestLoginCodeAction: vi.fn(),
-  verifyLoginCodeAction: vi.fn(),
+  requestLoginLinkAction: vi.fn(),
 }));
 
-import { loginAction, requestLoginCodeAction, verifyLoginCodeAction } from "@/app/actions/auth";
+import { loginAction, requestLoginLinkAction } from "@/app/actions/auth";
 import { LoginWizard, type LoginWizardLabels } from "@/components/auth/login-wizard";
 
 const labels: LoginWizardLabels = {
@@ -18,75 +17,73 @@ const labels: LoginWizardLabels = {
   next: "Next",
   or: "or",
   continueWithGithub: "Continue with GitHub",
-  edit: "Edit",
-  sendingCode: "Sending…",
-  sendEmailCode: "Send email code",
-  usePasswordInstead: "Use password instead",
+  sendingLink: "Sending…",
   passwordLabel: "Password",
   signingIn: "Signing in…",
   signIn: "Sign in",
   back: "Back",
-  codeSentMessage: "We emailed a 6-digit code to {email}.",
-  codeLabel: "Code",
-  verifying: "Verifying…",
-  verify: "Verify",
-  resendCode: "Resend code",
-  resendCodeCooldown: "Resend code ({seconds}s)",
+  linkSentTitle: "Check your inbox",
+  linkSentMessage: "We just emailed a confirmation link to {email}.",
+  usePasswordInstead: "Use password instead",
+  forgotPassword: "Forgot your password?",
+  noAccount: "No account?",
+  registerLink: "Register",
 };
 
-async function goToEmailStep() {
+async function goToLinkSentStep() {
+  vi.mocked(requestLoginLinkAction).mockResolvedValue(undefined);
   render(<LoginWizard labels={labels} />);
   await userEvent.type(screen.getByLabelText("Email"), "a@b.com");
   await userEvent.click(screen.getByRole("button", { name: "Next" }));
+  await screen.findByText("Check your inbox");
 }
 
 describe("LoginWizard — start step", () => {
-  it("renders the email field and GitHub button", () => {
+  it("renders the email field, GitHub button, and register link", () => {
     render(<LoginWizard labels={labels} />);
     expect(screen.getByLabelText("Email")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Continue with GitHub" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Register" })).toBeInTheDocument();
   });
 
-  it("rejects an invalid email before advancing", async () => {
+  it("does not show a forgot-password link on this step", () => {
+    render(<LoginWizard labels={labels} />);
+    expect(screen.queryByText("Forgot your password?")).not.toBeInTheDocument();
+  });
+
+  it("rejects an invalid email without calling the action", async () => {
     render(<LoginWizard labels={labels} />);
     await userEvent.type(screen.getByLabelText("Email"), "not-an-email");
     await userEvent.click(screen.getByRole("button", { name: "Next" }));
     expect(await screen.findByText(/valid email/i)).toBeInTheDocument();
-    expect(screen.getByLabelText("Email")).toBeInTheDocument();
+    expect(requestLoginLinkAction).not.toHaveBeenCalled();
   });
 
-  it("advances to the method step with a valid email", async () => {
-    await goToEmailStep();
-    expect(screen.getByText("a@b.com")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Send email code" })).toBeInTheDocument();
+  it("sends the link and advances to the link-sent step on a valid email", async () => {
+    await goToLinkSentStep();
+    expect(requestLoginLinkAction).toHaveBeenCalledWith({ email: "a@b.com" });
+    expect(screen.getByText(/We just emailed a confirmation link to a@b.com/)).toBeInTheDocument();
+  });
+
+  it("shows an error and stays on the start step if sending the link fails", async () => {
+    vi.mocked(requestLoginLinkAction).mockResolvedValue({ error: "Too many requests." });
+    render(<LoginWizard labels={labels} />);
+    await userEvent.type(screen.getByLabelText("Email"), "a@b.com");
+    await userEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(await screen.findByText("Too many requests.")).toBeInTheDocument();
+    expect(screen.queryByText("Check your inbox")).not.toBeInTheDocument();
   });
 });
 
-describe("LoginWizard — method step", () => {
-  it("Edit returns to the start step with the email cleared", async () => {
-    await goToEmailStep();
-    await userEvent.click(screen.getByRole("button", { name: "Edit" }));
-    expect(screen.getByLabelText("Email")).toHaveValue("");
-  });
-
-  it("sending a code calls the action and advances to the code step", async () => {
-    vi.mocked(requestLoginCodeAction).mockResolvedValue(undefined);
-    await goToEmailStep();
-    await userEvent.click(screen.getByRole("button", { name: "Send email code" }));
-    expect(requestLoginCodeAction).toHaveBeenCalledWith({ email: "a@b.com" });
-    expect(await screen.findByLabelText("Code")).toBeInTheDocument();
-  });
-
-  it("shows an error and stays on the method step if sending the code fails", async () => {
-    vi.mocked(requestLoginCodeAction).mockResolvedValue({ error: "Too many requests." });
-    await goToEmailStep();
-    await userEvent.click(screen.getByRole("button", { name: "Send email code" }));
-    expect(await screen.findByText("Too many requests.")).toBeInTheDocument();
-    expect(screen.queryByLabelText("Code")).not.toBeInTheDocument();
+describe("LoginWizard — link-sent step", () => {
+  it("shows no forgot-password link and no register link on this step", async () => {
+    await goToLinkSentStep();
+    expect(screen.queryByText("Forgot your password?")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Register" })).not.toBeInTheDocument();
   });
 
   it("'Use password instead' advances to the password step", async () => {
-    await goToEmailStep();
+    await goToLinkSentStep();
     await userEvent.click(screen.getByRole("button", { name: "Use password instead" }));
     expect(screen.getByLabelText("Password")).toBeInTheDocument();
   });
@@ -94,9 +91,14 @@ describe("LoginWizard — method step", () => {
 
 describe("LoginWizard — password step", () => {
   async function goToPasswordStep() {
-    await goToEmailStep();
+    await goToLinkSentStep();
     await userEvent.click(screen.getByRole("button", { name: "Use password instead" }));
   }
+
+  it("shows the forgot-password link on this step", async () => {
+    await goToPasswordStep();
+    expect(screen.getByRole("link", { name: "Forgot your password?" })).toBeInTheDocument();
+  });
 
   it("submits email + typed password to loginAction", async () => {
     vi.mocked(loginAction).mockResolvedValue(undefined);
@@ -118,56 +120,10 @@ describe("LoginWizard — password step", () => {
     );
   });
 
-  it("Back returns to the method step", async () => {
+  it("Back returns to the start step", async () => {
     await goToPasswordStep();
     await userEvent.click(screen.getByRole("button", { name: "Back" }));
-    expect(screen.getByRole("button", { name: "Send email code" })).toBeInTheDocument();
-  });
-});
-
-describe("LoginWizard — code step", () => {
-  async function goToCodeStep() {
-    vi.mocked(requestLoginCodeAction).mockResolvedValue(undefined);
-    await goToEmailStep();
-    await userEvent.click(screen.getByRole("button", { name: "Send email code" }));
-    await screen.findByLabelText("Code");
-  }
-
-  it("shows the composed 'we emailed a code to <email>' message", async () => {
-    await goToCodeStep();
-    expect(screen.getByText("We emailed a 6-digit code to a@b.com.")).toBeInTheDocument();
-  });
-
-  it("rejects a malformed code client-side without calling the action", async () => {
-    await goToCodeStep();
-    await userEvent.type(screen.getByLabelText("Code"), "12a");
-    await userEvent.click(screen.getByRole("button", { name: "Verify" }));
-    expect(await screen.findByText("Enter the 6-digit code")).toBeInTheDocument();
-    expect(verifyLoginCodeAction).not.toHaveBeenCalled();
-  });
-
-  it("submits a valid 6-digit code", async () => {
-    vi.mocked(verifyLoginCodeAction).mockResolvedValue(undefined);
-    await goToCodeStep();
-    await userEvent.type(screen.getByLabelText("Code"), "123456");
-    await userEvent.click(screen.getByRole("button", { name: "Verify" }));
-    expect(verifyLoginCodeAction).toHaveBeenCalledWith({ email: "a@b.com", code: "123456" });
-  });
-
-  it("shows a server error for a wrong code", async () => {
-    vi.mocked(verifyLoginCodeAction).mockResolvedValue({
-      error: "That code is invalid or expired.",
-    });
-    await goToCodeStep();
-    await userEvent.type(screen.getByLabelText("Code"), "000000");
-    await userEvent.click(screen.getByRole("button", { name: "Verify" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("That code is invalid or expired.");
-  });
-
-  it("Back returns to the method step", async () => {
-    await goToCodeStep();
-    await userEvent.click(screen.getByRole("button", { name: "Back" }));
-    expect(screen.getByRole("button", { name: "Send email code" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Email")).toBeInTheDocument();
   });
 });
 

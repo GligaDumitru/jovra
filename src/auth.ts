@@ -3,9 +3,9 @@ import Credentials from "next-auth/providers/credentials";
 import GitHub from "next-auth/providers/github";
 
 import { verifyPassword } from "@/lib/auth/password";
-import { verifyLoginCode } from "@/lib/auth/service";
+import { verifyLoginLinkToken } from "@/lib/auth/service";
 import { connectToDatabase } from "@/lib/db";
-import { loginSchema, verifyLoginCodeSchema } from "@/lib/validations/auth";
+import { loginSchema } from "@/lib/validations/auth";
 import { UserModel } from "@/models/User";
 
 // Pending-link handoff window (src/lib/auth/service.ts's linkGithubAccount
@@ -43,21 +43,21 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         return { id: user._id.toString(), email: user.email, name: user.name };
       },
     }),
-    // Disney-style passwordless sign-in (login-wizard.tsx) — a second,
-    // independent Credentials provider rather than overloading the one
-    // above, since "prove a password" and "prove a mailed code" are
+    // Passwordless sign-in (login-wizard.tsx) — a second, independent
+    // Credentials provider rather than overloading the one above, since
+    // "prove a password" and "prove a mailed magic-link token" are
     // different authorize() bodies entirely.
     Credentials({
-      id: "email-code",
-      name: "Email code",
-      credentials: { email: {}, code: {} },
+      id: "login-link",
+      name: "Login link",
+      credentials: { token: {} },
       authorize: async (raw) => {
-        const parsed = verifyLoginCodeSchema.safeParse(raw);
-        if (!parsed.success) {
+        const token = typeof raw?.token === "string" ? raw.token : null;
+        if (!token) {
           return null;
         }
 
-        const result = await verifyLoginCode(parsed.data);
+        const result = await verifyLoginLinkToken(token);
         if ("error" in result) {
           return null;
         }

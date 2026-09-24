@@ -5,10 +5,9 @@ import {
   linkGithubAccountSchema,
   loginSchema,
   registerSchema,
-  requestLoginCodeSchema,
+  requestLoginLinkSchema,
   resetPasswordSchema,
   updateUserSchema,
-  verifyLoginCodeSchema,
 } from "@/lib/validations/auth";
 
 describe("registerSchema", () => {
@@ -78,39 +77,13 @@ describe("resetPasswordSchema", () => {
   });
 });
 
-describe("requestLoginCodeSchema", () => {
+describe("requestLoginLinkSchema", () => {
   it("accepts a valid email", () => {
-    expect(requestLoginCodeSchema.safeParse({ email: "ada@example.com" }).success).toBe(true);
+    expect(requestLoginLinkSchema.safeParse({ email: "ada@example.com" }).success).toBe(true);
   });
 
   it("rejects an invalid email", () => {
-    expect(requestLoginCodeSchema.safeParse({ email: "nope" }).success).toBe(false);
-  });
-});
-
-describe("verifyLoginCodeSchema", () => {
-  it("accepts a 6-digit code", () => {
-    expect(
-      verifyLoginCodeSchema.safeParse({ email: "ada@example.com", code: "123456" }).success,
-    ).toBe(true);
-  });
-
-  it("rejects a code shorter than 6 digits", () => {
-    expect(
-      verifyLoginCodeSchema.safeParse({ email: "ada@example.com", code: "12345" }).success,
-    ).toBe(false);
-  });
-
-  it("rejects a code longer than 6 digits", () => {
-    expect(
-      verifyLoginCodeSchema.safeParse({ email: "ada@example.com", code: "1234567" }).success,
-    ).toBe(false);
-  });
-
-  it("rejects a code with non-digit characters", () => {
-    expect(
-      verifyLoginCodeSchema.safeParse({ email: "ada@example.com", code: "12a456" }).success,
-    ).toBe(false);
+    expect(requestLoginLinkSchema.safeParse({ email: "nope" }).success).toBe(false);
   });
 });
 

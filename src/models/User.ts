@@ -24,17 +24,15 @@ const userSchema = new Schema(
     emailVerificationTokenExpiresAt: { type: Date, default: null },
     passwordResetTokenHash: { type: String, default: null },
     passwordResetTokenExpiresAt: { type: Date, default: null },
-    // Passwordless email-code sign-in — same hash-only token pattern as the
-    // two fields above, just a short numeric code instead of a hex token.
-    loginCodeHash: { type: String, default: null },
-    loginCodeExpiresAt: { type: Date, default: null },
-    // Caps brute-force guesses against the 1-in-a-million 6-digit space
-    // within the code's own lifetime; requestLoginCode resets this on every
-    // fresh send.
-    loginCodeAttempts: { type: Number, default: 0 },
-    // Resend cooldown — requestLoginCode no-ops (doesn't re-send or error)
+    // Passwordless magic-link sign-in — same hash-only token pattern as the
+    // two fields above. A 256-bit token needs no attempts counter (unlike
+    // the old 6-digit code it replaced): the search space makes brute
+    // force infeasible within the token's own lifetime.
+    loginLinkTokenHash: { type: String, default: null },
+    loginLinkTokenExpiresAt: { type: Date, default: null },
+    // Resend cooldown — requestLoginLink no-ops (doesn't re-send or error)
     // if this is too recent, so nothing here needs its own TTL index.
-    loginCodeLastSentAt: { type: Date, default: null },
+    loginLinkLastSentAt: { type: Date, default: null },
     // Set on a GitHub sign-in whose email matches an existing account that
     // isn't linked to this GitHub identity yet — holds the pending identity
     // until /link-account's password check confirms the link (auth.ts's

@@ -41,8 +41,8 @@ describe("UserModel schema validation", () => {
     expect(doc.githubId).toBeUndefined();
   });
 
-  it("defaults loginCodeAttempts to 0", () => {
+  it("defaults loginLinkTokenHash to null", () => {
     const doc = new UserModel({ email: "a@b.com", name: "Ada" });
-    expect(doc.loginCodeAttempts).toBe(0);
+    expect(doc.loginLinkTokenHash).toBeNull();
   });
 });
