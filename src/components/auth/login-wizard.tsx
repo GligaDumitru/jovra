@@ -136,7 +136,7 @@ function StartStep({
         <span className="t-body">{labels.or}</span>
         <span className="h-px flex-1 bg-border" />
       </div>
-      <form action={githubSignInAction} className="w-full">
+      <form action={githubSignInAction.bind(null, "/")} className="w-full">
         <Button type="submit" variant="outline" className="w-full">
           {labels.continueWithGithub}
         </Button>

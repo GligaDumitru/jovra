@@ -517,6 +517,25 @@ export async function createResume() {
   return String(resume._id);
 }
 
+// Onboarding wizard's final step (/builder/new) — same requireSignedInUserId
+// gate as createResume above, called only once a real session exists
+// (either GitHub or claimEmailAction's onboarding-claim provider), never for
+// an anonymous visitor.
+export async function createResumeFromOnboarding(input: {
+  templateId: TemplateId;
+  fullName: string;
+  email: string;
+}) {
+  const userId = await requireSignedInUserId();
+  await connectToDatabase();
+  const resume = await ResumeModel.create({
+    userId,
+    templateId: input.templateId,
+    personalDetails: { ...defaultPersonalDetails, fullName: input.fullName, email: input.email },
+  });
+  return String(resume._id);
+}
+
 // Deep clone, stripping identity/sharing fields that must never carry over
 // (PRD §2.3 step 2's own default naming, and — critically — sharing state:
 // a duplicate must never accidentally start out publicly shared just

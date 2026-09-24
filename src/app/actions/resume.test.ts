@@ -9,6 +9,7 @@ vi.mock("@/lib/resume/service", () => ({
   restoreDeletedEntry: vi.fn(),
   listArchivedResumes: vi.fn(),
   createResume: vi.fn(),
+  createResumeFromOnboarding: vi.fn(),
   duplicateResume: vi.fn(),
   renameResume: vi.fn(),
   archiveResume: vi.fn(),
@@ -20,6 +21,7 @@ import {
   archiveResumeAction,
   createResumeAction,
   duplicateResumeAction,
+  finishOnboardingAction,
   getRecentlyDeletedEntriesAction,
   listArchivedResumesAction,
   recordDeletedEntryAction,
@@ -47,6 +49,7 @@ import {
 import {
   archiveResume,
   createResume,
+  createResumeFromOnboarding,
   duplicateResume,
   getRecentlyDeletedEntries,
   renameResume,
@@ -401,6 +404,45 @@ describe("dashboard actions", () => {
 
     expect(result).toEqual({ id: "new-id" });
     expect(revalidatePath).toHaveBeenCalledWith("/dashboard");
+  });
+
+  it("finishOnboardingAction rejects an invalid payload without touching the DB", async () => {
+    const result = await finishOnboardingAction({
+      templateId: "not-a-real-template" as never,
+      fullName: "Ada",
+      email: "a@b.com",
+    });
+    expect(result).toEqual({ error: "Check the form for errors." });
+    expect(createResumeFromOnboarding).not.toHaveBeenCalled();
+  });
+
+  it("finishOnboardingAction creates the resume and revalidates on success", async () => {
+    const { revalidatePath } = await import("next/cache");
+    vi.mocked(createResumeFromOnboarding).mockResolvedValue("new-id");
+
+    const result = await finishOnboardingAction({
+      templateId: "minimal",
+      fullName: "Ada Lovelace",
+      email: "ada@example.com",
+    });
+
+    expect(result).toEqual({ id: "new-id" });
+    expect(createResumeFromOnboarding).toHaveBeenCalledWith({
+      templateId: "minimal",
+      fullName: "Ada Lovelace",
+      email: "ada@example.com",
+    });
+    expect(revalidatePath).toHaveBeenCalledWith("/dashboard");
+  });
+
+  it("finishOnboardingAction returns a friendly error on failure", async () => {
+    vi.mocked(createResumeFromOnboarding).mockRejectedValue(new Error("db down"));
+    const result = await finishOnboardingAction({
+      templateId: "minimal",
+      fullName: "Ada",
+      email: "",
+    });
+    expect(result).toEqual({ error: "Couldn't create your resume." });
   });
 
   it("duplicateResumeAction returns a friendly error on failure", async () => {

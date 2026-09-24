@@ -164,8 +164,8 @@ export async function linkGithubAccountAction(
   }
 }
 
-export async function githubSignInAction() {
-  await signIn("github", { redirectTo: "/" });
+export async function githubSignInAction(redirectTo = "/") {
+  await signIn("github", { redirectTo });
 }
 
 export async function logoutAction() {
