@@ -65,6 +65,30 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         return { id: result.user._id.toString(), email: result.user.email, name: result.user.name };
       },
     }),
+    // Onboarding wizard / Upload-my-CV — trusts the email with zero further
+    // proof, which is only safe because claimEmailAction (the sole caller,
+    // app/actions/auth.ts) already confirmed via claimEmail() that this
+    // exact email was *just* created, atomically, in the same request. This
+    // provider never runs against an email that already had an account.
+    Credentials({
+      id: "onboarding-claim",
+      name: "Onboarding",
+      credentials: { email: {} },
+      authorize: async (raw) => {
+        const email = typeof raw?.email === "string" ? raw.email : null;
+        if (!email) {
+          return null;
+        }
+
+        await connectToDatabase();
+        const user = await UserModel.findOne({ email });
+        if (!user) {
+          return null;
+        }
+
+        return { id: user._id.toString(), email: user.email, name: user.name };
+      },
+    }),
   ],
   callbacks: {
     async signIn({ user, account }) {

@@ -38,6 +38,16 @@ export const requestLoginLinkSchema = z.object({
 
 export type RequestLoginLinkInput = z.infer<typeof requestLoginLinkSchema>;
 
+// Onboarding wizard's Contact Info step / the homepage Upload-my-CV modal —
+// both collect a bare email with no password, so name is required too
+// (there's no existing account to source it from).
+export const claimEmailSchema = z.object({
+  email: z.email("Enter a valid email"),
+  name: z.string().trim().min(1, "Name is required"),
+});
+
+export type ClaimEmailInput = z.infer<typeof claimEmailSchema>;
+
 // GitHub OAuth vs. an existing email+password account with the same email —
 // src/auth.ts's signIn callback never links them silently; this is the form
 // on /link-account that proves ownership of the existing account first.
