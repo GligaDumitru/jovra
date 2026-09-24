@@ -20,6 +20,7 @@ vi.mock("@/models/User", () => ({
 }));
 
 import {
+  claimEmail,
   linkGithubAccount,
   registerUser,
   requestLoginLink,
@@ -248,6 +249,33 @@ describe("verifyLoginLinkToken", () => {
     await verifyLoginLinkToken("good-token");
 
     expect(user.emailVerifiedAt).toBe(originalDate);
+  });
+});
+
+describe("claimEmail", () => {
+  it("creates a new user when the email is unclaimed", async () => {
+    vi.mocked(UserModel.findOne).mockResolvedValue(null as never);
+    vi.mocked(UserModel.create).mockResolvedValue({ _id: "new-id" } as never);
+
+    const result = await claimEmail("new@x.com", "Ada");
+
+    expect(result.claimed).toBe(true);
+    expect(UserModel.create).toHaveBeenCalledWith({ email: "new@x.com", name: "Ada" });
+    expect(sendLoginLinkEmail).not.toHaveBeenCalled();
+  });
+
+  it("never silently claims an email that already has an account — sends a real login link instead", async () => {
+    const existing = { loginLinkLastSentAt: null, save: vi.fn().mockResolvedValue(undefined) };
+    vi.mocked(UserModel.findOne).mockResolvedValue(existing as never);
+
+    const result = await claimEmail("taken@x.com", "Ada");
+
+    expect(result.claimed).toBe(false);
+    expect(UserModel.create).not.toHaveBeenCalled();
+    expect(sendLoginLinkEmail).toHaveBeenCalledWith(
+      "taken@x.com",
+      expect.stringContaining("https://jovra.test/api/auth/login-link?token="),
+    );
   });
 });
 
