@@ -31,9 +31,6 @@ export async function HeaderAuthSection() {
       <Link href="/login" className="t-body text-muted-foreground hover:text-foreground">
         {t("signIn")}
       </Link>
-      <Link href="/register">
-        <Button size="sm">{t("register")}</Button>
-      </Link>
     </>
   );
 }
