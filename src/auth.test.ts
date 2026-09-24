@@ -147,6 +147,32 @@ describe("login-link credentials provider", () => {
   });
 });
 
+describe("onboarding-claim credentials provider", () => {
+  it("returns null when no email is given", async () => {
+    const config = await loadConfig();
+    const result = await config.providers[3].authorize?.({});
+    expect(result).toBeNull();
+  });
+
+  it("returns null when no user exists for the email (never silently creates one)", async () => {
+    vi.mocked(UserModel.findOne).mockResolvedValue(null as never);
+    const config = await loadConfig();
+    const result = await config.providers[3].authorize?.({ email: "a@b.com" });
+    expect(result).toBeNull();
+  });
+
+  it("returns the user for an email that was already claimed via claimEmailAction", async () => {
+    vi.mocked(UserModel.findOne).mockResolvedValue({
+      _id: { toString: () => "u1" },
+      email: "a@b.com",
+      name: "Ana",
+    } as never);
+    const config = await loadConfig();
+    const result = await config.providers[3].authorize?.({ email: "a@b.com" });
+    expect(result).toEqual({ id: "u1", email: "a@b.com", name: "Ana" });
+  });
+});
+
 describe("signIn callback", () => {
   it("allows non-GitHub providers through unconditionally", async () => {
     const config = await loadConfig();

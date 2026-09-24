@@ -173,6 +173,24 @@ export async function requestLoginLink(email: string) {
   }
 }
 
+// Shared by the onboarding wizard's Contact Info step and the homepage
+// Upload-my-CV modal — both collect a bare email with no proof of
+// ownership, so this only ever creates a *new* account; an email that
+// already belongs to someone gets a real magic link instead of being
+// silently signed into.
+export async function claimEmail(email: string, name: string) {
+  await connectToDatabase();
+
+  const existing = await UserModel.findOne({ email });
+  if (existing) {
+    await requestLoginLink(email);
+    return { claimed: false as const };
+  }
+
+  const user = await UserModel.create({ email, name });
+  return { claimed: true as const, user };
+}
+
 export async function verifyLoginLinkToken(token: string) {
   await connectToDatabase();
 

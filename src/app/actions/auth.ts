@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 
 import { signIn, signOut } from "@/auth";
 import {
+  claimEmail,
   linkGithubAccount,
   registerUser,
   requestLoginLink,
@@ -12,6 +13,7 @@ import {
   resetPassword,
 } from "@/lib/auth/service";
 import type {
+  ClaimEmailInput,
   ForgotPasswordInput,
   LinkGithubAccountInput,
   LoginInput,
@@ -20,6 +22,7 @@ import type {
   ResetPasswordInput,
 } from "@/lib/validations/auth";
 import {
+  claimEmailSchema,
   forgotPasswordSchema,
   linkGithubAccountSchema,
   loginSchema,
@@ -102,6 +105,36 @@ export async function requestLoginLinkAction(input: RequestLoginLinkInput): Prom
   await requestLoginLink(parsed.data.email);
 
   return { message: "Check your email for the link." };
+}
+
+// Shared by the onboarding wizard's Contact Info step and the homepage
+// Upload-my-CV modal (src/lib/auth/service.ts's claimEmail is the single
+// place that decides new-vs-existing — never duplicate that check here).
+export async function claimEmailAction(
+  input: ClaimEmailInput,
+  redirectTo: string,
+): Promise<ActionResult> {
+  const parsed = claimEmailSchema.safeParse(input);
+  if (!parsed.success) {
+    return { error: "Enter a valid name and email." };
+  }
+
+  const result = await claimEmail(parsed.data.email, parsed.data.name);
+  if (!result.claimed) {
+    return {
+      error:
+        "A user with the email address provided already exists! Go check your email! It has a magic link to sign you in.",
+    };
+  }
+
+  try {
+    await signIn("onboarding-claim", { email: parsed.data.email, redirectTo });
+  } catch (error) {
+    if (error instanceof AuthError) {
+      return { error: "Something went wrong signing you in. Try again." };
+    }
+    throw error;
+  }
 }
 
 export async function linkGithubAccountAction(

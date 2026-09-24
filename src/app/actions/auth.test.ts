@@ -17,11 +17,13 @@ vi.mock("@/lib/auth/service", () => ({
   resetPassword: vi.fn(),
   requestLoginLink: vi.fn(),
   linkGithubAccount: vi.fn(),
+  claimEmail: vi.fn(),
 }));
 
 import { redirect } from "next/navigation";
 
 import {
+  claimEmailAction,
   forgotPasswordAction,
   githubSignInAction,
   linkGithubAccountAction,
@@ -33,6 +35,7 @@ import {
 } from "@/app/actions/auth";
 import { signIn, signOut } from "@/auth";
 import {
+  claimEmail,
   linkGithubAccount,
   registerUser,
   requestLoginLink,
@@ -142,6 +145,48 @@ describe("requestLoginLinkAction", () => {
     const result = await requestLoginLinkAction({ email: "a@b.com" });
     expect(result).toEqual({ message: "Check your email for the link." });
     expect(requestLoginLink).toHaveBeenCalledWith("a@b.com");
+  });
+});
+
+describe("claimEmailAction", () => {
+  it("rejects an invalid payload without calling the service", async () => {
+    const result = await claimEmailAction({ email: "bad", name: "" }, "/builder");
+    expect(result).toEqual({ error: "Enter a valid name and email." });
+    expect(claimEmail).not.toHaveBeenCalled();
+  });
+
+  it("returns the collision message and never calls signIn when the email is already claimed", async () => {
+    vi.mocked(claimEmail).mockResolvedValue({ claimed: false });
+    const result = await claimEmailAction({ email: "taken@x.com", name: "Ada" }, "/builder");
+    expect(result).toEqual({
+      error:
+        "A user with the email address provided already exists! Go check your email! It has a magic link to sign you in.",
+    });
+    expect(signIn).not.toHaveBeenCalled();
+  });
+
+  it("signs in with the given redirect on a newly claimed email", async () => {
+    vi.mocked(claimEmail).mockResolvedValue({
+      claimed: true,
+      user: { _id: "new-id" },
+    } as never);
+    vi.mocked(signIn).mockResolvedValue(undefined as never);
+
+    await claimEmailAction({ email: "new@x.com", name: "Ada" }, "/builder/new-id");
+
+    expect(signIn).toHaveBeenCalledWith("onboarding-claim", {
+      email: "new@x.com",
+      redirectTo: "/builder/new-id",
+    });
+  });
+
+  it("returns a friendly error if signIn fails after a successful claim", async () => {
+    vi.mocked(claimEmail).mockResolvedValue({ claimed: true, user: { _id: "new-id" } } as never);
+    vi.mocked(signIn).mockRejectedValue(new AuthError("CredentialsSignin"));
+
+    const result = await claimEmailAction({ email: "new@x.com", name: "Ada" }, "/builder");
+
+    expect(result).toEqual({ error: "Something went wrong signing you in. Try again." });
   });
 });
 
