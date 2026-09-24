@@ -10,15 +10,15 @@ test("an anonymous visitor can complete the onboarding wizard and lands signed i
   await page.goto("/builder/new");
   await page.getByRole("button", { name: "Minimal" }).click();
 
-  await expect(page.getByText("Connect your social profile")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Connect your social profile" })).toBeVisible();
   await page.getByRole("button", { name: "Skip" }).click();
 
-  await expect(page.getByText("Add your name")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Add your name" })).toBeVisible();
   await page.getByLabel("First Name").fill("Onboarding");
   await page.getByLabel("Last Name").fill("Tester");
   await page.getByRole("button", { name: "Continue" }).click();
 
-  await expect(page.getByText("Supply contact information")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Supply contact information" })).toBeVisible();
   await page.getByLabel("Email").fill(uniqueEmail);
   await page.getByRole("button", { name: "Continue" }).click();
 
