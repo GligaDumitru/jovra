@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 
+import { AuthFormSkeleton } from "@/components/auth/auth-form-skeleton";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { ResetPasswordForm } from "@/components/auth/reset-password-form";
-import { LoadingSkeleton } from "@/components/ui/loading";
 
 export const metadata: Metadata = { title: "Reset password" };
 
@@ -19,7 +19,7 @@ export default function ResetPasswordPage({
 }) {
   return (
     <AuthShell>
-      <Suspense fallback={<LoadingSkeleton className="h-40 w-full" />}>
+      <Suspense fallback={<AuthFormSkeleton fields={1} />}>
         <ResetPasswordContent searchParams={searchParams} />
       </Suspense>
     </AuthShell>

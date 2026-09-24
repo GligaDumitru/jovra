@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+import { BuilderRouteSkeleton } from "@/components/builder/builder-route-skeleton";
 import { BuilderShell } from "@/components/builder/builder-shell";
 import { getBuilderLabels } from "@/lib/resume/builder-labels";
 import { getActiveResume, resolveLinks, resolvePersonalDetails } from "@/lib/resume/service";
@@ -27,7 +28,7 @@ export const metadata: Metadata = {
 // resume if the id doesn't resolve.
 export default function BuilderResumePage({ params }: { params: Promise<{ resumeId: string }> }) {
   return (
-    <Suspense fallback={<BuilderSkeleton />}>
+    <Suspense fallback={<BuilderRouteSkeleton />}>
       <BuilderData params={params} />
     </Suspense>
   );
@@ -63,14 +64,5 @@ async function BuilderData({ params }: { params: Promise<{ resumeId: string }> }
       initialSharingEnabled={resume.sharingEnabled ?? false}
       initialUpdatedAt={resume.updatedAt ? resume.updatedAt.toISOString() : null}
     />
-  );
-}
-
-function BuilderSkeleton() {
-  return (
-    <div className="flex flex-1 flex-col gap-8 px-6 py-8 lg:flex-row lg:gap-12">
-      <div className="h-96 flex-1 animate-pulse rounded-lg bg-muted/50" />
-      <div className="h-96 flex-1 animate-pulse rounded-lg bg-muted/50" />
-    </div>
   );
 }

@@ -3,9 +3,9 @@ import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { AuthFormSkeleton } from "@/components/auth/auth-form-skeleton";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { LoginWizard } from "@/components/auth/login-wizard";
-import { LoadingSkeleton } from "@/components/ui/loading";
 
 export const metadata: Metadata = { title: "Sign in" };
 
@@ -17,14 +17,14 @@ type LoginSearchParams = Promise<{
 }>;
 
 // The whole body now depends on the locale cookie (LoginWizard's labels),
-// so it's one Suspense boundary — same LoadingSkeleton fallback convention
+// so it's one Suspense boundary — same AuthFormSkeleton fallback convention
 // reset-password/link-account already use for their own dynamic bodies,
 // rather than duplicating the English copy as a second fallback tree (a
 // staleness risk every time messages/en.json changes).
 export default function LoginPage({ searchParams }: { searchParams: LoginSearchParams }) {
   return (
     <AuthShell>
-      <Suspense fallback={<LoadingSkeleton className="h-40 w-full" />}>
+      <Suspense fallback={<AuthFormSkeleton fields={1} />}>
         <LoginBody searchParams={searchParams} />
       </Suspense>
     </AuthShell>
