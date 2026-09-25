@@ -8,7 +8,6 @@ import { TEMPLATE_IDS, type TemplateId } from "@/lib/validations/resume";
 
 export const metadata: Metadata = {
   title: "Create your resume",
-  robots: { index: false },
 };
 
 type OnboardingSearchParams = Promise<{ step?: string; template?: string }>;

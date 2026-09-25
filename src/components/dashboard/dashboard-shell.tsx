@@ -81,7 +81,10 @@ export type DashboardLabels = {
 // live-rendered ResumePreview shrunk with CSS scale, not a static image.
 function ResumeThumbnail({ resume }: { resume: DashboardResumeItem }) {
   return (
-    <div className="h-40 w-full overflow-hidden rounded-md border border-border bg-background">
+    <div
+      aria-hidden="true"
+      className="h-40 w-full overflow-hidden rounded-md border border-border bg-background"
+    >
       <div className="w-[310%] origin-top-left scale-[0.32]">
         <ResumePreview
           personalDetails={resume.personalDetails}

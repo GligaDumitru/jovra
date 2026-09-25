@@ -160,6 +160,12 @@ describe("DashboardShell", () => {
     expect(push).not.toHaveBeenCalled();
   });
 
+  it("hides the decorative preview thumbnail from assistive tech (ResumePreview's own h1/h3 structure would otherwise break page heading order)", () => {
+    render(<DashboardShell initialResumes={[makeResume()]} labels={labels} />);
+    const wrapper = screen.getByText("resume-preview").closest('[aria-hidden="true"]');
+    expect(wrapper).not.toBeNull();
+  });
+
   it("renaming a resume calls renameResumeAction with the trimmed name", async () => {
     render(<DashboardShell initialResumes={[makeResume()]} labels={labels} />);
     const input = screen.getByDisplayValue("My Resume");

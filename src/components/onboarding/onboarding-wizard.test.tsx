@@ -39,6 +39,20 @@ describe("OnboardingWizard — template step", () => {
     expect(screen.getByText("preview-professional")).toBeInTheDocument();
   });
 
+  it("hides each decorative thumbnail from assistive tech (ResumePreview's own h1/h3 structure would otherwise break page heading order with 5 shown at once)", () => {
+    render(
+      <OnboardingWizard
+        initialStep="template"
+        initialTemplate={null}
+        signedIn={false}
+        signedInEmail={null}
+        signedInName={null}
+      />,
+    );
+    const wrapper = screen.getByText("preview-minimal").closest('[aria-hidden="true"]');
+    expect(wrapper).not.toBeNull();
+  });
+
   it("advances to the social step (anonymous) after picking a template", async () => {
     render(
       <OnboardingWizard
