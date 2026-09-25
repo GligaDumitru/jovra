@@ -18,7 +18,9 @@ vi.mock("@/lib/auth/service", () => ({
   requestLoginLink: vi.fn(),
   linkGithubAccount: vi.fn(),
   claimEmail: vi.fn(),
+  updateProfile: vi.fn(),
 }));
+vi.mock("@/lib/auth/dal", () => ({ requireUser: vi.fn() }));
 
 import { redirect } from "next/navigation";
 
@@ -32,8 +34,10 @@ import {
   registerAction,
   requestLoginLinkAction,
   resetPasswordAction,
+  updateNameAction,
 } from "@/app/actions/auth";
 import { signIn, signOut } from "@/auth";
+import { requireUser } from "@/lib/auth/dal";
 import {
   claimEmail,
   linkGithubAccount,
@@ -41,6 +45,7 @@ import {
   requestLoginLink,
   requestPasswordReset,
   resetPassword,
+  updateProfile,
 } from "@/lib/auth/service";
 
 beforeEach(() => {
@@ -237,5 +242,35 @@ describe("githubSignInAction / logoutAction", () => {
   it("logoutAction delegates to signOut", async () => {
     await logoutAction();
     expect(signOut).toHaveBeenCalledWith({ redirectTo: "/" });
+  });
+});
+
+describe("updateNameAction", () => {
+  it("requires a signed-in user", async () => {
+    vi.mocked(requireUser).mockResolvedValue(null);
+
+    const result = await updateNameAction({ name: "Ada" });
+
+    expect(result).toEqual({ error: "Sign in required." });
+    expect(updateProfile).not.toHaveBeenCalled();
+  });
+
+  it("rejects an empty name without calling updateProfile", async () => {
+    vi.mocked(requireUser).mockResolvedValue({ id: "u1" } as never);
+
+    const result = await updateNameAction({ name: "" });
+
+    expect(result).toEqual({ error: "Enter a valid name." });
+    expect(updateProfile).not.toHaveBeenCalled();
+  });
+
+  it("updates the signed-in user's profile with the trimmed name", async () => {
+    vi.mocked(requireUser).mockResolvedValue({ id: "u1" } as never);
+    vi.mocked(updateProfile).mockResolvedValue(undefined as never);
+
+    const result = await updateNameAction({ name: "Ada Lovelace" });
+
+    expect(updateProfile).toHaveBeenCalledWith("u1", { name: "Ada Lovelace" });
+    expect(result).toBeUndefined();
   });
 });

@@ -4,6 +4,7 @@ import { AuthError } from "next-auth";
 import { redirect } from "next/navigation";
 
 import { signIn, signOut } from "@/auth";
+import { requireUser } from "@/lib/auth/dal";
 import {
   claimEmail,
   linkGithubAccount,
@@ -11,6 +12,7 @@ import {
   requestLoginLink,
   requestPasswordReset,
   resetPassword,
+  updateProfile,
 } from "@/lib/auth/service";
 import type {
   ClaimEmailInput,
@@ -20,6 +22,7 @@ import type {
   RegisterInput,
   RequestLoginLinkInput,
   ResetPasswordInput,
+  UpdateUserInput,
 } from "@/lib/validations/auth";
 import {
   claimEmailSchema,
@@ -29,6 +32,7 @@ import {
   registerSchema,
   requestLoginLinkSchema,
   resetPasswordSchema,
+  updateUserSchema,
 } from "@/lib/validations/auth";
 
 export type ActionResult = { error?: string; message?: string } | undefined;
@@ -169,4 +173,21 @@ export async function githubSignInAction(redirectTo = "/") {
 
 export async function logoutAction() {
   await signOut({ redirectTo: "/" });
+}
+
+// The /account page's own edit form — reuses the same updateProfile()
+// service function the PATCH /api/users/me route already calls, so both
+// surfaces share one real update mechanism rather than the page
+// reimplementing it against the REST route.
+export async function updateNameAction(input: UpdateUserInput): Promise<ActionResult> {
+  const user = await requireUser();
+  if (!user) {
+    return { error: "Sign in required." };
+  }
+  const parsed = updateUserSchema.safeParse(input);
+  if (!parsed.success) {
+    return { error: "Enter a valid name." };
+  }
+  await updateProfile(user.id, parsed.data);
+  return undefined;
 }
