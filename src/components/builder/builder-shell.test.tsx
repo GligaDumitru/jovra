@@ -121,17 +121,31 @@ vi.mock("@/components/builder/sortable-block", () => ({
     title,
     collapsed,
     onToggleCollapsed,
+    onMoveUp,
+    onMoveDown,
+    canMoveUp,
+    canMoveDown,
     children,
   }: {
     id: string;
     title: string;
     collapsed: boolean;
     onToggleCollapsed: () => void;
+    onMoveUp?: () => void;
+    onMoveDown?: () => void;
+    canMoveUp?: boolean;
+    canMoveDown?: boolean;
     children: React.ReactNode;
   }) => (
     <div>
       sortable:{id}:{title}:{String(collapsed)}
       <button onClick={onToggleCollapsed}>toggle-sortable-{id}</button>
+      <button disabled={!canMoveUp} onClick={onMoveUp}>
+        move-up-{id}
+      </button>
+      <button disabled={!canMoveDown} onClick={onMoveDown}>
+        move-down-{id}
+      </button>
       {children}
     </div>
   ),
@@ -509,6 +523,19 @@ describe("BuilderShell", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Experience" }));
     expect(screen.getByText(/sortable:employment:Experience:false/)).toBeInTheDocument();
+  });
+
+  it("Move down/up on a top-level section reorders it, same commit path as drag", async () => {
+    render(<BuilderShell {...baseProps()} />);
+    expect(screen.getByText("sortable:employment:Experience:false")).toBeInTheDocument();
+    expect(screen.getByText("move-up-employment")).toBeDisabled();
+
+    await userEvent.click(screen.getByText("move-down-employment"));
+    expect(await screen.findByText("sortable:education:Education:false")).toBeInTheDocument();
+    // Employment moved to index 1: its own Move up is now enabled, and
+    // education (now first) is the one whose Move up is disabled.
+    expect(screen.getByText("move-up-employment")).toBeEnabled();
+    expect(screen.getByText("move-up-education")).toBeDisabled();
   });
 
   it("shows the custom section's own title in the mobile pill nav", () => {

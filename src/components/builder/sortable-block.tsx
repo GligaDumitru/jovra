@@ -35,10 +35,9 @@ export function SortableBlock({
   // builder-shell.tsx's top-level sections need it.
   scrollAnchorId?: string;
   // Mobile-only alternative to the drag handle — a press-and-drag gesture
-  // is worse touch UX than a tap. Entry lists that pass these get real ↑/↓
+  // is worse touch UX than a tap. Callers that pass these get real ↑/↓
   // buttons below `lg`; desktop keeps the drag handle unconditionally, and
-  // omitting both props (e.g. top-level section reordering) preserves the
-  // previous behavior at every viewport.
+  // omitting both props preserves drag-only behavior at every viewport.
   onMoveUp?: () => void;
   onMoveDown?: () => void;
   canMoveUp?: boolean;
