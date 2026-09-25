@@ -174,7 +174,10 @@ export function TemplatePicker({
                     value === id ? "border-primary" : "border-transparent hover:border-border",
                   )}
                 >
-                  <div className="h-28 w-full overflow-hidden rounded-md border border-border bg-background">
+                  <div
+                    aria-hidden="true"
+                    className="h-28 w-full overflow-hidden rounded-md border border-border bg-background"
+                  >
                     <div className="w-[310%] origin-top-left scale-[0.32]">
                       <ResumePreview {...SAMPLE_DATA} templateId={id} accentColor={accentColor} />
                     </div>

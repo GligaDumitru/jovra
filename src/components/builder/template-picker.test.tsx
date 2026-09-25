@@ -39,6 +39,12 @@ describe("TemplatePicker", () => {
     expect(screen.getByText("preview-professional")).toBeInTheDocument();
   });
 
+  it("hides each decorative thumbnail from assistive tech (ResumePreview's own h1/h3 structure would otherwise break page heading order)", () => {
+    renderPicker();
+    const wrapper = screen.getByText("preview-minimal").closest('[aria-hidden="true"]');
+    expect(wrapper).not.toBeNull();
+  });
+
   it("filters the gallery by ATS-friendly", async () => {
     renderPicker();
     await userEvent.click(screen.getByRole("button", { name: "ATS" }));
