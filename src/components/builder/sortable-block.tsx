@@ -21,6 +21,8 @@ export function SortableBlock({
   onMoveDown,
   canMoveUp,
   canMoveDown,
+  moveUpLabel = "Move up",
+  moveDownLabel = "Move down",
   scrollAnchorId,
 }: {
   id: string;
@@ -42,6 +44,13 @@ export function SortableBlock({
   onMoveDown?: () => void;
   canMoveUp?: boolean;
   canMoveDown?: boolean;
+  // Overridable so a top-level section (builder-shell.tsx) and the entries
+  // nested inside it (employment-form.tsx etc.) never share the exact same
+  // accessible name — both render "Move up"/"Move down" buttons in the same
+  // DOM subtree once a section is expanded, and a plain query for either
+  // label would otherwise match both levels ambiguously.
+  moveUpLabel?: string;
+  moveDownLabel?: string;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id,
@@ -72,7 +81,7 @@ export function SortableBlock({
                 size="icon-sm"
                 disabled={!canMoveUp}
                 onClick={onMoveUp}
-                aria-label="Move up"
+                aria-label={moveUpLabel}
               >
                 ↑
               </Button>
@@ -82,7 +91,7 @@ export function SortableBlock({
                 size="icon-sm"
                 disabled={!canMoveDown}
                 onClick={onMoveDown}
-                aria-label="Move down"
+                aria-label={moveDownLabel}
               >
                 ↓
               </Button>

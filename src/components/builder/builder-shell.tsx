@@ -406,6 +406,8 @@ export function BuilderShell({
                               onMoveDown={onMoveDown}
                               canMoveUp={canMoveUp}
                               canMoveDown={canMoveDown}
+                              moveUpLabel={`Move ${labels.experienceTitle} section up`}
+                              moveDownLabel={`Move ${labels.experienceTitle} section down`}
                             >
                               <EmploymentForm
                                 defaultValues={employment}
@@ -428,6 +430,8 @@ export function BuilderShell({
                               onMoveDown={onMoveDown}
                               canMoveUp={canMoveUp}
                               canMoveDown={canMoveDown}
+                              moveUpLabel={`Move ${labels.educationTitle} section up`}
+                              moveDownLabel={`Move ${labels.educationTitle} section down`}
                             >
                               <EducationForm
                                 defaultValues={education}
@@ -450,6 +454,8 @@ export function BuilderShell({
                               onMoveDown={onMoveDown}
                               canMoveUp={canMoveUp}
                               canMoveDown={canMoveDown}
+                              moveUpLabel={`Move ${labels.skillsTitle} section up`}
+                              moveDownLabel={`Move ${labels.skillsTitle} section down`}
                             >
                               <SkillsForm
                                 defaultValues={skills}
@@ -474,6 +480,8 @@ export function BuilderShell({
                               onMoveDown={onMoveDown}
                               canMoveUp={canMoveUp}
                               canMoveDown={canMoveDown}
+                              moveUpLabel={`Move ${labels.languagesTitle} section up`}
+                              moveDownLabel={`Move ${labels.languagesTitle} section down`}
                             >
                               <LanguagesForm
                                 defaultValues={languages}
@@ -500,6 +508,8 @@ export function BuilderShell({
                               onToggleCollapsed={onToggleCollapsed}
                               onMoveUp={onMoveUp}
                               onMoveDown={onMoveDown}
+                              moveUpLabel={`Move ${section.title || labels.customSectionTitle} section up`}
+                              moveDownLabel={`Move ${section.title || labels.customSectionTitle} section down`}
                               canMoveUp={canMoveUp}
                               canMoveDown={canMoveDown}
                             >

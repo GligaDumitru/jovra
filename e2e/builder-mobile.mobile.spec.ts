@@ -77,20 +77,23 @@ test("the mobile section-pill nav jumps to and expands a collapsed section", asy
 test("Employment entries show ↑/↓ move buttons instead of a drag handle, and reorder on tap", async ({
   page,
 }) => {
-  // Scoped to the Experience section specifically — its own top-level
-  // SortableBlock (Employment vs Education vs Skills vs Languages) still
-  // keeps its drag handle even on mobile (a rare, coarse-grained 4-item
-  // reorder, out of scope for the buttons swap); only the *entries within*
-  // Employment (this section's own useFieldArray items) get ↑/↓ buttons.
+  // Scoped to the Experience section specifically. Both the top-level
+  // Experience section itself and the *entries within* it get ↑/↓ buttons
+  // on mobile now — distinct accessible names ("Move Experience section
+  // up/down" vs. plain "Move up"/"Move down") keep the two levels from
+  // colliding in a single query within this shared DOM subtree.
   const employmentSection = page.locator("#section-employment");
-  await expect(employmentSection.getByRole("button", { name: "Drag to reorder" })).toHaveCount(1);
+  await expect(employmentSection.getByRole("button", { name: "Drag to reorder" })).toHaveCount(0);
+  await expect(
+    employmentSection.getByRole("button", { name: "Move Experience section down" }),
+  ).toHaveCount(1);
 
   const entryToggles = employmentSection.getByRole("button", {
     name: /^(Engineer at Acme|Manager at Widgets)/,
   });
   await expect(entryToggles.first()).toHaveText(/^Engineer at Acme/);
 
-  await employmentSection.getByRole("button", { name: "Move down" }).first().click();
+  await employmentSection.getByRole("button", { name: "Move down", exact: true }).first().click();
 
   await expect(entryToggles.first()).toHaveText(/^Manager at Widgets/);
 });
