@@ -1,6 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 
+import { HomeSignedOutCta } from "@/components/marketing/home-signed-out-cta";
 import { Button } from "@/components/ui/button";
 import { getSession } from "@/lib/auth/dal";
 
@@ -15,14 +16,5 @@ export async function HomeCta() {
     );
   }
 
-  return (
-    <div className="flex gap-3">
-      <Link href="/register">
-        <Button>{t("getStarted")}</Button>
-      </Link>
-      <Link href="/login">
-        <Button variant="secondary">{t("signIn")}</Button>
-      </Link>
-    </div>
-  );
+  return <HomeSignedOutCta />;
 }
