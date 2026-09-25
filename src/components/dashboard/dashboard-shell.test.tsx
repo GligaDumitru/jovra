@@ -62,7 +62,7 @@ const labels: DashboardLabels = {
   duplicate: "Duplicate",
   delete: "Delete",
   renameAriaLabel: "Rename {name}",
-  recentlyDeleted: "Recently deleted",
+  recentlyDeleted: "Recently deleted resumes",
   loading: "Loading…",
   nothingDeleted: "Nothing deleted in the last 30 days.",
   restoring: "Restoring…",
@@ -208,7 +208,7 @@ describe("DashboardShell", () => {
 
   it("Recently deleted panel fetches on open and shows the empty state", async () => {
     render(<DashboardShell initialResumes={[makeResume()]} labels={labels} />);
-    await userEvent.click(screen.getByRole("button", { name: "Recently deleted" }));
+    await userEvent.click(screen.getByRole("button", { name: "Recently deleted resumes" }));
     expect(await screen.findByText("Nothing deleted in the last 30 days.")).toBeInTheDocument();
   });
 
@@ -239,7 +239,7 @@ describe("DashboardShell", () => {
       },
     ]);
     render(<DashboardShell initialResumes={[makeResume()]} labels={labels} />);
-    await userEvent.click(screen.getByRole("button", { name: "Recently deleted" }));
+    await userEvent.click(screen.getByRole("button", { name: "Recently deleted resumes" }));
     await userEvent.click(await screen.findByRole("button", { name: "Restore" }));
     expect(restoreArchivedResumeAction).toHaveBeenCalledWith("d1");
     await waitFor(() => expect(screen.queryByText("Deleted Resume")).not.toBeInTheDocument());

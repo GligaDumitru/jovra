@@ -59,7 +59,7 @@ test("renaming a resume persists across reload", async ({ page }) => {
   await expect(page.getByLabel("Rename Renamed From Dashboard")).toBeVisible();
 });
 
-test("duplicating a resume adds a second card, and deleting moves it to Recently deleted", async ({
+test("duplicating a resume adds a second card, and deleting moves it to Recently deleted resumes", async ({
   page,
 }) => {
   const initialCount = await resumeCards(page).count();
@@ -70,7 +70,7 @@ test("duplicating a resume adds a second card, and deleting moves it to Recently
   await page.getByRole("button", { name: "Delete" }).first().click();
   await expect(resumeCards(page)).toHaveCount(initialCount, { timeout: 10_000 });
 
-  await page.getByRole("button", { name: "Recently deleted" }).click();
+  await page.getByRole("button", { name: "Recently deleted resumes" }).click();
   await expect(page.getByRole("button", { name: "Restore" }).first()).toBeVisible();
 });
 
@@ -80,7 +80,7 @@ test("restoring a deleted resume brings it back to the active list", async ({ pa
   await page.getByRole("button", { name: "Delete" }).first().click();
   await expect(resumeCards(page)).toHaveCount(initialCount - 1, { timeout: 10_000 });
 
-  await page.getByRole("button", { name: "Recently deleted" }).click();
+  await page.getByRole("button", { name: "Recently deleted resumes" }).click();
   await page.getByRole("button", { name: "Restore" }).first().click();
 
   await expect(page.getByRole("button", { name: "Restoring…" })).toHaveCount(0);
