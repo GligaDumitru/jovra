@@ -21,7 +21,7 @@ const targetLocaleSchema = z.union([z.literal(""), z.enum(TARGET_LOCALES)]);
 // storage key) alongside `url` is what lets replace/remove actually
 // delete the previous blob instead of leaking orphaned files. Nullable
 // as a whole object, so "no photo" is one state, not two.
-export const photoSchema = z
+const photoSchema = z
   .object({
     url: z.url(),
     pathname: z.string(),
