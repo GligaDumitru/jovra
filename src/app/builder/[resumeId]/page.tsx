@@ -18,14 +18,9 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
-// Epic 7 — the explicit multi-document entry point: every save action a
-// descendant of BuilderShell makes is scoped to this exact resumeId (see
-// resume-id-context.tsx), never the ambiguous "whichever resume happens
-// to match this user" the old no-id /builder route would otherwise become
-// once someone has more than one. getActiveResume already does the
-// ownership check (userId must match, resume must not be archived) —
-// this route 404s rather than silently falling back to a different
-// resume if the id doesn't resolve.
+// Every save action is scoped to this exact resumeId, never an ambiguous
+// "whichever resume matches this user" — getActiveResume checks ownership
+// and 404s rather than falling back to a different resume.
 export default function BuilderResumePage({ params }: { params: Promise<{ resumeId: string }> }) {
   return (
     <Suspense fallback={<BuilderRouteSkeleton />}>

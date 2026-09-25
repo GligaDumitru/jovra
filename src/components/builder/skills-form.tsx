@@ -24,13 +24,9 @@ import { type SkillEntryInput, skillsSchema } from "@/lib/validations/resume";
 const formSchema = z.object({ items: skillsSchema });
 type FormValues = z.infer<typeof formSchema>;
 
-// resume.io-style redesign (2026-08-30, direct user feedback: the old
-// dot-rating UI was five 6px dots, genuinely too small to reliably click).
-// Each skill is now its own row (name + a real level dropdown, not pills
-// wrapped in a flex row) — a dropdown trigger needs more width than a pill
-// comfortably gives it. showLevel is a single section-wide toggle, not
-// per-skill, matching the reference product: most people either want
-// levels shown for every skill or none at all.
+// Each skill is its own row (name + a level dropdown), not pills in a flex
+// row — a dropdown trigger needs more width than a pill gives it. showLevel
+// is a single section-wide toggle, not per-skill.
 export function SkillsForm({
   defaultValues,
   showLevel,
@@ -50,8 +46,7 @@ export function SkillsForm({
 
   const { fields, append, remove, update } = useFieldArray({ control, name: "items" });
 
-  // useWatch, not the watch() method returned from useForm — see the same
-  // comment in employment-form.tsx for why.
+  // useWatch, not useForm's own watch() — see employment-form.tsx.
   const items = useWatch({ control, name: "items" });
   const resumeId = useResumeId();
   const updatedAtRef = useResumeUpdatedAtRef();
@@ -68,10 +63,8 @@ export function SkillsForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [JSON.stringify(items)]);
 
-  // Same "child calls the direct-save action itself, parent just gets the
-  // new value for the live preview" split TemplatePicker's own
-  // selectAccentColor already established, not delegated up to
-  // builder-shell.tsx.
+  // Calls the direct-save action itself; parent just gets the new value
+  // for the live preview.
   async function handleShowLevelChange(value: boolean) {
     onShowLevelChange(value);
     const result = await saveSkillsShowLevelAction(value, resumeId);
@@ -85,10 +78,8 @@ export function SkillsForm({
     if (!name) {
       return;
     }
-    // Silent dedup, not a rejected-input error — a user typing "Python"
-    // after already having "python" shouldn't see a duplicate-name error
-    // message; they should just see it not create a second, careless-looking
-    // duplicate row.
+    // Silent dedup, not a rejected-input error — typing "Python" after
+    // already having "python" should just not create a second row.
     const isDuplicate = fields.some((field) => field.name.toLowerCase() === name.toLowerCase());
     if (!isDuplicate) {
       append({ id: crypto.randomUUID(), name, level: null });
@@ -104,9 +95,8 @@ export function SkillsForm({
       </Label>
       <div className="flex flex-col gap-2">
         {fields.map((field, index) => {
-          // useFieldArray's own `fields` only reflects each entry's shape at
-          // append()/update()-time, not live edits — `items` (useWatch) is
-          // the live source of truth for what's actually selected right now.
+          // `fields` only reflects shape at append()/update()-time; `items`
+          // (useWatch) is the live source of truth.
           const value = items?.[index] ?? field;
           return pendingIds.has(field.id) ? (
             <div

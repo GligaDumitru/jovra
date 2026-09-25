@@ -30,10 +30,8 @@ async function PrintCoverLetterData({
 
   return (
     <CoverLetterPreview
-      // Same real, pre-existing gap fixed in print/resume/page.tsx — see
-      // that file's comment. Not currently user-visible here (CoverLetterPreview
-      // doesn't render photo/DOB/marital-status), but the same class of bug
-      // for any future personalDetails field, and free to close now.
+      // resolvePersonalDetails backfills fields missing from older
+      // documents, same as print/resume/page.tsx.
       personalDetails={resolvePersonalDetails(resume.personalDetails)}
       links={resolveLinks(resume)}
       body={resume.coverLetter?.body ?? ""}

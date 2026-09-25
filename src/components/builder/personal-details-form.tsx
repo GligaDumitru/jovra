@@ -72,13 +72,9 @@ export function PersonalDetailsForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [JSON.stringify(values)]);
 
-  // Static phrase library (PRD §3.8/§8.5/§17.8) — distinct from the AI
-  // rewrite feature, which needs existing text to work with. This one
-  // targets the blank-page case: insert an example, then edit it, rather
-  // than write from nothing. Cycles to the next example on repeated clicks
-  // (there's only ever one summary example per category right now, so this
-  // mostly matters once the library grows) — never auto-applied, only ever
-  // on explicit click.
+  // Static phrase library, distinct from AI rewrite (which needs existing
+  // text): targets the blank-page case, insert an example then edit it.
+  // Cycles on repeated clicks; never auto-applied, only on explicit click.
   const [exampleIndex, setExampleIndex] = useState(0);
   function insertSummaryExample() {
     const examples = getSummaryExamples(values.headline);
@@ -87,11 +83,9 @@ export function PersonalDetailsForm({
     setExampleIndex(next + 1);
   }
 
-  // Re-applies the target locale's suggested visibility defaults every time
-  // it changes (PRD §5.4/§8.8) — simpler than tracking "has the user
-  // manually overridden this field" as separate state, and still fully
-  // overridable afterward via the checkboxes below; changing locale again
-  // later just re-suggests, it never locks a choice in.
+  // Re-applies the target locale's suggested visibility defaults on every
+  // change — simpler than tracking a separate "user overrode this" state,
+  // and still fully overridable afterward via the checkboxes below.
   function handleLocaleChange(locale: PersonalDetailsInput["locale"]) {
     setValue("locale", locale, { shouldDirty: true });
     const defaults = getLocaleVisibilityDefaults(locale);
@@ -106,23 +100,17 @@ export function PersonalDetailsForm({
         value={values.photo}
         onChange={(photo) => {
           setValue("photo", photo, { shouldDirty: true });
-          // A successful upload is a deliberate, effortful action (crop,
-          // confirm) someone takes specifically because they want a photo
-          // on their resume right now — unlike the locale-suggested
-          // default below (which exists for the *unset*, ambiguous case),
-          // there's nothing ambiguous about intent here, so this always
-          // wins over whatever showPhoto happened to be. Removing the
-          // photo (photo === null) leaves showPhoto untouched — it's moot
-          // either way once there's no photo to show.
+          // A successful upload is a deliberate action — always wins over
+          // whatever showPhoto was, unlike the ambiguous locale-suggested
+          // default. Removing the photo leaves showPhoto untouched; it's
+          // moot with no photo to show.
           if (photo) {
             setValue("showPhoto", true, { shouldDirty: true });
           }
         }}
       />
-      {/* Only meaningful once a photo actually exists — toggling visibility
-      of a photo that isn't there yet has nothing to show or hide. Same
-      locale-suggested, always-overridable pattern as showDateOfBirth/
-      showMaritalStatus below (PRD §5.4/§8.8). */}
+      {/* Only meaningful once a photo exists. Same locale-suggested,
+      always-overridable pattern as showDateOfBirth/showMaritalStatus below. */}
       {values.photo?.url && (
         <Controller
           control={control}

@@ -33,16 +33,10 @@ export function CollapsibleSection({
   compact?: boolean;
   children: ReactNode;
 }) {
-  // Fragment root, deliberately not a wrapping <div>: SortableBlock (which
-  // composes this) relies on its own outer div being the direct parent of
-  // the header row for its drag-affordance DOM structure/E2E locators — an
-  // extra nesting level here would silently break that without changing
-  // anything visible. The description paragraph below is a sibling of the
-  // header row, not a shared wrapper around it, for exactly the same
-  // reason: wrapping both in a new parent div would insert an extra level
-  // between dragHandle and SortableBlock's own root, breaking its
-  // `dragHandle.locator("../..")` E2E locator — confirmed the hard way once
-  // already when adding it (see git history / project memory).
+  // Fragment root, not a wrapping <div>: SortableBlock relies on its own
+  // outer div being the direct parent of the header row for its drag
+  // handle's E2E locator (`dragHandle.locator("../..")`) — an extra
+  // nesting level here would silently break that.
   return (
     <>
       <div className={cn("flex items-center gap-2", compact ? "mb-3" : "mb-6")}>
@@ -71,11 +65,8 @@ export function CollapsibleSection({
         </button>
         {actions}
       </div>
-      {/* Static help copy (Epic 17a) — only shown while expanded, alongside
-      the form it's actually helping with. Showing it unconditionally
-      (the original behavior) meant a collapsed section still took up a
-      full paragraph of vertical space for content nobody could act on —
-      the section title alone already says what a collapsed section is. */}
+      {/* Only shown while expanded — otherwise a collapsed section still
+      took up a full paragraph of space for content nobody could act on. */}
       {!collapsed && (
         <>
           {description && (

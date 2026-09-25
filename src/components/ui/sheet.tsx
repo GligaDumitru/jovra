@@ -8,15 +8,10 @@ import { cn } from "@/lib/utils";
 import { XIcon } from "lucide-react";
 
 // Mobile's answer to Dialog's centered popup — bottom-anchored, full-width,
-// rounded top corners only, safe-area-aware. Built on the exact same
-// @base-ui/react/dialog primitive `dialog.tsx` wraps (Root/Trigger/Portal/
-// Close/Backdrop are byte-identical in behavior here, just restyled), not
-// a second modal library. `DialogContent` itself switches to
-// `sheetContentClassName` below `lg` (see dialog.tsx), so most dialog
-// consumers never need to import this file directly — it's exported for
-// mobile-only UI that should always render as a sheet regardless of
-// viewport (e.g. the builder's mobile overflow menu, which only ever
-// mounts below `lg` in the first place).
+// top corners only, safe-area-aware. Built on the same @base-ui/react/dialog
+// primitive dialog.tsx wraps, just restyled. Exported directly for UI that
+// should always render as a sheet regardless of viewport (dialog.tsx itself
+// switches to sheetContentClassName below `lg` for everything else).
 const Sheet = DialogPrimitive.Root;
 const SheetTrigger = DialogPrimitive.Trigger;
 const SheetPortal = DialogPrimitive.Portal;
@@ -35,12 +30,8 @@ function SheetOverlay({ className, ...props }: DialogPrimitive.Backdrop.Props) {
   );
 }
 
-// radius-3xl (20px) is the same token dialog.tsx's own comment already
-// reserves for "dialogs/sheets" — only the top corners round here since
-// the sheet's bottom edge sits flush against the viewport/safe-area edge.
-// `max-h-[85dvh]` + internal scroll keeps a long sheet from covering the
-// whole screen and hiding its own scrim; safe-area padding keeps content
-// clear of the iOS/Android home-indicator gesture bar.
+// max-h-[85dvh] + internal scroll keeps a long sheet from covering the
+// whole screen; safe-area padding clears the iOS/Android gesture bar.
 export const sheetContentClassName =
   "t-body fixed inset-x-0 bottom-0 z-50 grid max-h-[85dvh] w-full gap-4 overflow-y-auto overscroll-contain rounded-t-3xl bg-popover p-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-popover-foreground ring-1 ring-foreground/10 duration-150 outline-none data-open:animate-in data-open:slide-in-from-bottom data-closed:animate-out data-closed:slide-out-to-bottom";
 

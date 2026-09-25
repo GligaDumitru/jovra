@@ -26,7 +26,7 @@ export default function CoverLetterPage() {
 }
 
 async function CoverLetterData() {
-  // Epic 7 — same redirect-to-explicit-id reasoning as /builder/page.tsx.
+  // Same redirect-to-explicit-id reasoning as /builder/page.tsx.
   const defaultResumeId = await resolveDefaultResumeId();
   if (defaultResumeId) {
     redirect(`/builder/${defaultResumeId}/cover-letter`);

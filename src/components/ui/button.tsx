@@ -3,25 +3,10 @@ import { cva, type VariantProps } from "class-variance-authority";
 
 import { cn } from "@/lib/utils";
 
-// Brand identity rollout (docs/restyle-backlog.md, Epic 5): sizes now match
-// the spec's sm 32px / md 38px / lg 44px (this project's own "default" size
-// slots into the md role, since every existing call site that doesn't pass
-// size="sm"/"lg" expects the mid-sized button, not a fourth distinct size),
-// radius 10 (8 at sm), weight 600. "primary" in the spec is this component's
-// existing "default" variant name — kept, not renamed, since renaming would
-// touch every one of the 70+ call sites across the app for a label-only
-// change with zero visual difference. "outline" now carries the spec's one
-// "secondary" definition (bordered, --card bg) — it's the de facto default-
-// action button everywhere in this codebase (21 call sites vs 0 for
-// "secondary" itself). "secondary" is deliberately kept visually distinct
-// from "outline", not merged into an identical look: four existing call
-// sites (description-editor/cover-letter-editor toolbar toggles, the
-// template picker, the font-size picker) all use the exact pattern
-// `variant={selected ? "secondary" : "outline"/"ghost"}` to mean "this is
-// the selected option in a group" — collapsing the two variants to
-// identical classes would silently remove that visual signal. --muted fill
-// + semibold text is the same "active" treatment the spec itself already
-// defines for Nav item's active state, reused here for the same meaning.
+// "outline" is the de facto default-action button (21 call sites); several
+// call sites also use `variant={selected ? "secondary" : "outline"}` to
+// signal "the selected option in a group" — keep "secondary" visually
+// distinct from "outline" or that signal silently disappears.
 const buttonVariants = cva(
   "group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding font-semibold whitespace-nowrap transition-[color,background-color,border-color,box-shadow,transform] outline-none select-none focus-visible:shadow-[0_0_0_2px_var(--background),0_0_0_5px_var(--ring)] active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {

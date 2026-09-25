@@ -11,13 +11,10 @@ import { IBM_Plex_Mono, Instrument_Serif, Manrope } from "next/font/google";
 import { Suspense } from "react";
 import "./globals.css";
 
-// Brand identity rollout — app-chrome typography (wordmark, headings, UI,
-// body all Manrope; IBM Plex Mono for data/metadata labels; Instrument
-// Serif reserved for a single editorial statement per page, at most once).
-// Self-hosted via next/font, same mechanism Geist used before it and that
-// interFont/loraFont below still use — those are a completely separate
-// concern (the résumé *document* templates' own fonts, Epic 8b) and are
-// deliberately untouched by this swap.
+// App-chrome typography only — Manrope for wordmark/headings/UI/body, IBM
+// Plex Mono for data labels, Instrument Serif for at most one editorial
+// statement per page. interFont/loraFont below are the résumé document
+// templates' own separate fonts, untouched by this.
 const manropeFont = Manrope({
   variable: "--font-manrope",
   subsets: ["latin"],
@@ -43,13 +40,10 @@ export const metadata: Metadata = {
   description: "Build a resume, cover letter, and career story worth sharing.",
 };
 
-// Matches --background in globals.css (Paper light / Ink dark) so the
-// browser chrome (mobile status bar, PWA task switcher) doesn't clash
-// with the page itself. `viewportFit: "cover"` lets the page draw under
-// the iOS notch/home-indicator instead of leaving a hard letterboxed bar
-// there — required for `env(safe-area-inset-*)` to resolve to anything
-// other than 0 at all (the mobile-native redesign's bottom sheet, tab
-// bar, and pager all depend on this).
+// Matches --background so browser chrome doesn't clash with the page.
+// viewportFit: "cover" lets content draw under the iOS notch — required
+// for env(safe-area-inset-*) to resolve to anything but 0, which the
+// bottom sheet/tab bar/pager all depend on.
 export const viewport: Viewport = {
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#faf9f7" },
@@ -83,13 +77,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             {children}
           </div>
         </ThemeProvider>
-        {/* usePathname() (MobileTabBar) is a client hook that blocks
-        static-shell prerendering for Cache Components/PPR pages (e.g.
-        /builder/[resumeId]) unless wrapped in Suspense — same requirement
-        Next.js already documents for useSearchParams in this exact
-        situation. No fallback content: the bar's own route check already
-        renders null on most routes, so an empty gap during the dynamic
-        phase is correct, not a placeholder standing in for something. */}
+        {/* usePathname() blocks static-shell prerendering unless wrapped in
+        Suspense. No fallback: MobileTabBar already renders null on most
+        routes, so an empty gap during the dynamic phase is correct. */}
         <Suspense>
           <MobileTabBar />
         </Suspense>

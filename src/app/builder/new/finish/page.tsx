@@ -7,12 +7,10 @@ import { TEMPLATE_IDS, type TemplateId } from "@/lib/validations/resume";
 
 type FinishSearchParams = Promise<{ template?: string; name?: string; email?: string }>;
 
-// claimEmailAction's redirectTo lands here once the onboarding-claim
-// provider has established a real session — createResumeFromOnboarding
-// requires one (same requireSignedInUserId() gate as createResume), so this
-// page only ever runs post-sign-in, never for an anonymous visitor. Always
-// redirects; the fallback is only ever visible for the brief streaming
-// window Cache Components requires around the searchParams/DB read below.
+// claimEmailAction's redirectTo lands here once a real session exists —
+// createResumeFromOnboarding requires one, so this never runs anonymously.
+// Always redirects; the fallback only shows during the brief streaming
+// window Cache Components requires.
 export default function OnboardingFinishPage({
   searchParams,
 }: {

@@ -15,11 +15,9 @@ type LoginSearchParams = Promise<{
   error?: string;
 }>;
 
-// The whole body now depends on the locale cookie (LoginWizard's labels),
-// so it's one Suspense boundary — same AuthFormSkeleton fallback convention
-// reset-password/link-account already use for their own dynamic bodies,
-// rather than duplicating the English copy as a second fallback tree (a
-// staleness risk every time messages/en.json changes).
+// Depends on the locale cookie, so it's one Suspense boundary — same
+// AuthFormSkeleton fallback other auth pages already use, rather than
+// duplicating English copy as a second fallback tree that could go stale.
 export default function LoginPage({ searchParams }: { searchParams: LoginSearchParams }) {
   return (
     <AuthShell>
@@ -53,9 +51,7 @@ async function LoginBody({ searchParams }: { searchParams: LoginSearchParams }) 
           signIn: w("signIn"),
           back: w("back"),
           linkSentTitle: w("linkSentTitle"),
-          // .raw(), not w() — {email} is only known client-side and gets
-          // formatMessage()'d there; see dashboard/page.tsx's comment on
-          // the same pattern.
+          // .raw(), not w() — {email} is only known client-side.
           linkSentMessage: w.raw("linkSentMessage"),
           usePasswordInstead: w("usePasswordInstead"),
           forgotPassword: t("forgotPassword"),

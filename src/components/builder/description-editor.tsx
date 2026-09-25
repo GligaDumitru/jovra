@@ -38,11 +38,10 @@ function ToolbarButton({
   );
 }
 
-// Same uncontrolled-editor + onChange-callback shape as CoverLetterEditor:
-// Tiptap doesn't re-render on every keystroke, so the parent form owns the
-// value and autosaves from there. Content is set once at mount — a caller
-// pushing a new value in from outside (AI rewrite, insert example) should
-// remount via a changing `key` prop rather than syncing `defaultValue`.
+// Uncontrolled: Tiptap doesn't re-render on every keystroke, so the parent
+// form owns the value and autosaves from there. Content is set once at
+// mount — a caller pushing in a new value from outside should remount via
+// a changing `key` prop rather than syncing `defaultValue`.
 export function DescriptionEditor({
   id,
   label,
@@ -50,12 +49,11 @@ export function DescriptionEditor({
   onChange,
   placeholder,
 }: {
-  // Set on the actual contenteditable element via editorProps.attributes,
-  // paired with a sibling <Label htmlFor={id}>.
+  // Set on the contenteditable element via editorProps.attributes, paired
+  // with a sibling <Label htmlFor={id}>.
   id?: string;
-  // A contenteditable div isn't a "labelable" element — a sibling <label
-  // for> alone doesn't reliably become its accessible name, so `aria-label`
-  // is set directly on the editable node instead.
+  // A contenteditable div isn't "labelable" — a sibling <label for> alone
+  // doesn't reliably become its accessible name, so this is set directly.
   label?: string;
   defaultValue: string;
   onChange: (html: string) => void;
@@ -156,9 +154,8 @@ export function DescriptionEditor({
         <ToolbarButton active={linkDraftOpen} onClick={openLinkDraft} label="Link">
           🔗
         </ToolbarButton>
-        {/* Native color inputs, not a custom swatch picker — a pragmatic
-        choice for a field-level toolbar (this isn't the app's primary rich-
-        text surface), while still giving real per-selection color control. */}
+        {/* Native color inputs, not a custom swatch picker — pragmatic for
+        a field-level toolbar, still gives real per-selection control. */}
         <label className="t-caption flex size-8 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-muted">
           A
           <input
