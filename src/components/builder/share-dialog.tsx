@@ -16,11 +16,8 @@ import type { BuilderLabels } from "@/lib/resume/builder-labels";
 import { useResumeId } from "@/lib/resume/resume-id-context";
 import { useResumeUpdatedAtRef } from "@/lib/resume/resume-updated-at-context";
 
-// window.location.origin doesn't exist during SSR and never changes once
-// the page has loaded, so there's nothing to subscribe to — this only
-// exists to give useSyncExternalStore an SSR-safe (null) snapshot for the
-// server/first-client-render pass, matching React's own guidance against
-// branching render output on `typeof window !== "undefined"` directly.
+// window.location.origin doesn't exist during SSR; this just gives
+// useSyncExternalStore an SSR-safe null snapshot for the first render.
 function subscribeToNothing() {
   return () => {};
 }
@@ -31,11 +28,8 @@ function getServerOrigin() {
   return null;
 }
 
-// Google-Docs-style redesign (2026-08-30, direct user feedback: the old
-// always-inline toggle+link "takes so much space" in a toolbar that
-// should mostly be edit/preview) — a single compact trigger button, all
-// the actual settings live behind it in a modal. Same setSharingAction
-// underneath, unchanged; only the presentation moved.
+// A compact trigger button; the actual sharing settings live behind it in
+// a modal, keeping the toolbar itself mostly edit/preview.
 export function ShareDialog({
   labels,
   initialShareId,
@@ -84,10 +78,8 @@ export function ShareDialog({
     setTimeout(() => setCopied(false), 2000);
   }
 
-  // The switch alone (a knob with no text) can't communicate "on"/"off"
-  // by itself, so the "Sharing on"/"Sharing off" copy stays as a visible
-  // sibling label rather than folding into the switch, with a matching
-  // aria-label on the switch itself for screen readers.
+  // The switch alone can't communicate on/off, so the label stays visible
+  // as a sibling rather than folding into the switch.
   const sharingLabel = sharingEnabled ? labels.sharingOn : labels.sharingOff;
 
   return (

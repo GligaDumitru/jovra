@@ -12,31 +12,24 @@ type ResumeData = Omit<
   "paginated" | "onPageChange" | "onFitChange"
 >;
 
-// Client wrapper so the public share page can offer the same true
-// page-by-page browsing as the builder's own live preview (paginated/
-// onPageChange + ResumePager, mirroring builder-shell.tsx) — the server
-// component in page.tsx only resolves the resume data and hands it here.
+// Client wrapper so the public share page offers the same page-by-page
+// browsing as the builder's live preview; page.tsx just resolves the data.
 export function SharedResumeViewer(resume: ResumeData) {
   const [pagerInfo, setPagerInfo] = useState<{
     page: number;
     totalPages: number;
     goToPage: (page: number) => void;
   } | null>(null);
-  // Real physical page width (page-dimensions.ts), not the arbitrary
-  // ~672px design width this used to be — must match the builder's own
-  // preview width and the actual PDF export's Puppeteer viewport
-  // (render-pdf.ts), or this page's pager shows a different page count
-  // than the real export (text wrapping is width-dependent; confirmed
-  // directly, not assumed — see that file's own comment).
+  // Real physical page width — must match the builder's preview and the
+  // PDF export's Puppeteer viewport, or this page's pager shows a
+  // different page count than the real export (text wrapping is
+  // width-dependent).
   const pageFormat = resume.layoutSettings?.pageFormat ?? "a4";
   const maxWidth = PAGE_FORMAT_WIDTH_PX[pageFormat];
 
-  // Same display-only scale-to-fit as builder-shell.tsx's own preview
-  // (Phase 2) — this page has the identical "render at the real physical
-  // page width, then visually shrink to fit a narrow mobile viewport"
-  // requirement (page-count parity with the real PDF export depends on
-  // ResumePreview always measuring the untouched physical width, never a
-  // squeezed one — see use-container-scale.ts).
+  // Same display-only scale-to-fit as builder-shell.tsx's preview: render
+  // at the real physical width, then visually shrink for mobile, so
+  // ResumePreview's own pagination always measures the untouched width.
   const previewContainerRef = useRef<HTMLDivElement | null>(null);
   const previewContentRef = useRef<HTMLDivElement | null>(null);
   const { scale, scaledHeight } = useContainerScale(

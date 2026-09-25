@@ -2,14 +2,9 @@
 
 import { Button } from "@/components/ui/button";
 
-// The floating dark pill control from the reference screenshots
-// (design-reference/resume-io-essential/), fixed at the bottom of the
-// resume sheet — rendered as an absolutely positioned sibling over the
-// ResumePreview it wraps (see builder-shell.tsx and the public share
-// page's shared-resume-viewer.tsx), not inside ResumePreview itself.
-// Not used by PDF export or the template-picker thumbnails — both keep
-// rendering the plain vertical flow, per ResumePreview's own `paginated`
-// prop comment.
+// Floating pill control, rendered as an absolutely positioned sibling over
+// the ResumePreview it wraps, not inside it. Not used by PDF export or the
+// template-picker thumbnails — both keep the plain vertical flow.
 export function ResumePager({
   page,
   totalPages,
@@ -24,12 +19,9 @@ export function ResumePager({
   }
 
   return (
-    // bottom offset includes env(safe-area-inset-bottom) — on the public
-    // share page (shared-resume-viewer.tsx) this card can end up close to
-    // the actual viewport bottom with no app chrome below it, so a little
-    // extra breathing room here keeps the pill clear of a phone's
-    // home-indicator gesture bar in that case, and is a harmless no-op
-    // (env() resolves to 0) everywhere else.
+    // Bottom offset includes safe-area-inset-bottom so the pill clears a
+    // phone's home-indicator gesture bar on the chrome-less share page; a
+    // no-op (resolves to 0) everywhere else.
     <div className="pointer-events-none absolute inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] flex justify-center">
       <div className="t-body pointer-events-auto flex items-center gap-2 rounded-full bg-zinc-900/90 px-3 py-1 text-white shadow-lg">
         <Button

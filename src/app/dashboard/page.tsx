@@ -16,10 +16,9 @@ import {
 
 export const metadata: Metadata = { title: "My resumes", robots: { index: false } };
 
-// Signed-in only (Epic 7's own scope decision — anon drafts stay
-// single-document, no dashboard access). The session read is why this
-// needs its own Suspense boundary, same reasoning as every other
-// cookie-reading route in this app.
+// Signed-in only — anon drafts stay single-document, no dashboard access.
+// The session read needs its own Suspense boundary, same as every other
+// cookie-reading route.
 export default function DashboardPage() {
   return (
     <Suspense fallback={<DashboardSkeleton />}>
@@ -64,11 +63,8 @@ async function DashboardData() {
         importFromPdf: t("importFromPdf"),
         newResume: t("newResume"),
         creatingResume: t("creatingResume"),
-        // .raw(), not t() — these carry a {placeholder} formatMessage()
-        // resolves client-side once the real value (a date, a document
-        // name) is known; t() would try to ICU-interpolate them itself and
-        // error on the missing argument (confirmed: it silently renders
-        // the literal "Dashboard.editedOn" key string instead of throwing).
+        // .raw(), not t() — these carry a {placeholder} resolved client-side
+        // later; t() would try to ICU-interpolate it now and fail.
         editedOn: t.raw("editedOn"),
         exportedOn: t.raw("exportedOn"),
         duplicate: t("duplicate"),

@@ -18,9 +18,8 @@ import {
 import { cn } from "@/lib/utils";
 import { TEMPLATE_IDS, type TemplateId } from "@/lib/validations/resume";
 
-// Same illustrative thumbnail data template-picker.tsx already uses — this
-// wizard's template step is a bigger-card, filter-chips-first variant of
-// the exact same picker, not a separate implementation.
+// Same illustrative thumbnail data template-picker.tsx uses — this step is
+// a bigger-card variant of the same picker, not a separate implementation.
 const SAMPLE_DATA = {
   personalDetails: {
     fullName: "Jordan Rivera",

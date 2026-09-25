@@ -13,10 +13,9 @@ export const metadata: Metadata = {
 
 type OnboardingSearchParams = Promise<{ step?: string; template?: string }>;
 
-// Reached from the header/homepage "Create my resume" CTA, and from
-// GitHub's OAuth redirect back into the "name" step (see
-// onboarding-wizard.tsx's social step — the template choice survives that
-// full-page round trip via these same two query params, not client state).
+// Also reached from GitHub's OAuth redirect back into the "name" step —
+// the template choice survives that round trip via these two query params,
+// not client state.
 export default function OnboardingPage({ searchParams }: { searchParams: OnboardingSearchParams }) {
   return (
     <Suspense fallback={<OnboardingSkeleton />}>

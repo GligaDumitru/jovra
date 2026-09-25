@@ -9,15 +9,9 @@ import {
   defaultTextSettings,
 } from "@/lib/validations/resume";
 
-// A real Server Component page, not a hand-rendered HTML string — Next 16
-// blocks react-dom/server inside anything reachable from a Route Handler,
-// and this is the sanctioned way around it: Puppeteer navigates here
-// (render-pdf.ts) instead of consuming a raw string, so PDF export goes
-// through the exact same render path as every other page. Same
-// session/anon-draft cookie as the builder — Puppeteer forwards the
-// exporting request's Cookie header, see export/route.ts. Suspense boundary
-// for the same reason as builder/page.tsx: the cookie read can't join the
-// static shell under Cache Components.
+// Puppeteer navigates here (render-pdf.ts) so PDF export renders through
+// the same page as the live preview; Suspense wraps the cookie read for
+// Cache Components, same as builder/page.tsx.
 export default function PrintResumePage({
   searchParams,
 }: {
@@ -39,15 +33,9 @@ async function PrintResumeData({ searchParams }: { searchParams: Promise<{ resum
 
   return (
     <ResumePreview
-      // Real, pre-existing gap found while adding showPhoto (§5.4/§8.8's
-      // read-time migration, see resolvePersonalDetails' own comment) —
-      // this route read the raw stored document directly, unlike
-      // builder/page.tsx, so any resume predating a personalDetails field
-      // (locale/dateOfBirth/showDateOfBirth/showMaritalStatus/nationality/
-      // now showPhoto) would silently render differently in an exported
-      // PDF than in the live preview that produced it — exactly the
-      // preview/export drift this app's whole architecture exists to
-      // prevent (PRD §13.2).
+      // resolvePersonalDetails backfills fields missing from older
+      // documents — without it, an old resume would export differently
+      // than its own live preview.
       personalDetails={resolvePersonalDetails(resume.personalDetails)}
       links={resolveLinks(resume)}
       employment={resume.employment}

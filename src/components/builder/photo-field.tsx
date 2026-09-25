@@ -10,14 +10,10 @@ import { useResumeId } from "@/lib/resume/resume-id-context";
 import { useResumeUpdatedAtRef } from "@/lib/resume/resume-updated-at-context";
 import type { PhotoInput } from "@/lib/validations/resume";
 
-// Epic 10 — deliberately NOT part of the regular debounced-autosave
-// personal-details flow (savePersonalDetailsAction): upload/remove persist
-// immediately via their own dedicated Server Actions (uploadPhotoAction/
-// removePhotoAction, same "direct per-click save" pattern as accentColor/
-// templateId), so a slow debounce can never leave the DB pointing at a
-// blob that isn't actually there. `onChange` here only updates the parent
-// form's local state, for the live preview — the DB write already
-// happened by the time it's called.
+// Not part of the debounced-autosave flow: upload/remove persist
+// immediately via their own Server Actions, so a slow debounce can never
+// leave the DB pointing at a blob that isn't there. `onChange` only
+// updates local state for the live preview — the DB write already happened.
 export function PhotoField({
   value,
   onChange,
@@ -26,9 +22,7 @@ export function PhotoField({
   onChange: (photo: PhotoInput) => void;
 }) {
   const resumeId = useResumeId();
-  // Bypasses the debounced-autosave/useAutosave path entirely (see this
-  // component's own top comment), so it has to update the shared
-  // stale-write ref itself — see resume-updated-at-context.tsx.
+  // Bypasses useAutosave, so it updates the shared stale-write ref itself.
   const updatedAtRef = useResumeUpdatedAtRef();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [selectedImageSrc, setSelectedImageSrc] = useState<string | null>(null);
@@ -117,11 +111,9 @@ export function PhotoField({
       <input
         ref={fileInputRef}
         type="file"
-        // Distinct from the visible "Upload photo"/"Change photo" Button
-        // text — an <input type="file"> has an implicit ARIA role of
-        // "button", so reusing that exact label collided with the real
-        // button (two identically-named buttons, ambiguous to a screen
-        // reader and to Playwright's own strict-mode role/name locator).
+        // Distinct from the visible Button text — <input type="file"> has
+        // an implicit ARIA role of "button", so the same label would
+        // collide with the real button.
         aria-label="Choose photo file"
         accept="image/jpeg,image/png,image/webp"
         className="sr-only"

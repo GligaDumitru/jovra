@@ -36,19 +36,16 @@ import {
   type CustomSectionItemInput,
 } from "@/lib/validations/resume";
 
-// Collapsed-row summary (Epic 17b) — Custom items are free-form (heading +
-// optional subheading/date range, no fixed "title at company" shape like
-// Employment/Education), so this is simpler: heading, or a placeholder for
-// a freshly `append()`-ed blank item.
+// Custom items are free-form (no fixed "title at company" shape), so the
+// collapsed-row summary is just heading, or a placeholder for a blank item.
 function summarizeItem(item: CustomSectionItemInput) {
   const heading = item.heading || "New item";
   return item.dateRange ? `${heading} · ${item.dateRange}` : heading;
 }
 
-// One custom section (title + its items). Kept independent of the other
-// custom sections so each can be its own draggable block in the section
-// order — the full customSections array is assembled and autosaved by the
-// parent (BuilderShell), since that's the shape the DB field expects.
+// One custom section (title + its items) — independent so each can be its
+// own draggable block; the parent (BuilderShell) assembles and autosaves
+// the full customSections array.
 export function CustomSectionEditor({
   value,
   onValuesChange,
@@ -79,9 +76,8 @@ export function CustomSectionEditor({
     });
   }
 
-  // Own independent DndContext, scoped to this section's own items — see
-  // the matching comment in employment-form.tsx for why not nested inside
-  // the outer top-level-section DndContext.
+  // Own independent DndContext scoped to this section's items — not nested
+  // inside the outer top-level-section DndContext (see employment-form.tsx).
   const entrySensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
@@ -99,10 +95,9 @@ export function CustomSectionEditor({
     move(oldIndex, newIndex);
   }
 
-  // useWatch, not the watch() method returned from useForm — see the same
-  // comment in employment-form.tsx for why. Cast needed: useWatch with no
-  // `name` types its return as DeepPartial (RHF can't statically guarantee
-  // completeness), but defaultValues always fully populates it here.
+  // useWatch, not useForm's own watch() — see employment-form.tsx. Cast
+  // needed: useWatch with no `name` types its return as DeepPartial, but
+  // defaultValues always fully populates it here.
   const watched = useWatch({ control }) as CustomSectionInput;
   const resumeId = useResumeId();
 

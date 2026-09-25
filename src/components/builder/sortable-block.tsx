@@ -31,22 +31,14 @@ export function SortableBlock({
   actions?: ReactNode;
   compact?: boolean;
   children: ReactNode;
-  // MobileSectionNav's scroll target — set on the outer div below so the
-  // section's header row (always rendered, regardless of collapsed state)
-  // is something to scroll to. Optional: only builder-shell.tsx's
-  // top-level sections need it (the ones MobileSectionNav lists);
-  // entry-level SortableBlock usage inside each form doesn't.
+  // MobileSectionNav's scroll target, set on the outer div below. Only
+  // builder-shell.tsx's top-level sections need it.
   scrollAnchorId?: string;
-  // Mobile-only alternative to the drag handle below — a press-and-drag
-  // gesture is worse touch UX than a tap for simple reordering (native
-  // apps almost never require drag for it), so entry lists that opt in
-  // (Employment/Education/Custom sections — each passing its own
-  // useFieldArray `move()`, the exact function links-form.tsx's own
-  // always-buttons-no-drag rows already use) get real ↑/↓ buttons here
-  // below `lg` instead. Desktop keeps the drag handle unconditionally —
-  // both these props being omitted (e.g. builder-shell.tsx's own
-  // top-level section reordering, a rare 4-5-item action) preserves the
-  // exact previous behavior at every viewport.
+  // Mobile-only alternative to the drag handle — a press-and-drag gesture
+  // is worse touch UX than a tap. Entry lists that pass these get real ↑/↓
+  // buttons below `lg`; desktop keeps the drag handle unconditionally, and
+  // omitting both props (e.g. top-level section reordering) preserves the
+  // previous behavior at every viewport.
   onMoveUp?: () => void;
   onMoveDown?: () => void;
   canMoveUp?: boolean;
