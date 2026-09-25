@@ -24,3 +24,16 @@ export function ResumeUpdatedAtProvider({
 export function useResumeUpdatedAtRef(): MutableRefObject<string | null> | null {
   return useContext(ResumeUpdatedAtContext);
 }
+
+// Shared by useAutosave's own internal save path and every direct-save call
+// site (template/accent color) that bypasses it — one place to keep the
+// "only advance the ref when a fresher updatedAt actually came back" rule
+// in sync, rather than each call site repeating the same two-line check.
+export function applyUpdatedAt(
+  ref: MutableRefObject<string | null> | null,
+  updatedAt: string | undefined,
+): void {
+  if (ref && updatedAt) {
+    ref.current = updatedAt;
+  }
+}

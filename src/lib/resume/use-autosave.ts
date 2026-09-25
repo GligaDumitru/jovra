@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { toast } from "@/components/ui/toast";
 
-import { useResumeUpdatedAtRef } from "./resume-updated-at-context";
+import { applyUpdatedAt, useResumeUpdatedAtRef } from "./resume-updated-at-context";
 
 export type AutosaveStatus = "idle" | "saving" | "saved" | "error";
 
@@ -93,9 +93,7 @@ export function useAutosave<T>(
           timeout: 0,
         });
       }
-      if (updatedAtRef && result?.updatedAt) {
-        updatedAtRef.current = result.updatedAt;
-      }
+      applyUpdatedAt(updatedAtRef, result?.updatedAt);
     }, AUTOSAVE_DELAY_MS);
 
     return () => {

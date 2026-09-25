@@ -116,7 +116,7 @@ function ResumeCard({
 }: {
   resume: DashboardResumeItem;
   labels: DashboardLabels;
-  onRename: (id: string, name: string) => void;
+  onRename: (id: string, name: string, previousName: string) => Promise<{ error?: string } | void>;
   onDuplicate: (id: string) => void;
   onDelete: (id: string) => void;
 }) {
@@ -124,13 +124,16 @@ function ResumeCard({
   const [busy, setBusy] = useState(false);
   const router = useRouter();
 
-  function commitRename() {
+  async function commitRename() {
     const trimmed = name.trim();
     if (!trimmed || trimmed === resume.name) {
       setName(resume.name);
       return;
     }
-    onRename(resume.id, trimmed);
+    const result = await onRename(resume.id, trimmed, resume.name);
+    if (result?.error) {
+      setName(resume.name);
+    }
   }
 
   return (
@@ -310,11 +313,18 @@ export function DashboardShell({
     router.push(`/builder/${result.id}`);
   }
 
-  function handleRename(id: string, name: string) {
+  async function handleRename(id: string, name: string, previousName: string) {
     setResumes((current) =>
       current.map((resume) => (resume.id === id ? { ...resume, name } : resume)),
     );
-    void renameResumeAction(id, name);
+    const result = await renameResumeAction(id, name);
+    if (result?.error) {
+      setResumes((current) =>
+        current.map((resume) => (resume.id === id ? { ...resume, name: previousName } : resume)),
+      );
+      setError(result.error);
+    }
+    return result;
   }
 
   async function handleDuplicate(id: string) {
