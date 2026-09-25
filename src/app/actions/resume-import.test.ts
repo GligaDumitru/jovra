@@ -1,18 +1,36 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+// Same reasoning as app/actions/auth.test.ts: "next-auth" itself is mocked
+// (its real package pulls in next/server, unimportable outside Next's own
+// bundler), and uploadCvAction's `error instanceof AuthError` check needs
+// both sides to reference this exact same mocked class.
+const AuthError = vi.hoisted(() => class AuthError extends Error {});
+vi.mock("next-auth", () => ({ AuthError }));
+vi.mock("@/auth", () => ({ signIn: vi.fn() }));
 vi.mock("ai", () => ({ generateObject: vi.fn() }));
+vi.mock("mammoth", () => ({ default: { extractRawText: vi.fn() } }));
 vi.mock("@/lib/ai/client", () => ({ AI_MODEL: "fake-model", isAiConfigured: vi.fn() }));
+vi.mock("@/lib/auth/service", () => ({ claimEmail: vi.fn() }));
 vi.mock("@/lib/resume/service", () => ({ createResumeFromImport: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
 import { generateObject } from "ai";
+import mammoth from "mammoth";
 
-import { importResumeFromPdfAction } from "@/app/actions/resume-import";
+import { importResumeFromPdfAction, uploadCvAction } from "@/app/actions/resume-import";
+import { signIn } from "@/auth";
 import { isAiConfigured } from "@/lib/ai/client";
+import { claimEmail } from "@/lib/auth/service";
 import { createResumeFromImport } from "@/lib/resume/service";
 
 function fakePdf({ size = 1000, type = "application/pdf" }: { size?: number; type?: string } = {}) {
   return new File([new Uint8Array(size)], "resume.pdf", { type });
+}
+
+function fakeDocx({ size = 1000 }: { size?: number } = {}) {
+  return new File([new Uint8Array(size)], "resume.docx", {
+    type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  });
 }
 
 function formDataWith(key: string, value: unknown) {
@@ -78,6 +96,134 @@ describe("importResumeFromPdfAction", () => {
 
     expect(result).toEqual({
       error: "Couldn't read that PDF. Try again in a moment, or a different file.",
+    });
+  });
+});
+
+function formDataWithEmail(file: File | undefined, email: string | undefined) {
+  const fd = new FormData();
+  if (file !== undefined) {
+    fd.set("resume", file);
+  }
+  if (email !== undefined) {
+    fd.set("email", email);
+  }
+  return fd;
+}
+
+describe("uploadCvAction", () => {
+  it("rejects when no file is provided", async () => {
+    const result = await uploadCvAction(formDataWithEmail(undefined, "a@b.com"));
+    expect(result).toEqual({ error: "No file received." });
+    expect(claimEmail).not.toHaveBeenCalled();
+  });
+
+  it("rejects an invalid email before touching the file", async () => {
+    const result = await uploadCvAction(formDataWithEmail(fakePdf(), "not-an-email"));
+    expect(result).toEqual({ error: "Enter a valid email." });
+    expect(claimEmail).not.toHaveBeenCalled();
+  });
+
+  it("rejects a legacy .doc file with a specific message", async () => {
+    const docFile = new File([new Uint8Array(10)], "resume.doc", { type: "application/msword" });
+    const result = await uploadCvAction(formDataWithEmail(docFile, "a@b.com"));
+    if (!("error" in result)) throw new Error("expected an error result");
+    expect(result.error).toContain(".doc files aren't supported");
+    expect(claimEmail).not.toHaveBeenCalled();
+  });
+
+  it("rejects a file that's neither PDF nor DOCX", async () => {
+    const result = await uploadCvAction(
+      formDataWithEmail(new File([new Uint8Array(10)], "x.png", { type: "image/png" }), "a@b.com"),
+    );
+    if (!("error" in result)) throw new Error("expected an error result");
+    expect(result.error).toContain("isn't a PDF or DOCX");
+  });
+
+  it("rejects a file over the 10MB limit", async () => {
+    const result = await uploadCvAction(
+      formDataWithEmail(fakePdf({ size: 11 * 1024 * 1024 }), "a@b.com"),
+    );
+    if (!("error" in result)) throw new Error("expected an error result");
+    expect(result.error).toContain("too large");
+  });
+
+  it("reports when AI features aren't configured", async () => {
+    vi.mocked(isAiConfigured).mockReturnValue(false);
+    const result = await uploadCvAction(formDataWithEmail(fakePdf(), "a@b.com"));
+    if (!("error" in result)) throw new Error("expected an error result");
+    expect(result.error).toContain("AI_GATEWAY_API_KEY");
+    expect(claimEmail).not.toHaveBeenCalled();
+  });
+
+  it("returns the collision message and never signs in when the email is already claimed", async () => {
+    vi.mocked(isAiConfigured).mockReturnValue(true);
+    vi.mocked(claimEmail).mockResolvedValue({ claimed: false });
+
+    const result = await uploadCvAction(formDataWithEmail(fakePdf(), "taken@b.com"));
+
+    expect(result).toEqual({
+      error:
+        "A user with the email address provided already exists! Go check your email! It has a magic link to sign you in.",
+    });
+    expect(signIn).not.toHaveBeenCalled();
+  });
+
+  it("signs in and creates a resume from a PDF on a newly claimed email", async () => {
+    vi.mocked(isAiConfigured).mockReturnValue(true);
+    vi.mocked(claimEmail).mockResolvedValue({ claimed: true, user: { _id: "u1" } } as never);
+    vi.mocked(signIn).mockResolvedValue(undefined as never);
+    vi.mocked(generateObject).mockResolvedValue({ object: { personalDetails: {} } } as never);
+    vi.mocked(createResumeFromImport).mockResolvedValue("new-id");
+
+    const result = await uploadCvAction(formDataWithEmail(fakePdf(), "new@b.com"));
+
+    expect(claimEmail).toHaveBeenCalledWith("new@b.com", "new");
+    expect(signIn).toHaveBeenCalledWith("onboarding-claim", {
+      email: "new@b.com",
+      redirect: false,
+    });
+    expect(result).toEqual({ id: "new-id" });
+  });
+
+  it("extracts a DOCX via mammoth before sending it to the model", async () => {
+    vi.mocked(isAiConfigured).mockReturnValue(true);
+    vi.mocked(claimEmail).mockResolvedValue({ claimed: true, user: { _id: "u1" } } as never);
+    vi.mocked(signIn).mockResolvedValue(undefined as never);
+    vi.mocked(mammoth.extractRawText).mockResolvedValue({
+      value: "Ada Lovelace\nEngineer",
+    } as never);
+    vi.mocked(generateObject).mockResolvedValue({ object: { personalDetails: {} } } as never);
+    vi.mocked(createResumeFromImport).mockResolvedValue("new-id");
+
+    const result = await uploadCvAction(formDataWithEmail(fakeDocx(), "new@b.com"));
+
+    expect(mammoth.extractRawText).toHaveBeenCalled();
+    const call = vi.mocked(generateObject).mock.calls[0][0] as { messages: { content: string }[] };
+    expect(call.messages[0].content).toContain("Ada Lovelace");
+    expect(result).toEqual({ id: "new-id" });
+  });
+
+  it("returns a friendly error when signIn fails after a successful claim", async () => {
+    vi.mocked(isAiConfigured).mockReturnValue(true);
+    vi.mocked(claimEmail).mockResolvedValue({ claimed: true, user: { _id: "u1" } } as never);
+    vi.mocked(signIn).mockRejectedValue(new AuthError("CredentialsSignin"));
+
+    const result = await uploadCvAction(formDataWithEmail(fakePdf(), "new@b.com"));
+
+    expect(result).toEqual({ error: "Something went wrong signing you in. Try again." });
+  });
+
+  it("returns a friendly error when extraction fails after signing in", async () => {
+    vi.mocked(isAiConfigured).mockReturnValue(true);
+    vi.mocked(claimEmail).mockResolvedValue({ claimed: true, user: { _id: "u1" } } as never);
+    vi.mocked(signIn).mockResolvedValue(undefined as never);
+    vi.mocked(generateObject).mockRejectedValue(new Error("model unavailable"));
+
+    const result = await uploadCvAction(formDataWithEmail(fakePdf(), "new@b.com"));
+
+    expect(result).toEqual({
+      error: "Couldn't read that file. Try again in a moment, or a different file.",
     });
   });
 });

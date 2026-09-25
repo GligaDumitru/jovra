@@ -1,9 +1,14 @@
 "use server";
 
 import { generateObject } from "ai";
+import mammoth from "mammoth";
+import { AuthError } from "next-auth";
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 
+import { signIn } from "@/auth";
 import { AI_MODEL, isAiConfigured } from "@/lib/ai/client";
+import { claimEmail } from "@/lib/auth/service";
 import { createResumeFromImport } from "@/lib/resume/service";
 import { importedResumeSchema } from "@/lib/validations/ai";
 
@@ -14,7 +19,16 @@ import { importedResumeSchema } from "@/lib/validations/ai";
 // only what the model extracts from it).
 const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
 
-const SYSTEM_PROMPT = `You extract structured résumé data from an uploaded PDF, which may be exported from any résumé builder, job site, or word processor — the visual design, column layout, and section order vary completely and must not affect what you extract.
+// The homepage Upload-my-CV flow's own smaller limit, matching that
+// modal's own copy — a separate constant rather than reusing
+// MAX_UPLOAD_BYTES, since the two entry points independently settled on
+// different advertised limits and shouldn't silently drift together.
+const MAX_UPLOAD_CV_BYTES = 10 * 1024 * 1024;
+
+const DOCX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+const LEGACY_DOC_MEDIA_TYPE = "application/msword";
+
+const SYSTEM_PROMPT = `You extract structured résumé data from an uploaded document, which may be exported from any résumé builder, job site, or word processor — the visual design, column layout, and section order vary completely and must not affect what you extract.
 
 Rules:
 - Extract only what is actually present in the document. Never invent, guess, or embellish employment history, dates, schools, or skills that aren't there.
@@ -31,6 +45,39 @@ Every "description" field is rendered as rich text, not plain text — preserve 
 - If the source is flowing prose with no list, use "<p>...</p>" (one per paragraph) — preserve the source's own paragraph breaks; don't collapse separate paragraphs into one, and don't split one paragraph into several.
 - The only tags allowed anywhere in a description are: p, ul, ol, li, strong, em, u, a (with an href attribute). No other tags, no markdown, no attributes besides href.
 - An empty description is "" (no tags).`;
+
+// PDF goes to the model as a real file attachment (native multimodal
+// document understanding); .docx has no equivalent Gateway support, so
+// mammoth extracts its raw text first and that text is sent as a normal
+// message instead — same schema, same system prompt, same model either way.
+async function extractResumeFromPdf(buffer: Buffer, filename: string) {
+  const { object } = await generateObject({
+    model: AI_MODEL,
+    schema: importedResumeSchema,
+    messages: [
+      {
+        role: "user",
+        content: [
+          { type: "text", text: "Extract this résumé's data per the schema." },
+          { type: "file", data: buffer, mediaType: "application/pdf", filename },
+        ],
+      },
+    ],
+    system: SYSTEM_PROMPT,
+  });
+  return object;
+}
+
+async function extractResumeFromDocx(buffer: Buffer) {
+  const { value: text } = await mammoth.extractRawText({ buffer });
+  const { object } = await generateObject({
+    model: AI_MODEL,
+    schema: importedResumeSchema,
+    messages: [{ role: "user", content: `Extract this résumé's data per the schema.\n\n${text}` }],
+    system: SYSTEM_PROMPT,
+  });
+  return object;
+}
 
 export async function importResumeFromPdfAction(
   formData: FormData,
@@ -58,27 +105,89 @@ export async function importResumeFromPdfAction(
 
   try {
     const buffer = Buffer.from(await file.arrayBuffer());
-
-    const { object } = await generateObject({
-      model: AI_MODEL,
-      schema: importedResumeSchema,
-      messages: [
-        {
-          role: "user",
-          content: [
-            { type: "text", text: "Extract this résumé's data per the schema." },
-            { type: "file", data: buffer, mediaType: "application/pdf", filename: file.name },
-          ],
-        },
-      ],
-      system: SYSTEM_PROMPT,
-    });
-
+    const object = await extractResumeFromPdf(buffer, file.name);
     const id = await createResumeFromImport(object);
     revalidatePath("/dashboard");
     return { id };
   } catch (error) {
     console.error(error);
     return { error: "Couldn't read that PDF. Try again in a moment, or a different file." };
+  }
+}
+
+const uploadCvEmailSchema = z.email();
+
+// Homepage "Upload my CV" — the anonymous-visitor counterpart to
+// importResumeFromPdfAction above: same extraction pipeline, but reached
+// with no session yet, so it claims the given email first (Part C's
+// claimEmail — a new email signs in and continues; an email that already
+// has an account gets the same collision message + real magic link,
+// nothing here proceeds to touch the file for that email). signIn is
+// called with `redirect: false` specifically so this same action can keep
+// running afterward and create the resume under the now-real session —
+// the file itself never needs to survive a redirect.
+export async function uploadCvAction(
+  formData: FormData,
+): Promise<{ id: string } | { error: string }> {
+  const file = formData.get("resume");
+  const emailRaw = formData.get("email");
+
+  if (!(file instanceof File)) {
+    return { error: "No file received." };
+  }
+  const parsedEmail = uploadCvEmailSchema.safeParse(emailRaw);
+  if (!parsedEmail.success) {
+    return { error: "Enter a valid email." };
+  }
+  const email = parsedEmail.data;
+
+  if (file.type === LEGACY_DOC_MEDIA_TYPE) {
+    return {
+      error: "Legacy .doc files aren't supported yet — save as .docx or PDF and try again.",
+    };
+  }
+  const isPdf = file.type === "application/pdf";
+  const isDocx = file.type === DOCX_MEDIA_TYPE;
+  if (!isPdf && !isDocx) {
+    return { error: "That file isn't a PDF or DOCX. Try a different file." };
+  }
+  if (file.size > MAX_UPLOAD_CV_BYTES) {
+    return { error: "That file is too large — try one under 10MB." };
+  }
+  if (!isAiConfigured()) {
+    return {
+      error:
+        "AI features aren't configured yet (missing AI_GATEWAY_API_KEY) — can't read your resume.",
+    };
+  }
+
+  const claimResult = await claimEmail(email, email.split("@")[0]);
+  if (!claimResult.claimed) {
+    return {
+      error:
+        "A user with the email address provided already exists! Go check your email! It has a magic link to sign you in.",
+    };
+  }
+
+  try {
+    await signIn("onboarding-claim", { email, redirect: false });
+  } catch (error) {
+    if (error instanceof AuthError) {
+      return { error: "Something went wrong signing you in. Try again." };
+    }
+    throw error;
+  }
+
+  try {
+    const buffer = Buffer.from(await file.arrayBuffer());
+    const object = isPdf
+      ? await extractResumeFromPdf(buffer, file.name)
+      : await extractResumeFromDocx(buffer);
+    const id = await createResumeFromImport(object);
+    revalidatePath("/dashboard");
+    return { id };
+  } catch (error) {
+    console.error(error);
+    return { error: "Couldn't read that file. Try again in a moment, or a different file." };
   }
 }
