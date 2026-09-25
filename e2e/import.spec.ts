@@ -17,27 +17,27 @@ test.beforeEach(async ({ page }) => {
   await page.goto("/dashboard");
 });
 
-test("the Import from PDF dialog opens, shows the chosen file, and can be canceled", async ({
+test("the Import resume dialog opens, shows the chosen file, and can be canceled", async ({
   page,
 }) => {
-  await page.getByRole("button", { name: "Import from PDF" }).click();
-  await expect(page.getByRole("heading", { name: "Import from PDF" })).toBeVisible();
+  await page.getByRole("button", { name: "Import resume" }).click();
+  await expect(page.getByRole("heading", { name: "Import resume" })).toBeVisible();
 
-  await page.getByLabel("Choose resume PDF file").setInputFiles(SAMPLE_RESUME_PDF);
+  await page.getByLabel("Choose resume file").setInputFiles(SAMPLE_RESUME_PDF);
   await expect(page.getByText("sample-resume.pdf")).toBeVisible();
 
   await page.getByRole("button", { name: "Cancel" }).click();
-  await expect(page.getByRole("heading", { name: "Import from PDF" })).not.toBeVisible();
+  await expect(page.getByRole("heading", { name: "Import resume" })).not.toBeVisible();
 });
 
 test("uploading a non-PDF file is rejected with a clear error", async ({ page }) => {
-  await page.getByRole("button", { name: "Import from PDF" }).click();
+  await page.getByRole("button", { name: "Import resume" }).click();
 
   // setInputFiles bypasses the input's accept="application/pdf" filter (a
   // real browser's file picker enforces that; Playwright's API doesn't
   // have to) — this is what actually exercises the server-side MIME check
-  // in importResumeFromPdfAction, not just the client-side hint.
-  await page.getByLabel("Choose resume PDF file").setInputFiles({
+  // in importResumeAction, not just the client-side hint.
+  await page.getByLabel("Choose resume file").setInputFiles({
     name: "not-a-resume.txt",
     mimeType: "text/plain",
     buffer: Buffer.from("this is not a pdf"),
@@ -64,8 +64,8 @@ test("importing a real resume PDF creates a new resume with the extracted conten
 
   const initialCount = await page.getByLabel(/^Rename /).count();
 
-  await page.getByRole("button", { name: "Import from PDF" }).click();
-  await page.getByLabel("Choose resume PDF file").setInputFiles(SAMPLE_RESUME_PDF);
+  await page.getByRole("button", { name: "Import resume" }).click();
+  await page.getByLabel("Choose resume file").setInputFiles(SAMPLE_RESUME_PDF);
 
   // A real AI Gateway call (structured extraction from the uploaded PDF) —
   // locally, .env.local's OIDC/AI Gateway access lets this succeed for
@@ -85,7 +85,7 @@ test("importing a real resume PDF creates a new resume with the extracted conten
   }
 
   // Locally this hits the live, free-tier AI Gateway — a transient provider
-  // hiccup (importResumeFromPdfAction's own generic catch-all around its
+  // hiccup (importResumeAction's own generic catch-all around its
   // generateObject call — "Couldn't read that PDF...", confirmed by reading
   // resume-import.ts directly, not guessed) is a real environment
   // condition, not a bug in this feature, and was previously an

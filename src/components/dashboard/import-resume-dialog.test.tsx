@@ -3,9 +3,9 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/app/actions/resume-import", () => ({ importResumeFromPdfAction: vi.fn() }));
+vi.mock("@/app/actions/resume-import", () => ({ importResumeAction: vi.fn() }));
 
-import { importResumeFromPdfAction } from "@/app/actions/resume-import";
+import { importResumeAction } from "@/app/actions/resume-import";
 import { ImportResumeDialog } from "@/components/dashboard/import-resume-dialog";
 
 function makePdfFile(name = "resume.pdf") {
@@ -19,7 +19,7 @@ beforeEach(() => {
 describe("ImportResumeDialog", () => {
   it("renders nothing meaningful when closed", () => {
     render(<ImportResumeDialog open={false} onOpenChange={vi.fn()} onImported={vi.fn()} />);
-    expect(screen.queryByText("Import from PDF")).not.toBeInTheDocument();
+    expect(screen.queryByText("Import resume")).not.toBeInTheDocument();
   });
 
   it("disables Import until a file is chosen", () => {
@@ -30,7 +30,7 @@ describe("ImportResumeDialog", () => {
   it("enables Import and shows the file name once a PDF is selected", async () => {
     render(<ImportResumeDialog open={true} onOpenChange={vi.fn()} onImported={vi.fn()} />);
     await userEvent.upload(
-      screen.getByLabelText("Choose resume PDF file"),
+      screen.getByLabelText("Choose resume file"),
       makePdfFile("my-resume.pdf"),
     );
     expect(screen.getByText("my-resume.pdf")).toBeInTheDocument();
@@ -38,19 +38,19 @@ describe("ImportResumeDialog", () => {
   });
 
   it("calls onImported with the new resume id on success", async () => {
-    vi.mocked(importResumeFromPdfAction).mockResolvedValue({ id: "new-id" });
+    vi.mocked(importResumeAction).mockResolvedValue({ id: "new-id" });
     const onImported = vi.fn();
     render(<ImportResumeDialog open={true} onOpenChange={vi.fn()} onImported={onImported} />);
-    await userEvent.upload(screen.getByLabelText("Choose resume PDF file"), makePdfFile());
+    await userEvent.upload(screen.getByLabelText("Choose resume file"), makePdfFile());
     await userEvent.click(screen.getByRole("button", { name: "Import" }));
     expect(onImported).toHaveBeenCalledWith("new-id");
   });
 
   it("shows an error and does not call onImported on failure", async () => {
-    vi.mocked(importResumeFromPdfAction).mockResolvedValue({ error: "Couldn't read that PDF." });
+    vi.mocked(importResumeAction).mockResolvedValue({ error: "Couldn't read that PDF." });
     const onImported = vi.fn();
     render(<ImportResumeDialog open={true} onOpenChange={vi.fn()} onImported={onImported} />);
-    await userEvent.upload(screen.getByLabelText("Choose resume PDF file"), makePdfFile());
+    await userEvent.upload(screen.getByLabelText("Choose resume file"), makePdfFile());
     await userEvent.click(screen.getByRole("button", { name: "Import" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't read that PDF.");
     expect(onImported).not.toHaveBeenCalled();
@@ -61,26 +61,26 @@ describe("ImportResumeDialog", () => {
     render(<ImportResumeDialog open={true} onOpenChange={onOpenChange} onImported={vi.fn()} />);
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(onOpenChange).toHaveBeenCalledWith(false);
-    expect(importResumeFromPdfAction).not.toHaveBeenCalled();
+    expect(importResumeAction).not.toHaveBeenCalled();
   });
 
-  it("Choose PDF opens the native file picker", async () => {
+  it("Choose file opens the native file picker", async () => {
     render(<ImportResumeDialog open={true} onOpenChange={vi.fn()} onImported={vi.fn()} />);
     const clickSpy = vi.spyOn(HTMLInputElement.prototype, "click");
-    await userEvent.click(screen.getByRole("button", { name: "Choose PDF" }));
+    await userEvent.click(screen.getByRole("button", { name: "Choose file" }));
     expect(clickSpy).toHaveBeenCalled();
     clickSpy.mockRestore();
   });
 
   it("shows a status message while importing is in flight", async () => {
     let resolveImport: (value: { id: string }) => void = () => {};
-    vi.mocked(importResumeFromPdfAction).mockReturnValue(
+    vi.mocked(importResumeAction).mockReturnValue(
       new Promise((resolve) => {
         resolveImport = resolve;
       }),
     );
     render(<ImportResumeDialog open={true} onOpenChange={vi.fn()} onImported={vi.fn()} />);
-    await userEvent.upload(screen.getByLabelText("Choose resume PDF file"), makePdfFile());
+    await userEvent.upload(screen.getByLabelText("Choose resume file"), makePdfFile());
     await userEvent.click(screen.getByRole("button", { name: "Import" }));
     expect(
       screen.getByText("Reading your resume — this can take a few seconds…"),
@@ -91,10 +91,10 @@ describe("ImportResumeDialog", () => {
   });
 
   it("clears the picked file and error when dismissed via Escape", async () => {
-    vi.mocked(importResumeFromPdfAction).mockResolvedValue({ error: "Couldn't read that PDF." });
+    vi.mocked(importResumeAction).mockResolvedValue({ error: "Couldn't read that PDF." });
     const onOpenChange = vi.fn();
     render(<ImportResumeDialog open={true} onOpenChange={onOpenChange} onImported={vi.fn()} />);
-    await userEvent.upload(screen.getByLabelText("Choose resume PDF file"), makePdfFile());
+    await userEvent.upload(screen.getByLabelText("Choose resume file"), makePdfFile());
     await userEvent.click(screen.getByRole("button", { name: "Import" }));
     await screen.findByRole("alert");
 

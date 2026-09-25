@@ -351,7 +351,7 @@ export function DashboardShell({
             {labels.importFromPdf}
           </Button>
           {/* Hidden below lg — MobileTabBar's own "+ New" already covers
-          plain resume creation there; Import from PDF has no equivalent. */}
+          plain resume creation there; Import resume has no equivalent. */}
           <Button
             type="button"
             onClick={handleCreate}

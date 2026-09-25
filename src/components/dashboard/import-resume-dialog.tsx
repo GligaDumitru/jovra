@@ -2,7 +2,7 @@
 
 import { type ChangeEvent, useRef, useState } from "react";
 
-import { importResumeFromPdfAction } from "@/app/actions/resume-import";
+import { importResumeAction } from "@/app/actions/resume-import";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -46,7 +46,7 @@ export function ImportResumeDialog({
     setError(null);
     const formData = new FormData();
     formData.set("resume", file);
-    const result = await importResumeFromPdfAction(formData);
+    const result = await importResumeAction(formData);
     setImporting(false);
     if ("error" in result) {
       setError(result.error);
@@ -70,11 +70,11 @@ export function ImportResumeDialog({
     >
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Import from PDF</DialogTitle>
+          <DialogTitle>Import resume</DialogTitle>
         </DialogHeader>
         <p className="t-body text-muted-foreground">
-          Upload a resume PDF from anywhere — any template, any site — and we&apos;ll pull the
-          content into a new, fully editable resume here.
+          Upload a resume PDF or DOCX from anywhere — any template, any site — and we&apos;ll pull
+          the content into a new, fully editable resume here.
         </p>
         <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-border px-6 py-8 text-center">
           <Button
@@ -84,7 +84,7 @@ export function ImportResumeDialog({
             onClick={() => fileInputRef.current?.click()}
             disabled={importing}
           >
-            {file ? "Choose a different PDF" : "Choose PDF"}
+            {file ? "Choose a different file" : "Choose file"}
           </Button>
           {file && <p className="t-caption text-muted-foreground">{file.name}</p>}
         </div>
@@ -93,8 +93,8 @@ export function ImportResumeDialog({
           type="file"
           // <input type="file"> has an implicit ARIA role of "button" —
           // distinct label so it doesn't collide with the visible one above.
-          aria-label="Choose resume PDF file"
-          accept="application/pdf"
+          aria-label="Choose resume file"
+          accept="application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
           className="sr-only"
           onChange={handleFileSelected}
         />

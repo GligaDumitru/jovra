@@ -17,7 +17,7 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 import { generateObject } from "ai";
 import mammoth from "mammoth";
 
-import { importResumeFromPdfAction, uploadCvAction } from "@/app/actions/resume-import";
+import { importResumeAction, uploadCvAction } from "@/app/actions/resume-import";
 import { signIn } from "@/auth";
 import { isAiConfigured } from "@/lib/ai/client";
 import { claimEmail } from "@/lib/auth/service";
@@ -45,25 +45,31 @@ beforeEach(() => {
   vi.resetAllMocks();
 });
 
-describe("importResumeFromPdfAction", () => {
+describe("importResumeAction", () => {
   it("rejects when no file is provided", async () => {
-    const result = await importResumeFromPdfAction(formDataWith("resume", undefined));
-    expect(result).toEqual({ error: "No PDF file received." });
+    const result = await importResumeAction(formDataWith("resume", undefined));
+    expect(result).toEqual({ error: "No file received." });
     expect(isAiConfigured).not.toHaveBeenCalled();
   });
 
-  it("rejects a non-PDF file before even checking AI configuration", async () => {
-    const result = await importResumeFromPdfAction(
-      formDataWith("resume", fakePdf({ type: "image/png" })),
-    );
+  it("rejects a legacy .doc file with a specific message", async () => {
+    const docFile = new File([new Uint8Array(10)], "resume.doc", { type: "application/msword" });
+    const result = await importResumeAction(formDataWith("resume", docFile));
     if (!("error" in result)) throw new Error("expected an error result");
-    expect(result.error).toContain("isn't a PDF");
+    expect(result.error).toContain(".doc files aren't supported");
     expect(isAiConfigured).not.toHaveBeenCalled();
   });
 
-  it("rejects a file over the size limit", async () => {
-    const result = await importResumeFromPdfAction(
-      formDataWith("resume", fakePdf({ size: 16 * 1024 * 1024 })),
+  it("rejects a file that's neither PDF nor DOCX", async () => {
+    const result = await importResumeAction(formDataWith("resume", fakePdf({ type: "image/png" })));
+    if (!("error" in result)) throw new Error("expected an error result");
+    expect(result.error).toContain("isn't a PDF or DOCX");
+    expect(isAiConfigured).not.toHaveBeenCalled();
+  });
+
+  it("rejects a file over the 10MB limit", async () => {
+    const result = await importResumeAction(
+      formDataWith("resume", fakePdf({ size: 11 * 1024 * 1024 })),
     );
     if (!("error" in result)) throw new Error("expected an error result");
     expect(result.error).toContain("too large");
@@ -71,31 +77,45 @@ describe("importResumeFromPdfAction", () => {
 
   it("reports when AI features aren't configured", async () => {
     vi.mocked(isAiConfigured).mockReturnValue(false);
-    const result = await importResumeFromPdfAction(formDataWith("resume", fakePdf()));
+    const result = await importResumeAction(formDataWith("resume", fakePdf()));
     if (!("error" in result)) throw new Error("expected an error result");
     expect(result.error).toContain("AI_GATEWAY_API_KEY");
   });
 
-  it("creates a resume from the extracted object and revalidates the dashboard", async () => {
+  it("creates a resume from an extracted PDF and revalidates the dashboard", async () => {
     vi.mocked(isAiConfigured).mockReturnValue(true);
     vi.mocked(generateObject).mockResolvedValue({ object: { personalDetails: {} } } as never);
     vi.mocked(createResumeFromImport).mockResolvedValue("new-id");
 
-    const result = await importResumeFromPdfAction(formDataWith("resume", fakePdf()));
+    const result = await importResumeAction(formDataWith("resume", fakePdf()));
 
     expect(result).toEqual({ id: "new-id" });
     const { revalidatePath } = await import("next/cache");
     expect(revalidatePath).toHaveBeenCalledWith("/dashboard");
   });
 
+  it("extracts a DOCX via mammoth before sending it to the model", async () => {
+    vi.mocked(isAiConfigured).mockReturnValue(true);
+    vi.mocked(mammoth.extractRawText).mockResolvedValue({
+      value: "Ada Lovelace\nEngineer",
+    } as never);
+    vi.mocked(generateObject).mockResolvedValue({ object: { personalDetails: {} } } as never);
+    vi.mocked(createResumeFromImport).mockResolvedValue("new-id");
+
+    const result = await importResumeAction(formDataWith("resume", fakeDocx()));
+
+    expect(mammoth.extractRawText).toHaveBeenCalled();
+    expect(result).toEqual({ id: "new-id" });
+  });
+
   it("returns a friendly error when the AI call fails", async () => {
     vi.mocked(isAiConfigured).mockReturnValue(true);
     vi.mocked(generateObject).mockRejectedValue(new Error("model unavailable"));
 
-    const result = await importResumeFromPdfAction(formDataWith("resume", fakePdf()));
+    const result = await importResumeAction(formDataWith("resume", fakePdf()));
 
     expect(result).toEqual({
-      error: "Couldn't read that PDF. Try again in a moment, or a different file.",
+      error: "Couldn't read that file. Try again in a moment, or a different file.",
     });
   });
 });
