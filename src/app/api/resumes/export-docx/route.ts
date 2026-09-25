@@ -5,13 +5,9 @@ import { getActiveResume, markResumeExported, resolveLinks } from "@/lib/resume/
 import { TEMPLATE_METADATA } from "@/lib/resume/template-metadata";
 import { defaultSectionOrder, type TemplateId } from "@/lib/validations/resume";
 
-// Epic 11 — DOCX export, gated per-template (see render-docx.ts's own
-// comment for why this can't reuse the shared PDF/preview render path).
-// Scoped to whichever templates TEMPLATE_METADATA actually marks
-// supportsDocxExport: true for (minimal, at first) — a 404 here for any
-// other template is a real, intentional "not offered" response, not a bug,
-// matching the PRD's own "a broken auto-generated DOCX is worse than
-// honestly not offering one" stance.
+// Gated per-template via TEMPLATE_METADATA.supportsDocxExport — a 404 for
+// an unsupported template is intentional, not a bug: a broken
+// auto-generated DOCX is worse than honestly not offering one.
 export async function GET(request: Request) {
   const resumeId = new URL(request.url).searchParams.get("resumeId") ?? undefined;
   const resume = await getActiveResume(resumeId);

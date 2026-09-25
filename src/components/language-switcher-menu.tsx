@@ -13,11 +13,9 @@ import {
 } from "@/components/ui/select";
 import { LOCALE_FLAGS, LOCALE_LABELS, SUPPORTED_LOCALES, type Locale } from "@/i18n/locales";
 
-// router.refresh() (not the doc recipe's redirect('/')) after the cookie
-// write — this can be triggered from anywhere in the app (builder, auth,
-// dashboard), so a hard redirect to "/" would lose whatever the user was
-// doing. refresh() re-runs the current route's Server Components against
-// the new locale cookie in place.
+// router.refresh() after the cookie write, not a hard redirect — this can
+// be triggered from anywhere in the app, so a redirect would lose the
+// user's place.
 export function LanguageSwitcherMenu({
   currentLocale,
   ariaLabel,

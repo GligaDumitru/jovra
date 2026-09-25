@@ -216,10 +216,9 @@ export async function verifyLoginLinkToken(token: string) {
   return { success: true as const, user };
 }
 
-// GitHub OAuth landed on an email that already has a password account not
-// yet linked to this GitHub identity (src/auth.ts's signIn callback stashed
-// pendingGithubId there instead of linking silently) — this proves the
-// existing account's password before actually linking.
+// GitHub OAuth landed on an email that already has a password account
+// not yet linked to this GitHub identity — proves the existing
+// account's password before actually linking.
 export async function linkGithubAccount(input: LinkGithubAccountInput) {
   await connectToDatabase();
 

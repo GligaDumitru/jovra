@@ -1,10 +1,7 @@
 import { LoadingSkeleton } from "@/components/ui/loading";
 
-// Sized to match AuthShell's centered 320px column + a typical form: a
-// t-h2 title, then `fields` label+input pairs (label h-3.5, input/button
-// h-[38px] per input.tsx/button.tsx's shared 38px height), then a submit
-// button — replaces the old flat `h-40 w-full` fallback every auth page
-// used, which didn't resemble any of the real forms.
+// Sized to match a typical auth form: title, `fields` label+input pairs
+// (input height matches input.tsx/button.tsx's shared 38px), submit button.
 export function AuthFormSkeleton({ fields }: { fields: number }) {
   return (
     <div className="flex w-full flex-col items-center gap-6">

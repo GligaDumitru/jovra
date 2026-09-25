@@ -28,10 +28,8 @@ import {
   type PersonalDetailsInput,
 } from "@/lib/validations/resume";
 
-// Resume Builder restyle (docs/restyle-backlog.md, Epic 6) — the tone chips
-// row is a real generation input (threaded into generateCoverLetterAction's
-// system prompt), not decoration. Deselecting (clicking the active chip
-// again) falls back to the base prompt with no tone instruction.
+// A real generation input threaded into generateCoverLetterAction's system
+// prompt, not decoration. Deselecting falls back to no tone instruction.
 const TONE_LABELS: Record<CoverLetterTone, string> = {
   direct: "Direct",
   warm: "Warm",
@@ -46,15 +44,12 @@ export function CoverLetterShell({
   links,
   initialUpdatedAt,
 }: {
-  // Epic 7 — see BuilderShell's identical prop for the full reasoning;
-  // this page is a separate route/component tree, so it needs its own
-  // ResumeIdProvider rather than inheriting BuilderShell's.
+  // Same reasoning as BuilderShell's identical prop — a separate route
+  // needs its own ResumeIdProvider rather than inheriting BuilderShell's.
   resumeId?: string;
   initialCoverLetter: CoverLetterInput;
   personalDetails: PersonalDetailsInput;
   links: LinkEntryInput[];
-  // Stale-write detection (PRD §6.11) — same reasoning as BuilderShell's
-  // identical prop; this route needs its own ResumeUpdatedAtProvider too.
   initialUpdatedAt: string | null;
 }) {
   const [coverLetter, setCoverLetter] = useState(initialCoverLetter);
@@ -62,18 +57,13 @@ export function CoverLetterShell({
     saveCoverLetterAction(value, resumeId, expectedUpdatedAt),
   );
 
-  // Mode-switcher (Phase 2's builder-shell.tsx mirror, Phase 3) — plain
-  // local state, not query-param-backed like the resume builder's: there's
-  // no "Customize" third state here and no existing URL convention on
-  // this route to preserve, so there's nothing a reload/deep-link would
-  // need to remember. Below `lg`, exactly one of the two columns below
-  // shows at a time; at `lg`+ both always show, unaffected by this.
+  // Plain local state, not query-param-backed like the resume builder's —
+  // no third "Customize" state here and nothing a reload needs to remember.
   const [activeTab, setActiveTab] = useState<"edit" | "preview">("edit");
 
-  // Tiptap is uncontrolled (its own internal editor state, not React state),
-  // so pushing AI-generated content into it means forcing a remount rather
-  // than relying on a defaultValues prop change, which Tiptap ignores after
-  // first mount.
+  // Tiptap is uncontrolled, so pushing AI-generated content into it means
+  // forcing a remount rather than a defaultValues change, which it ignores
+  // after first mount.
   const [editorKey, setEditorKey] = useState(0);
   const [jobDescription, setJobDescription] = useState("");
   const [tone, setTone] = useState<CoverLetterTone | null>(null);
@@ -103,14 +93,9 @@ export function CoverLetterShell({
     : "/api/resumes/export-cover-letter";
   const { pending: exportPending, exportFile } = useExportDownload();
 
-  // Cover letters have no page-format control (render-pdf.ts's own default
-  // scope, Epic 8c) — always "a4". Same display-only scale-to-fit as
-  // builder-shell.tsx's own preview (see use-container-scale.ts); the
-  // wrapper's width is now PAGE_FORMAT_WIDTH_PX.a4 (794px) instead of the
-  // old hardcoded 820px literal, aligning this preview with the same
-  // canonical physical-page-width source of truth the resume preview and
-  // real PDF export already share, rather than a second, slightly
-  // different magic number.
+  // Cover letters have no page-format control — always "a4". Same
+  // display-only scale-to-fit as builder-shell.tsx's own preview, using
+  // the same PAGE_FORMAT_WIDTH_PX.a4 source of truth as the real PDF export.
   const previewContainerRef = useRef<HTMLDivElement | null>(null);
   const previewContentRef = useRef<HTMLDivElement | null>(null);
   const { scale: previewScale, scaledHeight: previewScaledHeight } = useContainerScale(
@@ -122,14 +107,12 @@ export function CoverLetterShell({
   return (
     <ResumeIdProvider resumeId={resumeId}>
       <ResumeUpdatedAtProvider initialUpdatedAt={initialUpdatedAt}>
-        {/* Same independent-scroll fix as builder-shell.tsx (Epic 16a) — see
-      its comments for the full reasoning, including why lg:flex-none is
-      load-bearing (flex-1's flex-basis:0% otherwise silently overrides
-      the explicit height). */}
+        {/* Same independent-scroll fix as builder-shell.tsx — lg:flex-none
+        is load-bearing there (flex-1's flex-basis:0% would otherwise
+        override the explicit height). */}
         <main className="flex flex-1 flex-col gap-8 px-6 py-8 lg:h-[calc(100dvh_-_4rem)] lg:flex-none lg:flex-row lg:gap-12 lg:overflow-hidden">
-          {/* Mobile-only Edit/Preview mode-switcher — same one-column-at-a-
-          time reasoning as builder-shell.tsx's own tabs, `lg:hidden` since
-          both columns already show together at `lg`+. */}
+          {/* Mobile-only mode-switcher, `lg:hidden` since both columns
+          already show together at `lg`+. */}
           <div className="-mb-4 flex gap-1 lg:hidden">
             <button
               type="button"
@@ -156,11 +139,9 @@ export function CoverLetterShell({
               Preview
             </button>
           </div>
-          {/* Deliberately NOT tab-gated as a whole (only the form content
-          inside is) — Export PDF lives in this column's own footer, and
-          hiding the entire column on the Preview tab would make it
-          unreachable from there, the exact bug builder-shell.tsx's own
-          toolbar hit and fixed (see that file's comment). */}
+          {/* Not tab-gated as a whole (only the form content inside is) —
+          Export PDF lives in this column's own footer and must stay
+          reachable from the Preview tab too. */}
           <div className="flex min-w-0 flex-1 flex-col gap-6 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pr-2">
             <div className="flex items-center justify-between">
               <h1 className="text-2xl font-semibold tracking-tight">Cover letter</h1>
@@ -203,10 +184,8 @@ export function CoverLetterShell({
                 </CardContent>
               </Card>
 
-              {/* Tone chips row (docs/restyle-backlog.md, Epic 6) — a real
-          generation input, not decoration: clicking a chip toggles it
-          selected/deselected, and handleGenerate threads whichever is
-          selected into generateCoverLetterAction's system prompt. */}
+              {/* A real generation input — handleGenerate threads whichever
+              chip is selected into generateCoverLetterAction's prompt. */}
               <div className="flex gap-2">
                 {COVER_LETTER_TONES.map((id) => (
                   <Chip
@@ -227,10 +206,8 @@ export function CoverLetterShell({
               />
             </div>
 
-            {/* Footer per spec: mono draft counter left, Regenerate
-          (secondary) + Export PDF (primary) right. Outside the tab-gated
-          form wrapper above — stays reachable regardless of tab, same
-          reasoning as the wrapper's own comment. */}
+            {/* Outside the tab-gated form wrapper above — stays reachable
+            regardless of tab. */}
             <div className="flex items-center justify-between">
               <p className="t-label text-muted-foreground">{wordCount} words</p>
               <div className="flex gap-2">
@@ -262,9 +239,8 @@ export function CoverLetterShell({
               activeTab === "preview" ? "block" : "hidden",
             )}
           >
-            {/* Same --canvas + .elev-paper treatment as the Resume Builder's
-          preview column, for consistency across the two document-editing
-          screens. */}
+            {/* Same --canvas + .elev-paper treatment as the resume builder's
+            preview column. */}
             <div className="rounded-canvas bg-canvas p-4">
               <div
                 ref={previewContainerRef}

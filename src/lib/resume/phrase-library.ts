@@ -1,10 +1,8 @@
-// Static phrase/example bank (PRD §3.8, §8.5, §17.8) — deliberately NOT the
-// AI rewrite feature (rewriteBulletAction, src/app/actions/ai.ts). That
-// feature needs existing text to improve; this one exists for the genuinely
-// blank-field case, where recognition (edit a pre-written example) is
-// easier than recall (write one from nothing) — the same reasoning the PRD
-// gives in §8.5. Filtered by job title, with a generic fallback for
-// anything unmatched (§17.8: never a dead "no suggestions" end).
+// Static phrase/example bank — deliberately not the AI rewrite feature,
+// which needs existing text to improve. This one is for the blank-field
+// case, where editing a pre-written example is easier than writing one
+// from nothing. Filtered by job title, with a generic fallback so it's
+// never a dead "no suggestions" end.
 
 type PhraseCategory =
   | "engineering"

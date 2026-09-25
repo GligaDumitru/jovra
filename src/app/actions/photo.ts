@@ -7,10 +7,8 @@ import { processPhoto } from "@/lib/photo/process-photo";
 import { setPhoto } from "@/lib/resume/service";
 import type { PhotoInput } from "@/lib/validations/resume";
 
-// Epic 10 — kept separate from actions/resume.ts: this is a discrete
-// upload/delete flow with its own file-handling concerns (size/type
-// validation, Blob storage, sharp reencoding), not another section-save
-// action in that file's existing `(input, resumeId?) => SaveResult` shape.
+// Kept separate from actions/resume.ts — a discrete upload/delete flow
+// with its own file-handling concerns, not another section-save action.
 const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
 const ALLOWED_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
@@ -44,9 +42,7 @@ export async function uploadPhotoAction(
 
     const photo: PhotoInput = { url: blob.url, pathname: blob.pathname };
     const { previousPhoto, updatedAt } = await setPhoto(photo, resumeId);
-    // Best-effort: a failure to clean up the old blob shouldn't fail the
-    // upload the user is actively waiting on — same "don't block the real
-    // outcome on a housekeeping step" reasoning as markResumeExported.
+    // Best-effort — a cleanup failure shouldn't fail the upload itself.
     if (previousPhoto) {
       await del(previousPhoto.pathname).catch((error: unknown) => console.error(error));
     }

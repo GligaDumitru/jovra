@@ -43,10 +43,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         return { id: user._id.toString(), email: user.email, name: user.name };
       },
     }),
-    // Passwordless sign-in (login-wizard.tsx) — a second, independent
-    // Credentials provider rather than overloading the one above, since
-    // "prove a password" and "prove a mailed magic-link token" are
-    // different authorize() bodies entirely.
+    // Passwordless sign-in — a separate provider since "prove a password"
+    // and "prove a mailed magic-link token" are different authorize() bodies.
     Credentials({
       id: "login-link",
       name: "Login link",
@@ -65,11 +63,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         return { id: result.user._id.toString(), email: result.user.email, name: result.user.name };
       },
     }),
-    // Onboarding wizard / Upload-my-CV — trusts the email with zero further
-    // proof, which is only safe because claimEmailAction (the sole caller,
-    // app/actions/auth.ts) already confirmed via claimEmail() that this
-    // exact email was *just* created, atomically, in the same request. This
-    // provider never runs against an email that already had an account.
+    // Trusts the email with zero further proof — safe only because
+    // claimEmailAction (the sole caller) already confirmed via claimEmail()
+    // that this exact email was just created, atomically, in this request.
     Credentials({
       id: "onboarding-claim",
       name: "Onboarding",
@@ -120,13 +116,11 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         return true;
       }
 
-      // An account with this email exists but isn't linked to *this*
-      // GitHub identity yet (a password-only account, or a different
-      // GitHub account reporting the same email) — never link silently.
-      // Stash the pending identity and send them to prove the existing
-      // account's password first (src/app/link-account, linkGithubAccount
-      // in service.ts). Auth.js's signIn callback accepts a redirect URL
-      // string in place of true/false for exactly this kind of interstitial.
+      // Email matches an existing account not linked to this GitHub
+      // identity — never link silently. Stash the pending identity and
+      // send them to prove the existing account's password first
+      // (/link-account). signIn accepts a redirect URL in place of a bool
+      // for exactly this interstitial case.
       existing.pendingGithubId = account.providerAccountId;
       existing.pendingGithubImage = user.image ?? null;
       existing.pendingGithubLinkExpiresAt = new Date(Date.now() + GITHUB_LINK_TTL_MS);

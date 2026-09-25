@@ -64,20 +64,16 @@ import type {
   TextSettingsInput,
 } from "@/lib/validations/resume";
 
-// The base order (built-in sections + custom sections the user has manually
-// dragged) reconciled against which custom sections currently exist —
-// appends new ones at the end, drops stale ones. Kept as a pure derived
-// value rather than synced via effect (see the git history on this file for
-// why: a setState-in-effect version of this tripped the hooks linter).
-
+// The base order reconciled against which custom sections currently exist —
+// appends new ones, drops stale ones. Kept as a pure derived value rather
+// than synced via effect (a setState-in-effect version tripped the hooks
+// linter).
 export function deriveSectionOrder(baseOrder: string[], customSections: CustomSectionInput[]) {
   const customKeys = customSections.map((section) => `custom:${section.id}`);
   const kept = baseOrder.filter((key) => !key.startsWith("custom:") || customKeys.includes(key));
-  // "languages" (Epic 14) is a real always-present built-in section, same
-  // as employment/education/skills — shown in the edit form even before
-  // the resume has any language entries. Existing resumes saved before
-  // this field existed won't have it in their stored order yet; append it
-  // rather than requiring a migration script.
+  // languages is a real always-present built-in section — resumes saved
+  // before it existed won't have it in their stored order yet, so append
+  // it rather than requiring a migration.
   const withLanguages = kept.includes("languages") ? kept : [...kept, "languages"];
   const missing = customKeys.filter((key) => !withLanguages.includes(key));
   return [...withLanguages, ...missing];
@@ -105,11 +101,9 @@ export function BuilderShell({
   initialSharingEnabled,
   initialUpdatedAt,
 }: {
-  // Epic 7 — undefined on the legacy anon-draft /builder route (single
-  // document, identity resolved from the anon cookie alone); a real id on
-  // the signed-in /builder/[resumeId] route. Provided to every descendant
-  // via ResumeIdProvider below rather than threaded as a prop through each
-  // one individually.
+  // undefined on the anon-draft /builder route; a real id on the signed-in
+  // /builder/[resumeId] route. Provided to descendants via ResumeIdProvider
+  // rather than threaded as a prop through each one individually.
   resumeId?: string;
   initialName: string;
   initialPersonalDetails: PersonalDetailsInput;
@@ -128,10 +122,8 @@ export function BuilderShell({
   initialLayoutSettings: LayoutSettingsInput;
   initialShareId: string | null;
   initialSharingEnabled: boolean;
-  // Stale-write detection (PRD §6.11) — the resume's own timestamps.updatedAt
-  // at load time, held in ResumeUpdatedAtProvider's ref below and compared
-  // server-side on every save (see saveResumeSection). null on a brand-new
-  // anon draft that's never been saved yet.
+  // Stale-write detection — the resume's updatedAt at load time, compared
+  // server-side on every save. Null on a brand-new, never-saved draft.
   initialUpdatedAt: string | null;
   labels: BuilderLabels;
 }) {
@@ -149,12 +141,8 @@ export function BuilderShell({
   const [accentColor, setAccentColor] = useState(initialAccentColor);
   const [textSettings, setTextSettings] = useState(initialTextSettings);
   const [layoutSettings, setLayoutSettings] = useState(initialLayoutSettings);
-  // True paginated preview (Epic 13) — layered on top of Epic 5's
-  // compression: once content still doesn't fit one page after
-  // compressing, browse it page-by-page (resume.io-style) instead of
-  // scrolling one long sheet. Supersedes the old "your resume is now 2
-  // pages" text banner, which this pager now communicates visually
-  // instead.
+  // Paginated preview: once content still doesn't fit one page after
+  // compression, browse it page-by-page instead of scrolling one long sheet.
   const [pagerInfo, setPagerInfo] = useState<{
     page: number;
     totalPages: number;
@@ -163,28 +151,18 @@ export function BuilderShell({
 
   const sectionOrder = deriveSectionOrder(baseOrder, customSections);
 
-  // Edit/Customize tab (Epic 15), query-param-backed rather than plain
-  // component state — a reload or a shared /builder?tab=customize link
-  // shouldn't silently drop back to Edit. The right column (preview) is
-  // unaffected by this either way; only the left column's content swaps.
-  // Customize renders CustomizePanel (Epic 8) — Template & Colors (8a),
-  // Text (8b), and Layout (8c) are all real now.
+  // Query-param-backed rather than plain state, so a reload or a shared
+  // /builder?tab=customize link doesn't silently drop back to Edit.
   const searchParams = useSearchParams();
   const tabParam = searchParams.get("tab");
-  // "preview" (mobile-only, see builder-header-bar.tsx's matching comment)
-  // is the mode-switcher's third state — below `lg`, the column-visibility
-  // classes on the two columns further down treat it as "show the preview
-  // column instead of the edit column"; at `lg`+ both columns always show
-  // together regardless of this value.
+  // "preview" (mobile-only) is the mode-switcher's third state — below `lg`
+  // it shows the preview column instead of edit; at `lg`+ both always show.
   const activeTab =
     tabParam === "customize" ? "customize" : tabParam === "preview" ? "preview" : "edit";
 
-  // Collapse state (Epic 16b), lifted here rather than owned per-section —
-  // that's what lets a single "Collapse all" toggle control every section
-  // at once. Fixed sections (Personal details/Links) use their own literal
-  // keys since they're not part of sectionOrder; reorderable ones share
-  // theirs with sectionOrder's own keys. Template moved to the Customize
-  // tab (Epic 8a) — it's no longer one of these Edit-tab sections at all.
+  // Lifted here rather than owned per-section, so one "Collapse all" toggle
+  // controls every section at once. Fixed sections (Personal details/Links)
+  // use their own literal keys since they're not part of sectionOrder.
   const [collapsedSections, setCollapsedSections] = useState<Set<string>>(new Set());
   const allSectionKeys = ["personal-details", "links", ...sectionOrder];
   const allCollapsed = allSectionKeys.every((key) => collapsedSections.has(key));
@@ -205,10 +183,8 @@ export function BuilderShell({
     setCollapsedSections(allCollapsed ? new Set() : new Set(allSectionKeys));
   }
 
-  // Expands (never collapses) — the mobile section-pill nav below always
-  // wants "make sure this is visible," not a toggle; toggling would
-  // collapse an already-open section out from under someone who just
-  // tapped its own pill.
+  // Expands, never collapses — the mobile section-pill nav wants "make
+  // sure this is visible," not a toggle.
   function expandSection(key: string) {
     setCollapsedSections((current) => {
       if (!current.has(key)) {
@@ -220,10 +196,9 @@ export function BuilderShell({
     });
   }
 
-  // MobileSectionNav's targets — each id matches the `id="section-<key>"`
-  // wrapper below (Personal details/Links) or SortableBlock's own
-  // `scrollAnchorId` prop (the reorderable sections), so the header row is
-  // always in the DOM to scroll to regardless of collapsed state.
+  // Targets match each section's id="section-<key>" wrapper or
+  // SortableBlock's scrollAnchorId, kept in the DOM regardless of
+  // collapsed state.
   function jumpToSection(key: string) {
     expandSection(key);
     document
@@ -258,15 +233,12 @@ export function BuilderShell({
   useAutosave(customSections, (value, expectedUpdatedAt) =>
     saveCustomSectionsAction(value, resumeId, expectedUpdatedAt),
   );
-  // Debounced, unlike accentColor/templateId's direct per-click save
-  // (TemplatePicker) — textSettings includes a continuous line-height
-  // slider, which would otherwise fire a save per pixel of drag.
+  // Debounced, unlike accentColor/templateId's direct per-click save —
+  // textSettings has a continuous line-height slider that would otherwise
+  // fire a save per pixel of drag.
   useAutosave(textSettings, (value, expectedUpdatedAt) =>
     saveTextSettingsAction(value, resumeId, expectedUpdatedAt),
   );
-  // Debounced too, for consistency with the rest of this file's numeric
-  // fields, even though layoutSettings' own controls are plain number
-  // inputs rather than a slider.
   useAutosave(layoutSettings, (value, expectedUpdatedAt) =>
     saveLayoutSettingsAction(value, resumeId, expectedUpdatedAt),
   );
@@ -308,21 +280,14 @@ export function BuilderShell({
     ? `/api/resumes/export-docx?resumeId=${resumeId}`
     : "/api/resumes/export-docx";
   const { pending: exportPending, exportFile } = useExportDownload();
-  // Real physical page width (page-dimensions.ts), not an arbitrary
-  // design-panel size — this preview and the actual exported PDF must
-  // render .resume-sheet at the exact same width, or the paginated
-  // preview's page count silently drifts from the real export's (text
-  // wrapping is fundamentally width-dependent; confirmed directly, not
-  // assumed — see that file's own comment).
+  // Real physical page width, not an arbitrary panel size — must match the
+  // exported PDF exactly, or the paginated preview's page count drifts
+  // from the real export's (text wrapping is width-dependent).
   const previewMaxWidth = PAGE_FORMAT_WIDTH_PX[layoutSettings.pageFormat ?? "a4"];
-  // Display-only scale-to-fit for narrow (mobile/tablet) viewports — see
-  // use-container-scale.ts's own comment. `previewContainerRef` is the
-  // flexible-width card; `previewContentRef` always renders at the full
-  // physical page width regardless of viewport, so ResumePreview's own
-  // pagination math never sees a squeezed container (that was a real,
-  // mobile-only page-count-parity bug this fixes, not just cosmetic).
-  // Reduces to a no-op at `lg`+ (scale caps at 1 the moment the container
-  // is at least as wide as the page), so desktop is unaffected.
+  // Display-only scale-to-fit for narrow viewports. previewContentRef
+  // always renders at the full physical width so ResumePreview's own
+  // pagination math never sees a squeezed container — a real mobile
+  // page-count bug this fixes. No-op at `lg`+.
   const previewContainerRef = useRef<HTMLDivElement | null>(null);
   const previewContentRef = useRef<HTMLDivElement | null>(null);
   const { scale: previewScale, scaledHeight: previewScaledHeight } = useContainerScale(
@@ -340,35 +305,16 @@ export function BuilderShell({
           allCollapsed={allCollapsed}
           onToggleAllCollapsed={toggleAllCollapsed}
         />
-        {/* lg:h-[calc(100dvh_-_7.5rem)] lg:overflow-hidden: locks the row to
-      exactly the viewport space below SiteHeader (h-16 = 4rem) +
-      BuilderHeaderBar (h-14 = 3.5rem, together 7.5rem) so the *page*
-      never scrolls — each column below scrolls independently instead.
-      Below lg, the two columns are no longer both permanently stacked —
-      the mode-switcher (Edit/Preview/Customize, see activeTab above) now
-      shows exactly one at a time via each column's own `hidden`/`flex`
-      or `hidden`/`block` classes below, so two independent panes never
-      need to coexist on one phone screen. Underscores, not spaces, inside
-      the arbitrary value: Tailwind's bracket syntax requires them (a
-      literal space would be parsed as ending the class), and calc()'s
-      +/- operators are invalid CSS without whitespace on both sides
-      either way. lg:flex-none is load-bearing, not cosmetic: flex-1 sets
-      flex-basis:0%, which overrides an explicit height for sizing
-      purposes on a flex container's main axis (body here is flex-col) —
-      with flex-1 still active, the explicit height above is silently
-      ignored and main just grows to fit its content again, the exact bug
-      this is fixing. Confirmed by testing both ways directly, not
-      assumed from CSS spec-reading alone. */}
+        {/* Locks the row to the viewport space below SiteHeader +
+        BuilderHeaderBar (7.5rem) so the page itself never scrolls — each
+        column scrolls independently instead. lg:flex-none is load-bearing:
+        flex-1's flex-basis:0% would otherwise override the explicit
+        height, letting the row grow to fit content again. */}
         <main className="flex flex-1 flex-col gap-8 px-6 py-8 lg:h-[calc(100dvh_-_7.5rem)] lg:flex-none lg:flex-row lg:gap-12 lg:overflow-hidden">
-          {/* min-w-0: flex items default to min-width:auto, so unbroken-enough
-          content (a very long summary/description with no natural wrap
-          points nearby) can blow the whole row out horizontally instead of
-          wrapping inside its column — this resets that to the normal,
-          expected wrapping behavior. lg:min-h-0 is the same fix on the
-          vertical axis: without it, a flex child won't shrink below its
-          content's height, so lg:overflow-y-auto below would never
-          actually kick in — the column would just grow past the row's
-          bounded height instead of scrolling internally. */}
+          {/* min-w-0 resets flex's default min-width:auto so unbroken-enough
+          content doesn't blow the row out instead of wrapping. lg:min-h-0
+          is the same fix vertically — without it, lg:overflow-y-auto below
+          never actually kicks in. */}
           <div
             className={cn(
               "min-w-0 flex-1 flex-col gap-(--rhythm-lg) lg:flex lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pr-2",
@@ -541,23 +487,14 @@ export function BuilderShell({
             )}
           </div>
 
-          {/* Replaces the old lg:sticky lg:top-8 lg:self-start: sticky only
-          holds until this column's shared-row container scrolls past it,
-          which happens the moment the left column's content (many more,
-          taller sections) makes the row taller than the left column's own
-          height — at that point sticky just lets go and this column
-          scrolls with the page after all. A genuinely independent
-          overflow-y-auto region doesn't have that failure mode. */}
+          {/* sticky positioning only holds until this column's shared-row
+          container scrolls past it — once the left column's content makes
+          the row taller, sticky lets go. This overflow-y-auto region
+          doesn't have that failure mode. */}
           <div className="min-w-0 flex-1 lg:block lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pl-2">
-            {/* Deliberately NOT tab-gated, unlike the canvas below — Share/
-            Export/DOCX must stay reachable from the Edit tab too, not only
-            once a mobile user switches to Preview (this lived inside the
-            same tab-hidden wrapper as the canvas at first and made Export
-            unreachable from Edit below `lg`; caught by a real E2E test
-            against a real mobile viewport, not a hypothetical). flex-col
-            below lg (Share full-width, Export buttons in their own row) —
-            a lg:flex-row justify-between three-button row crowds badly at
-            phone widths; unchanged at lg+. */}
+            {/* Not tab-gated, unlike the canvas below — Share/Export must
+            stay reachable from Edit too, not just Preview. flex-col below
+            lg since a three-button row crowds at phone widths. */}
             <div className="mb-4 flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between lg:gap-4">
               <ShareDialog
                 labels={labels}
@@ -574,10 +511,9 @@ export function BuilderShell({
                 >
                   {exportPending === "pdf" ? labels.exportingPdf : labels.exportPdf}
                 </Button>
-                {/* Epic 11 — DOCX export is per-template, not universal (see
-              template-metadata.ts's own comment on why): only shown once
-              the selected template has actually earned supportsDocxExport,
-              rather than linking to a route that would just 404. */}
+                {/* DOCX export is per-template — only shown once the
+                template has earned supportsDocxExport, rather than
+                linking to a route that would 404. */}
                 {TEMPLATE_METADATA[templateId].supportsDocxExport && (
                   <Button
                     type="button"
@@ -591,11 +527,9 @@ export function BuilderShell({
                 )}
               </div>
             </div>
-            {/* --canvas surface the paper page sits on, per the Resume Builder
-          screen spec (docs/restyle-backlog.md, Epic 6) — the page itself
-          gets .elev-paper's exact shadow value rather than the generic
-          elev-1/2 scale. Tab-gated below `lg` (hidden unless Preview is
-          active) — always visible at `lg`+, unchanged. */}
+            {/* The page itself gets .elev-paper's shadow rather than the
+            generic elev-1/2 scale. Tab-gated below `lg` (hidden unless
+            Preview is active). */}
             <div
               className={cn(
                 "rounded-canvas bg-canvas p-4 lg:block",
@@ -607,14 +541,11 @@ export function BuilderShell({
                 className="elev-paper relative mx-auto overflow-hidden rounded-md bg-card text-card-foreground"
                 style={{ maxWidth: previewMaxWidth, height: previewScaledHeight ?? undefined }}
               >
-                {/* Always rendered at the true physical page width
-                (previewMaxWidth), regardless of previewContainerRef's own
-                (possibly much narrower, mobile) width — previewScale below
-                visually shrinks this whole block to fit via a CSS
-                transform, which doesn't touch layout-box measurements
-                (clientWidth/scrollHeight), so ResumePreview's own
-                pagination math still measures the untouched, correct
-                physical dimensions. See use-container-scale.ts. */}
+                {/* Always rendered at the true physical width regardless of
+                the container's own (possibly narrower) width — previewScale
+                shrinks it visually via a CSS transform, which doesn't touch
+                layout-box measurements, so pagination math still sees the
+                correct physical dimensions. */}
                 <div
                   ref={previewContentRef}
                   style={{

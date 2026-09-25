@@ -18,11 +18,9 @@ import { Label } from "@/components/ui/label";
 const ACCEPTED_TYPES =
   "application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
-// Homepage counterpart to ImportResumeDialog (dashboard/import-resume-
-// dialog.tsx) — same file-pick-and-confirm shape, but for an anonymous
-// visitor: an email field replaces the implicit signed-in session, and
-// submitting calls uploadCvAction (actions/resume-import.ts), which claims
-// that email before touching the file at all.
+// Homepage counterpart to ImportResumeDialog — same shape, but for an
+// anonymous visitor: an email field replaces the signed-in session, and
+// uploadCvAction claims that email before touching the file.
 export function UploadCvDialog({
   open,
   onOpenChange,
@@ -101,9 +99,7 @@ export function UploadCvDialog({
           ref={fileInputRef}
           type="file"
           // <input type="file"> has an implicit ARIA role of "button" —
-          // distinct label from the visible "Choose file" Button above so
-          // the two don't collide for assistive tech or Playwright's
-          // strict-mode role/name locator (same reasoning as PhotoField).
+          // distinct label so it doesn't collide with the visible one above.
           aria-label="Choose resume file"
           accept={ACCEPTED_TYPES}
           className="sr-only"

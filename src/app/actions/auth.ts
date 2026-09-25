@@ -107,9 +107,8 @@ export async function requestLoginLinkAction(input: RequestLoginLinkInput): Prom
   return { message: "Check your email for the link." };
 }
 
-// Shared by the onboarding wizard's Contact Info step and the homepage
-// Upload-my-CV modal (src/lib/auth/service.ts's claimEmail is the single
-// place that decides new-vs-existing — never duplicate that check here).
+// Shared by the onboarding wizard and the Upload-my-CV modal — claimEmail
+// (lib/auth/service.ts) is the single place that decides new-vs-existing.
 export async function claimEmailAction(
   input: ClaimEmailInput,
   redirectTo: string,

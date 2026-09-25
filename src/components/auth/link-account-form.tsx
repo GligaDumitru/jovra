@@ -19,10 +19,9 @@ export type LinkAccountFormLabels = {
   linkAccountAndSignIn: string;
 };
 
-// Reached only via src/auth.ts's signIn callback redirecting here instead
-// of silently linking a GitHub sign-in to an existing email+password
-// account — this proves the existing account's password before the link
-// (src/lib/auth/service.ts's linkGithubAccount) actually happens.
+// Reached only via auth.ts's signIn callback redirecting here instead of
+// silently linking a GitHub sign-in to an existing account — proves the
+// existing account's password before the link actually happens.
 export function LinkAccountForm({
   email,
   labels,

@@ -1,10 +1,7 @@
-// Client-only canvas cropping — the standard react-easy-crop recipe
-// (draw the source image onto a canvas sized to the crop rectangle, read
-// it back out as a Blob). This is what turns the user's on-screen crop
-// selection into the actual square image bytes uploadPhotoAction receives
-// — sharp (server-side) then re-squares/reencodes/caps it regardless, so
-// this step's real job is giving the user control over *which* part of
-// their photo gets kept, not producing final output quality.
+// Client-only canvas cropping (standard react-easy-crop recipe) — sharp
+// re-squares/reencodes server-side regardless, so this step's real job is
+// letting the user control which part of the photo gets kept, not final
+// output quality.
 export type CroppedAreaPixels = { x: number; y: number; width: number; height: number };
 
 function loadImage(src: string): Promise<HTMLImageElement> {

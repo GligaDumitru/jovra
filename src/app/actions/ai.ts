@@ -13,10 +13,8 @@ import {
 } from "@/lib/validations/ai";
 import { defaultSectionOrder, type CoverLetterTone } from "@/lib/validations/resume";
 
-// Resume Builder restyle (docs/restyle-backlog.md, Epic 6) — the Cover
-// Letter Builder's tone chips row is a real generation input, not
-// decoration: each tone appends one extra instruction line to the base
-// system prompt below rather than replacing it.
+// Each tone appends one extra instruction line to the base system prompt
+// below rather than replacing it.
 const TONE_INSTRUCTIONS: Record<CoverLetterTone, string> = {
   direct: "Tone: direct — get straight to the point, active voice, no throat-clearing.",
   warm: "Tone: warm — personable and enthusiastic while staying professional and specific, not gushing.",
@@ -30,10 +28,9 @@ export type AiResult<T> = { data?: T; error?: string };
 const NOT_CONFIGURED_ERROR =
   "AI features aren't configured yet (missing AI_GATEWAY_API_KEY) — see docs/REBUILD_BACKLOG.md Epic 7.";
 
-// Epic 7 — resumeId threaded through so these AI features operate on the
-// resume actually open in the builder, not silently on the signed-in
-// user's most-recently-touched one (getActiveResume()'s own fallback for
-// callers with no id) once someone has more than one.
+// resumeId threaded through so these features operate on the resume open
+// in the builder, not silently on the user's most-recent one once they
+// have more than one.
 async function loadResumeData(resumeId?: string) {
   const resume = await getActiveResume(resumeId);
   if (!resume) {

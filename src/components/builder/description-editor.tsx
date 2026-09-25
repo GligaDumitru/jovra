@@ -38,16 +38,11 @@ function ToolbarButton({
   );
 }
 
-// Generalized from CoverLetterEditor's toolbar pattern (Epic 17c), not
-// copy-pasted per field — shared by Employment/Education/Custom-section
-// item description fields. Same uncontrolled-editor + onChange-callback
-// shape as CoverLetterEditor: Tiptap doesn't re-render on every keystroke
-// by design, so the parent form owns the actual value and autosaves from
-// there. Content is set once at mount (`content: defaultValue`) — when a
-// caller needs to push a *new* value in from outside (AI rewrite, phrase-
-// library insert example), remount via a changing `key` prop rather than
-// syncing `defaultValue` reactively here, the same forced-remount pattern
-// `cover-letter-shell.tsx` already uses for its own AI-generated content.
+// Same uncontrolled-editor + onChange-callback shape as CoverLetterEditor:
+// Tiptap doesn't re-render on every keystroke, so the parent form owns the
+// value and autosaves from there. Content is set once at mount — a caller
+// pushing a new value in from outside (AI rewrite, insert example) should
+// remount via a changing `key` prop rather than syncing `defaultValue`.
 export function DescriptionEditor({
   id,
   label,
@@ -55,19 +50,12 @@ export function DescriptionEditor({
   onChange,
   placeholder,
 }: {
-  // Set on the actual contenteditable element (via editorProps.attributes,
-  // Tiptap's standard way to attach DOM attributes to the mounted editor
-  // node), paired with a sibling <Label htmlFor={id}> for visual/keyboard
-  // association.
+  // Set on the actual contenteditable element via editorProps.attributes,
+  // paired with a sibling <Label htmlFor={id}>.
   id?: string;
-  // A contenteditable div isn't a "labelable" form element the way an
-  // <input>/<textarea> is — a sibling <label for> alone doesn't reliably
-  // become its accessible name in the accessibility tree (confirmed via a
-  // real E2E run: the label text was present but not associated, so
-  // getByLabel found nothing). `aria-label` set directly on the editable
-  // node is the correct, reliable fix, and is what Playwright's
-  // getByLabel/screen readers actually key off for a custom editable
-  // widget like this one.
+  // A contenteditable div isn't a "labelable" element — a sibling <label
+  // for> alone doesn't reliably become its accessible name, so `aria-label`
+  // is set directly on the editable node instead.
   label?: string;
   defaultValue: string;
   onChange: (html: string) => void;

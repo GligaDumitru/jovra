@@ -2,28 +2,19 @@ import { useEffect, useRef, useState } from "react";
 
 const UNDO_WINDOW_MS = 5000;
 
-// Deletion in a resume builder is written under time/emotional pressure and
-// is easy to misclick — a brief undo window before the entry is actually
-// removed from the field array turns a misclick from "re-type several
-// bullet points" into a non-event. Tracked by field.id (not index), since
-// index shifts as other entries are added/removed/reordered while this one
-// is still pending.
+// A brief undo window before an entry is actually removed turns a
+// misclick into a non-event. Tracked by field.id (not index), since
+// index shifts as other entries are added/removed/reordered.
 //
-// `onExpire` (optional) fires right as the 5s window actually elapses and
-// the entry is about to leave the field array — this is the hook into a
-// durable, server-recoverable soft-delete (see recordDeletedEntryAction)
-// that outlives this purely-client-side undo window, so closing the tab a
-// few seconds after the toast disappears doesn't mean the entry is gone
-// forever, only that self-undo is.
+// `onExpire` (optional) fires as the window elapses — the hook into a
+// durable, server-recoverable soft-delete that outlives this
+// client-side undo window.
 //
 // `liveValues` (optional, required if `onExpire` is passed) must be the
-// live-tracked values for the same field array — e.g. useWatch({control,
-// name:"items"}), NOT the `fields` array from useFieldArray itself. Fields
-// only carry each entry's shape at append() time; they do not reflect
-// keystrokes typed after that (the same RHF gotcha documented at length in
-// employment-form.tsx). Passing `fields` here instead would tombstone
-// whatever the entry looked like when it was added, not what the user
-// actually typed into it before deleting it.
+// live-tracked values for the field array (e.g. useWatch), NOT
+// useFieldArray's own `fields` — those only carry each entry's shape at
+// append() time, not keystrokes typed after. Passing `fields` here
+// would tombstone stale content instead of what the user actually typed.
 export function useUndoableRemove<T extends { id: string }>(
   fields: T[],
   remove: (index: number) => void,

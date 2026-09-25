@@ -11,15 +11,11 @@ import type {
   SkillEntryInput,
 } from "@/lib/validations/resume";
 
-// Epic 11 — DOCX export, scoped to the `minimal` template only (gated by
-// TEMPLATE_METADATA[...].supportsDocxExport in the route handler, per the
-// backlog's own explicit "a broken auto-generated DOCX is worse than
-// honestly not offering one" stance). This is necessarily a SECOND,
-// independent renderer, not a reuse of ResumePreview/getTemplateCss (Epic
-// 1's shared render path) — the `docx` package builds a document from its
-// own Paragraph/TextRun object model, not HTML/CSS, so there is no way to
-// share that tree here. Reopens the preview/export-drift risk Epic 1
-// closed for PDF, deliberately, as a documented and scoped trade-off.
+// DOCX export, scoped to the `minimal` template only (gated by
+// TEMPLATE_METADATA[...].supportsDocxExport in the route handler). This is
+// necessarily a second, independent renderer, not a reuse of the shared
+// ResumePreview/getTemplateCss path — the `docx` package builds from its
+// own Paragraph/TextRun object model, not HTML/CSS.
 
 export function formatMonthYear(value: string, format: DateFormat): string {
   const match = /^(\d{4})-(\d{2})$/.exec(value);
@@ -67,17 +63,11 @@ export function dateRange(
 
 type DescriptionBlock = { text: string; bullet: boolean };
 
-// A deliberately reduced-fidelity HTML->DOCX-blocks converter — descriptions
-// are real Tiptap rich text (Epic 17c), but reconstructing full run-level
-// formatting (bold/italic/links/color) here would mean hand-writing an HTML
-// parser against docx's object model for a template scope this small.
-// Structure (paragraphs, list items) survives; inline formatting doesn't —
-// the same documented trade-off the backlog names for this whole epic.
-// Ordered vs. unordered lists both become plain bullets, for the same
-// scope reason. Every <li>/<p>/<h1-6> becomes one block, in document
-// order; nested <p> inside <li> collapses into that <li>'s block, not a
-// separate one, since the regex's own match range (up to the matching
-// </li>) is consumed before scanning resumes.
+// Deliberately reduced-fidelity HTML->DOCX-blocks converter: structure
+// (paragraphs, list items) survives, inline formatting (bold/italic/links)
+// doesn't — a scoped trade-off rather than hand-writing a full HTML parser
+// against docx's object model. Ordered/unordered lists both become plain
+// bullets for the same reason.
 export function htmlToDocxBlocks(html: string): DescriptionBlock[] {
   const blocks: DescriptionBlock[] = [];
   const blockPattern = /<(p|li|h[1-6])[^>]*>([\s\S]*?)<\/\1>/gi;

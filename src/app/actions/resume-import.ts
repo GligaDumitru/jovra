@@ -12,17 +12,13 @@ import { claimEmail } from "@/lib/auth/service";
 import { createResumeFromImport } from "@/lib/resume/service";
 import { importedResumeSchema } from "@/lib/validations/ai";
 
-// Resume import (docs/REBUILD_BACKLOG.md Epic 7 Tier 2) — kept separate
-// from actions/ai.ts (every action there operates on an *existing*
-// resume's own data) and from actions/photo.ts (file-upload concerns, but
-// no AI call and no Blob storage — the PDF itself is never persisted,
-// only what the model extracts from it).
+// Separate from actions/ai.ts (operates on an *existing* resume) and
+// actions/photo.ts (no AI call, no Blob storage — the file itself is
+// never persisted, only what the model extracts from it).
 const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
 
 // The homepage Upload-my-CV flow's own smaller limit, matching that
-// modal's own copy — a separate constant rather than reusing
-// MAX_UPLOAD_BYTES, since the two entry points independently settled on
-// different advertised limits and shouldn't silently drift together.
+// modal's copy — kept separate so the two entry points don't silently drift.
 const MAX_UPLOAD_CV_BYTES = 10 * 1024 * 1024;
 
 const DOCX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -46,10 +42,8 @@ Every "description" field is rendered as rich text, not plain text — preserve 
 - The only tags allowed anywhere in a description are: p, ul, ol, li, strong, em, u, a (with an href attribute). No other tags, no markdown, no attributes besides href.
 - An empty description is "" (no tags).`;
 
-// PDF goes to the model as a real file attachment (native multimodal
-// document understanding); .docx has no equivalent Gateway support, so
-// mammoth extracts its raw text first and that text is sent as a normal
-// message instead — same schema, same system prompt, same model either way.
+// PDF goes to the model as a real file attachment; .docx has no equivalent
+// Gateway support, so mammoth extracts its raw text first instead.
 async function extractResumeFromPdf(buffer: Buffer, filename: string) {
   const { object } = await generateObject({
     model: AI_MODEL,
@@ -82,10 +76,8 @@ async function extractResumeFromDocx(buffer: Buffer) {
 export async function importResumeFromPdfAction(
   formData: FormData,
 ): Promise<{ id: string } | { error: string }> {
-  // Structural input validation before the (much more expensive, and
-  // separately-configured) AI check — a malformed upload is wrong
-  // regardless of whether AI features happen to be configured, and should
-  // say so, not report an unrelated configuration problem.
+  // Structural validation before the (much more expensive) AI check — a
+  // malformed upload should say so, not report an unrelated config problem.
   const file = formData.get("resume");
   if (!(file instanceof File)) {
     return { error: "No PDF file received." };
@@ -117,15 +109,12 @@ export async function importResumeFromPdfAction(
 
 const uploadCvEmailSchema = z.email();
 
-// Homepage "Upload my CV" — the anonymous-visitor counterpart to
-// importResumeFromPdfAction above: same extraction pipeline, but reached
-// with no session yet, so it claims the given email first (Part C's
-// claimEmail — a new email signs in and continues; an email that already
-// has an account gets the same collision message + real magic link,
-// nothing here proceeds to touch the file for that email). signIn is
-// called with `redirect: false` specifically so this same action can keep
-// running afterward and create the resume under the now-real session —
-// the file itself never needs to survive a redirect.
+// Homepage "Upload my CV" — same extraction pipeline as
+// importResumeFromPdfAction, but reached with no session yet, so it claims
+// the email first (a new one signs in and continues; an existing one gets
+// the collision message + a real magic link, never touching the file).
+// signIn uses `redirect: false` so this action can keep running afterward
+// and create the resume under the now-real session.
 export async function uploadCvAction(
   formData: FormData,
 ): Promise<{ id: string } | { error: string }> {

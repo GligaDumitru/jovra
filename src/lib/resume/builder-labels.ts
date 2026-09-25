@@ -1,19 +1,15 @@
 import { getTranslations } from "next-intl/server";
 
-// Resolved once per request (both /builder page.tsx routes call this
-// alongside their resume fetch, already inside the same dynamic Suspense
-// boundary that read costs nothing extra) and prop-drilled down through
-// BuilderShell → BuilderHeaderBar/ShareDialog — see src/lib/i18n/format.ts's
-// comment for why this app prop-drills translated chrome strings into
-// client components instead of a context provider.
+// Resolved once per request and prop-drilled down through BuilderShell —
+// this app prop-drills translated chrome strings rather than using a
+// context provider (see src/lib/i18n/format.ts).
 export async function getBuilderLabels() {
   const [b, s] = await Promise.all([getTranslations("Builder"), getTranslations("ShareDialog")]);
   return {
     myResumes: b("myResumes"),
     untitled: b("untitled"),
     // .raw(), not b() — carries a {name} placeholder resolved client-side
-    // via formatMessage(); see dashboard/page.tsx's comment on the same
-    // pattern for why b() alone would error on the missing argument.
+    // via formatMessage(), since b() alone would error on the missing arg.
     renameAriaLabel: b.raw("renameAriaLabel"),
     documentNameAriaLabel: b("documentNameAriaLabel"),
     edit: b("edit"),
