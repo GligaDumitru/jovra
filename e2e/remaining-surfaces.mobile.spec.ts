@@ -16,11 +16,11 @@ test.beforeEach(async ({ page }) => {
   await expect(page).toHaveURL("/");
 });
 
-test("the dashboard header hides its own New-resume button below lg (MobileTabBar's + New covers it), but keeps Import from PDF", async ({
+test("the dashboard header hides its own New-resume button below lg (MobileTabBar's + New covers it), but keeps Import resume", async ({
   page,
 }) => {
   await page.goto("/dashboard");
-  await expect(page.getByRole("button", { name: "Import from PDF" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Import resume" })).toBeVisible();
   // Hidden via CSS (display:none), not absent — the header's own button
   // still exists for lg+. A display:none element is excluded from the
   // accessibility tree entirely (confirmed directly: getByRole found zero

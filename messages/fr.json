@@ -76,7 +76,7 @@
   },
   "Dashboard": {
     "title": "Mes CV",
-    "importFromPdf": "Importer depuis un PDF",
+    "importFromPdf": "Importer un CV",
     "newResume": "Nouveau CV",
     "creatingResume": "Création…",
     "editedOn": "Modifié le {date}",

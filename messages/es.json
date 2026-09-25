@@ -76,7 +76,7 @@
   },
   "Dashboard": {
     "title": "Mis currículums",
-    "importFromPdf": "Importar desde PDF",
+    "importFromPdf": "Importar currículum",
     "newResume": "Nuevo currículum",
     "creatingResume": "Creando…",
     "editedOn": "Editado el {date}",

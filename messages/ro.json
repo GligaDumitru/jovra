@@ -76,7 +76,7 @@
   },
   "Dashboard": {
     "title": "CV-urile mele",
-    "importFromPdf": "Importă din PDF",
+    "importFromPdf": "Importă CV",
     "newResume": "CV nou",
     "creatingResume": "Se creează…",
     "editedOn": "Editat la {date}",

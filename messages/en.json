@@ -76,7 +76,7 @@
   },
   "Dashboard": {
     "title": "My resumes",
-    "importFromPdf": "Import from PDF",
+    "importFromPdf": "Import resume",
     "newResume": "New resume",
     "creatingResume": "Creating…",
     "editedOn": "Edited {date}",

@@ -14,12 +14,11 @@ import { importedResumeSchema } from "@/lib/validations/ai";
 
 // Separate from actions/ai.ts (operates on an *existing* resume) and
 // actions/photo.ts (no AI call, no Blob storage — the file itself is
-// never persisted, only what the model extracts from it).
-const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
-
-// The homepage Upload-my-CV flow's own smaller limit, matching that
-// modal's copy — kept separate so the two entry points don't silently drift.
-const MAX_UPLOAD_CV_BYTES = 10 * 1024 * 1024;
+// never persisted, only what the model extracts from it). Shared by both
+// import entry points below (dashboard and the anonymous homepage
+// upload) — a single constant so the two can't silently drift apart the
+// way they previously had (15MB PDF-only vs. 10MB PDF+DOCX).
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
 const DOCX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 const LEGACY_DOC_MEDIA_TYPE = "application/msword";
@@ -73,44 +72,58 @@ async function extractResumeFromDocx(buffer: Buffer) {
   return object;
 }
 
-export async function importResumeFromPdfAction(
+// Dashboard's own import — already signed-in, so (unlike uploadCvAction
+// below) there's no email to claim first. Supports the same PDF/DOCX pair
+// uploadCvAction does; the two used to diverge (this one was PDF-only)
+// for no real reason tied to being a signed-in surface.
+export async function importResumeAction(
   formData: FormData,
 ): Promise<{ id: string } | { error: string }> {
   // Structural validation before the (much more expensive) AI check — a
   // malformed upload should say so, not report an unrelated config problem.
   const file = formData.get("resume");
   if (!(file instanceof File)) {
-    return { error: "No PDF file received." };
+    return { error: "No file received." };
   }
-  if (file.type !== "application/pdf") {
-    return { error: "That file isn't a PDF. Export your resume as a PDF and try again." };
+  if (file.type === LEGACY_DOC_MEDIA_TYPE) {
+    return {
+      error: "Legacy .doc files aren't supported yet — save as .docx or PDF and try again.",
+    };
+  }
+  const isPdf = file.type === "application/pdf";
+  const isDocx = file.type === DOCX_MEDIA_TYPE;
+  if (!isPdf && !isDocx) {
+    return { error: "That file isn't a PDF or DOCX. Try a different file." };
   }
   if (file.size > MAX_UPLOAD_BYTES) {
-    return { error: "That PDF is too large — try one under 15MB." };
+    return { error: "That file is too large — try one under 10MB." };
   }
 
   if (!isAiConfigured()) {
     return {
-      error: "AI features aren't configured yet (missing AI_GATEWAY_API_KEY) — can't import a PDF.",
+      error:
+        "AI features aren't configured yet (missing AI_GATEWAY_API_KEY) — can't read your resume.",
     };
   }
 
   try {
     const buffer = Buffer.from(await file.arrayBuffer());
-    const object = await extractResumeFromPdf(buffer, file.name);
+    const object = isPdf
+      ? await extractResumeFromPdf(buffer, file.name)
+      : await extractResumeFromDocx(buffer);
     const id = await createResumeFromImport(object);
     revalidatePath("/dashboard");
     return { id };
   } catch (error) {
     console.error(error);
-    return { error: "Couldn't read that PDF. Try again in a moment, or a different file." };
+    return { error: "Couldn't read that file. Try again in a moment, or a different file." };
   }
 }
 
 const uploadCvEmailSchema = z.email();
 
 // Homepage "Upload my CV" — same extraction pipeline as
-// importResumeFromPdfAction, but reached with no session yet, so it claims
+// importResumeAction, but reached with no session yet, so it claims
 // the email first (a new one signs in and continues; an existing one gets
 // the collision message + a real magic link, never touching the file).
 // signIn uses `redirect: false` so this action can keep running afterward
@@ -140,7 +153,7 @@ export async function uploadCvAction(
   if (!isPdf && !isDocx) {
     return { error: "That file isn't a PDF or DOCX. Try a different file." };
   }
-  if (file.size > MAX_UPLOAD_CV_BYTES) {
+  if (file.size > MAX_UPLOAD_BYTES) {
     return { error: "That file is too large — try one under 10MB." };
   }
   if (!isAiConfigured()) {
