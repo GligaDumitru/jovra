@@ -15,8 +15,11 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
+// Excludes legacy .doc (application/msword) — uploadCvAction rejects it
+// server-side, so offering it here would let a visitor pick it, fill in
+// their email, and only then learn it was never going to work.
 const ACCEPTED_TYPES =
-  "application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+  "application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
 // Homepage counterpart to ImportResumeDialog — same shape, but for an
 // anonymous visitor: an email field replaces the signed-in session, and
@@ -82,7 +85,7 @@ export function UploadCvDialog({
         <DialogHeader>
           <DialogTitle>Upload resume</DialogTitle>
         </DialogHeader>
-        <p className="t-body text-muted-foreground">DOC, DOCX, or PDF (max 10MB)</p>
+        <p className="t-body text-muted-foreground">DOCX or PDF (max 10MB)</p>
         <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-border px-6 py-8 text-center">
           <Button
             type="button"
