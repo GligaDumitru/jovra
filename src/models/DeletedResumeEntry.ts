@@ -1,34 +1,24 @@
 import { Schema, model, models } from "mongoose";
 
-// The durable half of the undo story (see use-undoable-remove.ts's own
-// comment): the 5s client-side toast is purely a misclick guard, gone the
-// moment it expires. This collection is what makes a deletion actually
-// recoverable for a while after that — PRD §17.6's "operational safety net,
-// not a marketed feature." One document per deleted entry, self-purging via
-// the TTL index below, so there is no scheduled cleanup job to maintain.
-const RETENTION_SECONDS = 60 * 60 * 24; // 24h — long enough for "wait, I didn't mean that" same-day regret, short enough this collection never meaningfully grows.
+// Durable half of the undo story — the client-side toast is just a misclick
+// guard; this collection is what makes a deletion recoverable afterward,
+// self-purging via the TTL index below.
+const RETENTION_SECONDS = 60 * 60 * 24; // 24h same-day regret window
 
 const deletedResumeEntrySchema = new Schema({
   userId: { type: Schema.Types.ObjectId, ref: "User", default: null, index: true },
   anonId: { type: String, default: null, index: true },
-  // Epic 7 — scopes a tombstone to the specific resume document it was
-  // deleted from, so a signed-in user with multiple resumes never sees an
-  // entry from resume A's "Recently deleted" panel while editing resume B.
-  // `null` for anon-draft users (still single-document, no id to scope by)
-  // and for any tombstone recorded before this field existed.
+  // Scopes a tombstone to the resume it was deleted from, so a user with
+  // multiple resumes doesn't see resume A's deletions while editing B.
+  // `null` for anon-draft users and tombstones recorded before this existed.
   resumeId: { type: Schema.Types.ObjectId, ref: "Resume", default: null, index: true },
   section: {
     type: String,
-    // "languages" added for Epic 14 — was missing here even though it was
-    // added everywhere else that epic touched (validations/resume.ts,
-    // actions/resume.ts), so a deleted language's tombstone silently
-    // failed this enum check and was never recorded. Real bug, fixed here.
     enum: ["employment", "education", "skills", "languages", "links", "custom"],
     required: true,
   },
-  // Only set when section === "custom" — which custom section's items array
-  // to restore into. If that section was itself deleted in the meantime,
-  // restore is a documented no-op rather than reviving an orphaned section.
+  // Only set when section === "custom" — which custom section to restore
+  // into. If that section was itself deleted meanwhile, restore is a no-op.
   customSectionId: { type: String, default: null },
   data: { type: Schema.Types.Mixed, required: true },
   deletedAt: { type: Date, default: Date.now },

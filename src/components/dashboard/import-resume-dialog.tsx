@@ -12,11 +12,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
-// Resume import (docs/REBUILD_BACKLOG.md Epic 7 Tier 2) — a single file
-// pick + confirm step, not a multi-step wizard: there's nothing to review
-// before the AI call (nothing is known about the file's contents yet),
-// and the real review step is the builder itself once the new resume
-// lands there with the extracted data already filled in.
+// A single file pick + confirm step, not a wizard — there's nothing to
+// review before the AI call; the builder itself is the real review step.
 export function ImportResumeDialog({
   open,
   onOpenChange,
@@ -95,9 +92,7 @@ export function ImportResumeDialog({
           ref={fileInputRef}
           type="file"
           // <input type="file"> has an implicit ARIA role of "button" —
-          // distinct label from the visible "Choose PDF" Button above so
-          // the two don't collide for assistive tech or Playwright's
-          // strict-mode role/name locator (same reasoning as PhotoField).
+          // distinct label so it doesn't collide with the visible one above.
           aria-label="Choose resume PDF file"
           accept="application/pdf"
           className="sr-only"

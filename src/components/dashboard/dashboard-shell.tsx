@@ -77,11 +77,8 @@ export type DashboardLabels = {
   emptyDescription: string;
 };
 
-// The scaled-preview thumbnail technique TemplatePicker already
-// established (Epic 8a) — a real, live-rendered ResumePreview at a fixed
-// pixel size shrunk with CSS scale, not a separate static-image render
-// path. Same "one shared render, N presentations" reasoning as the rest
-// of this app.
+// Same scaled-preview thumbnail technique TemplatePicker uses — a real,
+// live-rendered ResumePreview shrunk with CSS scale, not a static image.
 function ResumeThumbnail({ resume }: { resume: DashboardResumeItem }) {
   return (
     <div className="h-40 w-full overflow-hidden rounded-md border border-border bg-background">
@@ -136,13 +133,8 @@ function ResumeCard({
   return (
     <Card>
       <CardContent className="flex flex-col gap-2">
-        {/* Not a real <Link> (an <a>): ResumeThumbnail renders a live
-        ResumePreview, which can itself contain real <a> links (the
-        resume's own LinkedIn/portfolio entries) — nesting an <a> inside
-        an <a> is invalid HTML and threw a real hydration warning once a
-        resume had any links. A button-role div with a router.push
-        click/keyboard handler gets the same "click the card to open it"
-        behavior without that nesting. */}
+        {/* Not a real <Link>/<a>: ResumeThumbnail's preview can itself
+        contain real <a> links, and nesting <a> inside <a> is invalid HTML. */}
         <div
           role="button"
           tabIndex={0}
@@ -164,8 +156,6 @@ function ResumeCard({
           aria-label={formatMessage(labels.renameAriaLabel, { name: resume.name })}
           className="h-8"
         />
-        {/* Mono meta text (docs/restyle-backlog.md, Epic 6's Dashboard
-        note) — the spec's own "mono meta" row under each document. */}
         <p className="t-label text-muted-foreground">
           {formatMessage(labels.editedOn, { date: formatDate(resume.updatedAt) })}
           {resume.lastExportedAt &&
@@ -204,10 +194,8 @@ function ResumeCard({
   );
 }
 
-// Deliberately low-key, same as RecentlyDeletedPanel (Epic 4) — an
-// insurance policy against a misclick, not a marketed feature. Archived
-// resumes self-purge after 30 days (Resume.ts's own TTL index) regardless
-// of whether anyone ever opens this panel.
+// Deliberately low-key — an insurance policy against a misclick, not a
+// marketed feature. Archived resumes self-purge after 30 days regardless.
 function RecentlyDeletedResumes({
   labels,
   onRestore,
@@ -281,14 +269,10 @@ function RecentlyDeletedResumes({
   );
 }
 
-// Epic 7 — the dashboard: list, thumbnail, rename, duplicate, delete
-// (soft, 30-day recoverable), and create new. Rename is optimistic local
-// state (same debounce-free pattern as everywhere else autosave doesn't
-// apply); duplicate/delete/restore all re-fetch the server list afterward
-// via router.refresh() rather than hand-reconstructing a full
-// thumbnail-ready resume shape client-side from a bare {id} action
-// result — simpler, and this list is never large enough for the extra
-// round trip to matter.
+// Rename is optimistic local state; duplicate/delete/restore all
+// re-fetch the server list via router.refresh() rather than
+// hand-reconstructing a full resume shape client-side from a bare {id} —
+// simpler, and this list is never large enough for the round trip to matter.
 export function DashboardShell({
   initialResumes,
   labels,
@@ -302,13 +286,9 @@ export function DashboardShell({
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
 
-  // useState's initial value is only consulted on mount — router.refresh()
-  // re-runs the server tree and hands this client component a fresh
-  // `initialResumes` array, but that would never reach already-mounted
-  // local state without this. React's own "adjusting state during
-  // rendering" pattern (a render-phase setState guarded by a reference
-  // comparison, not an effect) is what duplicate/restore rely on to bring a
-  // server-created row into view after their refresh.
+  // useState's initial value is only consulted on mount, so a fresh
+  // `initialResumes` from router.refresh() wouldn't reach mounted state
+  // without this render-phase setState (guarded by reference comparison).
   const [prevInitialResumes, setPrevInitialResumes] = useState(initialResumes);
   if (initialResumes !== prevInitialResumes) {
     setPrevInitialResumes(initialResumes);
@@ -358,9 +338,8 @@ export function DashboardShell({
   }
 
   return (
-    // pb-24 (extra below lg's own py-8) — clears the fixed MobileTabBar
-    // (mobile-tab-bar.tsx), which would otherwise sit on top of this
-    // page's last row of content on a phone.
+    // pb-24 clears the fixed MobileTabBar, which would otherwise sit on
+    // top of the last row of content on a phone.
     <main className="flex flex-1 flex-col gap-6 px-6 py-8 pb-24 lg:pb-8">
       <div className="flex items-center justify-between">
         <h1 className="t-h1">{labels.title}</h1>
@@ -368,9 +347,8 @@ export function DashboardShell({
           <Button type="button" variant="outline" onClick={() => setImportOpen(true)}>
             {labels.importFromPdf}
           </Button>
-          {/* Hidden below lg — MobileTabBar's own "+ New" action
-          (mobile-tab-bar.tsx) already covers plain resume creation there;
-          Import from PDF has no tab-bar equivalent, so it stays. */}
+          {/* Hidden below lg — MobileTabBar's own "+ New" already covers
+          plain resume creation there; Import from PDF has no equivalent. */}
           <Button
             type="button"
             onClick={handleCreate}
@@ -387,12 +365,6 @@ export function DashboardShell({
         </p>
       )}
       {resumes.length === 0 ? (
-        // Doubles as the spec's dedicated "Empty state" screen (README:
-        // dashed pages, headline, one action) — adapted copy, not the
-        // literal mock text: the spec's CTA ("Paste a job posting")
-        // implies a job-posting-driven resume-creation flow Jovra doesn't
-        // have, so this points at the real "New resume"/"Import from PDF"
-        // actions instead.
         <EmptyState
           headline={labels.emptyHeadline}
           description={labels.emptyDescription}
@@ -408,9 +380,8 @@ export function DashboardShell({
           }
         />
       ) : (
-        // md (768px, true tablet width), not sm (640px) — sm still fires
-        // on a lot of large phones, which don't have room for a real 2-up
-        // card grid the way an actual tablet does.
+        // md (768px), not sm — sm still fires on large phones with no
+        // room for a real 2-up card grid.
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           {resumes.map((resume) => (
             <ResumeCard

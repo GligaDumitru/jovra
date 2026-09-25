@@ -11,11 +11,9 @@ export const metadata: Metadata = { title: "Link your account" };
 
 type LinkAccountSearchParams = Promise<{ email?: string }>;
 
-// Reached only via a GitHub OAuth redirect (src/auth.ts's signIn callback)
+// Reached only via a GitHub OAuth redirect (auth.ts's signIn callback)
 // when the email GitHub reports already has a password account not yet
-// linked to that GitHub identity — never reached by direct navigation with
-// real intent, same "the whole page depends on the URL" Suspense shape as
-// reset-password/page.tsx.
+// linked to that identity.
 export default function LinkAccountPage({
   searchParams,
 }: {

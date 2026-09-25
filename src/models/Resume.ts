@@ -6,53 +6,42 @@ const personalDetailsSchema = new Schema(
     headline: { type: String, default: "" },
     email: { type: String, default: "" },
     phone: { type: String, default: "" },
-    // ISO 3166-1 alpha-2 — re-selects the right country/dial-code in the
-    // PhoneInput UI on reload; `phone` itself stays the one flat string
-    // every consumer (preview/export/AI) already reads, see
-    // validations/resume.ts's own comment for why this is a convenience
-    // field, not a second source of truth for the number's content.
+    // ISO 3166-1 alpha-2 — re-selects the right country/dial-code in
+    // PhoneInput on reload; `phone` itself stays the one flat string every
+    // consumer reads.
     phoneCountry: { type: String, default: "" },
     location: { type: String, default: "" },
     website: { type: String, default: "" },
     summary: { type: String, default: "" },
-    // Target-country selector (PRD §3.13/§5.4/§8.8) — drives the default
-    // visibility of dateOfBirth/maritalStatus below, never their content.
-    // "" (unset) intentionally defaults to hidden, the privacy-conservative
-    // choice, same reasoning the PRD gives for the US/UK/Canada case.
+    // Target-country selector — drives default visibility of
+    // dateOfBirth/maritalStatus below, never their content. "" defaults to
+    // hidden (privacy-conservative).
     locale: { type: String, default: "" },
     dateOfBirth: { type: String, default: "" },
     showDateOfBirth: { type: Boolean, default: false },
     maritalStatus: { type: String, default: "" },
     showMaritalStatus: { type: Boolean, default: false },
-    // Epic 14 — separate from locale above (target country vs. the
-    // candidate's own nationality), rendered in the Essential template's
-    // sidebar Details block.
+    // Candidate's own nationality — distinct from the target-country
+    // `locale` above.
     nationality: { type: String, default: "" },
-    // Epic 10 — real Vercel Blob asset (url + pathname, the latter needed
-    // to del() the old blob on replace/remove), not a bare url string.
-    // null by default: subdocument is required by Mongoose (no top-level
-    // `required: false` needed since this itself isn't a required field),
-    // but its own two inner fields must both be present together or not
-    // at all — enforced by validations/resume.ts's photoSchema at the Zod
-    // layer, not duplicated here.
+    // Real Vercel Blob asset (url + pathname, pathname needed to del() the
+    // old blob on replace/remove). The two inner fields must both be
+    // present or neither — enforced by validations/resume.ts's photoSchema.
     photo: {
       type: new Schema({ url: String, pathname: String }, { _id: false }),
       default: null,
     },
-    // PRD §5.4/§8.8 groups photo with dateOfBirth/maritalStatus under the
-    // same locale-norm default-visibility rule, independent of photo's own
-    // value — see resolvePersonalDetails' backward-compat comment in
-    // service.ts for why this can't just default `false` blindly the way
-    // showDateOfBirth/showMaritalStatus safely did (those were brand-new
-    // fields with nothing to regress; photo already had visible uploads).
+    // Same locale-norm default-visibility rule as dateOfBirth/maritalStatus
+    // above, but can't default purely off `photo`'s own value the way those
+    // fields could — existing resumes already had visible photo uploads
+    // before this flag existed.
     showPhoto: { type: Boolean, default: false },
   },
   { _id: false },
 );
 
-// Text customization (Epic 8b) — every field null by default, meaning
-// "use the selected template's own built-in value," same override-vs-
-// fallback shape as accentColor below.
+// Every field null by default means "use the selected template's own
+// built-in value" — same override-vs-fallback shape as accentColor below.
 const textSettingsSchema = new Schema(
   {
     fontFamily: { type: String, default: null },
@@ -62,7 +51,7 @@ const textSettingsSchema = new Schema(
   { _id: false },
 );
 
-// Layout customization (Epic 8c) — same null-means-template-default shape.
+// Same null-means-template-default shape.
 const layoutSettingsSchema = new Schema(
   {
     pageFormat: { type: String, default: null },
@@ -105,8 +94,8 @@ const educationEntrySchema = new Schema(
   { _id: false },
 );
 
-// Proficiency level (Epic 14) — shared shape between skills and the new
-// languageEntrySchema below, null by default (no bar rendered).
+// Shared shape between skills and languages below, null by default (no
+// bar rendered).
 const proficiencyLevel = { type: Number, default: null };
 
 const skillEntrySchema = new Schema(
@@ -174,44 +163,34 @@ const resumeSchema = new Schema(
     // re-claim an already-attached draft.
     userId: { type: Schema.Types.ObjectId, ref: "User", default: null, index: true },
     anonId: { type: String, default: null, index: true },
-    // Document-rename affordance (Epic 15) — a user-facing label, not part
-    // of any section's content. Doesn't need Epic 7's multi-document
-    // dashboard to exist; if that ships later, this same field is exactly
-    // what it would list documents by.
+    // User-facing label, not part of any section's content.
     name: { type: String, default: "Resume" },
     templateId: {
       type: String,
       enum: ["minimal", "modern", "classic", "essential", "professional"],
       default: "minimal",
     },
-    // Accent color override (Epic 8a) — null means "use the selected
-    // template's own built-in default," not "unset/broken."
+    // null means "use the selected template's own built-in default," not
+    // "unset/broken."
     accentColor: { type: String, default: null },
-    // Skill/language proficiency level display (resume.io-style redesign,
-    // 2026-08-30) — one flag per section, not per-entry: each entry still
-    // carries its own optional level (proficiencyLevelSchema, unchanged),
-    // this only controls whether the resume actually renders it. Default
-    // true matches every resume's behavior before this flag existed (a
-    // set level always rendered).
+    // One flag per section, not per-entry — each entry still carries its
+    // own optional level; this only controls whether it renders. Defaults
+    // true to match behavior before this flag existed.
     skillsShowLevel: { type: Boolean, default: true },
     languagesShowLevel: { type: Boolean, default: true },
     textSettings: { type: textSettingsSchema, default: () => ({}) },
     layoutSettings: { type: layoutSettingsSchema, default: () => ({}) },
     personalDetails: { type: personalDetailsSchema, default: () => ({}) },
-    // Superseded personalDetails.website (kept on that schema, unused going
-    // forward, for read-time migration only — see resolveLinks() in
-    // src/lib/resume/service.ts) with a proper repeatable list, since a
-    // resume legitimately has more than one professional link.
+    // Supersedes personalDetails.website (kept there, unused, only for
+    // read-time migration — see resolveLinks() in resume/service.ts) with a
+    // proper repeatable list.
     links: { type: [linkEntrySchema], default: [] },
     employment: { type: [employmentEntrySchema], default: [] },
     education: { type: [educationEntrySchema], default: [] },
-    // Case-insensitive dedup (PRD §5.9) is already enforced client-side
-    // (skills-form.tsx, before this ever reaches a save) — this is a
-    // defense-in-depth backstop at the persistence layer, catching a
-    // duplicate written via any path that bypasses that form (e.g. a
-    // direct API call), not a replacement for it. Only saveResumeSection's
-    // own findOneAndUpdate({ runValidators: true }) actually triggers this
-    // — Mongoose skips schema validators on findOneAndUpdate by default.
+    // Case-insensitive dedup is already enforced client-side; this is a
+    // persistence-layer backstop for writes that bypass that form. Only
+    // triggers via saveResumeSection's findOneAndUpdate({ runValidators:
+    // true }) — Mongoose skips validators on findOneAndUpdate by default.
     skills: {
       type: [skillEntrySchema],
       default: [],
@@ -236,37 +215,24 @@ const resumeSchema = new Schema(
       type: [String],
       default: ["employment", "education", "skills", "languages"],
     },
-    // Reuses this same document (one per user/anon-draft) rather than a
-    // separate model+draft-cookie-claim system — the cover letter belongs
-    // to the same identity as the resume, so there's nothing to duplicate.
+    // Same document as the resume rather than a separate model — a cover
+    // letter belongs to the same identity, nothing to duplicate.
     coverLetter: { type: coverLetterSchema, default: () => ({}) },
-    // shareId is generated once (kept stable so an old link doesn't break
-    // when re-enabling) and never used for lookups on its own — the public
-    // route also requires sharingEnabled, so disabling sharing immediately
-    // 404s the old link without needing to invalidate/regenerate it.
+    // Generated once and kept stable so re-enabling sharing doesn't break
+    // an old link; disabling sharing 404s it via sharingEnabled instead of
+    // invalidating shareId.
     //
-    // No `default` here deliberately — a sparse unique index only excludes
-    // documents where the field is genuinely absent, not ones explicitly
-    // set to `null`. A `default: null` writes a real null to every resume,
-    // so the moment two resumes have never been shared, they collide on
-    // that shared null value (a real production incident, caused this).
-    // Leaving the field unset until sharing is actually enabled keeps it
-    // correctly excluded from the uniqueness check.
+    // No `default` here on purpose — a sparse unique index only excludes
+    // fields genuinely absent, not ones explicitly `null`. Defaulting to
+    // null would collide every never-shared resume on that same null value
+    // (caused a real production incident before this was fixed).
     shareId: { type: String, unique: true, sparse: true },
     sharingEnabled: { type: Boolean, default: false },
-    // Document-level soft-delete (Epic 7) — same proven shape as
-    // DeletedResumeEntry's per-entry tombstones (a TTL index on a
-    // nullable date field; MongoDB's TTL monitor only ever expires
-    // documents where the field holds a real Date, so `null` here is
-    // permanently exempt, not "expires immediately"). 30 days, not
-    // DeletedResumeEntry's 24h — an entire resume is far more expensive to
-    // reconstruct than one deleted skill, so this is deliberately a longer
-    // "trash" window, matching the retention most mail/file-storage trash
-    // folders use.
+    // Soft-delete, 30-day TTL (MongoDB only expires documents with a real
+    // Date here, so `null` is permanently exempt). Longer than
+    // DeletedResumeEntry's 24h since a whole resume is costlier to lose.
     archivedAt: { type: Date, default: null, index: true },
-    // Dashboard row info (Epic 7) — set by the export routes, read-only
-    // elsewhere. Powers "last exported" without needing to infer it from
-    // anything else.
+    // Set by the export routes; powers "last exported" on the dashboard.
     lastExportedAt: { type: Date, default: null },
   },
   { timestamps: true },

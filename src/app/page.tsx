@@ -4,40 +4,22 @@ import { Suspense } from "react";
 import { HomeCta } from "@/components/home-cta";
 import { LoadingSkeleton } from "@/components/ui/loading";
 
-// Website hero rebuild (docs/restyle-backlog.md, Epic 6 — the last item in
-// the restyle backlog's screen list). The spec mocks a marketing site with
-// a sticky header carrying 5 nav items (Features/Pricing/Templates/etc.) —
-// Jovra has no such multi-page marketing site (single free product, no
-// pricing/features/blog pages to link to), so this deliberately reuses the
-// existing global SiteHeader as-is rather than inventing nav links to pages
-// that don't exist. Scoped to the hero body itself: 1.05fr/0.95fr grid,
-// mono eyebrow + .t-display headline (the type-scale table's own "Display —
-// hero" entry, 64/68/800 — trusted over the README's rounded "58px"
-// paraphrase, same as Epic 1's own "port the verbatim CSS, not the README
-// table" precedent) + body + primary/secondary CTAs + mono trust line, and
-// a static illustrative document-preview panel on --canvas.
+// Jovra has no multi-page marketing site to nav between, so this reuses
+// the existing global SiteHeader as-is rather than inventing nav links to
+// pages that don't exist.
 export default function Home() {
   return (
     <main className="flex flex-1 flex-col px-6 py-14 md:py-[72px]">
       <div className="mx-auto grid w-full max-w-6xl flex-1 items-center gap-(--rhythm-2xl) md:grid-cols-[1.05fr_0.95fr]">
-        {/* HeroCopy is its own dynamic leaf (locale cookie read) with a
-        Suspense fallback that's the literal, final English copy — the
-        overwhelming majority of visitors (default/unset locale cookie)
-        see this exact markup with zero streaming swap; only a visitor
-        who's actually picked a non-English locale sees the real content
-        stream in after it. Same technique as HeaderAuthSection/BuilderLabel
-        elsewhere, just with a copy-for-copy fallback instead of a loading
-        state, since this text is the static shell's whole point. */}
+        {/* HeroCopy is its own dynamic leaf (locale cookie read); the
+        fallback is the literal English copy so the common case (default
+        locale) streams in with zero visible swap. */}
         <Suspense fallback={<HeroCopyFallback />}>
           <HeroCopy />
         </Suspense>
 
-        {/* Static illustrative mock, not the real ResumePreview component —
-        this is marketing decoration on a public page, not user data, so it
-        deliberately doesn't render live/interactive state. Paper stays
-        literal white with a literal clay accent rule regardless of theme,
-        same "the document never inverts" rule the real résumé/cover-letter
-        sheets follow (see template-styles.ts's DOCUMENT_BACKGROUND_CSS). */}
+        {/* Static illustrative mock, not the real ResumePreview — marketing
+        decoration, not user data, so it never inverts with the theme. */}
         <div className="elev-2 rounded-canvas bg-canvas p-6" aria-hidden="true">
           <div className="elev-paper mx-auto flex max-w-[380px] flex-col gap-6 rounded-md bg-[#ffffff] p-8">
             <div className="flex flex-col gap-2">
@@ -45,9 +27,6 @@ export default function Home() {
               <div className="h-2.5 w-1/3 rounded-full bg-[#dcd9d3]" />
             </div>
             <div className="flex flex-col gap-2">
-              {/* aria-hidden decoration (this whole panel is), so this
-              stays a literal string rather than pulling another dynamic
-              Suspense leaf into a purely illustrative mock. */}
               <p className="t-label border-b-2 border-[#b0552e] pb-1.5 text-[#b0552e]">
                 Experience
               </p>

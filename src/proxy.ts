@@ -18,10 +18,8 @@ export default auth((req) => {
     return NextResponse.redirect(loginUrl);
   }
 
-  // Signed-out visitors need a stable anonymous identity before they ever
-  // save a draft, so the builder can resolve "whose resume is this" on the
-  // very first autosave — set it here rather than lazily, since only a
-  // Route Handler/Server Action/proxy response can write a cookie.
+  // Signed-out visitors need a stable anon identity before the first
+  // autosave — set it here since only a Response can write a cookie.
   if (pathname.startsWith("/builder") && !req.auth?.user && !req.cookies.get(ANON_DRAFT_COOKIE)) {
     const response = NextResponse.next();
     response.cookies.set(ANON_DRAFT_COOKIE, crypto.randomUUID(), {

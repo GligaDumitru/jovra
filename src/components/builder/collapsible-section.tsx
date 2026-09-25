@@ -5,14 +5,11 @@ import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
-// Shared collapse mechanism for every top-level builder section (Template,
-// Personal details, Links, and the reorderable Employment/Education/
-// Skills/Custom-section blocks via SortableBlock, which composes this
-// rather than owning collapse logic itself) — Epic 16b. Collapsing
-// conditionally un-renders `children` rather than CSS-hiding them; every
-// form already pushes committed values up on each change (useWatch/
-// onValuesChange, not just on blur), so this doesn't lose in-progress
-// typing — verified by a dedicated E2E test, not assumed.
+// Shared collapse mechanism for every top-level builder section, composed
+// by SortableBlock for the reorderable ones. Collapsing conditionally
+// un-renders `children` rather than CSS-hiding them; every form already
+// pushes committed values up on each change, so this doesn't lose
+// in-progress typing.
 export function CollapsibleSection({
   title,
   description,
@@ -28,13 +25,11 @@ export function CollapsibleSection({
   collapsed: boolean;
   onToggleCollapsed: () => void;
   dragHandle?: ReactNode;
-  // Trailing controls (e.g. a Remove button) that must stay reachable even
-  // while collapsed — kept as a sibling of the toggle button, not nested
-  // inside it, since a <button> inside a <button> is invalid HTML.
+  // Kept as a sibling of the toggle button, not nested inside it, since a
+  // <button> inside a <button> is invalid HTML.
   actions?: ReactNode;
-  // Entry-level reuse (Epic 17b: Employment/Education/Custom-section items,
-  // one level down from top-level sections) wants a smaller heading than a
-  // page section's — same mechanism, different visual weight.
+  // Entry-level reuse wants a smaller heading than a page section's — same
+  // mechanism, different visual weight.
   compact?: boolean;
   children: ReactNode;
 }) {

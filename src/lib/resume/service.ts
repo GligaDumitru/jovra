@@ -34,14 +34,11 @@ async function resolveIdentity() {
   return { userId, anonId };
 }
 
-// Epic 7 — the shared "which document" filter every resume-scoped
-// function below builds from the same three inputs (signed-in userId,
-// anon-draft anonId, optional resumeId). Anon users never pass a
-// resumeId — multi-document is signed-in-only, per the backlog's own
-// "Anon-draft scope recommendation" (one draft, claimed on signup, no
-// per-draft picker to build). A resumeId with no matching/owned document
-// resolves to a filter that matches nothing, not an error here — callers
-// decide how to react to a null/empty result.
+// Shared "which document" filter every resume-scoped function below
+// builds from signed-in userId / anon-draft anonId / optional resumeId.
+// Anon users never pass a resumeId — multi-document is signed-in-only.
+// A resumeId with no matching document resolves to a filter that
+// matches nothing, not an error — callers decide how to react.
 function resumeFilter(userId: string | undefined, anonId: string | undefined, resumeId?: string) {
   if (userId) {
     return resumeId ? { _id: resumeId, userId } : { userId };
@@ -60,23 +57,21 @@ async function claimAnonDraftIfPresent(userId: string) {
     return;
   }
 
-  // Claiming attaches the draft as one more of this user's resumes rather
-  // than requiring them to have zero already — multi-document (Epic 7)
-  // means "already has a resume" is no longer the reason to skip this.
+  // Attaches as one more of this user's resumes rather than requiring
+  // they have zero already — multi-document means that's no longer a
+  // reason to skip claiming the draft.
   anonResume.userId = userId;
   anonResume.anonId = null;
   await anonResume.save({ validateModifiedOnly: true });
 }
 
-// Epic 7 — resumeId-aware, ownership-checked when given. Without one
-// (the legacy /builder entry point, or any as-yet-unmigrated caller),
-// falls back to the signed-in user's most-recently-updated resume — never
-// ambiguous even once someone has more than one, and exactly today's
-// single-resume behavior for anyone who still only has one.
+// resumeId-aware, ownership-checked when given. Without one, falls back
+// to the signed-in user's most-recently-updated resume — never ambiguous
+// once someone has more than one.
 export async function getActiveResume(resumeId?: string) {
-  // Read the session (a dynamic API, via cookies()) before touching the DB —
-  // that's what lets Next bail this route to dynamic rendering during build
-  // instead of actually attempting the DB connection at build time.
+  // Read the session (a dynamic API) before touching the DB, so Next
+  // bails this route to dynamic rendering instead of hitting the DB at
+  // build time.
   const session = await getSession();
   await connectToDatabase();
 
@@ -102,15 +97,11 @@ export async function getActiveResume(resumeId?: string) {
   return ResumeModel.findOne({ anonId }).lean();
 }
 
-// Epic 7 — what the legacy no-id /builder and /builder/cover-letter
-// routes redirect to for a signed-in user, so every mutating action from
-// then on always has a real resumeId to operate against (never the
-// ambiguous "whichever resume happens to match {userId}" case). Claims a
-// pending anon draft first (same as getActiveResume), then resolves to
-// the most-recently-updated resume, creating one if this is a genuinely
-// new signed-in user with none yet — mirrors the exact "upsert on first
-// save" behavior this app already had before multi-document existed, just
-// made explicit up front instead of implicit in the first save.
+// What the legacy no-id /builder routes redirect to for a signed-in
+// user, so every mutating action afterward has a real resumeId instead
+// of the ambiguous "whichever resume matches {userId}". Claims a
+// pending anon draft first, then resolves to (or creates) the
+// most-recently-updated resume.
 export async function resolveDefaultResumeId(): Promise<string | null> {
   const session = await getSession();
   if (!session?.user) {
@@ -131,43 +122,31 @@ export async function resolveDefaultResumeId(): Promise<string | null> {
   return String(created._id);
 }
 
-// Read-time migration, same reasoning as resolveLinks below: any resume
-// created before a personalDetails field existed (locale/dateOfBirth/
-// showDateOfBirth/maritalStatus/showMaritalStatus, added for Epic 9;
-// nationality, added for Epic 14) has that field genuinely absent from
-// its stored document — .lean() reads return the raw DB document and do
-// NOT backfill Mongoose schema defaults the way a full document
-// instantiation would. Spreading the DB value over defaultPersonalDetails
-// (not the other way around) fills exactly those gaps without touching
-// any field the document actually has. Skipping this doesn't just
-// mis-render — it breaks autosave outright: the missing field stays
-// `undefined` in the form, and the server action's own
-// personalDetailsSchema.safeParse() rejects `undefined` for a
-// union/boolean field, so every save silently fails until the user
-// happens to touch that exact field themselves.
+// Read-time migration: a resume created before some personalDetails
+// field existed has that field genuinely absent from its stored
+// document, since .lean() reads don't backfill Mongoose schema
+// defaults. Spreading the DB value over defaultPersonalDetails fills
+// the gap — skipping this breaks autosave, since the missing field
+// stays `undefined` and personalDetailsSchema.safeParse() rejects that.
 export function resolvePersonalDetails(
   personalDetails: Partial<PersonalDetailsInput> | undefined,
 ): PersonalDetailsInput {
   const resolved = { ...defaultPersonalDetails, ...personalDetails };
-  // Backward-compat for a resume with a photo uploaded before `showPhoto`
-  // existed (Epic 10 shipped first, this field later) — its absence on
-  // that stored document must not read as "hide a photo the user already
-  // made visible." defaultPersonalDetails' blanket `showPhoto: false` is
-  // correct for a genuinely new resume (matches showDateOfBirth/
-  // showMaritalStatus's own hidden-until-suggested default), but would
-  // silently disappear every pre-existing photo overnight without this.
+  // Backward-compat: a resume with a photo uploaded before `showPhoto`
+  // existed has that field absent, which must not read as "hide a photo
+  // the user already made visible" — the default `false` is only
+  // correct for a genuinely new resume.
   if (personalDetails?.showPhoto === undefined && personalDetails?.photo?.url) {
     resolved.showPhoto = true;
   }
   return resolved;
 }
 
-// Read-time migration: personalDetails.website (removed from the Zod schema,
-// still present on the Mongoose schema for exactly this) becomes the seed of
-// a proper Links list the first time a resume is displayed, without needing
-// a write/backfill pass — the field is only ever read here, never written
-// back, and naturally stops mattering once the user's next personal-details
-// save replaces the subdocument without it.
+// Read-time migration: personalDetails.website (removed from the Zod
+// schema, kept on the Mongoose schema for this) seeds a real Links list
+// the first time a resume is displayed — never written back, so it
+// naturally stops mattering once the next personal-details save
+// replaces the subdocument without it.
 export function resolveLinks(resume: {
   links?: LinkEntryInput[];
   personalDetails?: { website?: string };
@@ -201,22 +180,14 @@ export type ResumeSectionUpdate = {
   coverLetter?: CoverLetterInput;
 };
 
-// Epic 7 — resumeId optional and ownership-checked when present. Upsert
-// only applies on the legacy no-id path (today's exact behavior: create
-// the one resume on first save) — once a resumeId is given, a filter that
-// matches nothing returns null rather than silently creating a new
-// document at a caller-supplied id, so a stale/foreign id fails loudly
-// instead of writing into existence a resume nobody asked for.
-// `expectedUpdatedAt` backs stale-write detection across two tabs editing
-// the same document (PRD §6.11) — advisory only, never a gate: the write
-// below always proceeds regardless of what the pre-read finds, matching
-// this project's advisory-first pattern everywhere else (see
-// docs/jovra-vs-resume-io-prd-gap-analysis-3.md). The pre-read and the
-// update aren't atomic with each other on purpose — this only needs to
-// warn the user their tab's view was stale, not actually prevent the
-// write (which per-field $set already makes safe for any *other* section,
-// see that same doc's own note on why the real risk is narrow: two tabs
-// editing the *same* section concurrently).
+// resumeId optional and ownership-checked when present. Upsert only
+// applies on the legacy no-id path — once a resumeId is given, a filter
+// matching nothing returns null instead of silently creating a document
+// at a caller-supplied id, so a stale/foreign id fails loudly.
+// `expectedUpdatedAt` backs stale-write detection across two tabs
+// editing the same document — advisory only: the write always proceeds
+// regardless of what the pre-read finds, it just warns the caller their
+// view was stale.
 export async function saveResumeSection(
   input: ResumeSectionUpdate,
   resumeId?: string,
@@ -238,17 +209,12 @@ export async function saveResumeSection(
     ? await ResumeModel.findOne(filter).select("updatedAt").lean()
     : null;
 
-  // runValidators — off by default on findOneAndUpdate — is what actually
-  // makes the skills path's dedup validator (Resume.ts) fire on this write
-  // path; without it, Mongoose schema validators never run here at all. A
-  // real regression found the hard way (an E2E test genuinely broke, not
-  // assumed): turning it on unconditionally also re-enables Mongoose's own
-  // `required: true` on unrelated paths this app's own Zod validation
-  // deliberately treats as advisory/non-blocking mid-edit (e.g. a brand
-  // new employment entry's startDate, still blank while its title/company
-  // are being typed) — every other section's save started throwing on
-  // fields nobody was even touching. Scoped to only the `skills` path
-  // actually being written this specific call, so nothing else regresses.
+  // runValidators is off by default on findOneAndUpdate, which is what
+  // lets Mongoose's `required: true` stay non-blocking mid-edit (e.g. a
+  // blank startDate while title/company are still being typed) —
+  // enabling it unconditionally broke every other section's save on
+  // untouched fields, so it's scoped to only the skills path (needs its
+  // dedup validator to actually fire).
   const saved = await ResumeModel.findOneAndUpdate(
     filter,
     { $set: input },
@@ -259,14 +225,9 @@ export async function saveResumeSection(
     return null;
   }
 
-  // .getTime() on both sides, not a string/Date equality check — and
-  // expectedUpdatedAt must be a real ISO string (Date.prototype.toString(),
-  // used briefly here during development, truncates to *second*
-  // precision, silently discarding milliseconds — every comparison would
-  // then "mismatch" whenever the true value's ms component wasn't exactly
-  // .000, which is nearly always. A real, 100%-reproducible false-positive
-  // bug, not a race condition — confirmed by logging both sides during
-  // development, not assumed. Every caller must pass/return `.toISOString()`.
+  // .getTime() on both sides, not string/Date equality — expectedUpdatedAt
+  // must be a real ISO string, since Date.prototype.toString() truncates
+  // to second precision and would false-positive on nearly every compare.
   const conflict = Boolean(
     expectedUpdatedAt &&
     before?.updatedAt &&
@@ -306,25 +267,16 @@ export async function setSharing(enabled: boolean, resumeId?: string) {
   };
 }
 
-// Epic 10 — sets/clears personalDetails.photo directly (immediate, like
-// setSharing above — accentColor/templateId's own "direct per-click save"
-// pattern, not the debounced autosave every other personalDetails field
-// uses), so a slow autosave debounce can never leave the DB pointing at a
-// blob that isn't actually uploaded yet. Scoped to just this one field via
-// dot-path $set rather than round-tripping the whole personalDetails
-// object, to avoid clobbering a concurrent in-flight autosave of some
-// other field. `new: false` (Mongoose's default) returns the document as
-// it was *before* the update — deliberately, so the caller (the Server
-// Action) can del() the previous blob without a second read.
+// Sets/clears personalDetails.photo immediately (not the debounced
+// autosave every other field uses), so autosave's debounce can never
+// leave the DB pointing at a blob that isn't actually uploaded yet.
+// Scoped to just this field via dot-path $set to avoid clobbering a
+// concurrent autosave of some other field.
 //
-// upsert: !resumeId — same condition saveResumeSection already uses, for
-// the same reason: an anon draft or a brand-new signed-in resume has no
-// Resume document at all until *something* is saved into it, and photo
-// shouldn't be the one field that can't be that first save. On upsert,
-// `previous` legitimately comes back null (nothing existed to return) —
-// only treat null as a real "not found" error on the explicit-resumeId
-// path, where upsert is off and a non-matching id really does mean the
-// resume is gone, not that this is the first save.
+// upsert: !resumeId, same as saveResumeSection — an anon draft or
+// brand-new resume has no document at all until something is saved
+// into it. On upsert, `previous` legitimately comes back null; only
+// treat null as a real error on the explicit-resumeId path.
 export async function setPhoto(photo: PhotoInput, resumeId?: string) {
   const session = await getSession();
   await connectToDatabase();
@@ -337,10 +289,8 @@ export async function setPhoto(photo: PhotoInput, resumeId?: string) {
   }
 
   const filter = resumeFilter(userId, anonId, resumeId);
-  // {new: true} to also hand back the post-update updatedAt (stale-write
-  // detection, PRD §6.11 — see saveResumeSection's identical reasoning)
-  // means the pre-update photo has to come from a separate read first,
-  // rather than the single findOneAndUpdate call this used to be.
+  // {new: true} below (for stale-write detection) means the pre-update
+  // photo needs its own separate read first.
   const previous = await ResumeModel.findOne(filter).select("personalDetails.photo").lean();
   if (!previous && resumeId) {
     throw new Error("No resume to attach a photo to yet");
@@ -358,11 +308,9 @@ export async function setPhoto(photo: PhotoInput, resumeId?: string) {
   };
 }
 
-// Marks the resume as freshly exported (Epic 7's dashboard "last exported"
-// column) — called from both PDF export routes right after a successful
-// render. Best-effort: a failure here should never fail the actual
-// download, so callers wrap this in their own try/catch or fire-and-forget
-// it rather than let it block the response.
+// Marks the resume as freshly exported (dashboard's "last exported"
+// column). Best-effort: a failure here should never fail the actual
+// download, so callers try/catch or fire-and-forget this.
 export async function markResumeExported(resumeId?: string) {
   const session = await getSession();
   await connectToDatabase();
@@ -377,23 +325,18 @@ export async function markResumeExported(resumeId?: string) {
   await ResumeModel.updateOne(filter, { $set: { lastExportedAt: new Date() } });
 }
 
-// Public read — no auth, no anon-cookie check. Only returns a resume that
-// exists, matches the shareId, AND has sharing currently enabled, so turning
-// sharing off immediately 404s the old link without needing to invalidate it.
-// Archived (soft-deleted) resumes are excluded too — sharing survives a
-// resume being edited, but not it being trashed.
+// Public read — no auth. Only returns a resume matching shareId with
+// sharing currently enabled, so turning sharing off immediately 404s the
+// old link. Archived (soft-deleted) resumes are excluded too.
 export async function getSharedResume(shareId: string) {
   await connectToDatabase();
   return ResumeModel.findOne({ shareId, sharingEnabled: true, archivedAt: null }).lean();
 }
 
-// Durable half of the undo story — see DeletedResumeEntry's own comment for
-// why this exists as a separate, self-purging (TTL-indexed) collection
-// rather than a field on the resume document itself. Fire-and-forget by
-// design: a failure to record a tombstone should never be allowed to block
-// the deletion the user actually asked for, so callers don't await this on
-// the critical path of the delete itself (see the "current" callers in
-// each *-form.tsx component).
+// Durable half of the undo story — a separate, self-purging (TTL-indexed)
+// collection rather than a field on the resume itself. Fire-and-forget:
+// a failure to record a tombstone should never block the deletion the
+// user actually asked for.
 export async function recordDeletedEntry(params: {
   section: DeletedEntrySection;
   data: unknown;
@@ -415,11 +358,9 @@ export async function recordDeletedEntry(params: {
   });
 }
 
-// Epic 7 — scoped to the specific resume once resumeId is known, so a
-// tombstone from a *different* one of this user's resumes never shows up
-// in "Recently deleted" while editing this one. Falls back to the old
-// userId/anonId-only filter for the legacy no-id single-resume path,
-// where every tombstone already belongs to the one resume anyway.
+// Scoped to the specific resume once resumeId is known, so a tombstone
+// from a different one of this user's resumes never shows up in
+// "Recently deleted" while editing this one.
 export async function getRecentlyDeletedEntries(resumeId?: string) {
   const { userId, anonId } = await resolveIdentity();
   if (!userId && !anonId) {
@@ -433,10 +374,8 @@ export async function getRecentlyDeletedEntries(resumeId?: string) {
   return DeletedResumeEntryModel.find(filter).sort({ deletedAt: -1 }).lean();
 }
 
-// Deletes the tombstone and re-appends its data to the resume's matching
-// array in one step — restoring is meant to be a one-shot action, not a
-// two-step "peek then confirm" flow, matching how the 5s client-side undo
-// itself feels instant.
+// Deletes the tombstone and re-appends its data in one step — restoring
+// is a one-shot action, not a "peek then confirm" flow.
 export async function restoreDeletedEntry(id: string, resumeId?: string) {
   const { userId, anonId } = await resolveIdentity();
   if (!userId && !anonId) {
@@ -477,8 +416,8 @@ export async function restoreDeletedEntry(id: string, resumeId?: string) {
   return tombstone;
 }
 
-// --- Multi-document dashboard (Epic 7) — all signed-in-only, matching the
-// backlog's own scope decision that anon drafts stay single-document. ---
+// --- Multi-document dashboard — all signed-in-only; anon drafts stay
+// single-document. ---
 
 async function requireSignedInUserId(): Promise<string> {
   const session = await getSession();
@@ -536,10 +475,9 @@ export async function createResumeFromOnboarding(input: {
   return String(resume._id);
 }
 
-// Deep clone, stripping identity/sharing fields that must never carry over
-// (PRD §2.3 step 2's own default naming, and — critically — sharing state:
-// a duplicate must never accidentally start out publicly shared just
-// because the original was).
+// Deep clone, stripping identity/sharing fields — critically, a
+// duplicate must never accidentally start out publicly shared just
+// because the original was.
 export async function duplicateResume(resumeId: string) {
   const userId = await requireSignedInUserId();
   await connectToDatabase();
@@ -558,29 +496,20 @@ export async function duplicateResume(resumeId: string) {
   return String(copy._id);
 }
 
-// Resume import (docs/REBUILD_BACKLOG.md Epic 7 Tier 2) — the one write
-// path in this file that assigns its own ids rather than trusting the
-// client, since the source of this data is an AI extraction, not a form
-// the user directly edited. Every array entry gets a fresh
-// crypto.randomUUID() here (the AI's own schema, validations/ai.ts's
-// importedResumeSchema, has no id field for it to invent). personalDetails
-// is spread over defaultPersonalDetails rather than assigned directly —
-// the AI schema only asks for the fields worth extracting (fullName,
-// headline, email, phone, location, summary, nationality); photo/locale/
-// dateOfBirth/showDateOfBirth/maritalStatus/showMaritalStatus all keep
-// their real defaults, exactly as if the user had left them blank.
+// The one write path in this file that assigns its own ids rather than
+// trusting the client, since the source is an AI extraction, not a form
+// the user directly edited — every array entry gets a fresh
+// crypto.randomUUID() here. personalDetails is spread over
+// defaultPersonalDetails since the AI schema only asks for a subset of
+// fields; the rest keep their real defaults, as if left blank.
 export async function createResumeFromImport(data: ImportedResume) {
   const userId = await requireSignedInUserId();
   await connectToDatabase();
 
-  // Every description field renders via dangerouslySetInnerHTML
-  // (resume-preview.tsx) — every other write path sanitizes at this exact
-  // boundary (saveEmploymentAction/saveEducationAction/
-  // saveCustomSectionsAction in actions/resume.ts) before persisting, and
-  // this one is no different just because the HTML came from a model
-  // instead of Tiptap: nothing stops a PDF from containing adversarial
-  // text aimed at the model, so the model's own HTML output is exactly as
-  // untrusted as anything else that ends up in this field.
+  // Every description renders via dangerouslySetInnerHTML, so the
+  // model's HTML output is sanitized here same as any other write path —
+  // a PDF can contain adversarial text aimed at the model just as easily
+  // as a user typing directly.
   const resume = await ResumeModel.create({
     userId,
     name: data.personalDetails.fullName || "Imported resume",

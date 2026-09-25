@@ -8,22 +8,14 @@ import { useState } from "react";
 import { createResumeAction } from "@/app/actions/resume";
 import { cn } from "@/lib/utils";
 
-// Contextual bottom tab bar for the dashboard/account route group — the
-// mobile-native redesign's answer to "no persistent way to navigate
-// without going back through the desktop-only SiteHeader row." Deliberately
-// scoped to just these two routes rather than a global site-wide bar: the
-// builder route group already has its own mode-switcher (Edit/Preview/
-// Customize, see builder-header-bar.tsx, Phase 2) and marketing/auth pages
-// have nothing to navigate between. "+ New" calls the exact same
-// createResumeAction() dashboard-shell.tsx's own "New resume" button
-// calls — no duplicate creation logic, just a second entry point to it.
+// Scoped to just dashboard/account rather than a global bar — the builder
+// route group has its own mode-switcher, and marketing/auth pages have
+// nothing to navigate between. "+ New" calls the same createResumeAction()
+// dashboard-shell.tsx's own button does.
 //
-// English-only for now, unlike the rest of this app's real i18n coverage —
-// wiring translated labels through here would mean making the root layout
-// async to resolve them server-side and threading them down, a bigger
-// lift than this component's own scope; same deliberate, documented
-// boundary this project already accepts for CoverLetterShell's deep field
-// labels. Flagged as a real gap, not an oversight.
+// English-only for now — wiring translated labels through here means
+// making the root layout async to resolve them server-side, a bigger lift
+// than this component's scope. A real gap, not an oversight.
 const TAB_BAR_ROUTES = ["/dashboard", "/account"];
 
 export function MobileTabBar() {
@@ -66,10 +58,9 @@ export function MobileTabBar() {
         type="button"
         onClick={handleCreate}
         disabled={creating}
-        // Distinct from dashboard-shell.tsx's own "New resume" button
-        // (still in the DOM below lg, just CSS-hidden) — two on-screen
-        // controls sharing one accessible name would be indistinguishable
-        // to a screen reader.
+        // Distinct from dashboard-shell.tsx's own "New resume" button (still
+        // in the DOM below lg, just CSS-hidden) — same accessible name would
+        // be indistinguishable to a screen reader.
         aria-label="Create new resume"
         className="-mt-6 flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg disabled:opacity-50"
       >

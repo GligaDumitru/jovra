@@ -19,11 +19,8 @@ import {
 
 type Step = "start" | "link-sent" | "password";
 
-// Resolved server-side (getTranslations("LoginWizard")/getTranslations
-// ("Auth")) and passed down — see src/lib/i18n/format.ts's own comment for
-// why this app prop-drills translated strings into client forms instead of
-// a context provider. linkSentMessage keeps its {email} placeholder raw
-// (only known client-side) and gets formatMessage()'d at render.
+// Resolved server-side and prop-drilled in. linkSentMessage keeps its
+// {email} placeholder raw and gets formatMessage()'d at render.
 export type LoginWizardLabels = {
   emailLabel: string;
   next: string;
@@ -42,16 +39,10 @@ export type LoginWizardLabels = {
   registerLink: string;
 };
 
-// email (or GitHub) first, then either a magic link or a password, each its
-// own small step — rather than one form with every field visible at once.
-// Entering an email skips straight to sending the link (no "pick a method"
-// step): landing on the check-your-inbox screen with a "use password
-// instead" fallback for the rare case a link never arrives. Each step is
-// its own react-hook-form instance against its own schema (src/lib/
-// validations/auth.ts), same shared client+server validation pattern every
-// other auth form in this file's siblings already uses; only the step
-// state itself (which view, and the email carried between them) lives
-// outside RHF.
+// Email (or GitHub) first, then either a magic link or a password, each
+// its own step rather than one form with every field visible at once.
+// Entering an email skips straight to sending the link, landing on the
+// check-your-inbox screen with a "use password instead" fallback.
 export function LoginWizard({ labels }: { labels: LoginWizardLabels }) {
   const [step, setStep] = useState<Step>("start");
   const [email, setEmail] = useState("");

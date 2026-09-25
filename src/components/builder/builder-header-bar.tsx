@@ -14,15 +14,10 @@ import { useResumeId } from "@/lib/resume/resume-id-context";
 import { useAutosave } from "@/lib/resume/use-autosave";
 import { cn } from "@/lib/utils";
 
-// Second header row, specific to /builder — the global SiteHeader (logo,
-// theme toggle, sign in/register) stays exactly as-is above it, since
-// losing sign-in access here would break the anon-draft-then-register
-// story this app is built around. Not a full replacement of the generic
-// header the way the reference product does it; a deliberate, smaller
-// deviation to avoid that regression. h-14, an explicit height (not
-// auto-from-padding) for the same reason SiteHeader has h-16 — builder-
-// shell.tsx's independent-scroll height math (Epic 16) needs a known
-// constant to subtract via calc(), not a value that could silently drift.
+// Second header row, specific to /builder — the global SiteHeader stays
+// above it unchanged. h-14 is explicit (not auto-from-padding), same as
+// SiteHeader's h-16: builder-shell.tsx's independent-scroll height math
+// needs a known constant to subtract, not a value that could drift.
 export function BuilderHeaderBar({
   labels,
   initialName,
@@ -31,60 +26,40 @@ export function BuilderHeaderBar({
 }: {
   labels: BuilderLabels;
   initialName: string;
-  // Expand/Collapse-all (Epic 16b) only applies to the Edit tab's
-  // collapsible sections — the state itself is owned by BuilderShell (a
-  // single toggle needs to see every section at once), passed down here
-  // purely so the trigger can live centered in the navbar alongside the
-  // Edit/Customize tabs instead of floating above the edit column and
-  // eating into the space meant for edit/preview.
+  // Owned by BuilderShell (one toggle needs to see every section at once),
+  // passed down so the trigger can live centered in this navbar.
   allCollapsed: boolean;
   onToggleAllCollapsed: () => void;
 }) {
   const [name, setName] = useState(initialName);
-  // The name reads as plain text by default — only a click (or the hover-
-  // revealed pencil affordance) switches it into an editable input. The
-  // previous always-editable input made every document name look and act
-  // like a form field even when nobody was renaming anything.
+  // Reads as plain text by default — a click (or the pencil affordance)
+  // switches it into an editable input, rather than always looking like
+  // a form field.
   const [editing, setEditing] = useState(false);
   const resumeId = useResumeId();
   useAutosave(name, (value) => saveResumeNameAction(value, resumeId));
 
   const searchParams = useSearchParams();
   const tabParam = searchParams.get("tab");
-  // "preview" is a real third state, not just a mobile CSS trick — below
-  // `lg`, builder-shell.tsx shows only one column at a time, and this is
-  // how a mobile user switches from editing to seeing the live preview.
-  // At `lg`+ both columns already show side by side, so the Preview link
-  // itself is `lg:hidden` below — a desktop viewer can't reach this state
-  // through the UI, though a deep link or a resize-from-mobile could still
-  // land here, which builder-shell.tsx's own column-visibility classes
-  // handle gracefully (treated the same as "edit" at `lg`+).
+  // "preview" is a real third state, not just a mobile trick — below `lg`,
+  // builder-shell.tsx shows only one column at a time, and this is how a
+  // mobile user switches from editing to the live preview. The Preview
+  // link itself is `lg:hidden`, since both columns already show at `lg`+.
   const activeTab =
     tabParam === "customize" ? "customize" : tabParam === "preview" ? "preview" : "edit";
-  // Mobile overflow sheet (Expand/Collapse-all + Cover letter) — below
-  // `lg`, this row genuinely doesn't fit "My resumes" + name + 3 tabs +
-  // these two secondary actions inline (confirmed directly: the name's
-  // rename-pencil icon and the Preview tab visually overlapped at a real
-  // Pixel-7-width viewport once the third tab was added, an
-  // opacity:0-but-still-hit-testable element intercepting clicks meant for
-  // a sibling — not a hypothetical, a reproduced click-interception bug).
-  // Moving these two lower-frequency actions behind a "···" trigger below
-  // `lg` removes enough shrink-0 width from the row to fit; desktop's
-  // inline row is untouched (`hidden lg:flex` below).
+  // Below `lg` this row doesn't fit "My resumes" + name + 3 tabs + these
+  // two secondary actions inline — moving them behind a "···" trigger
+  // frees enough width; desktop's inline row is untouched.
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  // Epic 7 — the anon-draft /builder route has no id in the URL at all;
-  // the signed-in /builder/[resumeId] route needs it on every tab link so
-  // switching tabs (or reloading) doesn't lose which document you're on.
+  // The anon-draft /builder route has no id in the URL; the signed-in
+  // route needs it on every tab link so switching tabs doesn't lose which
+  // document you're on.
   const basePath = resumeId ? `/builder/${resumeId}` : "/builder";
   const coverLetterHref = `${basePath}/cover-letter`;
 
   return (
-    // Direct user feedback: Edit/Customize + Expand-all + Cover letter used
-    // to sit in their own row above the edit column, eating vertical space
-    // that should go entirely to editing/previewing. Moved here as a
-    // centered group instead — equal flex-1 on both outer sections keeps
-    // the center group visually centered regardless of how wide the left
-    // (rename) or right (currently empty) sections are.
+    // Equal flex-1 on both outer sections keeps the center tab group
+    // visually centered regardless of how wide the left/right sections are.
     <div className="flex h-14 items-center gap-4 border-b px-6">
       <div className="flex min-w-0 flex-1 items-center gap-3">
         {resumeId && (
@@ -118,8 +93,7 @@ export function BuilderHeaderBar({
           >
             <span className="t-body min-w-0 truncate font-medium">{name || labels.untitled}</span>
             {/* Hover doesn't exist on touch — dimly visible by default
-            below `lg` so mobile has some rename affordance at all;
-            desktop keeps the original hover-only reveal unchanged. */}
+            below `lg` so mobile has some rename affordance at all. */}
             <PencilIcon
               className="size-3.5 shrink-0 text-muted-foreground opacity-0 group-hover/rename:opacity-100 max-lg:opacity-60"
               aria-hidden="true"
@@ -140,9 +114,8 @@ export function BuilderHeaderBar({
           >
             {labels.edit}
           </Link>
-          {/* Mobile-only third tab — see the activeTab comment above for
-          why `lg`+ never needs this: both columns already show together
-          there. */}
+          {/* Mobile-only third tab — `lg`+ never needs this since both
+          columns already show together. */}
           <Link
             href={`${basePath}?tab=preview`}
             className={cn(

@@ -8,12 +8,7 @@ import type {
 } from "@/lib/validations/resume";
 
 // A compact, flattened shape for feeding a resume into an AI prompt as
-// JSON (critique/keyword-gap/cover-letter-generation, src/app/actions/ai.ts)
-// — unrelated to rendering. This used to double as the PDF template's data
-// shape too, back when PDF export ran through a separate Handlebars
-// template; export now server-renders the same React component the live
-// preview uses (see ResumePreview's own comment), so this function's only
-// remaining job is AI-prompt formatting.
+// JSON — unrelated to rendering.
 type SummaryListItem = { title: string; meta: string; description: string };
 type SummarySection =
   | { title: string; items: SummaryListItem[]; text?: undefined }
@@ -46,11 +41,9 @@ export function summarizeResumeForPrompt(resume: {
   const { personalDetails, links, employment, education, skills, customSections, sectionOrder } =
     resume;
 
-  // Deliberately excludes dateOfBirth/maritalStatus even when shown on the
-  // resume — these are exactly the culturally-sensitive fields PRD §5.4/§8.8
-  // exists to protect, and an AI prompt has no legitimate need for them
-  // regardless of the user's own display choice. Don't widen this to a
-  // blanket personalDetails spread without checking this comment first.
+  // Deliberately excludes dateOfBirth/maritalStatus even when shown on
+  // the resume — culturally-sensitive fields an AI prompt has no
+  // legitimate need for. Don't widen this to a blanket spread.
   const contactLine = [
     personalDetails.email,
     personalDetails.phone,

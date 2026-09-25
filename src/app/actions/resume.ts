@@ -54,20 +54,15 @@ import {
   textSettingsSchema,
 } from "@/lib/validations/resume";
 
-// `updatedAt`/`conflict` back stale-write detection (PRD §6.11) — only
-// populated by the content-bearing autosave actions below (the ones a user
-// can lose real typed work from), not the direct single-value saves
-// (template/accent-color/level-toggles) where last-write-wins has no real
-// content-loss risk worth the extra plumbing.
+// `updatedAt`/`conflict` back stale-write detection — only populated by the
+// content-bearing autosave actions below, not the direct single-value
+// saves (template/accent-color/level-toggles), where last-write-wins is fine.
 export type SaveResult = { error?: string; updatedAt?: string; conflict?: boolean } | undefined;
 
-// Epic 7 — every save action below takes an optional trailing `resumeId`,
-// threaded through from useResumeId() at each call site (see
+// Every save action below takes an optional trailing `resumeId` (see
 // resume-id-context.tsx). Omitted, it's the legacy single-document
-// behavior every one of these already had; when a resumeId is present but
-// doesn't resolve to a resume the caller actually owns, saveResumeSection
-// returns null (no upsert on that path) and these surface that as a real
-// error rather than silently no-op'ing.
+// behavior; when present but not owned by the caller, saveResumeSection
+// returns null and these surface that as a real error.
 export async function savePersonalDetailsAction(
   input: PersonalDetailsInput,
   resumeId?: string,
@@ -116,9 +111,8 @@ export async function saveEmploymentAction(
     return { error: "Check the form for errors." };
   }
 
-  // Description is real Tiptap HTML now (Epic 17c), not a plain string —
-  // sanitize at the same write boundary saveCoverLetterAction already uses,
-  // so every future reader (preview, PDF export) trusts what's in the DB.
+  // Description is real Tiptap HTML — sanitize at the write boundary so
+  // every reader (preview, PDF export) can trust what's in the DB.
   const employment = parsed.data.map((entry) => ({
     ...entry,
     description: sanitizeHtml(entry.description),
@@ -168,9 +162,7 @@ export async function saveSkillsAction(
     }
     return { updatedAt: saved.updatedAt.toISOString(), conflict: saved.conflict };
   } catch (error) {
-    // Backstop only — skills-form.tsx already dedupes case-insensitively
-    // before this is ever called, so this should be unreachable in normal
-    // use (see Resume.ts's own comment on the skills path's validator).
+    // Backstop only — skills-form.tsx already dedupes before this is called.
     if (error instanceof mongoose.Error.ValidationError) {
       return { error: "You already have a skill with that name." };
     }
@@ -262,10 +254,8 @@ export async function saveAccentColorAction(
   return { updatedAt: saved.updatedAt.toISOString() };
 }
 
-// Skill/language level display toggles (resume.io-style redesign) — same
-// direct per-click save as accentColor/templateId, not the debounced
-// autosave the skills/languages arrays themselves use, since each is a
-// single boolean flip, not free-typed content.
+// Same direct per-click save as accentColor/templateId, not the debounced
+// autosave the arrays themselves use — this is a single boolean flip.
 export async function saveSkillsShowLevelAction(
   input: boolean,
   resumeId?: string,
@@ -389,10 +379,8 @@ const deletedEntryDataSchemas: Record<DeletedEntrySection, z.ZodTypeAny> = {
   custom: customSectionItemSchema,
 };
 
-// Fire-and-forget from the caller's side (see use-undoable-remove.ts's
-// onExpire) — recording the tombstone must never block or fail the actual
-// deletion the user asked for, so this deliberately has no error return
-// path a form component could act on.
+// Fire-and-forget — recording the tombstone must never block or fail the
+// deletion itself, so this has no error return a caller could act on.
 export async function recordDeletedEntryAction(
   section: DeletedEntrySection,
   data: unknown,
@@ -408,9 +396,8 @@ export async function recordDeletedEntryAction(
 
 export async function getRecentlyDeletedEntriesAction(resumeId?: string) {
   const entries = await getRecentlyDeletedEntries(resumeId);
-  // Normalized to plain JSON-safe shapes before crossing the Server Action
-  // boundary — Mongoose's lean() _id is an ObjectId instance, which isn't a
-  // serializable React Server Action return type.
+  // Mongoose's lean() _id is an ObjectId, not serializable across the
+  // Server Action boundary — normalize to plain JSON-safe shapes.
   return entries.map((entry) => ({
     id: String(entry._id),
     section: entry.section as DeletedEntrySection,
@@ -430,7 +417,7 @@ export async function restoreDeletedEntryAction(
   }
 }
 
-// --- Multi-document dashboard (Epic 7) ---
+// --- Multi-document dashboard ---
 
 export type ResumeSummary = {
   id: string;

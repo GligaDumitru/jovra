@@ -4,18 +4,10 @@ import { type RefObject, useEffect, useState } from "react";
 
 import type { PageFormat } from "@/lib/validations/resume";
 
-// Portrait aspect ratio (height/width) per page format. The live preview
-// panel and the PDF export render the exact same component (see
-// resume-preview.tsx) at very different widths — an arbitrary
-// builder-sidebar width vs. print's actual page content width — so the
-// "one page" budget here is expressed as an aspect ratio rather than a
-// fixed pixel height: at any given rendered width, one page's worth of
-// content is that width times this ratio. That's what makes the same
-// compression pass mean the same thing in both places without requiring
-// the containers to be pixel-identical. US Letter is shorter/wider
-// relative to A4 (11:8.5 vs 297:210mm), so the same content needs more
-// compression, or overflows sooner, purely from the format choice (Epic
-// 8c) — that's expected, not a bug to work around.
+// Portrait aspect ratio (height/width) per page format. Expressed as a
+// ratio rather than a fixed pixel height since the live preview and the PDF
+// export render the same component at very different widths — at any
+// rendered width, one page's content is that width times this ratio.
 export const PAGE_FORMAT_ASPECT_RATIO: Record<PageFormat, number> = {
   a4: 297 / 210,
   letter: 11 / 8.5,
@@ -23,18 +15,14 @@ export const PAGE_FORMAT_ASPECT_RATIO: Record<PageFormat, number> = {
 
 const MAX_FIT_LEVEL = 3;
 
-// Progressively tightens line-height, then spacing, then font-size — fixed
-// priority order per the PRD (§5.6), each level a superset of the last
-// (see the `--fit-*` custom properties in template-styles.ts) — until the
-// content fits the one-page budget or every level has been tried. Never
-// truncates: if it still overflows at max compression, `overflowing` stays
-// true and the caller is expected to just let the content flow to a second
-// page (resume-sheet has no height cap of its own).
+// Progressively tightens line-height, then spacing, then font-size (see the
+// `--fit-*` custom properties in template-styles.ts) until content fits one
+// page or every level's been tried. Never truncates — if it still overflows
+// at max compression, `overflowing` stays true and content flows to a
+// second page.
 //
-// Sets `data-fit-ready="true"` on the element once settled — render-pdf.ts
-// waits on that selector before calling page.pdf(), since this measurement
-// pass needs a real DOM to run in Puppeteer's page too, not just the
-// interactive browser preview.
+// Sets `data-fit-ready="true"` once settled — render-pdf.ts waits on that
+// selector before calling page.pdf().
 export function useOnePageFit(
   ref: RefObject<HTMLElement | null>,
   dependencyKey: string,

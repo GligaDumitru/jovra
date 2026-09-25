@@ -1,11 +1,6 @@
-// Top 50 countries for the phone-number country selector (personal-details-
-// form.tsx's PhoneInput) — a blend of population and global business/tech
-// relevance (every G7 economy, most of the EU, the major APAC/LatAm/MEA
-// hubs), not a strict population ranking, plus Romania explicitly (this
-// app's own home market). Sorted alphabetically by name, matching the
-// standard professional-website pattern (type-ahead in the select jumps by
-// first letter) rather than a population-ranked list that's harder to
-// scan for a specific country.
+// Top 50 countries for the phone-number country selector — a blend of
+// population and global business/tech relevance, not a strict ranking.
+// Sorted alphabetically by name so type-ahead in the select works.
 export type PhoneCountry = {
   code: string; // ISO 3166-1 alpha-2
   name: string;

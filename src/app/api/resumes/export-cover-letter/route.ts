@@ -19,9 +19,8 @@ export async function GET(request: Request) {
   if (resumeId) {
     printUrl.searchParams.set("resumeId", resumeId);
   }
-  // Cover letters have no user-configurable margin (Epic 8c's layout
-  // controls are resume-only) — match the fixed 56px .cover-letter-sheet
-  // padding template-styles.ts already uses.
+  // Cover letters have no user-configurable margin — match the fixed 56px
+  // .cover-letter-sheet padding template-styles.ts already uses.
   const pdf = await renderPdf({ url: printUrl.toString(), cookieHeader, topBottomMarginPx: 56 });
   await markResumeExported(resumeId).catch((error: unknown) => console.error(error));
 

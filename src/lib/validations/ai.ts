@@ -16,18 +16,12 @@ export const keywordGapSchema = z.object({
 
 export type KeywordGap = z.infer<typeof keywordGapSchema>;
 
-// Resume import (docs/REBUILD_BACKLOG.md Epic 7 Tier 2) — a deliberately
-// separate, looser shape from validations/resume.ts's own schemas, not a
-// reuse of them: those require an `id` on every entry (nothing for the
-// model to invent — real ids come from crypto.randomUUID() once this
-// lands in service.ts) and carry fields with no sensible extraction
-// target (photo, locale, showDateOfBirth/showMaritalStatus). Every leaf
-// defaults to "" / false / [] rather than being a bare `.optional()`, so
-// a field the model omits still produces a real value generateObject's
-// own zod-parse won't choke on, and so every downstream consumer can
-// assume the key is always present — same "always a string, never
-// undefined" convention validations/resume.ts's own default*Entry
-// objects already use.
+// A deliberately separate, looser shape from validations/resume.ts's own
+// schemas — those require an `id` on every entry (nothing for the model
+// to invent) and carry fields with no sensible extraction target (photo,
+// locale, showDateOfBirth). Every leaf defaults to "" / false / [] so a
+// field the model omits still produces a real value, and every
+// downstream consumer can assume the key is always present.
 export const importedResumeSchema = z.object({
   personalDetails: z.object({
     fullName: z.string().default(""),
@@ -75,10 +69,8 @@ export const importedResumeSchema = z.object({
     .default([]),
   skills: z.array(z.object({ name: z.string().default("") })).default([]),
   languages: z.array(z.object({ name: z.string().default("") })).default([]),
-  // Anything real in the source résumé that doesn't fit employment/
-  // education/skills/languages — certifications, projects, awards,
-  // volunteer work, publications — one custom section per category found,
-  // matching how a user would organize the same content manually.
+  // Anything real that doesn't fit employment/education/skills/languages
+  // — certifications, projects, awards — one custom section per category.
   customSections: z
     .array(
       z.object({

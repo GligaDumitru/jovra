@@ -1,35 +1,26 @@
 import { z } from "zod";
 
-// Resume sections are draft/autosave state, not a gated submission — fields
-// stay lenient (no "required") so saving mid-fill-out never blocks on an
-// empty field the user hasn't gotten to yet. Format checks (email, url) still
-// apply when a value is present.
+// Resume sections are draft/autosave state, not a gated submission —
+// fields stay lenient (no "required") so saving mid-fill-out never
+// blocks on an empty field the user hasn't gotten to yet.
 //
-// Bullet/summary-style free text (the fields a user actually writes prose
-// into, as opposed to short identity fields) is deliberately NOT
-// length-capped in Zod — the PRD's own validation table (§7) calls this out
-// as "Warning only, with live counter", not blocking, and a resume builder
-// whose only real competitor is an unconstrained Word document shouldn't be
-// stricter than Word. SOFT_TEXT_LIMIT is a display-only figure the UI shows
-// as a counter (see CharacterCounter) — it never rejects a save.
+// Prose fields are deliberately NOT length-capped in Zod — a resume
+// builder whose only real competitor is an unconstrained Word document
+// shouldn't be stricter than Word. SOFT_TEXT_LIMIT is a display-only
+// counter figure; it never rejects a save.
 export const SOFT_TEXT_LIMIT = 2000;
 
-// Target-country list backing locale-aware default visibility (PRD §5.4/§8.8)
-// — kept small and explicit rather than a full ISO country list, since only
-// these actually drive a different default (see getLocaleVisibilityDefaults,
-// src/lib/resume/locale-visibility.ts). "" means "not set" and defaults
-// hidden, same as any locale not in this list.
+// Kept small and explicit rather than a full ISO country list, since
+// only these actually drive a different visibility default. "" means
+// "not set" and defaults hidden, same as any locale not in this list.
 export const TARGET_LOCALES = ["US", "UK", "CA", "DE", "AT", "CH", "FR"] as const;
 export type TargetLocale = (typeof TARGET_LOCALES)[number];
 const targetLocaleSchema = z.union([z.literal(""), z.enum(TARGET_LOCALES)]);
 
-// Epic 10 — a real Vercel Blob asset, not just a bare URL string: keeping
-// `pathname` (the blob's own storage key) alongside `url` is what lets a
-// replace/remove flow actually delete the previous blob (`del(pathname)`)
-// instead of leaking orphaned files in storage every time a user changes
-// their photo. Nullable as a whole object — "no photo" and "photo, but its
-// url happens to be empty" would otherwise be two different invalid states
-// to guard against everywhere this gets read.
+// A real Vercel Blob asset, not just a bare URL — `pathname` (the blob's
+// storage key) alongside `url` is what lets replace/remove actually
+// delete the previous blob instead of leaking orphaned files. Nullable
+// as a whole object, so "no photo" is one state, not two.
 export const photoSchema = z
   .object({
     url: z.url(),
@@ -43,16 +34,10 @@ export const personalDetailsSchema = z.object({
   fullName: z.string().trim().max(120, "Keep it under 120 characters"),
   headline: z.string().trim().max(160, "Keep it under 160 characters"),
   email: z.union([z.literal(""), z.email("Enter a valid email")]),
-  // `phone` stays the single rendered value every consumer (preview, PDF/
-  // DOCX export, AI resume summarizer) already reads as one flat string —
-  // zero changes needed at any of those. `phoneCountry` (ISO 3166-1
-  // alpha-2, "" = none picked yet) exists only so the PhoneInput UI can
-  // re-select the right country/dial-code on reload; PhoneInput composes
-  // the two into `phone`'s actual stored value on every edit, same
-  // "derived field lives in the DB too, for convenience, not as a second
-  // source of truth" shape as nothing else in this schema currently needs,
-  // but the alternative (reverse-parsing a dial code back out of an
-  // arbitrary stored string) is far more fragile.
+  // `phone` stays the single flat string every consumer reads.
+  // `phoneCountry` (ISO 3166-1 alpha-2) exists only so PhoneInput can
+  // re-select the right dial code on reload — reverse-parsing it back
+  // out of the stored string would be far more fragile.
   phone: z.string().trim().max(40, "Keep it under 40 characters"),
   phoneCountry: z.string().max(2),
   location: z.string().trim().max(120, "Keep it under 120 characters"),
@@ -62,21 +47,14 @@ export const personalDetailsSchema = z.object({
   showDateOfBirth: z.boolean(),
   maritalStatus: z.string().trim().max(40, "Keep it under 40 characters"),
   showMaritalStatus: z.boolean(),
-  // Epic 14 — separate from `locale` (the target-country selector driving
-  // default field visibility, Epic 9): nationality is the candidate's own
-  // identity, locale is which market's hiring norms they're targeting.
-  // Genuinely different fields, deliberately not conflated even though
-  // they're adjacent concepts.
+  // Separate from `locale` (which market's hiring norms they're
+  // targeting) — nationality is the candidate's own identity.
   nationality: z.string().trim().max(80, "Keep it under 80 characters"),
-  // Epic 10 — set/cleared by uploadPhotoAction/removePhotoAction directly
-  // (immediate, like accentColor/templateId), never typed into by the
-  // regular personal-details autosave path.
+  // Set/cleared by uploadPhotoAction/removePhotoAction directly, never
+  // by the regular personal-details autosave path.
   photo: photoSchema,
-  // PRD §5.4/§8.8 groups photo with dateOfBirth/maritalStatus under the
-  // same locale-norm rule — independent of whether `photo` itself is set,
-  // same as showDateOfBirth is independent of dateOfBirth's own value, so
-  // a photo uploaded for one target locale can be hidden without deleting
-  // it if the user re-targets to a market where it's a liability.
+  // Independent of whether `photo` itself is set, so a photo uploaded
+  // for one target locale can be hidden without deleting it.
   showPhoto: z.boolean(),
 });
 
@@ -143,10 +121,9 @@ export const employmentEntrySchema = z
     current: z.boolean(),
     description: z.string().trim(),
   })
-  // Month inputs (YYYY-MM) sort lexicographically, so a plain string
-  // comparison is correct here. Blocking, not just a warning — an end date
-  // before the start date can only ever be a mistake, never a legitimate
-  // resume (unlike e.g. overlapping entries, which are real and allowed).
+  // Month inputs (YYYY-MM) sort lexicographically, so plain string
+  // comparison works. Blocking, not a warning — an end date before the
+  // start date can only ever be a mistake.
   .refine(
     (entry) =>
       entry.current || !entry.startDate || !entry.endDate || entry.endDate >= entry.startDate,
@@ -204,17 +181,10 @@ export const defaultEducationEntry: Omit<EducationEntryInput, "id"> = {
   description: "",
 };
 
-// Proficiency level (Epic 14, "Essential" template's skill/language bars)
-// — a real, deliberate reopening of a trade-off the PRD itself argues
-// against project-wide (§18.7: self-rated proficiency is "unverifiable,
-// often inflated"), decided explicitly rather than silently: scoped to
-// this one optional field per skill/language, nullable so every other
-// template keeps rendering exactly as it always has (no bar without a
-// level) — not a blanket reversal of that stance. `.optional()` alongside
-// `.nullable()` so a skill entry saved before this field existed (missing
-// the key entirely, not `null`) still validates — the same class of bug
-// Epic 9's dateOfBirth/maritalStatus hit, avoided here since there's no
-// read-time migration helper for entries nested inside an array.
+// Proficiency level, for the Essential template's skill/language bars —
+// nullable so every other template keeps rendering with no bar. Also
+// `.optional()` so a skill entry saved before this field existed (the
+// key genuinely missing, not `null`) still validates.
 export const PROFICIENCY_LEVEL_MIN = 1;
 export const PROFICIENCY_LEVEL_MAX = 5;
 export const proficiencyLevelSchema = z
@@ -272,8 +242,7 @@ export const defaultCustomSectionItem: Omit<CustomSectionItemInput, "id"> = {
   description: "",
 };
 
-// Client-safe home for this type (service.ts is server-only) — shared by
-// the restore-tombstone flow's client components and server actions alike.
+// Client-safe home for this type (service.ts is server-only).
 export const DELETED_ENTRY_SECTIONS = [
   "employment",
   "education",
@@ -288,13 +257,9 @@ export const TEMPLATE_IDS = ["minimal", "modern", "classic", "essential", "profe
 export type TemplateId = (typeof TEMPLATE_IDS)[number];
 export const templateIdSchema = z.enum(TEMPLATE_IDS);
 
-// Accent color (Epic 8a) — independent of templateId, applies across
-// whichever template is selected via a CSS custom property
-// (template-styles.ts's --accent-color), so switching templates doesn't
-// silently lose a chosen color. `null` means "no override" — each
-// template keeps its own built-in default accent (e.g. modern's blue,
-// minimal/classic's neutral gray), matching every resume created before
-// this field existed.
+// Independent of templateId, applies across whichever template is
+// selected, so switching templates doesn't lose a chosen color. `null`
+// means "no override" — each template keeps its own default accent.
 export const accentColorSchema = z
   .string()
   .regex(/^#[0-9a-f]{6}$/i, "Use a hex color like #2563eb")
@@ -308,30 +273,24 @@ export const PRESET_ACCENT_COLORS = [
   "#7c3aed",
 ] as const;
 
-// Text customization (Epic 8b) — a deliberately small, curated font list
-// (not "any Google Font"), matching this project's existing next/font
-// loading pattern (Geist Sans/Mono in layout.tsx) to keep FOUT/bundle risk
-// bounded. "system-sans"/"system-serif" reuse whichever built-in stack the
-// selected template already ships (zero extra load); "inter"/"lora" are
-// real next/font/google-loaded alternatives, one modern sans + one modern
-// serif. All three fields are independently nullable — unset means "use
-// the template's own default," the same override-vs-fallback shape
-// accentColor already established.
+// A deliberately small, curated font list, not "any Google Font" — keeps
+// FOUT/bundle risk bounded. "system-sans"/"system-serif" reuse whichever
+// stack the template already ships; "inter"/"lora" are real
+// next/font/google-loaded alternatives. All three nullable — unset means
+// "use the template's own default."
 export const FONT_IDS = ["system-sans", "system-serif", "inter", "lora"] as const;
 export type FontId = (typeof FONT_IDS)[number];
 const fontIdSchema = z.enum(FONT_IDS).nullable();
 
-// Percentage-based (100 = a template's own default 1.4 line-height), not a
-// raw CSS line-height number — keeps the slider's displayed value legible
-// ("120%") without the UI needing to know each template's own base figure.
+// Percentage-based (100 = a template's default), not a raw CSS
+// line-height number — keeps the slider's value legible ("120%") without
+// the UI needing to know each template's own base figure.
 export const LINE_HEIGHT_MIN = 80;
 export const LINE_HEIGHT_MAX = 160;
 const lineHeightPercentSchema = z.number().min(LINE_HEIGHT_MIN).max(LINE_HEIGHT_MAX).nullable();
 
-// Discrete stops (PRD reference shows a named readout, e.g. "S"), not a
-// free continuous value — simpler data model, and it avoids a user
-// dragging into an unreadably tiny/huge extreme the way a raw px input
-// would allow.
+// Discrete stops, not a free continuous value — avoids a user dragging
+// into an unreadably tiny/huge extreme the way a raw px input would allow.
 export const FONT_SIZE_STEPS = ["s", "m", "l"] as const;
 export type FontSizeStep = (typeof FONT_SIZE_STEPS)[number];
 const fontSizeStepSchema = z.enum(FONT_SIZE_STEPS).nullable();
@@ -348,30 +307,25 @@ export const defaultTextSettings: TextSettingsInput = {
   fontSize: null,
 };
 
-// Layout customization (Epic 8c).
 const PAGE_FORMATS = ["a4", "letter"] as const;
 export type PageFormat = (typeof PAGE_FORMATS)[number];
 const pageFormatSchema = z.enum(PAGE_FORMATS).nullable();
 
 // "Mar 2022" / "03/2022" / "2022-03" — swaps resume-preview.tsx's own
-// month-formatting function; the third option matches the raw <input
-// type="month"> value already stored, so it's a genuine no-op formatter,
-// not just "the default."
+// month-formatting function; "iso" matches the raw <input type="month">
+// value already stored, so it's a genuine no-op formatter.
 const DATE_FORMATS = ["short-month-year", "numeric-slash", "iso"] as const;
 export type DateFormat = (typeof DATE_FORMATS)[number];
 const dateFormatSchema = z.enum(DATE_FORMATS).nullable();
 
-// Page margins, in inches — matches the reference's own unit for these
-// two controls. Reference also shows a third, separate "Header & Footer"
-// inches control; not built here, since Jovra's templates have no running
-// header/footer region distinct from ordinary top/bottom page padding —
-// there'd be nothing for a third control to actually move.
+// Page margins, in inches. No separate "Header & Footer" control —
+// Jovra's templates have no running header/footer distinct from
+// ordinary page padding, so there'd be nothing for it to move.
 export const PAGE_MARGIN_MIN = 0.25;
 export const PAGE_MARGIN_MAX = 1.5;
 const pageMarginSchema = z.number().min(PAGE_MARGIN_MIN).max(PAGE_MARGIN_MAX).nullable();
 
-// Internal spacing, in pt — matches the reference's own unit for these
-// four controls.
+// Internal spacing, in pt.
 export const SPACING_PT_MIN = 0;
 export const SPACING_PT_MAX = 36;
 const spacingPtSchema = z.number().min(SPACING_PT_MIN).max(SPACING_PT_MAX).nullable();
@@ -398,9 +352,7 @@ export const defaultLayoutSettings: LayoutSettingsInput = {
   contentGap: null,
 };
 
-// Document rename (Epic 15) — trimmed, non-empty (an empty name would make
-// a future document list unusable), same 120-char ceiling as other
-// identity-ish short fields (fullName, headline).
+// Trimmed, non-empty — an empty name would make the document list unusable.
 export const DEFAULT_RESUME_NAME = "Resume";
 export const resumeNameSchema = z
   .string()
@@ -417,12 +369,9 @@ export const COVER_LETTER_TEMPLATE_IDS = ["formal", "modern"] as const;
 export type CoverLetterTemplateId = (typeof COVER_LETTER_TEMPLATE_IDS)[number];
 const coverLetterTemplateIdSchema = z.enum(COVER_LETTER_TEMPLATE_IDS);
 
-// Resume Builder restyle (docs/restyle-backlog.md, Epic 6) — the Cover
-// Letter Builder's tone chips row. A real generation input, not decoration:
-// threaded into generateCoverLetterAction's system prompt (src/app/actions/
-// ai.ts). Deliberately NOT part of coverLetterSchema/persisted — like
-// jobDescription in cover-letter-shell.tsx, it's an ephemeral generation
-// input, not saved document content, so it doesn't need its own migration.
+// A real generation input, threaded into generateCoverLetterAction's
+// system prompt — deliberately not part of coverLetterSchema/persisted,
+// since it's an ephemeral generation input, not saved document content.
 export const COVER_LETTER_TONES = ["direct", "warm", "formal", "brief"] as const;
 export type CoverLetterTone = (typeof COVER_LETTER_TONES)[number];
 

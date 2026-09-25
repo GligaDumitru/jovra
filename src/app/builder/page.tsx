@@ -35,13 +35,9 @@ export default function BuilderPage() {
 }
 
 async function BuilderData() {
-  // Epic 7 — this no-id route stays exactly as it always worked for a
-  // signed-out anon draft (single document, no id in the URL at all), but
-  // a signed-in user is redirected to their default resume's real
-  // /builder/[resumeId] URL — every mutating action from then on operates
-  // against an explicit id, never the ambiguous "whichever resume happens
-  // to match {userId}" the old no-id path would otherwise become once
-  // someone has more than one resume.
+  // This no-id route stays the signed-out anon draft; a signed-in user is
+  // redirected to their default resume's real /builder/[resumeId] URL, so
+  // every mutating action after that operates against an explicit id.
   const defaultResumeId = await resolveDefaultResumeId();
   if (defaultResumeId) {
     redirect(`/builder/${defaultResumeId}`);

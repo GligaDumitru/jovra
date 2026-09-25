@@ -6,11 +6,8 @@ import { useState } from "react";
 import { UploadCvDialog } from "@/components/marketing/upload-cv-dialog";
 import { Button } from "@/components/ui/button";
 
-// The homepage's own two signed-out CTAs — "Create my resume" (same
-// /builder/new wizard the header's CTA opens) and "Upload my CV" (a
-// dedicated dialog, upload-cv-dialog.tsx). Replaces the old "Get started"
-// (-> /register)/"Sign in" pair; sign-in is still one click away via the
-// header, which keeps its own "Sign in" link unchanged.
+// Replaces the old "Get started"/"Sign in" pair — sign-in is still one
+// click away via the header, unchanged.
 export function HomeSignedOutCta() {
   const [uploadOpen, setUploadOpen] = useState(false);
 
