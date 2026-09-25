@@ -6,7 +6,7 @@ import { saveAccentColorAction, saveTemplateAction } from "@/app/actions/resume"
 import { ResumePreview } from "@/components/builder/resume-preview";
 import { Button } from "@/components/ui/button";
 import { useResumeId } from "@/lib/resume/resume-id-context";
-import { useResumeUpdatedAtRef } from "@/lib/resume/resume-updated-at-context";
+import { applyUpdatedAt, useResumeUpdatedAtRef } from "@/lib/resume/resume-updated-at-context";
 import {
   TEMPLATE_FILTERS,
   TEMPLATE_METADATA,
@@ -82,9 +82,7 @@ export function TemplatePicker({
   async function selectAccentColor(color: string | null) {
     onAccentColorChange(color);
     const result = await saveAccentColorAction(color, resumeId);
-    if (updatedAtRef && result?.updatedAt) {
-      updatedAtRef.current = result.updatedAt;
-    }
+    applyUpdatedAt(updatedAtRef, result?.updatedAt);
   }
 
   return (
@@ -165,9 +163,7 @@ export function TemplatePicker({
                   onClick={async () => {
                     onValueChange(id);
                     const result = await saveTemplateAction(id, resumeId);
-                    if (updatedAtRef && result?.updatedAt) {
-                      updatedAtRef.current = result.updatedAt;
-                    }
+                    applyUpdatedAt(updatedAtRef, result?.updatedAt);
                   }}
                   className={cn(
                     "flex flex-col gap-2 rounded-lg border-2 p-2 text-left transition-colors",

@@ -175,6 +175,17 @@ describe("DashboardShell", () => {
     expect(renameResumeAction).toHaveBeenCalledWith("r1", "New Name");
   });
 
+  it("reverts the input and shows an error when the rename fails server-side", async () => {
+    vi.mocked(renameResumeAction).mockResolvedValue({ error: "Name is too long." });
+    render(<DashboardShell initialResumes={[makeResume()]} labels={labels} />);
+    const input = screen.getByDisplayValue("My Resume");
+    await userEvent.clear(input);
+    await userEvent.type(input, "New Name");
+    await userEvent.tab();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Name is too long.");
+    expect(input).toHaveValue("My Resume");
+  });
+
   it("does not rename when the trimmed value is empty (reverts instead)", async () => {
     render(<DashboardShell initialResumes={[makeResume()]} labels={labels} />);
     const input = screen.getByDisplayValue("My Resume");
