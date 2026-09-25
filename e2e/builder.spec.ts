@@ -699,22 +699,26 @@ test("a summary over the soft limit shows an advisory counter, not a blocking er
 test("adding a position with 'currently working here' disables the end date", async ({ page }) => {
   await page.getByRole("button", { name: "Add position" }).click();
 
-  await page.getByLabel("Company").fill("Acme Corp");
-  await page.getByLabel("Title").fill("Staff Engineer");
+  // .last() — a concurrently-running test in this shared, unisolated
+  // document (fullyParallel) may have already added its own position.
+  await page.getByLabel("Company").last().fill("Acme Corp");
+  await page.getByLabel("Title").last().fill("Staff Engineer");
   // getByLabel matches Base UI's Checkbox twice (the visible custom
   // checkbox plus a hidden native input kept for form semantics) — getByRole
   // correctly excludes the aria-hidden one.
-  await page.getByRole("checkbox", { name: "Currently working here" }).check();
+  await page.getByRole("checkbox", { name: "Currently working here" }).last().check();
 
-  await expect(page.getByLabel("End")).toBeDisabled();
+  await expect(page.getByLabel("End").last()).toBeDisabled();
   await expect(page.getByText("Staff Engineer · Acme Corp")).toBeVisible();
 });
 
 test("adding an education entry updates the live preview", async ({ page }) => {
   await page.getByRole("button", { name: "Add education" }).click();
 
-  await page.getByLabel("School").fill("MIT");
-  await page.getByLabel("Degree").fill("BSc Computer Science");
+  // .last() — a concurrently-running test in this shared, unisolated
+  // document (fullyParallel) may have already added its own education entry.
+  await page.getByLabel("School").last().fill("MIT");
+  await page.getByLabel("Degree").last().fill("BSc Computer Science");
 
   await expect(page.getByText("BSc Computer Science · MIT")).toBeVisible();
 });
@@ -722,14 +726,16 @@ test("adding an education entry updates the live preview", async ({ page }) => {
 test("adding education with 'currently studying here' disables the end date", async ({ page }) => {
   await page.getByRole("button", { name: "Add education" }).click();
 
-  await page.getByLabel("School").fill("MIT");
-  await page.getByLabel("Degree").fill("BSc Computer Science");
+  // .last() — a concurrently-running test in this shared, unisolated
+  // document (fullyParallel) may have already added its own education entry.
+  await page.getByLabel("School").last().fill("MIT");
+  await page.getByLabel("Degree").last().fill("BSc Computer Science");
   // getByLabel matches Base UI's Checkbox twice (the visible custom
   // checkbox plus a hidden native input kept for form semantics) — getByRole
   // correctly excludes the aria-hidden one.
-  await page.getByRole("checkbox", { name: "Currently studying here" }).check();
+  await page.getByRole("checkbox", { name: "Currently studying here" }).last().check();
 
-  await expect(page.getByLabel("End")).toBeDisabled();
+  await expect(page.getByLabel("End").last()).toBeDisabled();
   await expect(page.getByText("BSc Computer Science · MIT")).toBeVisible();
 });
 
@@ -819,22 +825,28 @@ test("the show-skill-level toggle hides/shows the level bar without losing the s
 
 test("an end date before the start date is blocked with an inline error", async ({ page }) => {
   await page.getByRole("button", { name: "Add position" }).click();
-  await page.getByLabel("Start").fill("2022-01");
-  await page.getByLabel("End").fill("2020-01");
-  await page.getByLabel("Company").click(); // blur End to trigger validation
+  // .last() — a concurrently-running test in this shared, unisolated
+  // document (fullyParallel) may have already added its own position.
+  await page.getByLabel("Start").last().fill("2022-01");
+  await page.getByLabel("End").last().fill("2020-01");
+  await page.getByLabel("Company").last().click(); // blur End to trigger validation
 
   await expect(page.getByText("End date can't be before the start date")).toBeVisible();
 });
 
 test("deleting a position shows an undo option that restores it", async ({ page }) => {
   await page.getByRole("button", { name: "Add position" }).click();
-  await page.getByLabel("Company").fill("Acme Corp");
-  await page.getByRole("button", { name: "Remove position" }).first().click();
+  // .last() throughout — a concurrently-running test in this shared,
+  // unisolated document (fullyParallel) may have already added its own
+  // position, so both the field and the Remove button must target the
+  // entry this test just added, not whichever happens to be first.
+  await page.getByLabel("Company").last().fill("Acme Corp");
+  await page.getByRole("button", { name: "Remove position" }).last().click();
 
   await expect(page.getByText("Position removed.")).toBeVisible();
   await page.getByRole("button", { name: "Undo" }).click();
 
-  await expect(page.getByLabel("Company")).toHaveValue("Acme Corp");
+  await expect(page.getByLabel("Company").last()).toHaveValue("Acme Corp");
 });
 
 test("a position deleted past the undo window can still be restored from Recently deleted", async ({
