@@ -403,6 +403,17 @@ describe("ResumePreview — two-column templates", () => {
     expect(container.querySelector(".sidebar-stack")).toBeNull();
     expect(container.querySelector(".main-stack")).toBeNull();
   });
+
+  it("routes skills into the sidebar and spans the name block above both columns for confetti", () => {
+    const { container } = renderPreview({
+      templateId: "confetti",
+      sectionOrder: ["skills"],
+      skills: [{ id: "1", name: "Design", level: null }],
+    });
+    expect(container.querySelector(".sidebar-stack")).toHaveTextContent("Design");
+    expect(container.querySelector(".sidebar-stack h1")).toBeNull();
+    expect(container.querySelector(".main-stack h1")).toBeNull();
+  });
 });
 
 describe("ResumePreview — pagination frame", () => {

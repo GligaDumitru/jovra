@@ -479,6 +479,57 @@ const TEMPLATE_CSS: Record<TemplateId, string> = {
     as Essential/Professional/Banner, for the same reason. */
     .resume-sheet[data-paginated="true"] { height: auto; overflow: visible; }
   `,
+  // The most overtly decorative template in the set — overlapping,
+  // low-opacity circles scattered behind the header, and skill/language
+  // proficiency spelled out as a word instead of a bar or dots. Same
+  // left-sidebar/.sidebar-stack + .main-stack mechanism as Professional.
+  confetti: `
+    .resume-sheet { font-family: Helvetica, Arial, sans-serif; color: #18181b; padding: var(--margin-tb, 48px) var(--margin-lr, 48px); line-height: var(--fit-line-height, var(--user-line-height, 1.5)); overflow-wrap: break-word; word-break: break-word; display: grid; grid-template-columns: 220px 1fr; grid-auto-flow: dense; column-gap: 28px; align-content: start; }
+    .resume-sheet [data-section="name"] { grid-column: 1 / -1; }
+    .resume-sheet .sidebar-stack { grid-column: 1; }
+    .resume-sheet .main-stack { grid-column: 2; }
+    .resume-sheet .header-block { position: relative; display: flex; align-items: center; gap: 16px; padding: calc(12px * var(--fit-spacing-scale, 1)) 0; }
+    /* The confetti — flat-color circles via "color 0 Rpx, transparent
+    Rpx+1px" (a hard edge, not a blur), scattered at fixed positions behind
+    the header content (z-index below it). Purely decorative background,
+    never touches DOM order. */
+    .resume-sheet .header-block::before { content: ""; position: absolute; inset: -20px -8px; z-index: 0; background-image: radial-gradient(circle at 8% 30%, rgba(224, 87, 122, 0.28) 0 22px, transparent 23px), radial-gradient(circle at 22% 78%, rgba(90, 140, 220, 0.24) 0 16px, transparent 17px), radial-gradient(circle at 92% 20%, rgba(240, 190, 80, 0.28) 0 18px, transparent 19px), radial-gradient(circle at 85% 70%, var(--accent-color, #e0577a) 0 14px, transparent 15px), radial-gradient(circle at 55% 10%, rgba(120, 200, 160, 0.24) 0 12px, transparent 13px); }
+    .resume-sheet .avatar:has(img) { position: relative; z-index: 1; display: flex; width: 68px; height: 68px; border-radius: 999px; flex: none; border: 3px solid #ffffff; }
+    .resume-sheet .name-block { position: relative; z-index: 1; flex: 1 1 auto; min-width: 0; }
+    .resume-sheet h1 { font-size: calc(23px * var(--fit-font-scale, var(--user-font-scale, 1))); font-weight: 700; margin: 0; }
+    .resume-sheet .headline { color: #52525b; margin: 2px 0 0; }
+    .resume-sheet .contact { color: #71717a; font-size: calc(11px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: 0 0 calc(16px * var(--fit-spacing-scale, 1)); }
+    .resume-sheet .summary { font-size: calc(13px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: calc(16px * var(--fit-spacing-scale, 1)) 0 0; white-space: pre-line; }
+    .resume-sheet section { margin-top: calc(var(--section-gap, 24px) * var(--fit-spacing-scale, 1)); }
+    .resume-sheet h3 { font-size: calc(11px * var(--fit-font-scale, var(--user-font-scale, 1))); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent-color, #e0577a); margin: 0 0 var(--title-gap, 8px); }
+    .resume-sheet .entry { margin-bottom: calc(var(--entry-gap, 12px) * var(--fit-spacing-scale, 1)); }
+    .resume-sheet .entry-row { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
+    .resume-sheet .entry-title { font-weight: 700; font-size: calc(13px * var(--fit-font-scale, var(--user-font-scale, 1))); }
+    .resume-sheet .entry-meta { font-size: calc(11px * var(--fit-font-scale, var(--user-font-scale, 1))); color: #71717a; white-space: nowrap; }
+    .resume-sheet .entry-desc { font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: var(--content-gap, 4px) 0 0; }
+    .resume-sheet .entry-desc p { margin: 0 0 4px; }
+    .resume-sheet .entry-desc p:last-child { margin-bottom: 0; }
+    .resume-sheet .entry-desc ul { margin: 4px 0 0; padding-left: 18px; list-style-type: disc; }
+    .resume-sheet .entry-desc ol { margin: 4px 0 0; padding-left: 18px; list-style-type: decimal; }
+    .resume-sheet .entry-desc a { color: inherit; text-decoration: underline; }
+    .resume-sheet [data-section="skills"] .proficiency-list,
+    .resume-sheet [data-section="languages"] .proficiency-list { display: block; margin: 0; padding: 0; list-style: none; }
+    .resume-sheet [data-section="skills"] .proficiency-item,
+    .resume-sheet [data-section="languages"] .proficiency-item { display: block; font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); margin-bottom: calc(10px * var(--fit-spacing-scale, 1)); }
+    /* Proficiency spelled out as a word, not a bar or dots — the level-bar
+    slot becomes a small text pill instead of a graphical track. The
+    shared aria-label ("Proficiency: N of 5") already carries the
+    accessible meaning; this ::after content is decorative sugar on top. */
+    .resume-sheet .level-bar { display: inline-block; margin-top: calc(4px * var(--fit-spacing-scale, 1)); padding: 2px 9px; border-radius: 999px; background: #f4f4f5; font-size: 10px; font-weight: 600; color: var(--accent-color, #e0577a); }
+    .resume-sheet .level-bar[data-level="1"]::after { content: "Beginner"; }
+    .resume-sheet .level-bar[data-level="2"]::after { content: "Basic"; }
+    .resume-sheet .level-bar[data-level="3"]::after { content: "Intermediate"; }
+    .resume-sheet .level-bar[data-level="4"]::after { content: "Advanced"; }
+    .resume-sheet .level-bar[data-level="5"]::after { content: "Expert"; }
+    /* Same CSS-Grid/multicol-pagination incompatibility as
+    Professional/Essential — see Essential's own comment for the reasoning. */
+    .resume-sheet[data-paginated="true"] { height: auto; overflow: visible; }
+  `,
 };
 
 // Scopes every rule to `.resume-sheet[data-template="<id>"]` instead of the

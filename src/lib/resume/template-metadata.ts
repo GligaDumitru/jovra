@@ -109,6 +109,15 @@ export const TEMPLATE_METADATA: Record<TemplateId, TemplateCapabilities> = {
     atsFriendly: false,
     supportsDocxExport: false,
   },
+  // Two-column with decorative overlapping shapes behind the header — the
+  // most overtly decorative template in the set.
+  confetti: {
+    label: "Confetti",
+    supportsPhoto: true,
+    columns: 2,
+    atsFriendly: false,
+    supportsDocxExport: false,
+  },
 };
 
 // "Free"/"Experts"/"Customizable" have no real equivalent here —
