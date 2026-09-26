@@ -5,6 +5,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/app/actions/auth", () => ({ updateNameAction: vi.fn() }));
 
+const refresh = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
+
 import { updateNameAction } from "@/app/actions/auth";
 import { AccountNameForm } from "@/components/account/account-name-form";
 
@@ -33,6 +36,9 @@ describe("AccountNameForm", () => {
 
     expect(updateNameAction).toHaveBeenCalledWith({ name: "Ada Lovelace" });
     expect(await screen.findByText("Saved.")).toBeInTheDocument();
+    // The header reads the name from the server-rendered session — this
+    // is what makes it pick up the change without a manual page reload.
+    expect(refresh).toHaveBeenCalled();
   });
 
   it("shows a server error and no confirmation on failure", async () => {
@@ -45,6 +51,7 @@ describe("AccountNameForm", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Enter a valid name.");
     expect(screen.queryByText("Saved.")).not.toBeInTheDocument();
+    expect(refresh).not.toHaveBeenCalled();
   });
 
   it("hides the saved confirmation again once the field is edited further", async () => {

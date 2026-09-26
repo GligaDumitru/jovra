@@ -240,25 +240,58 @@ describe("signIn callback", () => {
 });
 
 describe("jwt callback", () => {
-  it("sets token.sub from the DB user when a user is present", async () => {
+  it("sets token.sub and seeds name/email/picture from the DB user at sign-in", async () => {
     vi.mocked(UserModel.findOne).mockReturnValue(
-      queryMock({ _id: { toString: () => "db-id" } }) as never,
+      queryMock({
+        _id: { toString: () => "db-id" },
+        name: "Ana",
+        email: "a@b.com",
+        image: "pic.png",
+      }) as never,
     );
     const config = await loadConfig();
     const token = await config.callbacks.jwt({
       token: { sub: "old" },
       user: { email: "a@b.com" } as never,
     });
-    expect(token).toEqual({ sub: "db-id" });
+    expect(token).toEqual({ sub: "db-id", name: "Ana", email: "a@b.com", picture: "pic.png" });
   });
 
-  it("leaves the token untouched when there's no user (subsequent requests)", async () => {
+  // No client-side SessionProvider/useSession() anywhere in this app, so
+  // there's no update()-trigger to refresh a stale token after a profile
+  // edit (updateNameAction) — re-reading by token.sub on every check is
+  // the fix. This is the behavior that closes the real bug: the header
+  // showing an old name after /account saved a new one.
+  it("re-reads current name/email/picture from the DB by token.sub on subsequent requests (no user present)", async () => {
+    vi.mocked(UserModel.findOne).mockReturnValue(
+      queryMock({
+        _id: { toString: () => "existing" },
+        name: "Renamed Later",
+        email: "a@b.com",
+        image: null,
+      }) as never,
+    );
     const config = await loadConfig();
     const token = await config.callbacks.jwt({
-      token: { sub: "existing" },
+      token: { sub: "existing", name: "Stale Name", email: "a@b.com" },
       user: undefined as never,
     });
-    expect(token).toEqual({ sub: "existing" });
+    expect(UserModel.findOne).toHaveBeenCalledWith({ _id: "existing" });
+    expect(token).toEqual({
+      sub: "existing",
+      name: "Renamed Later",
+      email: "a@b.com",
+      picture: null,
+    });
+  });
+
+  it("leaves the token untouched when there's no sub and no user to look up", async () => {
+    const config = await loadConfig();
+    const token = await config.callbacks.jwt({
+      token: {},
+      user: undefined as never,
+    });
+    expect(token).toEqual({});
   });
 });
 

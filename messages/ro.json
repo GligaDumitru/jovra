@@ -5,15 +5,20 @@
     "description": "Jovra te ajută să creezi un CV, o scrisoare de intenție și o poveste de carieră de care să fii mândru — previzualizare live pe măsură ce scrii, și un export PDF real, nu o previzualizare blocată.",
     "trustLine": "Gratuit pentru totdeauna · Fără card bancar · Nu este necesar niciun cont pentru a începe",
     "previewExperience": "Experiență",
-    "previewSkills": "Aptitudini",
-    "goToAccount": "Mergi la contul tău"
+    "previewSkills": "Aptitudini"
   },
   "Header": {
-    "myResumes": "CV-urile mele",
+    "account": "Cont",
+    "accountMenu": "Meniu cont",
+    "accountSettings": "Setări cont",
     "logOut": "Deconectare",
     "signIn": "Autentificare",
     "createMyResume": "Creează-mi CV-ul",
-    "language": "Limbă"
+    "language": "Limbă",
+    "theme": "Temă",
+    "themeSystem": "Ca sistemul",
+    "themeLight": "Deschisă",
+    "themeDark": "Întunecată"
   },
   "Auth": {
     "signInTitle": "Autentificare",

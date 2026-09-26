@@ -3,10 +3,13 @@ import { Suspense } from "react";
 
 import { JovraMark } from "@/components/brand/jovra-mark";
 import { HeaderAuthSection } from "@/components/header-auth-section";
-import { LanguageSwitcher } from "@/components/language-switcher";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { LoadingSkeleton } from "@/components/ui/loading";
 
+// Theme/language controls live inside HeaderAuthSection now — signed-out
+// visitors still see them there directly; signed-in ones get them inside
+// the account dropdown (AccountNav) instead. Keeps this shell down to the
+// wordmark plus one auth-dependent slot, not a growing row of standalone
+// controls.
 export function SiteHeader() {
   return (
     <header className="sticky top-0 z-40 flex h-16 items-center justify-between border-b bg-background px-6">
@@ -15,10 +18,6 @@ export function SiteHeader() {
         Jovra
       </Link>
       <div className="flex items-center gap-3">
-        <ThemeToggle />
-        <Suspense fallback={<LoadingSkeleton className="h-8 w-40" />}>
-          <LanguageSwitcher />
-        </Suspense>
         <Suspense fallback={<HeaderAuthSectionSkeleton />}>
           <HeaderAuthSection />
         </Suspense>
@@ -30,8 +29,6 @@ export function SiteHeader() {
 function HeaderAuthSectionSkeleton() {
   return (
     <div className="flex items-center gap-3">
-      <LoadingSkeleton className="h-4 w-20" />
-      <LoadingSkeleton className="h-4 w-24" />
       <LoadingSkeleton className="h-8 w-20 rounded-full" />
     </div>
   );

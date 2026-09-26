@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 
@@ -24,6 +25,7 @@ export function AccountNameForm({
   initialName: string;
   labels: AccountNameFormLabels;
 }) {
+  const router = useRouter();
   const [serverError, setServerError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const {
@@ -45,6 +47,13 @@ export function AccountNameForm({
       return;
     }
     setSaved(true);
+    // The site header's account dropdown reads the name from the session
+    // (auth.ts's jwt callback now re-reads the DB on every check), but
+    // it's still a server component rendered once per navigation — without
+    // this, the new name only shows up there after the next real page
+    // load. router.refresh() re-fetches the whole server tree in place,
+    // no full reload/flash.
+    router.refresh();
   }
 
   return (

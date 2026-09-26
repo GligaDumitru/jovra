@@ -5,15 +5,20 @@
     "description": "Jovra vous aide à créer un CV, une lettre de motivation et une histoire de carrière dont vous êtes fier — aperçu en direct pendant que vous tapez, et un véritable export PDF, pas un aperçu verrouillé.",
     "trustLine": "Gratuit pour toujours · Aucune carte bancaire · Aucun compte requis pour commencer",
     "previewExperience": "Expérience",
-    "previewSkills": "Compétences",
-    "goToAccount": "Accéder à votre compte"
+    "previewSkills": "Compétences"
   },
   "Header": {
-    "myResumes": "Mes CV",
+    "account": "Compte",
+    "accountMenu": "Menu du compte",
+    "accountSettings": "Paramètres du compte",
     "logOut": "Se déconnecter",
     "signIn": "Se connecter",
     "createMyResume": "Créer mon CV",
-    "language": "Langue"
+    "language": "Langue",
+    "theme": "Thème",
+    "themeSystem": "Système",
+    "themeLight": "Clair",
+    "themeDark": "Sombre"
   },
   "Auth": {
     "signInTitle": "Se connecter",

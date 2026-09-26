@@ -5,15 +5,20 @@
     "description": "Jovra helps you put together a resume, cover letter, and career story you're proud of — live preview as you type, and a real PDF export, not a locked preview.",
     "trustLine": "Free forever · No credit card · No account required to start",
     "previewExperience": "Experience",
-    "previewSkills": "Skills",
-    "goToAccount": "Go to your account"
+    "previewSkills": "Skills"
   },
   "Header": {
-    "myResumes": "My resumes",
+    "account": "Account",
+    "accountMenu": "Account menu",
+    "accountSettings": "Account settings",
     "logOut": "Log out",
     "signIn": "Sign in",
     "createMyResume": "Create my resume",
-    "language": "Language"
+    "language": "Language",
+    "theme": "Theme",
+    "themeSystem": "Match system",
+    "themeLight": "Light",
+    "themeDark": "Dark"
   },
   "Auth": {
     "signInTitle": "Sign in",
