@@ -261,6 +261,7 @@ export const TEMPLATE_IDS = [
   "professional",
   "signal",
   "fieldnote",
+  "numeral",
 ] as const;
 export type TemplateId = (typeof TEMPLATE_IDS)[number];
 export const templateIdSchema = z.enum(TEMPLATE_IDS);

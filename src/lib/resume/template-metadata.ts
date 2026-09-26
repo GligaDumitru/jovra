@@ -80,6 +80,16 @@ export const TEMPLATE_METADATA: Record<TemplateId, TemplateCapabilities> = {
     atsFriendly: true,
     supportsDocxExport: false,
   },
+  // The numbered-circle section markers are CSS ::before content on top of
+  // real <h3> elements — decorative only, doesn't touch DOM order or
+  // reading order, so this still qualifies as ATS-safe.
+  numeral: {
+    label: "Numeral",
+    supportsPhoto: true,
+    columns: 1,
+    atsFriendly: true,
+    supportsDocxExport: false,
+  },
 };
 
 // "Free"/"Experts"/"Customizable" have no real equivalent here —
