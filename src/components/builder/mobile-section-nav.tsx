@@ -34,7 +34,10 @@ export function MobileSectionNav({
           key={section.key}
           type="button"
           onClick={() => onSelect(section.key)}
-          className="t-body shrink-0 rounded-full border border-border bg-card px-3 py-1.5 font-medium whitespace-nowrap text-foreground hover:bg-muted"
+          // py-3 (not py-1.5): a real mobile tap target — 12px top/bottom +
+          // t-body's 20px line-height hits the 44px WCAG 2.5.5 / iOS HIG
+          // minimum exactly, same reasoning as builder-header-bar.tsx's tabs.
+          className="t-body shrink-0 rounded-full border border-border bg-card px-3 py-3 font-medium whitespace-nowrap text-foreground hover:bg-muted"
         >
           {section.label}
         </button>

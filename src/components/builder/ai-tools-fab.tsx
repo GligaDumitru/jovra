@@ -32,11 +32,17 @@ export function AiToolsFab() {
         type="button"
         onClick={() => setOpen(true)}
         aria-label="AI tools"
-        size="icon"
+        // icon-lg (44px), not icon (38px) overridden with a raw h-12/w-12
+        // (48px) — that override silently bypassed the size-variant system
+        // to land on a value that didn't match any real token. icon-lg
+        // already exists for exactly this "big circular icon button" role;
+        // see mobile-tab-bar.tsx's FAB for the matching other half of this
+        // fix.
+        size="icon-lg"
         // fixed to the viewport (unlike ResumePager, which floats within
         // the preview card) — env(safe-area-inset-bottom) here genuinely
         // keeps it clear of a phone's home-indicator gesture bar.
-        className="fixed right-6 bottom-[max(1.5rem,calc(env(safe-area-inset-bottom)+1rem))] z-40 h-12 w-12 rounded-full shadow-lg"
+        className="fixed right-6 bottom-[max(1.5rem,calc(env(safe-area-inset-bottom)+1rem))] z-40 rounded-full shadow-lg"
       >
         <SparklesIcon aria-hidden="true" />
       </Button>

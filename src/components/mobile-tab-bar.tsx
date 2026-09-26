@@ -62,7 +62,11 @@ export function MobileTabBar() {
         // in the DOM below lg, just CSS-hidden) — same accessible name would
         // be indistinguishable to a screen reader.
         aria-label="Create new resume"
-        className="-mt-6 flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg disabled:opacity-50"
+        // size-11 (44px), not the previous size-12 (48px) — matches
+        // Button's own icon-lg token exactly rather than a second,
+        // unexplained one-off value; see ai-tools-fab.tsx for the other
+        // half of this fix.
+        className="-mt-6 flex size-11 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg disabled:opacity-50"
       >
         <PlusIcon className="size-6" aria-hidden="true" />
       </button>
