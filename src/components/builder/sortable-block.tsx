@@ -21,6 +21,8 @@ export function SortableBlock({
   onMoveDown,
   canMoveUp,
   canMoveDown,
+  moveUpLabel = "Move up",
+  moveDownLabel = "Move down",
   scrollAnchorId,
 }: {
   id: string;
@@ -35,14 +37,20 @@ export function SortableBlock({
   // builder-shell.tsx's top-level sections need it.
   scrollAnchorId?: string;
   // Mobile-only alternative to the drag handle — a press-and-drag gesture
-  // is worse touch UX than a tap. Entry lists that pass these get real ↑/↓
+  // is worse touch UX than a tap. Callers that pass these get real ↑/↓
   // buttons below `lg`; desktop keeps the drag handle unconditionally, and
-  // omitting both props (e.g. top-level section reordering) preserves the
-  // previous behavior at every viewport.
+  // omitting both props preserves drag-only behavior at every viewport.
   onMoveUp?: () => void;
   onMoveDown?: () => void;
   canMoveUp?: boolean;
   canMoveDown?: boolean;
+  // Overridable so a top-level section (builder-shell.tsx) and the entries
+  // nested inside it (employment-form.tsx etc.) never share the exact same
+  // accessible name — both render "Move up"/"Move down" buttons in the same
+  // DOM subtree once a section is expanded, and a plain query for either
+  // label would otherwise match both levels ambiguously.
+  moveUpLabel?: string;
+  moveDownLabel?: string;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id,
@@ -73,7 +81,7 @@ export function SortableBlock({
                 size="icon-sm"
                 disabled={!canMoveUp}
                 onClick={onMoveUp}
-                aria-label="Move up"
+                aria-label={moveUpLabel}
               >
                 ↑
               </Button>
@@ -83,7 +91,7 @@ export function SortableBlock({
                 size="icon-sm"
                 disabled={!canMoveDown}
                 onClick={onMoveDown}
-                aria-label="Move down"
+                aria-label={moveDownLabel}
               >
                 ↓
               </Button>

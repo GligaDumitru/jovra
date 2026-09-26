@@ -263,6 +263,20 @@ export function BuilderShell({
     setBaseOrder(arrayMove(sectionOrder, oldIndex, newIndex));
   }
 
+  // Same commit path as handleDragEnd's drop, for the mobile ↑/↓
+  // fallback SortableBlock renders in place of a drag handle — entry-level
+  // lists (employment/education) already get this; top-level sections
+  // didn't, forcing mobile users to drag between sections even though
+  // reordering within one was already tap-friendly.
+  function moveSection(key: string, direction: -1 | 1) {
+    const oldIndex = sectionOrder.indexOf(key);
+    const newIndex = oldIndex + direction;
+    if (oldIndex === -1 || newIndex < 0 || newIndex >= sectionOrder.length) {
+      return;
+    }
+    setBaseOrder(arrayMove(sectionOrder, oldIndex, newIndex));
+  }
+
   function updateCustomSection(id: string, value: CustomSectionInput) {
     setCustomSections((current) => current.map((section) => (section.id === id ? value : section)));
   }
@@ -370,9 +384,13 @@ export function BuilderShell({
                 >
                   <SortableContext items={sectionOrder} strategy={verticalListSortingStrategy}>
                     <div className="flex flex-col gap-(--rhythm-lg)">
-                      {sectionOrder.map((key) => {
+                      {sectionOrder.map((key, index) => {
                         const collapsed = collapsedSections.has(key);
                         const onToggleCollapsed = () => toggleSectionCollapsed(key);
+                        const onMoveUp = () => moveSection(key, -1);
+                        const onMoveDown = () => moveSection(key, 1);
+                        const canMoveUp = index > 0;
+                        const canMoveDown = index < sectionOrder.length - 1;
 
                         if (key === "employment") {
                           return (
@@ -384,6 +402,12 @@ export function BuilderShell({
                               description={labels.experienceDescription}
                               collapsed={collapsed}
                               onToggleCollapsed={onToggleCollapsed}
+                              onMoveUp={onMoveUp}
+                              onMoveDown={onMoveDown}
+                              canMoveUp={canMoveUp}
+                              canMoveDown={canMoveDown}
+                              moveUpLabel={`Move ${labels.experienceTitle} section up`}
+                              moveDownLabel={`Move ${labels.experienceTitle} section down`}
                             >
                               <EmploymentForm
                                 defaultValues={employment}
@@ -402,6 +426,12 @@ export function BuilderShell({
                               description={labels.educationDescription}
                               collapsed={collapsed}
                               onToggleCollapsed={onToggleCollapsed}
+                              onMoveUp={onMoveUp}
+                              onMoveDown={onMoveDown}
+                              canMoveUp={canMoveUp}
+                              canMoveDown={canMoveDown}
+                              moveUpLabel={`Move ${labels.educationTitle} section up`}
+                              moveDownLabel={`Move ${labels.educationTitle} section down`}
                             >
                               <EducationForm
                                 defaultValues={education}
@@ -420,6 +450,12 @@ export function BuilderShell({
                               description={labels.skillsDescription}
                               collapsed={collapsed}
                               onToggleCollapsed={onToggleCollapsed}
+                              onMoveUp={onMoveUp}
+                              onMoveDown={onMoveDown}
+                              canMoveUp={canMoveUp}
+                              canMoveDown={canMoveDown}
+                              moveUpLabel={`Move ${labels.skillsTitle} section up`}
+                              moveDownLabel={`Move ${labels.skillsTitle} section down`}
                             >
                               <SkillsForm
                                 defaultValues={skills}
@@ -440,6 +476,12 @@ export function BuilderShell({
                               description={labels.languagesDescription}
                               collapsed={collapsed}
                               onToggleCollapsed={onToggleCollapsed}
+                              onMoveUp={onMoveUp}
+                              onMoveDown={onMoveDown}
+                              canMoveUp={canMoveUp}
+                              canMoveDown={canMoveDown}
+                              moveUpLabel={`Move ${labels.languagesTitle} section up`}
+                              moveDownLabel={`Move ${labels.languagesTitle} section down`}
                             >
                               <LanguagesForm
                                 defaultValues={languages}
@@ -464,6 +506,12 @@ export function BuilderShell({
                               title={labels.customSectionTitle}
                               collapsed={collapsed}
                               onToggleCollapsed={onToggleCollapsed}
+                              onMoveUp={onMoveUp}
+                              onMoveDown={onMoveDown}
+                              moveUpLabel={`Move ${section.title || labels.customSectionTitle} section up`}
+                              moveDownLabel={`Move ${section.title || labels.customSectionTitle} section down`}
+                              canMoveUp={canMoveUp}
+                              canMoveDown={canMoveDown}
                             >
                               <CustomSectionEditor
                                 value={section}
