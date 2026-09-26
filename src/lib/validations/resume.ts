@@ -263,6 +263,8 @@ export const TEMPLATE_IDS = [
   "fieldnote",
   "numeral",
   "fullstop",
+  "banner",
+  "foundry",
   "council",
   "confetti",
 ] as const;

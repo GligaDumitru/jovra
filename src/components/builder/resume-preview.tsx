@@ -108,6 +108,10 @@ const TWO_COLUMN_LAYOUT: Partial<
     sidebarKeys: (key) => key === "skills" || key === "languages" || key.startsWith("custom:"),
     nameBlockPlacement: "main",
   },
+  banner: {
+    sidebarKeys: (key) => key === "skills" || key === "languages",
+    nameBlockPlacement: "span",
+  },
   confetti: {
     sidebarKeys: (key) => key === "skills" || key === "languages",
     nameBlockPlacement: "span",

@@ -397,6 +397,80 @@ const TEMPLATE_CSS: Record<TemplateId, string> = {
     .resume-sheet .level-bar[data-level="4"]::after { clip-path: inset(0 20% 0 0); }
     .resume-sheet .level-bar[data-level="5"]::after { clip-path: inset(0 0 0 0); }
   `,
+  // A full-bleed color band across the top holding photo + name + title in
+  // white, then plain white body below split into a narrow left column
+  // (Skills/Languages) and wide right column (Profile/Experience/
+  // Education) — same .sidebar-stack/.main-stack mechanism as Essential.
+  // The band bleeds to the true page edge via negative margins matching
+  // .resume-sheet's own padding, same trick Professional's own background-
+  // image gradient uses for the same reason (the padding box would
+  // otherwise leave a plain-white margin around a "full-width" band).
+  banner: `
+    .resume-sheet { font-family: Helvetica, Arial, sans-serif; color: #18181b; padding: var(--margin-tb, 48px) var(--margin-lr, 48px); line-height: var(--fit-line-height, var(--user-line-height, 1.4)); overflow-wrap: break-word; word-break: break-word; display: grid; grid-template-columns: 1fr 2fr; grid-auto-flow: dense; column-gap: 32px; align-content: start; }
+    .resume-sheet .header-block { grid-column: 1 / -1; display: flex; align-items: center; gap: 20px; background: var(--accent-color, #3b6e5c); color: #fff; margin: calc(-1 * var(--margin-tb, 48px)) calc(-1 * var(--margin-lr, 48px)) calc(24px * var(--fit-spacing-scale, 1)); padding: 32px var(--margin-lr, 48px); }
+    .resume-sheet .name-block { flex: 1 1 auto; min-width: 0; }
+    .resume-sheet .avatar:has(img) { display: flex; width: 72px; height: 72px; border-radius: 12px; flex: none; }
+    .resume-sheet h1 { font-size: calc(24px * var(--fit-font-scale, var(--user-font-scale, 1))); font-weight: 700; margin: 0; color: #fff; }
+    .resume-sheet .headline { color: rgba(255, 255, 255, 0.85); margin: calc(4px * var(--fit-spacing-scale, 1)) 0 0; }
+    .resume-sheet .contact { grid-column: 1 / -1; color: #52525b; font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: 0 0 calc(16px * var(--fit-spacing-scale, 1)); }
+    .resume-sheet .sidebar-stack { grid-column: 1; }
+    .resume-sheet .main-stack { grid-column: 2; }
+    .resume-sheet .summary { font-size: calc(13px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: 0 0 calc(16px * var(--fit-spacing-scale, 1)); white-space: pre-line; }
+    .resume-sheet section { margin-top: calc(var(--section-gap, 24px) * var(--fit-spacing-scale, 1)); }
+    .resume-sheet h3 { font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--accent-color, #3b6e5c); margin: 0 0 var(--title-gap, 8px); }
+    .resume-sheet .entry { margin-bottom: calc(var(--entry-gap, 12px) * var(--fit-spacing-scale, 1)); }
+    .resume-sheet .entry-row { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
+    .resume-sheet .entry-title { font-weight: 500; font-size: calc(13px * var(--fit-font-scale, var(--user-font-scale, 1))); }
+    .resume-sheet .entry-meta { font-size: calc(11px * var(--fit-font-scale, var(--user-font-scale, 1))); color: #71717a; white-space: nowrap; }
+    .resume-sheet .entry-desc { font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: var(--content-gap, 4px) 0 0; }
+    .resume-sheet .entry-desc p { margin: 0 0 4px; }
+    .resume-sheet .entry-desc p:last-child { margin-bottom: 0; }
+    .resume-sheet .entry-desc ul { margin: 4px 0 0; padding-left: 18px; list-style-type: disc; }
+    .resume-sheet .entry-desc ol { margin: 4px 0 0; padding-left: 18px; list-style-type: decimal; }
+    .resume-sheet .entry-desc a { color: inherit; text-decoration: underline; }
+    .resume-sheet [data-section="skills"] .proficiency-list,
+    .resume-sheet [data-section="languages"] .proficiency-list { display: block; margin: 0; padding: 0; list-style: none; }
+    .resume-sheet [data-section="skills"] .proficiency-item,
+    .resume-sheet [data-section="languages"] .proficiency-item { display: block; font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); margin-bottom: calc(8px * var(--fit-spacing-scale, 1)); }
+    /* Same CSS-Grid/multicol-pagination incompatibility as Essential —
+    see that template's own comment for the full reasoning. */
+    .resume-sheet[data-paginated="true"] { height: auto; overflow: visible; }
+  `,
+  // The photo-less counterpart to Banner — same full-bleed band mechanism,
+  // opposite personality: near-black, no photo (never un-hides the
+  // avatar), muted palette throughout. Single column; the band carries all
+  // the visual weight so the body stays quiet.
+  foundry: `
+    .resume-sheet { font-family: Helvetica, Arial, sans-serif; color: #18181b; padding: var(--margin-tb, 48px) var(--margin-lr, 48px); line-height: var(--fit-line-height, var(--user-line-height, 1.4)); overflow-wrap: break-word; word-break: break-word; }
+    .resume-sheet .header-block { display: block; background: #26282b; color: #fff; margin: calc(-1 * var(--margin-tb, 48px)) calc(-1 * var(--margin-lr, 48px)) calc(24px * var(--fit-spacing-scale, 1)); padding: 32px var(--margin-lr, 48px); }
+    .resume-sheet h1 { font-size: calc(24px * var(--fit-font-scale, var(--user-font-scale, 1))); font-weight: 700; margin: 0; color: #fff; }
+    .resume-sheet .headline { color: rgba(255, 255, 255, 0.75); margin: calc(4px * var(--fit-spacing-scale, 1)) 0 0; }
+    .resume-sheet .contact { color: #71717a; font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: calc(8px * var(--fit-spacing-scale, 1)) 0 0; }
+    .resume-sheet .summary { font-size: calc(13px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: calc(16px * var(--fit-spacing-scale, 1)) 0 0; white-space: pre-line; }
+    .resume-sheet section { margin-top: calc(var(--section-gap, 24px) * var(--fit-spacing-scale, 1)); }
+    .resume-sheet h3 { font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); font-weight: 700; margin: 0 0 var(--title-gap, 8px); color: #18181b; }
+    .resume-sheet .entry { margin-bottom: calc(var(--entry-gap, 12px) * var(--fit-spacing-scale, 1)); }
+    .resume-sheet .entry-row { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
+    .resume-sheet .entry-title { font-weight: 500; font-size: calc(13px * var(--fit-font-scale, var(--user-font-scale, 1))); }
+    .resume-sheet .entry-meta { font-size: calc(11px * var(--fit-font-scale, var(--user-font-scale, 1))); color: #71717a; white-space: nowrap; }
+    .resume-sheet .entry-desc { font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: var(--content-gap, 4px) 0 0; }
+    .resume-sheet .entry-desc p { margin: 0 0 4px; }
+    .resume-sheet .entry-desc p:last-child { margin-bottom: 0; }
+    .resume-sheet .entry-desc ul { margin: 4px 0 0; padding-left: 18px; list-style-type: disc; }
+    .resume-sheet .entry-desc ol { margin: 4px 0 0; padding-left: 18px; list-style-type: decimal; }
+    .resume-sheet .entry-desc a { color: inherit; text-decoration: underline; }
+    /* Thick bar rating, two-column — a heavier visual than the shared dash
+    bar, matching this template's bolder header treatment. */
+    .resume-sheet .proficiency-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 24px; margin: 0; padding: 0; list-style: none; }
+    .resume-sheet .proficiency-item { display: block; font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); }
+    .resume-sheet .level-bar { display: block; position: relative; height: 5px; width: 100%; margin-top: 4px; background: #e4e4e7; }
+    .resume-sheet .level-bar::after { content: ""; position: absolute; inset: 0; background: #26282b; }
+    .resume-sheet .level-bar[data-level="1"]::after { clip-path: inset(0 80% 0 0); }
+    .resume-sheet .level-bar[data-level="2"]::after { clip-path: inset(0 60% 0 0); }
+    .resume-sheet .level-bar[data-level="3"]::after { clip-path: inset(0 40% 0 0); }
+    .resume-sheet .level-bar[data-level="4"]::after { clip-path: inset(0 20% 0 0); }
+    .resume-sheet .level-bar[data-level="5"]::after { clip-path: inset(0 0 0 0); }
+  `,
   // The one template where the accent color is the page background, not a
   // detail on top of it — the boldest option in the set. Overrides
   // DOCUMENT_BACKGROUND_CSS's shared white .resume-sheet background (later

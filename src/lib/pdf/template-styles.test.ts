@@ -61,6 +61,19 @@ describe("getTemplateCss", () => {
     expect(css).toContain('[data-level="5"]');
   });
 
+  // The header band bleeds to the true page edge via negative margins
+  // matching .resume-sheet's own padding — without this, "full-width"
+  // would actually stop at the padding box, leaving a plain-white margin
+  // around it.
+  it("Banner's header band bleeds full-width via negative margins, not just a background color", () => {
+    const css = getTemplateCss("banner");
+    expect(css).toMatch(/margin:\s*calc\(-1 \* var\(--margin-tb/);
+  });
+
+  it("Foundry never un-hides the avatar — the photo-less counterpart to Banner", () => {
+    expect(getTemplateCss("foundry")).not.toContain(".avatar:has(img)");
+  });
+
   // Full Stop's whole identity is the accent color AS the page background,
   // not a detail on top of white — this has to actually override the
   // shared DOCUMENT_BACKGROUND_CSS white default, not just sit alongside it.
