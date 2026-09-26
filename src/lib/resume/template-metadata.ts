@@ -63,6 +63,23 @@ export const TEMPLATE_METADATA: Record<TemplateId, TemplateCapabilities> = {
     atsFriendly: false,
     supportsDocxExport: false,
   },
+  signal: {
+    label: "Signal ATS",
+    supportsPhoto: true,
+    columns: 1,
+    atsFriendly: true,
+    supportsDocxExport: false,
+  },
+  // supportsPhoto stays true — the underlying data model always supports
+  // one, same as every template — this one's own CSS just never un-hides
+  // the avatar box, matching its "no photo, no decoration" design brief.
+  fieldnote: {
+    label: "Fieldnote",
+    supportsPhoto: true,
+    columns: 1,
+    atsFriendly: true,
+    supportsDocxExport: false,
+  },
 };
 
 // "Free"/"Experts"/"Customizable" have no real equivalent here —

@@ -30,6 +30,20 @@ describe("getTemplateCss", () => {
       expect(css).toContain("data-paginated");
     }
   });
+
+  // Fieldnote's whole design brief is "no photo" — the shared avatar slot
+  // only ever renders visible if a template's own CSS adds an
+  // `.avatar:has(img)` override rule un-hiding it; Fieldnote must never add
+  // one, or a resume with a real photo would silently show it anyway.
+  it("Fieldnote never un-hides the avatar, even when a photo exists", () => {
+    expect(getTemplateCss("fieldnote")).not.toContain(".avatar:has(img)");
+  });
+
+  it("Signal ATS underlines each section label instead of using a fill background", () => {
+    const css = getTemplateCss("signal");
+    expect(css).toContain("border-bottom");
+    expect(css).not.toMatch(/h3[^}]*background/);
+  });
 });
 
 describe("getCoverLetterCss", () => {

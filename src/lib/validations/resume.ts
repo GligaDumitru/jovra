@@ -253,7 +253,15 @@ export const DELETED_ENTRY_SECTIONS = [
 ] as const;
 export type DeletedEntrySection = (typeof DELETED_ENTRY_SECTIONS)[number];
 
-export const TEMPLATE_IDS = ["minimal", "modern", "classic", "essential", "professional"] as const;
+export const TEMPLATE_IDS = [
+  "minimal",
+  "modern",
+  "classic",
+  "essential",
+  "professional",
+  "signal",
+  "fieldnote",
+] as const;
 export type TemplateId = (typeof TEMPLATE_IDS)[number];
 export const templateIdSchema = z.enum(TEMPLATE_IDS);
 
