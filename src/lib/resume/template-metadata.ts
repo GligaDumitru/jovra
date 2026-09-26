@@ -135,6 +135,24 @@ export const TEMPLATE_METADATA: Record<TemplateId, TemplateCapabilities> = {
     atsFriendly: false,
     supportsDocxExport: false,
   },
+  // Dark icon-labeled sidebar — a two-column reading-order change same as
+  // Essential/Professional, just repainted dark.
+  ledger: {
+    label: "Ledger",
+    supportsPhoto: true,
+    columns: 2,
+    atsFriendly: false,
+    supportsDocxExport: false,
+  },
+  // Large photo hero + a decorative CSS blob shape — the most visually led
+  // template in the set, and two-column on top of that.
+  atelier: {
+    label: "Atelier",
+    supportsPhoto: true,
+    columns: 2,
+    atsFriendly: false,
+    supportsDocxExport: false,
+  },
 };
 
 // "Free"/"Experts"/"Customizable" have no real equivalent here —
