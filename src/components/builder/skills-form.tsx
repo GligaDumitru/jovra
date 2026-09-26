@@ -107,7 +107,7 @@ export function SkillsForm({
               <button
                 type="button"
                 onClick={() => undo(field.id)}
-                className="font-medium text-foreground hover:underline"
+                className="cursor-pointer rounded font-medium text-foreground outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
               >
                 Undo
               </button>
@@ -129,7 +129,7 @@ export function SkillsForm({
                 type="button"
                 onClick={() => requestRemove(field.id)}
                 aria-label={`Remove ${value.name}`}
-                className="t-body shrink-0 text-muted-foreground hover:text-foreground"
+                className="t-body shrink-0 cursor-pointer rounded text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
               >
                 ✕
               </button>

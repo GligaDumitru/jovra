@@ -163,7 +163,7 @@ function LinkSentStep({
       <button
         type="button"
         onClick={onUsePassword}
-        className="t-body self-start text-muted-foreground underline underline-offset-4 hover:text-foreground"
+        className="t-body cursor-pointer self-start rounded text-muted-foreground underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         {labels.usePasswordInstead}
       </button>

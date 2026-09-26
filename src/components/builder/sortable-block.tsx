@@ -102,7 +102,7 @@ export function SortableBlock({
               {...attributes}
               {...listeners}
               aria-label="Drag to reorder"
-              className="cursor-grab touch-none rounded p-1 text-muted-foreground hover:bg-muted active:cursor-grabbing"
+              className="cursor-grab touch-none rounded p-1 text-muted-foreground outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 active:cursor-grabbing"
             >
               ⠿
             </button>

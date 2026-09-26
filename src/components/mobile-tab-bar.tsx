@@ -66,7 +66,7 @@ export function MobileTabBar() {
         // Button's own icon-lg token exactly rather than a second,
         // unexplained one-off value; see ai-tools-fab.tsx for the other
         // half of this fix.
-        className="-mt-6 flex size-11 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg disabled:opacity-50"
+        className="-mt-6 flex size-11 cursor-pointer items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50"
       >
         <PlusIcon className="size-6" aria-hidden="true" />
       </button>
