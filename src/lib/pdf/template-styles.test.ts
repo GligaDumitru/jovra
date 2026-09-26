@@ -45,20 +45,17 @@ describe("getTemplateCss", () => {
     expect(css).not.toMatch(/h3[^}]*background/);
   });
 
-  // The numbered-circle prefix is a CSS counter on real <h3> elements, not
-  // manual numbering baked into markup — it can never drift out of sync
-  // with section reordering, and never touches DOM/reading order.
-  it("Numeral numbers section headings via a CSS counter, not markup", () => {
-    const css = getTemplateCss("numeral");
-    expect(css).toContain("counter-reset: section-num");
-    expect(css).toContain("counter-increment: section-num");
-    expect(css).toContain("content: counter(section-num)");
+  // The header band bleeds to the true page edge via negative margins
+  // matching .resume-sheet's own padding — without this, "full-width"
+  // would actually stop at the padding box, leaving a plain-white margin
+  // around it.
+  it("Banner's header band bleeds full-width via negative margins, not just a background color", () => {
+    const css = getTemplateCss("banner");
+    expect(css).toMatch(/margin:\s*calc\(-1 \* var\(--margin-tb/);
   });
 
-  it("Numeral rates skills with dots, reusing Professional's own dot technique", () => {
-    const css = getTemplateCss("numeral");
-    expect(css).toContain("radial-gradient");
-    expect(css).toContain('[data-level="5"]');
+  it("Foundry never un-hides the avatar — the photo-less counterpart to Banner", () => {
+    expect(getTemplateCss("foundry")).not.toContain(".avatar:has(img)");
   });
 
   // Full Stop's whole identity is the accent color AS the page background,
