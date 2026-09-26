@@ -117,8 +117,11 @@ export function CoverLetterShell({
             <button
               type="button"
               onClick={() => setActiveTab("edit")}
+              // py-3 (44px tap target, matching builder-header-bar.tsx's
+              // own mode-switcher fix) + cursor/focus-visible, previously
+              // missing on this raw button.
               className={cn(
-                "t-body rounded-md px-3 py-1.5 font-medium",
+                "t-body cursor-pointer rounded-md px-3 py-3 font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
                 activeTab === "edit"
                   ? "bg-foreground text-background"
                   : "text-muted-foreground hover:text-foreground",
@@ -130,7 +133,7 @@ export function CoverLetterShell({
               type="button"
               onClick={() => setActiveTab("preview")}
               className={cn(
-                "t-body rounded-md px-3 py-1.5 font-medium",
+                "t-body cursor-pointer rounded-md px-3 py-3 font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
                 activeTab === "preview"
                   ? "bg-foreground text-background"
                   : "text-muted-foreground hover:text-foreground",
