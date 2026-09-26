@@ -356,6 +356,47 @@ const TEMPLATE_CSS: Record<TemplateId, string> = {
     .resume-sheet .proficiency-list { display: block; margin: 0; padding: 0; list-style: none; }
     .resume-sheet .proficiency-item { display: block; font-size: calc(13px * var(--fit-font-scale, var(--user-font-scale, 1))); margin-bottom: calc(4px * var(--fit-spacing-scale, 1)); }
   `,
+  // Large serif display name, photo top-right (same row-reverse technique
+  // as Signal), and a numbered-circle prefix on every real section
+  // heading — a CSS counter on <h3>, not manual numbering, so it can never
+  // drift out of sync with section reordering. Only real <h3> sections get
+  // a number; the summary paragraph has no heading of its own in the
+  // shared JSX (unlike Professional/Essential's sidebar, nothing here
+  // depends on a manufactured label for it, so it stays un-numbered rather
+  // than inventing one). Skills use a 5-dot rating (reusing Professional's
+  // own radial-gradient-dot technique) instead of the shared dash bar.
+  numeral: `
+    .resume-sheet { font-family: Helvetica, Arial, sans-serif; color: #18181b; padding: var(--margin-tb, 48px) var(--margin-lr, 48px); line-height: var(--fit-line-height, var(--user-line-height, 1.45)); overflow-wrap: break-word; word-break: break-word; counter-reset: section-num; }
+    .resume-sheet .header-block { display: flex; flex-direction: row-reverse; align-items: flex-start; justify-content: space-between; gap: 16px; }
+    .resume-sheet .name-block { flex: 1 1 auto; min-width: 0; }
+    .resume-sheet .avatar:has(img) { display: flex; width: 60px; height: 60px; border-radius: 999px; flex: none; }
+    .resume-sheet h1 { font-family: Georgia, "Times New Roman", serif; font-size: calc(30px * var(--fit-font-scale, var(--user-font-scale, 1))); font-weight: 700; line-height: 1.1; margin: 0; }
+    .resume-sheet .headline { color: #52525b; margin: calc(6px * var(--fit-spacing-scale, 1)) 0 0; }
+    .resume-sheet .contact { color: #71717a; font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: calc(10px * var(--fit-spacing-scale, 1)) 0 0; }
+    .resume-sheet .summary { font-size: calc(13px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: calc(20px * var(--fit-spacing-scale, 1)) 0 0; white-space: pre-line; }
+    .resume-sheet section { margin-top: calc(var(--section-gap, 24px) * var(--fit-spacing-scale, 1)); }
+    .resume-sheet h3 { display: flex; align-items: center; gap: 8px; counter-increment: section-num; font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #18181b; margin: 0 0 var(--title-gap, 10px); }
+    .resume-sheet h3::before { content: counter(section-num); display: inline-flex; align-items: center; justify-content: center; flex: none; width: 18px; height: 18px; border-radius: 999px; background: var(--accent-color, #7a4a5a); color: #fff; font-size: 10px; font-weight: 700; }
+    .resume-sheet .entry { margin-bottom: calc(var(--entry-gap, 12px) * var(--fit-spacing-scale, 1)); }
+    .resume-sheet .entry-row { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
+    .resume-sheet .entry-title { font-weight: 500; font-size: calc(13px * var(--fit-font-scale, var(--user-font-scale, 1))); }
+    .resume-sheet .entry-meta { font-size: calc(11px * var(--fit-font-scale, var(--user-font-scale, 1))); color: #71717a; white-space: nowrap; }
+    .resume-sheet .entry-desc { font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: var(--content-gap, 4px) 0 0; }
+    .resume-sheet .entry-desc p { margin: 0 0 4px; }
+    .resume-sheet .entry-desc p:last-child { margin-bottom: 0; }
+    .resume-sheet .entry-desc ul { margin: 4px 0 0; padding-left: 18px; list-style-type: disc; }
+    .resume-sheet .entry-desc ol { margin: 4px 0 0; padding-left: 18px; list-style-type: decimal; }
+    .resume-sheet .entry-desc a { color: inherit; text-decoration: underline; }
+    .resume-sheet .proficiency-list { display: block; margin: 0; padding: 0; list-style: none; }
+    .resume-sheet .proficiency-item { display: block; font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); margin-bottom: calc(8px * var(--fit-spacing-scale, 1)); }
+    .resume-sheet .level-bar { display: block; position: relative; width: 46px; height: 6px; margin-top: 4px; background-image: radial-gradient(circle 3px at 3px 3px, #d4d4d8 99%, transparent 100%), radial-gradient(circle 3px at 13px 3px, #d4d4d8 99%, transparent 100%), radial-gradient(circle 3px at 23px 3px, #d4d4d8 99%, transparent 100%), radial-gradient(circle 3px at 33px 3px, #d4d4d8 99%, transparent 100%), radial-gradient(circle 3px at 43px 3px, #d4d4d8 99%, transparent 100%); }
+    .resume-sheet .level-bar::after { content: ""; position: absolute; inset: 0; background-image: radial-gradient(circle 3px at 3px 3px, var(--accent-color, #7a4a5a) 99%, transparent 100%), radial-gradient(circle 3px at 13px 3px, var(--accent-color, #7a4a5a) 99%, transparent 100%), radial-gradient(circle 3px at 23px 3px, var(--accent-color, #7a4a5a) 99%, transparent 100%), radial-gradient(circle 3px at 33px 3px, var(--accent-color, #7a4a5a) 99%, transparent 100%), radial-gradient(circle 3px at 43px 3px, var(--accent-color, #7a4a5a) 99%, transparent 100%); }
+    .resume-sheet .level-bar[data-level="1"]::after { clip-path: inset(0 80% 0 0); }
+    .resume-sheet .level-bar[data-level="2"]::after { clip-path: inset(0 60% 0 0); }
+    .resume-sheet .level-bar[data-level="3"]::after { clip-path: inset(0 40% 0 0); }
+    .resume-sheet .level-bar[data-level="4"]::after { clip-path: inset(0 20% 0 0); }
+    .resume-sheet .level-bar[data-level="5"]::after { clip-path: inset(0 0 0 0); }
+  `,
   // A full-bleed color band across the top holding photo + name + title in
   // white, then plain white body below split into a narrow left column
   // (Skills/Languages) and wide right column (Profile/Experience/
