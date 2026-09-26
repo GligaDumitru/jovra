@@ -75,6 +75,41 @@ describe("getTemplateCss", () => {
     expect(scopedRuleIndex).toBeGreaterThan(sharedWhiteRuleIndex);
     expect(css).toContain("background: var(--accent-color, #8a4a2e)");
   });
+
+  // Ledger repaints Professional's own light sidebar dark — the gradient
+  // stop has to carry the dark fill, not a lighter one, or the sidebar
+  // would silently render as Professional's look with different text.
+  it("Ledger's sidebar background is dark, not Professional's light fill", () => {
+    const css = getTemplateCss("ledger");
+    expect(css).toContain("#1a1d24");
+    expect(css).not.toContain("#f1f0ee");
+  });
+
+  // The square marker before each sidebar heading is Ledger's stand-in for
+  // an icon — content:"" plus explicit width/height, not real icon markup.
+  it("Ledger labels each heading with a CSS-drawn square marker, not text content", () => {
+    const css = getTemplateCss("ledger");
+    expect(css).toMatch(/h3::before \{ content: ""[^}]*width: 7px[^}]*height: 7px/);
+  });
+
+  // Atelier's whole point is a large photo hero that's always there, not a
+  // slot that only appears once a real photo exists — this has to actually
+  // override the shared HIDDEN_BY_DEFAULT_CSS default, not just sit
+  // alongside it, the same way Essential's own always-visible avatar does.
+  it("Atelier's avatar is always visible, not gated behind a real photo existing", () => {
+    const css = getTemplateCss("atelier");
+    expect(css).toContain(".avatar { display: flex;");
+    expect(css).not.toContain(".avatar:has(img)");
+  });
+
+  // The blob is a decorative background pseudo-element, not new markup —
+  // it must never appear on a real content element the DOM/reading order
+  // depends on.
+  it("Atelier's decorative blob is a ::before pseudo-element on the sidebar, not new markup", () => {
+    const css = getTemplateCss("atelier");
+    expect(css).toContain(".sidebar-stack::before");
+    expect(css).toContain("60% 40% 30% 70% / 60% 30% 70% 40%");
+  });
 });
 
 describe("getCoverLetterCss", () => {

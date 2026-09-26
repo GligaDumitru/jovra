@@ -432,6 +432,87 @@ const TEMPLATE_CSS: Record<TemplateId, string> = {
     .resume-sheet .proficiency-item { display: inline; }
     .resume-sheet .proficiency-item:not(:last-child)::after { content: " · "; color: rgba(255, 255, 255, 0.5); }
   `,
+  // Same left-sidebar/.sidebar-stack + .main-stack mechanism as
+  // Professional, repainted dark — a ledger-book accent (gold-on-navy) with
+  // a small square marker (an "icon") before each sidebar heading. The
+  // sidebar's dark fill is painted on .resume-sheet's own background
+  // (already covering the padding box) so it bleeds to the true page edge,
+  // same gradient-stop technique Professional's own light sidebar uses.
+  ledger: `
+    .resume-sheet { font-family: Helvetica, Arial, sans-serif; color: #18181b; padding: var(--margin-tb, 48px) var(--margin-lr, 48px); line-height: var(--fit-line-height, var(--user-line-height, 1.5)); overflow-wrap: break-word; word-break: break-word; display: grid; grid-template-columns: 220px 1fr; grid-auto-flow: dense; column-gap: 28px; align-content: start; background-image: linear-gradient(to right, #1a1d24 0, #1a1d24 calc(var(--margin-lr, 48px) + 220px), #ffffff calc(var(--margin-lr, 48px) + 220px), #ffffff 100%); }
+    .resume-sheet [data-section="name"] { grid-column: 1 / -1; }
+    .resume-sheet .sidebar-stack { grid-column: 1; color: #d4d4d8; }
+    .resume-sheet .main-stack { grid-column: 2; }
+    .resume-sheet .header-block { display: flex; align-items: center; gap: 16px; margin-bottom: calc(20px * var(--fit-spacing-scale, 1)); }
+    .resume-sheet .avatar:has(img) { display: flex; width: 64px; height: 64px; border-radius: 999px; flex: none; }
+    .resume-sheet h1 { font-family: Georgia, "Times New Roman", serif; font-size: calc(24px * var(--fit-font-scale, var(--user-font-scale, 1))); font-weight: 700; margin: 0; }
+    .resume-sheet .headline { color: #52525b; margin: 2px 0 0; }
+    .resume-sheet .contact { color: #a1a1aa; font-size: calc(11px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: 0 0 calc(16px * var(--fit-spacing-scale, 1)); }
+    .resume-sheet .summary { font-size: calc(13px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: calc(16px * var(--fit-spacing-scale, 1)) 0 0; white-space: pre-line; }
+    .resume-sheet section { margin-top: calc(var(--section-gap, 24px) * var(--fit-spacing-scale, 1)); }
+    .resume-sheet h3 { display: flex; align-items: center; gap: 8px; font-size: calc(11px * var(--fit-font-scale, var(--user-font-scale, 1))); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #18181b; margin: 0 0 var(--title-gap, 10px); }
+    /* The "icon" — a small square marker, not a real icon asset. Gold in
+    the sidebar, ink-colored in the main column, via the sidebar's own text
+    color inheriting instead of a second rule. */
+    .resume-sheet h3::before { content: ""; display: block; flex: none; width: 7px; height: 7px; background: var(--accent-color, #b8935a); }
+    .resume-sheet .sidebar-stack h3 { color: #e4e4e7; }
+    .resume-sheet .entry { margin-bottom: calc(var(--entry-gap, 12px) * var(--fit-spacing-scale, 1)); }
+    .resume-sheet .entry-row { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
+    .resume-sheet .entry-title { font-weight: 700; font-size: calc(13px * var(--fit-font-scale, var(--user-font-scale, 1))); }
+    .resume-sheet .entry-meta { font-size: calc(11px * var(--fit-font-scale, var(--user-font-scale, 1))); color: #71717a; white-space: nowrap; }
+    .resume-sheet .entry-desc { font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: var(--content-gap, 4px) 0 0; }
+    .resume-sheet .entry-desc p { margin: 0 0 4px; }
+    .resume-sheet .entry-desc p:last-child { margin-bottom: 0; }
+    .resume-sheet .entry-desc ul { margin: 4px 0 0; padding-left: 18px; list-style-type: disc; }
+    .resume-sheet .entry-desc ol { margin: 4px 0 0; padding-left: 18px; list-style-type: decimal; }
+    .resume-sheet .entry-desc a { color: inherit; text-decoration: underline; }
+    .resume-sheet [data-section="skills"] .proficiency-list,
+    .resume-sheet [data-section="languages"] .proficiency-list { display: block; margin: 0; padding: 0; list-style: none; }
+    .resume-sheet [data-section="skills"] .proficiency-item,
+    .resume-sheet [data-section="languages"] .proficiency-item { display: block; font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); margin-bottom: calc(8px * var(--fit-spacing-scale, 1)); color: #d4d4d8; }
+    /* Same CSS-Grid/multicol-pagination incompatibility as
+    Professional/Essential — see Essential's own comment for the reasoning. */
+    .resume-sheet[data-paginated="true"] { height: auto; overflow: visible; }
+  `,
+  // The most visually led template in the set — a large photo hero (avatar
+  // always visible, not gated behind :has(img), same reasoning as
+  // Essential's own initials-fallback circle) sitting in front of one
+  // decorative CSS blob shape, purely a background pseudo-element that
+  // never touches DOM order or reading order.
+  atelier: `
+    .resume-sheet { font-family: Helvetica, Arial, sans-serif; color: #18181b; padding: var(--margin-tb, 48px) var(--margin-lr, 48px); line-height: var(--fit-line-height, var(--user-line-height, 1.5)); overflow-wrap: break-word; word-break: break-word; display: grid; grid-template-columns: 220px 1fr; grid-auto-flow: dense; column-gap: 32px; align-content: start; }
+    .resume-sheet .sidebar-stack { grid-column: 1; position: relative; text-align: center; }
+    .resume-sheet .main-stack { grid-column: 2; }
+    /* The blob — an irregular border-radius fill behind the photo hero,
+    low-opacity so it reads as a backdrop, not competing with the photo. */
+    .resume-sheet .sidebar-stack::before { content: ""; position: absolute; top: -16px; left: 50%; transform: translateX(-50%); width: 168px; height: 168px; background: var(--accent-color, #8a5aa8); opacity: 0.16; border-radius: 60% 40% 30% 70% / 60% 30% 70% 40%; z-index: 0; }
+    .resume-sheet .header-block { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; margin-bottom: calc(16px * var(--fit-spacing-scale, 1)); }
+    .resume-sheet .avatar { display: flex; align-items: center; justify-content: center; width: 132px; height: 132px; border-radius: 999px; background: var(--accent-color, #8a5aa8); color: #fff; font-size: 40px; font-weight: 600; margin: 0 0 calc(14px * var(--fit-spacing-scale, 1)); border: 4px solid #ffffff; }
+    .resume-sheet .name-block { position: relative; z-index: 1; }
+    .resume-sheet h1 { font-size: calc(19px * var(--fit-font-scale, var(--user-font-scale, 1))); font-weight: 700; margin: 0; }
+    .resume-sheet .headline { color: #52525b; margin: 2px 0 0; font-size: calc(11px * var(--fit-font-scale, var(--user-font-scale, 1))); }
+    .resume-sheet .contact { position: relative; z-index: 1; color: #52525b; font-size: calc(10px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: 0 0 calc(16px * var(--fit-spacing-scale, 1)); }
+    .resume-sheet .summary { font-size: calc(13px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: calc(16px * var(--fit-spacing-scale, 1)) 0 0; white-space: pre-line; }
+    .resume-sheet section { position: relative; z-index: 1; margin-top: calc(var(--section-gap, 24px) * var(--fit-spacing-scale, 1)); }
+    .resume-sheet h3 { font-size: calc(11px * var(--fit-font-scale, var(--user-font-scale, 1))); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent-color, #8a5aa8); margin: 0 0 var(--title-gap, 8px); }
+    .resume-sheet .entry { margin-bottom: calc(var(--entry-gap, 12px) * var(--fit-spacing-scale, 1)); }
+    .resume-sheet .entry-row { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
+    .resume-sheet .entry-title { font-weight: 700; font-size: calc(13px * var(--fit-font-scale, var(--user-font-scale, 1))); }
+    .resume-sheet .entry-meta { font-size: calc(11px * var(--fit-font-scale, var(--user-font-scale, 1))); color: #71717a; white-space: nowrap; }
+    .resume-sheet .entry-desc { font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: var(--content-gap, 4px) 0 0; }
+    .resume-sheet .entry-desc p { margin: 0 0 4px; }
+    .resume-sheet .entry-desc p:last-child { margin-bottom: 0; }
+    .resume-sheet .entry-desc ul { margin: 4px 0 0; padding-left: 18px; list-style-type: disc; }
+    .resume-sheet .entry-desc ol { margin: 4px 0 0; padding-left: 18px; list-style-type: decimal; }
+    .resume-sheet .entry-desc a { color: inherit; text-decoration: underline; }
+    .resume-sheet [data-section="skills"] .proficiency-list,
+    .resume-sheet [data-section="languages"] .proficiency-list { display: block; margin: 0; padding: 0; list-style: none; text-align: left; }
+    .resume-sheet [data-section="skills"] .proficiency-item,
+    .resume-sheet [data-section="languages"] .proficiency-item { display: block; font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); margin-bottom: calc(8px * var(--fit-spacing-scale, 1)); }
+    /* Same CSS-Grid/multicol-pagination incompatibility as
+    Professional/Essential — see Essential's own comment for the reasoning. */
+    .resume-sheet[data-paginated="true"] { height: auto; overflow: visible; }
+  `,
 };
 
 // Scopes every rule to `.resume-sheet[data-template="<id>"]` instead of the

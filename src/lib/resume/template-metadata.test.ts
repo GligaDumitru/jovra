@@ -16,10 +16,10 @@ describe("TEMPLATE_METADATA", () => {
     }
   });
 
-  it("only essential and professional are two-column", () => {
+  it("only essential, professional, ledger, and atelier are two-column", () => {
+    const twoColumnIds = ["essential", "professional", "ledger", "atelier"];
     for (const id of TEMPLATE_IDS) {
-      const isTwoColumn = id === "essential" || id === "professional";
-      expect(TEMPLATE_METADATA[id].columns).toBe(isTwoColumn ? 2 : 1);
+      expect(TEMPLATE_METADATA[id].columns).toBe(twoColumnIds.includes(id) ? 2 : 1);
     }
   });
 
@@ -39,9 +39,11 @@ describe("matchesFilter", () => {
     }
   });
 
-  it("'two-column' matches only essential and professional", () => {
+  it("'two-column' matches essential, professional, ledger, and atelier", () => {
     expect(matchesFilter("essential", "two-column")).toBe(true);
     expect(matchesFilter("professional", "two-column")).toBe(true);
+    expect(matchesFilter("ledger", "two-column")).toBe(true);
+    expect(matchesFilter("atelier", "two-column")).toBe(true);
     expect(matchesFilter("minimal", "two-column")).toBe(false);
   });
 

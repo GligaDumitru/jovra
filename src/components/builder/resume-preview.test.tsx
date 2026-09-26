@@ -403,6 +403,27 @@ describe("ResumePreview — two-column templates", () => {
     expect(container.querySelector(".sidebar-stack")).toBeNull();
     expect(container.querySelector(".main-stack")).toBeNull();
   });
+
+  it("routes skills into the sidebar for ledger, same as professional", () => {
+    const { container } = renderPreview({
+      templateId: "ledger",
+      sectionOrder: ["skills"],
+      skills: [{ id: "1", name: "Rust", level: null }],
+    });
+    expect(container.querySelector(".sidebar-stack")).toHaveTextContent("Rust");
+  });
+
+  // Atelier is the first template to place the name/photo block inside the
+  // sidebar itself, rather than spanning above it (professional) or
+  // sitting in the main column (essential).
+  it("places the name block inside the sidebar for atelier, not spanning or in main", () => {
+    const { container } = renderPreview({
+      templateId: "atelier",
+      personalDetails: { ...defaultPersonalDetails, fullName: "Jamie Rivera" },
+    });
+    expect(container.querySelector(".sidebar-stack h1")).toHaveTextContent("Jamie Rivera");
+    expect(container.querySelector(".main-stack h1")).toBeNull();
+  });
 });
 
 describe("ResumePreview — pagination frame", () => {

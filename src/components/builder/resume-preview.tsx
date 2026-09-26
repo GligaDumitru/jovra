@@ -108,6 +108,20 @@ const TWO_COLUMN_LAYOUT: Partial<
     sidebarKeys: (key) => key === "skills" || key === "languages" || key.startsWith("custom:"),
     nameBlockPlacement: "main",
   },
+  // Dark sidebar, name/header stays on top spanning both columns — same
+  // arrangement as Professional, just Ledger's own CSS repaints the
+  // sidebar dark instead of light.
+  ledger: {
+    sidebarKeys: (key) => key === "skills" || key === "languages",
+    nameBlockPlacement: "span",
+  },
+  // The name/photo block lives inside the sidebar itself (large photo
+  // hero), not spanning above it — the only template so far to place it
+  // there.
+  atelier: {
+    sidebarKeys: (key) => key === "skills" || key === "languages",
+    nameBlockPlacement: "sidebar",
+  },
 };
 
 // data-section is inert for most templates but lets Essential's CSS route
