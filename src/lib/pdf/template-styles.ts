@@ -432,6 +432,53 @@ const TEMPLATE_CSS: Record<TemplateId, string> = {
     .resume-sheet .proficiency-item { display: inline; }
     .resume-sheet .proficiency-item:not(:last-child)::after { content: " · "; color: rgba(255, 255, 255, 0.5); }
   `,
+  // "Reads as senior/executive through structure and restraint" — plain
+  // bold headings, no underline/fill/counter decoration anywhere except a
+  // single thin rule under Employment (a quiet nod to a timeline, not the
+  // literal Gantt-style chart resume.io uses — deliberately simplified per
+  // the design brief). Single column overall, but Skills and Languages sit
+  // in a two-up CSS Grid row: every other section spans the full width
+  // (grid-column: 1 / -1), so Grid auto-placement only ever offers the
+  // narrow 1fr/1fr tracks to those two — when they're adjacent (the default
+  // section order) they pair up into one row; if a user reorders them apart,
+  // each still renders correctly, just alone in its own half-width row.
+  council: `
+    .resume-sheet { font-family: "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #18181b; padding: var(--margin-tb, 48px) var(--margin-lr, 48px); line-height: var(--fit-line-height, var(--user-line-height, 1.45)); overflow-wrap: break-word; word-break: break-word; display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; align-content: start; }
+    .resume-sheet .header-block,
+    .resume-sheet .summary,
+    .resume-sheet [data-section="employment"],
+    .resume-sheet [data-section="education"],
+    .resume-sheet [data-section="custom"] { grid-column: 1 / -1; }
+    .resume-sheet [data-section="skills"],
+    .resume-sheet [data-section="languages"] { grid-column: span 1; }
+    .resume-sheet .header-block { display: flex; align-items: center; gap: 16px; }
+    .resume-sheet .name-block { flex: 1 1 auto; min-width: 0; }
+    .resume-sheet .avatar:has(img) { display: flex; width: 64px; height: 64px; border-radius: 999px; flex: none; }
+    .resume-sheet h1 { font-size: calc(24px * var(--fit-font-scale, var(--user-font-scale, 1))); font-weight: 700; letter-spacing: 0.01em; margin: 0; color: var(--accent-color, #1c1e22); }
+    .resume-sheet .headline { color: #52525b; margin: 2px 0 0; }
+    .resume-sheet .contact { color: #71717a; font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: calc(8px * var(--fit-spacing-scale, 1)) 0 0; }
+    .resume-sheet .summary { font-size: calc(13px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: calc(16px * var(--fit-spacing-scale, 1)) 0 0; white-space: pre-line; }
+    .resume-sheet section { margin-top: calc(var(--section-gap, 24px) * var(--fit-spacing-scale, 1)); min-width: 0; }
+    .resume-sheet h3 { font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent-color, #1c1e22); margin: 0 0 var(--title-gap, 8px); }
+    /* The one deliberate structural accent — a quiet timeline nod on
+    Employment only, never a literal date-axis chart. */
+    .resume-sheet [data-section="employment"] h3 { padding-bottom: 6px; border-bottom: 2px solid var(--accent-color, #1c1e22); }
+    .resume-sheet .entry { margin-bottom: calc(var(--entry-gap, 12px) * var(--fit-spacing-scale, 1)); }
+    .resume-sheet .entry-row { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
+    .resume-sheet .entry-title { font-weight: 600; font-size: calc(13px * var(--fit-font-scale, var(--user-font-scale, 1))); }
+    .resume-sheet .entry-meta { font-size: calc(11px * var(--fit-font-scale, var(--user-font-scale, 1))); color: #71717a; white-space: nowrap; }
+    .resume-sheet .entry-desc { font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: var(--content-gap, 4px) 0 0; }
+    .resume-sheet .entry-desc p { margin: 0 0 4px; }
+    .resume-sheet .entry-desc p:last-child { margin-bottom: 0; }
+    .resume-sheet .entry-desc ul { margin: 4px 0 0; padding-left: 18px; list-style-type: disc; }
+    .resume-sheet .entry-desc ol { margin: 4px 0 0; padding-left: 18px; list-style-type: decimal; }
+    .resume-sheet .entry-desc a { color: inherit; text-decoration: underline; }
+    .resume-sheet .proficiency-list { display: block; margin: 0; padding: 0; list-style: none; }
+    .resume-sheet .proficiency-item { display: block; font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); margin-bottom: calc(6px * var(--fit-spacing-scale, 1)); }
+    /* display:grid can't also be a multicol container — same escape hatch
+    as Essential/Professional/Banner, for the same reason. */
+    .resume-sheet[data-paginated="true"] { height: auto; overflow: visible; }
+  `,
 };
 
 // Scopes every rule to `.resume-sheet[data-template="<id>"]` instead of the
