@@ -15,7 +15,7 @@ function Toggle({ className, ...props }: SwitchPrimitive.Root.Props) {
     <SwitchPrimitive.Root
       data-slot="toggle"
       className={cn(
-        "relative inline-flex h-[22px] w-[38px] shrink-0 items-center rounded-full border border-input bg-muted transition-colors outline-none focus-visible:shadow-[0_0_0_2px_var(--background),0_0_0_5px_var(--ring)] disabled:pointer-events-none disabled:opacity-50 data-checked:border-primary data-checked:bg-primary",
+        "relative inline-flex h-[22px] w-[38px] shrink-0 cursor-pointer items-center rounded-full border border-input bg-muted transition-colors outline-none focus-visible:shadow-[0_0_0_2px_var(--background),0_0_0_5px_var(--ring)] disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 data-checked:border-primary data-checked:bg-primary",
         className,
       )}
       {...props}

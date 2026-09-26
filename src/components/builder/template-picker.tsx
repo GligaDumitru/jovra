@@ -98,7 +98,7 @@ export function TemplatePicker({
               aria-pressed={accentColor === color}
               onClick={() => selectAccentColor(color)}
               className={cn(
-                "size-7 rounded-full border-2",
+                "size-7 cursor-pointer rounded-full border-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
                 accentColor === color ? "border-foreground" : "border-transparent",
               )}
               style={{ backgroundColor: color }}
@@ -134,7 +134,7 @@ export function TemplatePicker({
               onClick={() => setFilter(option.id)}
               aria-pressed={filter === option.id}
               className={cn(
-                "t-caption rounded-full border px-3 py-1 font-medium",
+                "t-caption cursor-pointer rounded-full border px-3 py-1 font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
                 filter === option.id
                   ? "border-foreground bg-foreground text-background"
                   : "border-border text-muted-foreground hover:bg-muted",
@@ -166,7 +166,7 @@ export function TemplatePicker({
                     applyUpdatedAt(updatedAtRef, result?.updatedAt);
                   }}
                   className={cn(
-                    "flex flex-col gap-2 rounded-lg border-2 p-2 text-left transition-colors",
+                    "flex cursor-pointer flex-col gap-2 rounded-lg border-2 p-2 text-left transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
                     value === id ? "border-primary" : "border-transparent hover:border-border",
                   )}
                 >

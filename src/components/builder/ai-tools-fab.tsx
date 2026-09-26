@@ -60,7 +60,7 @@ export function AiToolsFab() {
                 aria-selected={tool === item.id}
                 onClick={() => setTool(item.id)}
                 className={cn(
-                  "t-body flex-1 rounded-sm px-3 py-1.5 font-medium transition-colors",
+                  "t-body flex-1 cursor-pointer rounded-sm px-3 py-1.5 font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
                   tool === item.id
                     ? "bg-background text-foreground shadow-sm"
                     : "text-muted-foreground hover:text-foreground",

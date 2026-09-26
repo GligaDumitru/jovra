@@ -22,7 +22,7 @@ function Chip({
       data-slot="chip"
       data-selected={selected ? "" : undefined}
       className={cn(
-        "t-caption inline-flex items-center gap-1 rounded-full border px-[11px] py-[5px] font-medium whitespace-nowrap transition-colors outline-none select-none focus-visible:shadow-[0_0_0_2px_var(--background),0_0_0_5px_var(--ring)] disabled:pointer-events-none disabled:opacity-50",
+        "t-caption inline-flex cursor-pointer items-center gap-1 rounded-full border px-[11px] py-[5px] font-medium whitespace-nowrap transition-colors outline-none select-none focus-visible:shadow-[0_0_0_2px_var(--background),0_0_0_5px_var(--ring)] disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50",
         variant === "add"
           ? "border-dashed border-border bg-transparent text-muted-foreground hover:border-[#c9c7c1] hover:text-foreground dark:hover:border-[#45423d]"
           : "border-border bg-card text-foreground hover:border-[#c9c7c1] dark:hover:border-[#45423d]",
