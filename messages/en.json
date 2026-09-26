@@ -36,7 +36,8 @@
     "nothingToLinkDescription": "This page is only reached from a GitHub sign-in attempt.",
     "backToSignIn": "Back to sign in",
     "linkAccountTitle": "Link your account",
-    "linkAccountDescription": "An account already exists for {email}. Enter your password to link your GitHub account and sign in."
+    "linkAccountDescription": "An account already exists for {email}. Enter your password to link your GitHub account and sign in.",
+    "linkAccountNoPasswordDescription": "An account already exists for {email}. We'll email you a confirmation link to prove it's yours before linking your GitHub account."
   },
   "LoginWizard": {
     "emailLabel": "Email",
@@ -72,7 +73,10 @@
   "LinkAccountForm": {
     "passwordLabel": "Password",
     "linking": "Linking…",
-    "linkAccountAndSignIn": "Link account and sign in"
+    "linkAccountAndSignIn": "Link account and sign in",
+    "sendConfirmationLink": "Send confirmation link",
+    "sending": "Sending…",
+    "confirmationSent": "Check your inbox — click the link to link your GitHub account and sign in."
   },
   "Dashboard": {
     "title": "My resumes",

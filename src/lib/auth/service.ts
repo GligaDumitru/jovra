@@ -211,9 +211,36 @@ export async function verifyLoginLinkToken(token: string) {
   if (!user.emailVerifiedAt) {
     user.emailVerifiedAt = new Date();
   }
+  // A passwordless account (no passwordHash) can never complete GitHub
+  // linking through linkGithubAccount below — there's no password to
+  // verify. Clicking this magic link proves the same inbox ownership a
+  // password would, so if a link attempt is still pending and unexpired,
+  // complete it here instead of leaving it to silently time out.
+  if (
+    user.pendingGithubId &&
+    user.pendingGithubLinkExpiresAt &&
+    user.pendingGithubLinkExpiresAt > new Date()
+  ) {
+    user.githubId = user.pendingGithubId;
+    user.image = user.pendingGithubImage ?? user.image;
+    user.pendingGithubId = null;
+    user.pendingGithubImage = null;
+    user.pendingGithubLinkExpiresAt = null;
+  }
   await user.save();
 
   return { success: true as const, user };
+}
+
+// /link-account (the page, not this action) needs to know which proof
+// method to ask for before rendering: a password account gets the
+// existing password form; a passwordless account (magic-link or
+// onboarding-claim in origin) gets a "confirm by email" form instead,
+// since it has no password for linkGithubAccount below to check.
+export async function userHasPassword(email: string): Promise<boolean> {
+  await connectToDatabase();
+  const user = await UserModel.findOne({ email }).select("passwordHash").lean();
+  return Boolean(user?.passwordHash);
 }
 
 // GitHub OAuth landed on an email that already has a password account

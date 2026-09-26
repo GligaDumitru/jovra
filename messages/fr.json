@@ -36,7 +36,8 @@
     "nothingToLinkDescription": "Cette page n'est accessible qu'à partir d'une tentative de connexion GitHub.",
     "backToSignIn": "Retour à la connexion",
     "linkAccountTitle": "Liez votre compte",
-    "linkAccountDescription": "Un compte existe déjà pour {email}. Saisissez votre mot de passe pour lier votre compte GitHub et vous connecter."
+    "linkAccountDescription": "Un compte existe déjà pour {email}. Saisissez votre mot de passe pour lier votre compte GitHub et vous connecter.",
+    "linkAccountNoPasswordDescription": "Un compte existe déjà pour {email}. Nous vous enverrons un lien de confirmation pour prouver que c'est le vôtre avant de lier votre compte GitHub."
   },
   "LoginWizard": {
     "emailLabel": "E-mail",
@@ -72,7 +73,10 @@
   "LinkAccountForm": {
     "passwordLabel": "Mot de passe",
     "linking": "Liaison…",
-    "linkAccountAndSignIn": "Lier le compte et se connecter"
+    "linkAccountAndSignIn": "Lier le compte et se connecter",
+    "sendConfirmationLink": "Envoyer le lien de confirmation",
+    "sending": "Envoi…",
+    "confirmationSent": "Consultez votre boîte de réception — cliquez sur le lien pour lier votre compte GitHub et vous connecter."
   },
   "Dashboard": {
     "title": "Mes CV",

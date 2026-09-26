@@ -36,7 +36,8 @@
     "nothingToLinkDescription": "Esta página solo se alcanza desde un intento de inicio de sesión con GitHub.",
     "backToSignIn": "Volver a iniciar sesión",
     "linkAccountTitle": "Vincula tu cuenta",
-    "linkAccountDescription": "Ya existe una cuenta para {email}. Introduce tu contraseña para vincular tu cuenta de GitHub e iniciar sesión."
+    "linkAccountDescription": "Ya existe una cuenta para {email}. Introduce tu contraseña para vincular tu cuenta de GitHub e iniciar sesión.",
+    "linkAccountNoPasswordDescription": "Ya existe una cuenta para {email}. Te enviaremos un enlace de confirmación para comprobar que es tuya antes de vincular tu cuenta de GitHub."
   },
   "LoginWizard": {
     "emailLabel": "Correo electrónico",
@@ -72,7 +73,10 @@
   "LinkAccountForm": {
     "passwordLabel": "Contraseña",
     "linking": "Vinculando…",
-    "linkAccountAndSignIn": "Vincular cuenta e iniciar sesión"
+    "linkAccountAndSignIn": "Vincular cuenta e iniciar sesión",
+    "sendConfirmationLink": "Enviar enlace de confirmación",
+    "sending": "Enviando…",
+    "confirmationSent": "Revisa tu correo — haz clic en el enlace para vincular tu cuenta de GitHub e iniciar sesión."
   },
   "Dashboard": {
     "title": "Mis currículums",
