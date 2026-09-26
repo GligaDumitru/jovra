@@ -4,7 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 
-import { linkGithubAccountAction } from "@/app/actions/auth";
+import { linkGithubAccountAction, requestLoginLinkAction } from "@/app/actions/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -17,18 +17,62 @@ export type LinkAccountFormLabels = {
   passwordLabel: string;
   linking: string;
   linkAccountAndSignIn: string;
+  sendConfirmationLink: string;
+  sending: string;
+  confirmationSent: string;
 };
 
 // Reached only via auth.ts's signIn callback redirecting here instead of
-// silently linking a GitHub sign-in to an existing account — proves the
-// existing account's password before the link actually happens.
+// silently linking a GitHub sign-in to an existing account. A password
+// account proves ownership with its password (below); a passwordless
+// account (magic-link/onboarding-claim in origin) has none, so it proves
+// ownership the same way its own sign-in already does — clicking an
+// emailed link. verifyLoginLinkToken (lib/auth/service.ts) completes the
+// pending GitHub link as part of that same click, once the account is
+// confirmed to be theirs.
 export function LinkAccountForm({
   email,
+  hasPassword,
   labels,
 }: {
   email: string;
+  hasPassword: boolean;
   labels: LinkAccountFormLabels;
 }) {
+  if (!hasPassword) {
+    return <NoPasswordLinkForm email={email} labels={labels} />;
+  }
+
+  return <PasswordLinkForm email={email} labels={labels} />;
+}
+
+function NoPasswordLinkForm({ email, labels }: { email: string; labels: LinkAccountFormLabels }) {
+  const [sent, setSent] = useState(false);
+  const [sending, setSending] = useState(false);
+
+  async function handleSend() {
+    setSending(true);
+    await requestLoginLinkAction({ email });
+    setSending(false);
+    setSent(true);
+  }
+
+  if (sent) {
+    return (
+      <p aria-live="polite" className="t-body text-muted-foreground">
+        {labels.confirmationSent}
+      </p>
+    );
+  }
+
+  return (
+    <Button type="button" onClick={handleSend} disabled={sending}>
+      {sending ? labels.sending : labels.sendConfirmationLink}
+    </Button>
+  );
+}
+
+function PasswordLinkForm({ email, labels }: { email: string; labels: LinkAccountFormLabels }) {
   const [serverError, setServerError] = useState<string | null>(null);
   const {
     register,

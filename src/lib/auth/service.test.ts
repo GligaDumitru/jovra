@@ -26,6 +26,7 @@ import {
   requestLoginLink,
   requestPasswordReset,
   resetPassword,
+  userHasPassword,
   verifyEmailToken,
   verifyLoginLinkToken,
 } from "@/lib/auth/service";
@@ -249,6 +250,90 @@ describe("verifyLoginLinkToken", () => {
     await verifyLoginLinkToken("good-token");
 
     expect(user.emailVerifiedAt).toBe(originalDate);
+  });
+
+  // A passwordless account can never complete GitHub linking through
+  // linkGithubAccount (no password to verify) — clicking this magic link
+  // is its own proof of the same inbox ownership, so it completes any
+  // still-pending link as a side effect instead of leaving it to expire.
+  it("completes a pending GitHub link when one is still unexpired", async () => {
+    const user = {
+      loginLinkTokenHash: "hash",
+      loginLinkTokenExpiresAt: new Date(Date.now() + 60_000),
+      emailVerifiedAt: new Date(),
+      pendingGithubId: "gh-123",
+      pendingGithubImage: "https://example.com/avatar.png",
+      pendingGithubLinkExpiresAt: new Date(Date.now() + 60_000),
+      githubId: null,
+      image: null,
+      save: vi.fn().mockResolvedValue(undefined),
+    };
+    vi.mocked(UserModel.findOne).mockResolvedValue(user as never);
+
+    await verifyLoginLinkToken("good-token");
+
+    expect(user.githubId).toBe("gh-123");
+    expect(user.image).toBe("https://example.com/avatar.png");
+    expect(user.pendingGithubId).toBeNull();
+    expect(user.pendingGithubImage).toBeNull();
+    expect(user.pendingGithubLinkExpiresAt).toBeNull();
+  });
+
+  it("leaves an expired pending GitHub link untouched", async () => {
+    const user = {
+      loginLinkTokenHash: "hash",
+      loginLinkTokenExpiresAt: new Date(Date.now() + 60_000),
+      emailVerifiedAt: new Date(),
+      pendingGithubId: "gh-123",
+      pendingGithubImage: null,
+      pendingGithubLinkExpiresAt: new Date(Date.now() - 1_000),
+      githubId: null,
+      image: null,
+      save: vi.fn().mockResolvedValue(undefined),
+    };
+    vi.mocked(UserModel.findOne).mockResolvedValue(user as never);
+
+    await verifyLoginLinkToken("good-token");
+
+    expect(user.githubId).toBeNull();
+    expect(user.pendingGithubId).toBe("gh-123");
+  });
+
+  it("is a no-op for an account with no pending GitHub link", async () => {
+    const user = {
+      loginLinkTokenHash: "hash",
+      loginLinkTokenExpiresAt: new Date(Date.now() + 60_000),
+      emailVerifiedAt: new Date(),
+      pendingGithubId: null,
+      pendingGithubImage: null,
+      pendingGithubLinkExpiresAt: null,
+      githubId: null,
+      image: null,
+      save: vi.fn().mockResolvedValue(undefined),
+    };
+    vi.mocked(UserModel.findOne).mockResolvedValue(user as never);
+
+    const result = await verifyLoginLinkToken("good-token");
+
+    expect(result.success).toBe(true);
+    expect(user.githubId).toBeNull();
+  });
+});
+
+describe("userHasPassword", () => {
+  it("returns true when the account has a password hash", async () => {
+    vi.mocked(UserModel.findOne).mockReturnValue(queryMock({ passwordHash: "hashed" }) as never);
+    expect(await userHasPassword("a@b.com")).toBe(true);
+  });
+
+  it("returns false for a passwordless account", async () => {
+    vi.mocked(UserModel.findOne).mockReturnValue(queryMock({ passwordHash: null }) as never);
+    expect(await userHasPassword("a@b.com")).toBe(false);
+  });
+
+  it("returns false when no account exists for the email", async () => {
+    vi.mocked(UserModel.findOne).mockReturnValue(queryMock(null) as never);
+    expect(await userHasPassword("nobody@b.com")).toBe(false);
   });
 });
 

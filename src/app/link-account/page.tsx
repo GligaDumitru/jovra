@@ -6,6 +6,7 @@ import { Suspense } from "react";
 import { AuthFormSkeleton } from "@/components/auth/auth-form-skeleton";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { LinkAccountForm } from "@/components/auth/link-account-form";
+import { userHasPassword } from "@/lib/auth/service";
 
 export const metadata: Metadata = { title: "Link your account" };
 
@@ -49,16 +50,29 @@ async function LinkAccountContent({ searchParams }: { searchParams: LinkAccountS
     );
   }
 
+  // A passwordless account has nothing for the password form below to
+  // verify — send it down the same "click the emailed link" path
+  // magic-link sign-in already uses instead.
+  const hasPassword = await userHasPassword(email);
+
   return (
     <>
       <h1 className="t-h2">{t("linkAccountTitle")}</h1>
-      <p className="t-body text-muted-foreground">{t("linkAccountDescription", { email })}</p>
+      <p className="t-body text-muted-foreground">
+        {hasPassword
+          ? t("linkAccountDescription", { email })
+          : t("linkAccountNoPasswordDescription", { email })}
+      </p>
       <LinkAccountForm
         email={email}
+        hasPassword={hasPassword}
         labels={{
           passwordLabel: f("passwordLabel"),
           linking: f("linking"),
           linkAccountAndSignIn: f("linkAccountAndSignIn"),
+          sendConfirmationLink: f("sendConfirmationLink"),
+          sending: f("sending"),
+          confirmationSent: f("confirmationSent"),
         }}
       />
     </>

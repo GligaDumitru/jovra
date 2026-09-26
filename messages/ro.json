@@ -36,7 +36,8 @@
     "nothingToLinkDescription": "Această pagină poate fi accesată doar în urma unei încercări de autentificare cu GitHub.",
     "backToSignIn": "Înapoi la autentificare",
     "linkAccountTitle": "Asociază-ți contul",
-    "linkAccountDescription": "Există deja un cont pentru {email}. Introdu parola pentru a-ți asocia contul de GitHub și a te autentifica."
+    "linkAccountDescription": "Există deja un cont pentru {email}. Introdu parola pentru a-ți asocia contul de GitHub și a te autentifica.",
+    "linkAccountNoPasswordDescription": "Există deja un cont pentru {email}. Îți vom trimite un link de confirmare pentru a dovedi că este al tău, înainte de a-ți asocia contul de GitHub."
   },
   "LoginWizard": {
     "emailLabel": "E-mail",
@@ -72,7 +73,10 @@
   "LinkAccountForm": {
     "passwordLabel": "Parolă",
     "linking": "Se asociază…",
-    "linkAccountAndSignIn": "Asociază contul și autentifică-te"
+    "linkAccountAndSignIn": "Asociază contul și autentifică-te",
+    "sendConfirmationLink": "Trimite linkul de confirmare",
+    "sending": "Se trimite…",
+    "confirmationSent": "Verifică-ți e-mailul — apasă pe link pentru a-ți asocia contul de GitHub și a te autentifica."
   },
   "Dashboard": {
     "title": "CV-urile mele",
