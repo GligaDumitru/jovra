@@ -403,6 +403,19 @@ describe("ResumePreview — two-column templates", () => {
     expect(container.querySelector(".sidebar-stack")).toBeNull();
     expect(container.querySelector(".main-stack")).toBeNull();
   });
+
+  it("Banner routes skills into the sidebar and spans the name block above both columns", () => {
+    const { container } = renderPreview({
+      templateId: "banner",
+      sectionOrder: ["skills"],
+      skills: [{ id: "1", name: "Go", level: null }],
+    });
+    expect(container.querySelector(".sidebar-stack")).toHaveTextContent("Go");
+    // "span" placement: the name block sits outside both stacks, so it's
+    // a sibling of .sidebar-stack/.main-stack, not nested inside either.
+    expect(container.querySelector(".sidebar-stack h1")).toBeNull();
+    expect(container.querySelector(".main-stack h1")).toBeNull();
+  });
 });
 
 describe("ResumePreview — pagination frame", () => {

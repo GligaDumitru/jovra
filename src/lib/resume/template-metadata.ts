@@ -80,6 +80,23 @@ export const TEMPLATE_METADATA: Record<TemplateId, TemplateCapabilities> = {
     atsFriendly: true,
     supportsDocxExport: false,
   },
+  // A colored header band is a decorative background image behind the
+  // name, and a sidebar changes reading order — same reasoning as
+  // Essential/Professional's own atsFriendly:false.
+  banner: {
+    label: "Banner",
+    supportsPhoto: true,
+    columns: 2,
+    atsFriendly: false,
+    supportsDocxExport: false,
+  },
+  foundry: {
+    label: "Foundry",
+    supportsPhoto: true,
+    columns: 1,
+    atsFriendly: false,
+    supportsDocxExport: false,
+  },
 };
 
 // "Free"/"Experts"/"Customizable" have no real equivalent here —

@@ -16,9 +16,9 @@ describe("TEMPLATE_METADATA", () => {
     }
   });
 
-  it("only essential and professional are two-column", () => {
+  it("only essential, professional, and banner are two-column", () => {
     for (const id of TEMPLATE_IDS) {
-      const isTwoColumn = id === "essential" || id === "professional";
+      const isTwoColumn = id === "essential" || id === "professional" || id === "banner";
       expect(TEMPLATE_METADATA[id].columns).toBe(isTwoColumn ? 2 : 1);
     }
   });
