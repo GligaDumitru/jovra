@@ -6,6 +6,7 @@ import { getTemplateCss } from "@/lib/pdf/template-styles";
 import { useOnePageFit } from "@/lib/pdf/use-one-page-fit";
 import { usePagedPreview } from "@/lib/pdf/use-paged-preview";
 import { FONT_FAMILY_CSS } from "@/lib/resume/fonts";
+import { TEMPLATE_METADATA } from "@/lib/resume/template-metadata";
 import type {
   CustomSectionInput,
   DateFormat,
@@ -80,6 +81,34 @@ function dateRange(start: string, end: string, current: boolean, format: DateFor
   const formattedEnd = current ? "Present" : end ? formatMonthYear(end, format) : "?";
   return `${formattedStart} – ${formattedEnd}`;
 }
+
+// Two-column templates route both which loop sections land in the sidebar
+// vs. the main column, and where the name block itself sits, differently —
+// this is the one place that routing lives, driven by templateId rather
+// than the render tree branching by name in three separate spots. A
+// two-column template with no entry here (shouldn't happen — every id with
+// TEMPLATE_METADATA columns:2 needs one) falls back to an empty sidebar and
+// a hidden name block via the `?? false` / `"span"`-only checks below.
+const TWO_COLUMN_LAYOUT: Partial<
+  Record<
+    TemplateId,
+    {
+      sidebarKeys: (key: string) => boolean;
+      // "span": outside both columns, full width, above the split.
+      // "sidebar" / "main": inside that column, as its own first item.
+      nameBlockPlacement: "span" | "sidebar" | "main";
+    }
+  >
+> = {
+  professional: {
+    sidebarKeys: (key) => key === "skills" || key === "languages",
+    nameBlockPlacement: "span",
+  },
+  essential: {
+    sidebarKeys: (key) => key === "skills" || key === "languages" || key.startsWith("custom:"),
+    nameBlockPlacement: "main",
+  },
+};
 
 // data-section is inert for most templates but lets Essential's CSS route
 // each section into its own grid column without per-template branching here.
@@ -415,17 +444,10 @@ export function ResumePreview({
   // use-paged-preview.ts for why these two refs also fix live pagination.
   const sidebarStackRef = useRef<HTMLDivElement>(null);
   const mainStackRef = useRef<HTMLDivElement>(null);
-  const isTwoColumnTemplate = templateId === "professional" || templateId === "essential";
+  const isTwoColumnTemplate = TEMPLATE_METADATA[templateId].columns === 2;
+  const layout = TWO_COLUMN_LAYOUT[templateId];
   // Mirrors each template's own CSS grid-column routing in template-styles.ts.
-  const isSidebarLoopKey = (key: string): boolean => {
-    if (templateId === "professional") {
-      return key === "skills" || key === "languages";
-    }
-    if (templateId === "essential") {
-      return key === "skills" || key === "languages" || key.startsWith("custom:");
-    }
-    return false;
-  };
+  const isSidebarLoopKey = (key: string): boolean => layout?.sidebarKeys(key) ?? false;
   // Excludes sectionOrder deliberately: reordering never changes total
   // height, so re-measuring on an order-only change is wasted work and
   // was a real source of reflow races against a drop.
@@ -585,15 +607,16 @@ export function ResumePreview({
       <style>{getTemplateCss(templateId)}</style>
       {isTwoColumnTemplate ? (
         <>
-          {templateId === "professional" && nameBlock}
+          {layout?.nameBlockPlacement === "span" && nameBlock}
           <div className="sidebar-stack" ref={sidebarStackRef}>
+            {layout?.nameBlockPlacement === "sidebar" && nameBlock}
             {contactBlock}
             <DetailFieldsSection personalDetails={personalDetails} />
             <LinksListSection items={links} />
             {orderedKeys.filter(isSidebarLoopKey).map(renderLoopSection)}
           </div>
           <div className="main-stack" ref={mainStackRef}>
-            {templateId === "essential" && nameBlock}
+            {layout?.nameBlockPlacement === "main" && nameBlock}
             {summaryBlock}
             {orderedKeys.filter((key) => !isSidebarLoopKey(key)).map(renderLoopSection)}
           </div>
