@@ -105,8 +105,13 @@ export function BuilderHeaderBar({
         <div className="flex items-center gap-1">
           <Link
             href={`${basePath}?tab=edit`}
+            // py-3 (not the visually-tighter py-1.5 an all-desktop design
+            // would reach for): this is a real tap target on mobile — 12px
+            // top/bottom + t-body's 20px line-height hits the 44px WCAG
+            // 2.5.5 / iOS HIG minimum exactly. Fits inside the header's
+            // fixed h-14 (56px) row with room to spare.
             className={cn(
-              "t-body rounded-md px-3 py-1.5 font-medium",
+              "t-body rounded-md px-3 py-3 font-medium",
               activeTab === "edit"
                 ? "bg-foreground text-background"
                 : "text-muted-foreground hover:text-foreground",
@@ -119,7 +124,7 @@ export function BuilderHeaderBar({
           <Link
             href={`${basePath}?tab=preview`}
             className={cn(
-              "t-body rounded-md px-3 py-1.5 font-medium lg:hidden",
+              "t-body rounded-md px-3 py-3 font-medium lg:hidden",
               activeTab === "preview"
                 ? "bg-foreground text-background"
                 : "text-muted-foreground hover:text-foreground",
@@ -130,7 +135,7 @@ export function BuilderHeaderBar({
           <Link
             href={`${basePath}?tab=customize`}
             className={cn(
-              "t-body rounded-md px-3 py-1.5 font-medium",
+              "t-body rounded-md px-3 py-3 font-medium",
               activeTab === "customize"
                 ? "bg-foreground text-background"
                 : "text-muted-foreground hover:text-foreground",
