@@ -39,9 +39,15 @@ test("the seeded verified user can log in and log out", async ({ page }) => {
   await page.getByRole("button", { name: "Sign in" }).click();
 
   await expect(page).toHaveURL("/");
-  await expect(page.getByRole("link", { name: E2E_TEST_USER.name })).toBeVisible();
+  // The header shows a single "Account" button outside the app shell
+  // (dashboard/account) — the user's name/avatar/Log out all live behind
+  // it once there, not directly on every page.
+  await page.getByRole("link", { name: "Account" }).click();
+  await expect(page).toHaveURL("/dashboard");
 
-  await page.getByRole("button", { name: "Log out" }).click();
+  await page.getByRole("button", { name: "Account menu" }).click();
+  await expect(page.getByText(E2E_TEST_USER.name)).toBeVisible();
+  await page.getByRole("menuitem", { name: "Log out" }).click();
 
   await expect(page).toHaveURL("/");
   await expect(page.getByRole("link", { name: "Sign in" }).first()).toBeVisible();

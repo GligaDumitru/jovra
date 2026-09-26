@@ -5,15 +5,20 @@
     "description": "Jovra te ayuda a crear un currículum, una carta de presentación y una historia profesional de la que te sientas orgulloso — vista previa en vivo mientras escribes, y una exportación real a PDF, no una vista previa bloqueada.",
     "trustLine": "Gratis para siempre · Sin tarjeta de crédito · No se requiere cuenta para empezar",
     "previewExperience": "Experiencia",
-    "previewSkills": "Habilidades",
-    "goToAccount": "Ir a tu cuenta"
+    "previewSkills": "Habilidades"
   },
   "Header": {
-    "myResumes": "Mis currículums",
+    "account": "Cuenta",
+    "accountMenu": "Menú de la cuenta",
+    "accountSettings": "Configuración de la cuenta",
     "logOut": "Cerrar sesión",
     "signIn": "Iniciar sesión",
     "createMyResume": "Crear mi currículum",
-    "language": "Idioma"
+    "language": "Idioma",
+    "theme": "Tema",
+    "themeSystem": "Igual que el sistema",
+    "themeLight": "Claro",
+    "themeDark": "Oscuro"
   },
   "Auth": {
     "signInTitle": "Iniciar sesión",

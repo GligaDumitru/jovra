@@ -128,13 +128,29 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
       return `/link-account?email=${encodeURIComponent(user.email)}`;
     },
+    // Re-reads name/email/image from the DB on every check, not just at
+    // sign-in — this app has no client-side SessionProvider/useSession(),
+    // so NextAuth's usual update()-trigger refresh isn't wired up anywhere.
+    // Without this, a profile edit (updateNameAction) writes straight to
+    // MongoDB but the JWT — and therefore session.user.name everywhere,
+    // including the header — stays frozen with whatever name was current
+    // at sign-in until the session naturally expires or the user signs
+    // back in. Costs one extra indexed lookup per session check; worth it
+    // for a resume builder's traffic scale, and matches the DB-is-the-
+    // source-of-truth assumption every other server-rendered page here
+    // already makes.
     async jwt({ token, user }) {
-      if (user?.email) {
-        await connectToDatabase();
-        const dbUser = await UserModel.findOne({ email: user.email }).lean();
-        if (dbUser) {
-          token.sub = dbUser._id.toString();
-        }
+      await connectToDatabase();
+      const dbUser = user?.email
+        ? await UserModel.findOne({ email: user.email }).lean()
+        : token.sub
+          ? await UserModel.findOne({ _id: token.sub }).lean()
+          : null;
+      if (dbUser) {
+        token.sub = dbUser._id.toString();
+        token.name = dbUser.name;
+        token.email = dbUser.email;
+        token.picture = dbUser.image ?? null;
       }
       return token;
     },

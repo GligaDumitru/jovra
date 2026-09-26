@@ -1,33 +1,49 @@
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
 
-import { logoutAction } from "@/app/actions/auth";
+import { AccountNav } from "@/components/account-nav";
+import { LanguageSwitcher } from "@/components/language-switcher";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { getSession } from "@/lib/auth/dal";
 
+// Signed-in: a single AccountNav element carries everything (theme,
+// language, account settings, log out all live inside its dropdown once
+// you're in the app shell — see that component's own comment) — the
+// standalone ThemeToggle/LanguageSwitcher below are signed-out-only now.
 export async function HeaderAuthSection() {
-  const [session, t] = await Promise.all([getSession(), getTranslations("Header")]);
+  const [session, currentLocale, t] = await Promise.all([
+    getSession(),
+    getLocale(),
+    getTranslations("Header"),
+  ]);
 
   if (session?.user) {
     return (
-      <>
-        <Link href="/dashboard" className="t-body text-muted-foreground hover:text-foreground">
-          {t("myResumes")}
-        </Link>
-        <Link href="/account" className="t-body text-muted-foreground hover:text-foreground">
-          {session.user.name ?? session.user.email}
-        </Link>
-        <form action={logoutAction}>
-          <Button type="submit" variant="outline" size="sm">
-            {t("logOut")}
-          </Button>
-        </form>
-      </>
+      <AccountNav
+        name={session.user.name ?? null}
+        email={session.user.email ?? ""}
+        image={session.user.image ?? null}
+        currentLocale={currentLocale}
+        labels={{
+          account: t("account"),
+          accountMenu: t("accountMenu"),
+          accountSettings: t("accountSettings"),
+          logOut: t("logOut"),
+          language: t("language"),
+          theme: t("theme"),
+          themeSystem: t("themeSystem"),
+          themeLight: t("themeLight"),
+          themeDark: t("themeDark"),
+        }}
+      />
     );
   }
 
   return (
     <>
+      <ThemeToggle />
+      <LanguageSwitcher />
       <Link href="/login" className="t-body text-muted-foreground hover:text-foreground">
         {t("signIn")}
       </Link>
