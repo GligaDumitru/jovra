@@ -281,11 +281,14 @@ test("picking an accent color and a template both persist across reload", async 
 // decorative. "DOCX" matches exactly Minimal now (Epic 11 scoped DOCX
 // export to that one template only, per the backlog's own "a broken
 // auto-generated DOCX is worse than honestly not offering one" stance).
-// "Two column" matches exactly Essential (Epic 14's sidebar layout), and
-// only Essential — "With photo" used to be this test's other discriminating
-// chip, removed once Epic 10 gave every template a real photo slot (see
-// template-metadata.ts's own comment on why a capability every template
-// shares no longer gets a filter chip).
+// "Two column" matches Essential plus every other two-column template
+// added since (Professional, and the resume.io-survey templates —
+// Ledger, Atelier, Confetti) — this test only asserts Essential shows
+// under the filter and Minimal doesn't, not that Essential is the sole
+// result, so it stays correct as that set grows. "With photo" used to be
+// this test's other discriminating chip, removed once Epic 10 gave every
+// template a real photo slot (see template-metadata.ts's own comment on
+// why a capability every template shares no longer gets a filter chip).
 test("template filter chips actually filter the gallery", async ({ page }) => {
   await page.getByRole("link", { name: "Customize" }).click();
   await expect(page.getByRole("button", { name: "Minimal" })).toBeVisible();
