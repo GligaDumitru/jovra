@@ -295,6 +295,67 @@ const TEMPLATE_CSS: Record<TemplateId, string> = {
     see that template's own comment for the full reasoning. */
     .resume-sheet[data-paginated="true"] { height: auto; overflow: visible; }
   `,
+  // "The safe default a first-timer reaches for" — conventional ATS-safe
+  // layout, name top-left/photo top-right (row-reverse + space-between,
+  // not a DOM reorder — screen readers and ATS parsers still read name
+  // before photo), thin accent underline under each section label, and a
+  // plain wrapping tag grid for skills (no rating bars — a rated skill is
+  // a known point of recruiter skepticism, see the design brief).
+  signal: `
+    .resume-sheet { font-family: Helvetica, Arial, sans-serif; color: #18181b; padding: var(--margin-tb, 48px) var(--margin-lr, 48px); line-height: var(--fit-line-height, var(--user-line-height, 1.4)); overflow-wrap: break-word; word-break: break-word; }
+    .resume-sheet .header-block { display: flex; flex-direction: row-reverse; align-items: flex-start; justify-content: space-between; gap: 16px; }
+    .resume-sheet .name-block { flex: 1 1 auto; min-width: 0; }
+    .resume-sheet .avatar:has(img) { display: flex; width: 56px; height: 56px; border-radius: 999px; flex: none; }
+    .resume-sheet h1 { font-size: calc(24px * var(--fit-font-scale, var(--user-font-scale, 1))); font-weight: 700; margin: 0; color: var(--accent-color, #2e4b7a); }
+    .resume-sheet .headline { color: #52525b; margin: 2px 0 0; }
+    .resume-sheet .contact { color: #71717a; font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: calc(8px * var(--fit-spacing-scale, 1)) 0 0; }
+    .resume-sheet .summary { font-size: calc(13px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: calc(16px * var(--fit-spacing-scale, 1)) 0 0; white-space: pre-line; }
+    .resume-sheet section { margin-top: calc(var(--section-gap, 24px) * var(--fit-spacing-scale, 1)); }
+    .resume-sheet h3 { font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent-color, #2e4b7a); margin: 0 0 var(--title-gap, 8px); padding-bottom: 4px; border-bottom: 1.5px solid var(--accent-color, #2e4b7a); }
+    .resume-sheet .entry { margin-bottom: calc(var(--entry-gap, 12px) * var(--fit-spacing-scale, 1)); }
+    .resume-sheet .entry-row { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
+    .resume-sheet .entry-title { font-weight: 500; font-size: calc(13px * var(--fit-font-scale, var(--user-font-scale, 1))); }
+    .resume-sheet .entry-meta { font-size: calc(11px * var(--fit-font-scale, var(--user-font-scale, 1))); color: #71717a; white-space: nowrap; }
+    .resume-sheet .entry-desc { font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: var(--content-gap, 4px) 0 0; }
+    .resume-sheet .entry-desc p { margin: 0 0 4px; }
+    .resume-sheet .entry-desc p:last-child { margin-bottom: 0; }
+    .resume-sheet .entry-desc ul { margin: 4px 0 0; padding-left: 18px; list-style-type: disc; }
+    .resume-sheet .entry-desc ol { margin: 4px 0 0; padding-left: 18px; list-style-type: decimal; }
+    .resume-sheet .entry-desc a { color: inherit; text-decoration: underline; }
+    /* Wrapping tag grid, not the shared inline " · "-joined list — each
+    skill reads as its own small chip. */
+    .resume-sheet .proficiency-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+    .resume-sheet .proficiency-item { display: block; font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); background: #f4f4f5; border-radius: 4px; padding: 3px 10px; }
+  `,
+  // The plainest template on offer, by design — no photo (the shared
+  // avatar slot simply never gets un-hidden here, see TEMPLATE_METADATA's
+  // own comment), accent-colored labels with no rule/underline, generous
+  // whitespace doing the separating work instead. One-per-line skills,
+  // zero rating visual.
+  fieldnote: `
+    .resume-sheet { font-family: Helvetica, Arial, sans-serif; color: #18181b; padding: var(--margin-tb, 48px) var(--margin-lr, 48px); line-height: var(--fit-line-height, var(--user-line-height, 1.5)); overflow-wrap: break-word; word-break: break-word; }
+    .resume-sheet .header-block { display: block; }
+    .resume-sheet h1 { font-size: calc(24px * var(--fit-font-scale, var(--user-font-scale, 1))); font-weight: 700; margin: 0; color: var(--accent-color, #a85f2b); }
+    .resume-sheet .headline { color: #52525b; margin: calc(4px * var(--fit-spacing-scale, 1)) 0 0; }
+    .resume-sheet .contact { color: #71717a; font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: calc(10px * var(--fit-spacing-scale, 1)) 0 0; }
+    .resume-sheet .summary { font-size: calc(13px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: calc(24px * var(--fit-spacing-scale, 1)) 0 0; white-space: pre-line; }
+    .resume-sheet section { margin-top: calc(var(--section-gap, 32px) * var(--fit-spacing-scale, 1)); }
+    .resume-sheet h3 { font-size: calc(13px * var(--fit-font-scale, var(--user-font-scale, 1))); font-weight: 700; color: var(--accent-color, #a85f2b); margin: 0 0 var(--title-gap, 12px); }
+    .resume-sheet .entry { margin-bottom: calc(var(--entry-gap, 16px) * var(--fit-spacing-scale, 1)); }
+    .resume-sheet .entry-row { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
+    .resume-sheet .entry-title { font-weight: 500; font-size: calc(13px * var(--fit-font-scale, var(--user-font-scale, 1))); }
+    .resume-sheet .entry-meta { font-size: calc(11px * var(--fit-font-scale, var(--user-font-scale, 1))); color: #71717a; white-space: nowrap; }
+    .resume-sheet .entry-desc { font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: var(--content-gap, 4px) 0 0; }
+    .resume-sheet .entry-desc p { margin: 0 0 4px; }
+    .resume-sheet .entry-desc p:last-child { margin-bottom: 0; }
+    .resume-sheet .entry-desc ul { margin: 4px 0 0; padding-left: 18px; list-style-type: disc; }
+    .resume-sheet .entry-desc ol { margin: 4px 0 0; padding-left: 18px; list-style-type: decimal; }
+    .resume-sheet .entry-desc a { color: inherit; text-decoration: underline; }
+    /* One skill per line, no separator, no rating — the plainest possible
+    treatment, matching this template's whole reason for existing. */
+    .resume-sheet .proficiency-list { display: block; margin: 0; padding: 0; list-style: none; }
+    .resume-sheet .proficiency-item { display: block; font-size: calc(13px * var(--fit-font-scale, var(--user-font-scale, 1))); margin-bottom: calc(4px * var(--fit-spacing-scale, 1)); }
+  `,
 };
 
 // Scopes every rule to `.resume-sheet[data-template="<id>"]` instead of the
