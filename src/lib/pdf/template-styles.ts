@@ -397,6 +397,41 @@ const TEMPLATE_CSS: Record<TemplateId, string> = {
     .resume-sheet .level-bar[data-level="4"]::after { clip-path: inset(0 20% 0 0); }
     .resume-sheet .level-bar[data-level="5"]::after { clip-path: inset(0 0 0 0); }
   `,
+  // The one template where the accent color is the page background, not a
+  // detail on top of it — the boldest option in the set. Overrides
+  // DOCUMENT_BACKGROUND_CSS's shared white .resume-sheet background (later
+  // in source order + a [data-template] attribute selector both give this
+  // rule the win). Puppeteer's printBackground:true (render-pdf.ts) is what
+  // actually makes a full-bleed background print reliably — a real
+  // browser's own print dialog silently strips backgrounds by default,
+  // but that's not the code path PDF export uses here.
+  fullstop: `
+    .resume-sheet { font-family: Helvetica, Arial, sans-serif; background: var(--accent-color, #8a4a2e); color: #fff; padding: var(--margin-tb, 48px) var(--margin-lr, 48px); line-height: var(--fit-line-height, var(--user-line-height, 1.4)); overflow-wrap: break-word; word-break: break-word; }
+    .resume-sheet .header-block { display: flex; align-items: center; gap: 16px; }
+    .resume-sheet .name-block { flex: 1 1 auto; min-width: 0; }
+    .resume-sheet .avatar:has(img) { display: flex; width: 56px; height: 56px; border-radius: 999px; flex: none; border: 2px solid rgba(255, 255, 255, 0.4); }
+    .resume-sheet h1 { font-size: calc(24px * var(--fit-font-scale, var(--user-font-scale, 1))); font-weight: 700; margin: 0; color: #fff; }
+    .resume-sheet .headline { color: rgba(255, 255, 255, 0.8); margin: 2px 0 0; }
+    .resume-sheet .contact { color: rgba(255, 255, 255, 0.75); font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: calc(8px * var(--fit-spacing-scale, 1)) 0 0; }
+    .resume-sheet .summary { font-size: calc(13px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: calc(16px * var(--fit-spacing-scale, 1)) 0 0; white-space: pre-line; }
+    .resume-sheet section { margin-top: calc(var(--section-gap, 24px) * var(--fit-spacing-scale, 1)); }
+    /* No second color to reach for on top of the accent background — set
+    apart from body text by size and letter-spacing only, per the brief. */
+    .resume-sheet h3 { font-size: calc(13px * var(--fit-font-scale, var(--user-font-scale, 1))); font-weight: 700; letter-spacing: 0.04em; color: #fff; margin: 0 0 var(--title-gap, 10px); }
+    .resume-sheet .entry { margin-bottom: calc(var(--entry-gap, 12px) * var(--fit-spacing-scale, 1)); }
+    .resume-sheet .entry-row { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
+    .resume-sheet .entry-title { font-weight: 500; font-size: calc(13px * var(--fit-font-scale, var(--user-font-scale, 1))); }
+    .resume-sheet .entry-meta { font-size: calc(11px * var(--fit-font-scale, var(--user-font-scale, 1))); color: rgba(255, 255, 255, 0.7); white-space: nowrap; }
+    .resume-sheet .entry-desc { font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: var(--content-gap, 4px) 0 0; color: rgba(255, 255, 255, 0.9); }
+    .resume-sheet .entry-desc p { margin: 0 0 4px; }
+    .resume-sheet .entry-desc p:last-child { margin-bottom: 0; }
+    .resume-sheet .entry-desc ul { margin: 4px 0 0; padding-left: 18px; list-style-type: disc; }
+    .resume-sheet .entry-desc ol { margin: 4px 0 0; padding-left: 18px; list-style-type: decimal; }
+    .resume-sheet .entry-desc a { color: #fff; text-decoration: underline; }
+    .resume-sheet .proficiency-list { display: block; font-size: calc(13px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: 0; padding: 0; list-style: none; }
+    .resume-sheet .proficiency-item { display: inline; }
+    .resume-sheet .proficiency-item:not(:last-child)::after { content: " · "; color: rgba(255, 255, 255, 0.5); }
+  `,
 };
 
 // Scopes every rule to `.resume-sheet[data-template="<id>"]` instead of the
