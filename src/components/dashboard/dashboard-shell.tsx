@@ -54,8 +54,18 @@ export type DashboardResumeItem = {
   layoutSettings: LayoutSettingsInput;
 };
 
+// A fixed locale, not `undefined` — `toLocaleDateString(undefined, ...)`
+// resolves to the *runtime's* default locale, which differs between the
+// server (Node's own ICU default) and the client (the browser's
+// navigator.language) whenever they don't happen to agree. That mismatch
+// is exactly what a hydration error is: the server renders "25 Sept", the
+// browser re-renders "Sep 25", React sees the text disagree and discards
+// the whole subtree. Same reasoning resume-preview.tsx's own
+// formatMonthYear already avoids by never calling toLocaleDateString at
+// all — this fixes it the more minimal way (pin the locale) since this
+// call only needs a short display date, not full i18n.
 function formatDate(date: Date) {
-  return new Date(date).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  return new Date(date).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
 export type DashboardLabels = {
