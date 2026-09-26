@@ -34,14 +34,12 @@ function initials(name: string | null, email: string): string {
   return email.slice(0, 2).toUpperCase();
 }
 
-// The full avatar+dropdown navbar only makes sense once you're "in" the app
-// (dashboard, account settings) — everywhere else (marketing pages, the
-// builder, which already has its own dedicated header row) gets a single
-// "Account" button that routes here. Matches the user's own "only one
-// button" spec for both states, rather than showing a redundant second
-// affordance next to whatever a page's own nav already offers.
-function isAppShellPath(pathname: string): boolean {
-  return pathname.startsWith("/dashboard") || pathname.startsWith("/account");
+// The simple "Account" button is specifically a marketing-homepage
+// affordance — everywhere else (dashboard, account settings, the builder,
+// even though it has its own dedicated header row below this one) gets
+// the full avatar+dropdown navbar.
+function isMarketingHomepage(pathname: string): boolean {
+  return pathname === "/";
 }
 
 export function AccountNav({
@@ -59,7 +57,7 @@ export function AccountNav({
 }) {
   const pathname = usePathname();
 
-  if (!isAppShellPath(pathname)) {
+  if (isMarketingHomepage(pathname)) {
     return (
       <Link href="/dashboard">
         <Button variant="outline" size="sm">

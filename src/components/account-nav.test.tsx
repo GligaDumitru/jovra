@@ -34,7 +34,7 @@ const labels = {
 };
 
 describe("AccountNav", () => {
-  it("renders a single 'Account' button linking to /dashboard on a non-app-shell page", () => {
+  it("renders a single 'Account' button linking to /dashboard, only on the marketing homepage", () => {
     pathname = "/";
     render(
       <AccountNav
@@ -52,7 +52,7 @@ describe("AccountNav", () => {
     expect(link.querySelector("img")).not.toBeInTheDocument();
   });
 
-  it("also renders the simple Account button on the builder (not an app-shell page)", () => {
+  it("shows the avatar trigger on the builder, not the simple Account button", () => {
     pathname = "/builder/abc123";
     render(
       <AccountNav
@@ -63,7 +63,8 @@ describe("AccountNav", () => {
         labels={labels}
       />,
     );
-    expect(screen.getByRole("link", { name: "Account" })).toHaveAttribute("href", "/dashboard");
+    expect(screen.getByRole("button", { name: "Account menu" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Account" })).not.toBeInTheDocument();
   });
 
   it("renders the avatar trigger with initials when on /dashboard and there's no photo", () => {
@@ -113,8 +114,22 @@ describe("AccountNav", () => {
     expect(screen.getByRole("button", { name: "Account menu" })).toHaveTextContent("ZE");
   });
 
-  it("also shows the avatar trigger on /account (the same app-shell zone as /dashboard)", () => {
+  it("also shows the avatar trigger on /account", () => {
     pathname = "/account";
+    render(
+      <AccountNav
+        name="Ana"
+        email="ana@example.com"
+        image={null}
+        currentLocale="en"
+        labels={labels}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Account menu" })).toBeInTheDocument();
+  });
+
+  it("shows the avatar trigger on any other page too, not just the app-shell routes", () => {
+    pathname = "/register";
     render(
       <AccountNav
         name="Ana"
