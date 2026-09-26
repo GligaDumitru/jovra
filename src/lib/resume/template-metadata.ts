@@ -90,6 +90,15 @@ export const TEMPLATE_METADATA: Record<TemplateId, TemplateCapabilities> = {
     atsFriendly: true,
     supportsDocxExport: false,
   },
+  // A full-page color background is the boldest departure from a
+  // parser-safe plain page in the whole set.
+  fullstop: {
+    label: "Full Stop",
+    supportsPhoto: true,
+    columns: 1,
+    atsFriendly: false,
+    supportsDocxExport: false,
+  },
 };
 
 // "Free"/"Experts"/"Customizable" have no real equivalent here —

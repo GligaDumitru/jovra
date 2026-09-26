@@ -60,6 +60,21 @@ describe("getTemplateCss", () => {
     expect(css).toContain("radial-gradient");
     expect(css).toContain('[data-level="5"]');
   });
+
+  // Full Stop's whole identity is the accent color AS the page background,
+  // not a detail on top of white — this has to actually override the
+  // shared DOCUMENT_BACKGROUND_CSS white default, not just sit alongside it.
+  it("Full Stop's accent color is the page background, overriding the shared white default", () => {
+    const css = getTemplateCss("fullstop");
+    const scopedRuleIndex = css.indexOf('.resume-sheet[data-template="fullstop"] {');
+    const sharedWhiteRuleIndex = css.indexOf(".resume-sheet { background: #ffffff; }");
+    expect(scopedRuleIndex).toBeGreaterThan(-1);
+    expect(sharedWhiteRuleIndex).toBeGreaterThan(-1);
+    // Later in source + a [data-template] attribute selector both give the
+    // scoped rule priority over the shared unscoped default.
+    expect(scopedRuleIndex).toBeGreaterThan(sharedWhiteRuleIndex);
+    expect(css).toContain("background: var(--accent-color, #8a4a2e)");
+  });
 });
 
 describe("getCoverLetterCss", () => {
