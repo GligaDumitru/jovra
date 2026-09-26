@@ -99,6 +99,16 @@ export const TEMPLATE_METADATA: Record<TemplateId, TemplateCapabilities> = {
     atsFriendly: false,
     supportsDocxExport: false,
   },
+  // Single column, but Skills/Languages sit in a two-up CSS Grid row — a
+  // sub-layout, not a sidebar — so reading order is still affected enough
+  // to keep this off the ATS-friendly list.
+  council: {
+    label: "Council",
+    supportsPhoto: true,
+    columns: 1,
+    atsFriendly: false,
+    supportsDocxExport: false,
+  },
 };
 
 // "Free"/"Experts"/"Customizable" have no real equivalent here —

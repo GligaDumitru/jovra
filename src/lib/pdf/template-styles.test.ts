@@ -75,6 +75,29 @@ describe("getTemplateCss", () => {
     expect(scopedRuleIndex).toBeGreaterThan(sharedWhiteRuleIndex);
     expect(css).toContain("background: var(--accent-color, #8a4a2e)");
   });
+
+  // Council's whole brief is restraint — the only decoration allowed is one
+  // rule under Employment, standing in for a timeline without becoming a
+  // literal date-axis chart. The generic h3 rule must stay bare.
+  it("Council's only decorative accent is a rule under the Employment heading, not a literal timeline chart", () => {
+    const css = getTemplateCss("council");
+    expect(css).toMatch(/\[data-section="employment"\] h3 \{[^}]*border-bottom/);
+    expect(css).toMatch(
+      /\.resume-sheet\[data-template="council"\] h3 \{(?![^}]*border-bottom)[^}]*\}/,
+    );
+  });
+
+  // Skills/Languages are two independent sibling <section> elements in the
+  // shared JSX, not a nested pair — the two-up look comes from Grid
+  // auto-placement, not a wrapper only these two share.
+  it("Council routes Skills and Languages into a two-up grid row while other sections span full width", () => {
+    const css = getTemplateCss("council");
+    expect(css).toContain("display: grid");
+    expect(css).toMatch(
+      /\[data-section="skills"\][^{]*\[data-section="languages"\][^{]*\{\s*grid-column: span 1/,
+    );
+    expect(css).toMatch(/\[data-section="employment"\][^{]*\{\s*grid-column: 1 \/ -1/);
+  });
 });
 
 describe("getCoverLetterCss", () => {
