@@ -98,6 +98,29 @@ describe("getTemplateCss", () => {
     );
     expect(css).toMatch(/\[data-section="employment"\][^{]*\{\s*grid-column: 1 \/ -1/);
   });
+
+  // Confetti's decorative circles are a hard-edged flat-color background,
+  // not a blurred gradient — "color 0 Rpx, transparent (R+1)px" is the
+  // technique that makes a radial-gradient render as a crisp disc. Must
+  // live behind the header content, not on top of it.
+  it("Confetti scatters flat-color circles behind the header via a ::before pseudo-element", () => {
+    const css = getTemplateCss("confetti");
+    expect(css).toContain(".header-block::before");
+    expect(css).toMatch(
+      /radial-gradient\(circle at [\d.]+% [\d.]+%, .+? 0 \d+px, transparent \d+px\)/,
+    );
+    expect(css).toContain("z-index: 0");
+  });
+
+  // The whole point is a word, not a bar/dots — the level-bar slot must
+  // carry real text content, and every one of the 5 levels needs its own
+  // word or a resume stuck at some level would render a blank pill.
+  it("Confetti spells out skill/language proficiency as a word for every level, not a bar", () => {
+    const css = getTemplateCss("confetti");
+    for (const level of [1, 2, 3, 4, 5]) {
+      expect(css).toMatch(new RegExp(`level-bar\\[data-level="${level}"\\]::after \\{ content: "`));
+    }
+  });
 });
 
 describe("getCoverLetterCss", () => {
