@@ -125,7 +125,9 @@ const TWO_COLUMN_LAYOUT: Partial<
     nameBlockPlacement: "sidebar",
   },
   milan: {
-    sidebarKeys: (key) => key === "skills" || key === "languages",
+    // Custom sections (e.g. a "Hobbies" block, per the reference design)
+    // route into the sidebar too, same as essential.
+    sidebarKeys: (key) => key === "skills" || key === "languages" || key.startsWith("custom:"),
     nameBlockPlacement: "span",
   },
 };
