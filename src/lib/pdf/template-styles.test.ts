@@ -201,11 +201,29 @@ describe("getTemplateCss", () => {
     expect(levelBarAfter).toContain("#18181b");
   });
 
-  it("Milan's section headings and link text use the gold accent color", () => {
+  // The reference's headings and name are plain sans-serif, matching the
+  // body font — not a serif contrast pair like Numeral's.
+  it("Milan's section headings and link text use the gold accent color, in the body's own sans-serif", () => {
     const css = getTemplateCss("milan");
-    expect(css).toContain('h3 { font-family: Georgia, "Times New Roman", serif;');
+    expect(css).toContain("h1 { font-size:");
+    expect(css).not.toMatch(/h1 \{[^}]*Georgia/);
+    expect(css).toContain("h3 { font-size:");
+    expect(css).not.toMatch(/h3 \{[^}]*Georgia/);
     expect(css).toContain("color: var(--accent-color, #bb8f4a);");
     expect(css).toContain(".links-list-item { display: block;");
+    expect(css).not.toMatch(/\.links-list-item \{[^}]*text-decoration: underline/);
+  });
+
+  // Date range reads before location in the reference, but entry-location
+  // precedes entry-meta in the shared markup — the order property has to
+  // flip their visual sequence. The location marker is a plain CSS dot,
+  // not an emoji glyph — color emoji isn't guaranteed to render in the
+  // Puppeteer PDF export path.
+  it("Milan shows the date range before location, with a CSS-drawn dot marker on the location", () => {
+    const css = getTemplateCss("milan");
+    expect(css).toMatch(/\.entry-meta \{ order: 1;/);
+    expect(css).toMatch(/\.entry-location \{ order: 2;/);
+    expect(css).toMatch(/\.entry-location::before \{ content: ""[^}]*border-radius: 999px/);
   });
 });
 
