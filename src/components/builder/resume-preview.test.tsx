@@ -424,6 +424,25 @@ describe("ResumePreview — two-column templates", () => {
     expect(container.querySelector(".sidebar-stack")).toHaveTextContent("Hobbies");
   });
 
+  // Unlike essential's blanket custom-section routing, milan only wants
+  // exactly Details/Links/Skills/Languages/Hobbies in the sidebar — any
+  // other custom section (title doesn't match "Hobbies") stays in main.
+  it("keeps a non-Hobbies custom section out of the milan sidebar", () => {
+    const { container } = renderPreview({
+      templateId: "milan",
+      sectionOrder: ["custom:cs1"],
+      customSections: [
+        {
+          id: "cs1",
+          title: "Awards",
+          items: [{ id: "i1", heading: "x", subheading: "", dateRange: "", description: "" }],
+        },
+      ],
+    });
+    expect(container.querySelector(".sidebar-stack")).not.toHaveTextContent("Awards");
+    expect(container.querySelector(".main-stack")).toHaveTextContent("Awards");
+  });
+
   it("single-column templates render no sidebar/main split at all", () => {
     const { container } = renderPreview({ templateId: "minimal" });
     expect(container.querySelector(".sidebar-stack")).toBeNull();

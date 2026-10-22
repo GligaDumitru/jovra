@@ -93,7 +93,11 @@ const TWO_COLUMN_LAYOUT: Partial<
   Record<
     TemplateId,
     {
-      sidebarKeys: (key: string) => boolean;
+      // customTitle is only ever defined for a "custom:"-prefixed key — see
+      // isSidebarLoopKey's lookup below. Most templates ignore it; Milan
+      // needs it to single out a "Hobbies" section from any other custom
+      // one.
+      sidebarKeys: (key: string, customTitle?: string) => boolean;
       // "span": outside both columns, full width, above the split.
       // "sidebar" / "main": inside that column, as its own first item.
       nameBlockPlacement: "span" | "sidebar" | "main";
@@ -125,9 +129,14 @@ const TWO_COLUMN_LAYOUT: Partial<
     nameBlockPlacement: "sidebar",
   },
   milan: {
-    // Custom sections (e.g. a "Hobbies" block, per the reference design)
-    // route into the sidebar too, same as essential.
-    sidebarKeys: (key) => key === "skills" || key === "languages" || key.startsWith("custom:"),
+    // Unlike essential, only a custom section actually titled "Hobbies"
+    // joins the sidebar — the reference shows exactly Details/Links/
+    // Skills/Languages/Hobbies there, nothing else. Any other custom
+    // section (Awards, Certifications, ...) stays in the main column.
+    sidebarKeys: (key, customTitle) =>
+      key === "skills" ||
+      key === "languages" ||
+      (key.startsWith("custom:") && customTitle?.trim().toLowerCase() === "hobbies"),
     nameBlockPlacement: "span",
   },
 };
@@ -469,7 +478,12 @@ export function ResumePreview({
   const isTwoColumnTemplate = TEMPLATE_METADATA[templateId].columns === 2;
   const layout = TWO_COLUMN_LAYOUT[templateId];
   // Mirrors each template's own CSS grid-column routing in template-styles.ts.
-  const isSidebarLoopKey = (key: string): boolean => layout?.sidebarKeys(key) ?? false;
+  const isSidebarLoopKey = (key: string): boolean => {
+    const customTitle = key.startsWith("custom:")
+      ? customSections.find((section) => `custom:${section.id}` === key)?.title
+      : undefined;
+    return layout?.sidebarKeys(key, customTitle) ?? false;
+  };
   // Excludes sectionOrder deliberately: reordering never changes total
   // height, so re-measuring on an order-only change is wasted work and
   // was a real source of reflow races against a drop.

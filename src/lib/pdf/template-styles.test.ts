@@ -198,7 +198,9 @@ describe("getTemplateCss", () => {
     const css = getTemplateCss("milan");
     const levelBarAfter = css.match(/\.level-bar::after \{[^}]*\}/)?.[0] ?? "";
     expect(levelBarAfter).not.toContain("var(--accent-color");
-    expect(levelBarAfter).toContain("#18181b");
+    // The fill color is URL-encoded inside the inline SVG data-URI
+    // (fill='%2318181b'), not a literal "#18181b" string.
+    expect(levelBarAfter).toContain("fill='%2318181b'");
   });
 
   // The reference's headings and name are plain sans-serif, matching the
@@ -255,10 +257,48 @@ describe("getTemplateCss", () => {
   it("Milan's rating dots are bigger and more tightly spaced than the shared Professional/Numeral pattern", () => {
     const css = getTemplateCss("milan");
     expect(css).toMatch(/\.level-bar \{[^}]*width: 57px; height: 9px/);
-    expect(css).toContain("radial-gradient(circle 4.5px at 4.5px 4.5px");
+    expect(css).toContain("cx='4.5' cy='4.5' r='4.5'");
     expect(css).toMatch(
       /\.level-bar\[data-level="3"\]::after \{ clip-path: inset\(0 40% 0 0\); \}/,
     );
+  });
+
+  // Confirmed by rendering both through the real Puppeteer PDF pipeline:
+  // radial-gradient dots rasterize into a visibly blurred blob in the
+  // exported PDF; an inline SVG background-image stays crisp. Must be an
+  // actual background-image, not a gradient function, on both the
+  // unfilled base and the filled overlay.
+  it("Milan's rating dots are drawn as an inline SVG, not a radial-gradient (crisp in PDF export)", () => {
+    const css = getTemplateCss("milan");
+    const levelBar = css.match(/\.level-bar \{[^}]*\}/)?.[0] ?? "";
+    const levelBarAfter = css.match(/\.level-bar::after \{[^}]*\}/)?.[0] ?? "";
+    expect(levelBar).toContain('background-image: url("data:image/svg+xml,');
+    expect(levelBarAfter).toContain('background-image: url("data:image/svg+xml,');
+    expect(levelBar).not.toContain("radial-gradient");
+    expect(levelBarAfter).not.toContain("radial-gradient");
+  });
+
+  // The reference's job/education titles are regular weight, not bold —
+  // distinctly lighter than the bold inline labels ("Technologies:")
+  // inside their own descriptions.
+  it("Milan's main-column entry titles are regular weight, not bold", () => {
+    const css = getTemplateCss("milan");
+    expect(css).toMatch(
+      /(?<!\.sidebar-stack )\.entry-title \{ flex-basis: 100%; font-weight: 400;/,
+    );
+  });
+
+  // The sidebar's only possible .entry is a "Hobbies" custom section — it
+  // must read like a fourth proficiency row (Skills/Languages), not like
+  // a main-column job title: same bold weight, same 11px size as
+  // .proficiency-name.
+  it("Milan's sidebar entry title (Hobbies) matches the Skills/Languages proficiency-name formatting", () => {
+    const css = getTemplateCss("milan");
+    const sidebarEntryTitle = css.match(/\.sidebar-stack \.entry-title \{[^}]*\}/)?.[0] ?? "";
+    const proficiencyName = css.match(/\.proficiency-name \{[^}]*\}/)?.[0] ?? "";
+    expect(sidebarEntryTitle).toContain("font-weight: 700;");
+    expect(sidebarEntryTitle).toContain("font-size: calc(11px");
+    expect(proficiencyName).toContain("font-weight: 700;");
   });
 });
 
