@@ -713,8 +713,18 @@ const TEMPLATE_CSS: Record<TemplateId, string> = {
     together on the next line, same pairing and order the reference
     shows — entry-location sits before entry-meta in the shared markup,
     so the order property swaps their visual sequence without touching
-    the DOM. */
-    .resume-sheet .entry-title { flex-basis: 100%; font-weight: 700; font-size: calc(13px * var(--fit-font-scale, var(--user-font-scale, 1))); }
+    the DOM. Regular weight, not bold — the reference's job/education
+    titles are noticeably lighter than the bold inline labels ("Technologies:")
+    inside their own descriptions. */
+    .resume-sheet .entry-title { flex-basis: 100%; font-weight: 400; font-size: calc(13px * var(--fit-font-scale, var(--user-font-scale, 1))); }
+    /* The sidebar's only possible .entry is a "Hobbies" custom section
+    (see TWO_COLUMN_LAYOUT in resume-preview.tsx) — it needs to read like
+    a fourth proficiency row, not like a job title, so this overrides the
+    main-column entry-title rule above to match .proficiency-name exactly:
+    same bold weight, same 11px size, same (inherited) color. */
+    .resume-sheet .sidebar-stack .entry-title { font-weight: 700; font-size: calc(11px * var(--fit-font-scale, var(--user-font-scale, 1))); }
+    .resume-sheet .sidebar-stack .entry-meta,
+    .resume-sheet .sidebar-stack .entry-desc { font-size: calc(11px * var(--fit-font-scale, var(--user-font-scale, 1))); }
     .resume-sheet .entry-meta { order: 1; font-size: calc(11px * var(--fit-font-scale, var(--user-font-scale, 1))); color: #71717a; white-space: nowrap; }
     .resume-sheet .entry-location { order: 2; display: inline-flex; align-items: center; gap: 4px; font-size: calc(11px * var(--fit-font-scale, var(--user-font-scale, 1))); color: #71717a; }
     /* A plain CSS-drawn dot, not a real icon asset or emoji glyph — same
@@ -743,11 +753,15 @@ const TEMPLATE_CSS: Record<TemplateId, string> = {
     fill — the reference keeps the gold accent on headings/links only and
     renders the sidebar's rating dots in plain ink regardless of theme.
     Bigger (9px) and tighter-pitched (12px) than Professional/Numeral's own
-    dots, matching the reference's noticeably larger, denser row — the
-    clip-path insets below stay percentage-based so they keep revealing one
-    dot at a time regardless of this template's own width/radius. */
-    .resume-sheet .level-bar { display: block; position: relative; width: 57px; height: 9px; margin-top: 6px; background-image: radial-gradient(circle 4.5px at 4.5px 4.5px, #d4d4d8 99%, transparent 100%), radial-gradient(circle 4.5px at 16.5px 4.5px, #d4d4d8 99%, transparent 100%), radial-gradient(circle 4.5px at 28.5px 4.5px, #d4d4d8 99%, transparent 100%), radial-gradient(circle 4.5px at 40.5px 4.5px, #d4d4d8 99%, transparent 100%), radial-gradient(circle 4.5px at 52.5px 4.5px, #d4d4d8 99%, transparent 100%); }
-    .resume-sheet .level-bar::after { content: ""; position: absolute; inset: 0; background-image: radial-gradient(circle 4.5px at 4.5px 4.5px, #18181b 99%, transparent 100%), radial-gradient(circle 4.5px at 16.5px 4.5px, #18181b 99%, transparent 100%), radial-gradient(circle 4.5px at 28.5px 4.5px, #18181b 99%, transparent 100%), radial-gradient(circle 4.5px at 40.5px 4.5px, #18181b 99%, transparent 100%), radial-gradient(circle 4.5px at 52.5px 4.5px, #18181b 99%, transparent 100%); }
+    dots, matching the reference's noticeably larger, denser row.
+    An inline SVG background-image, not a radial-gradient — verified by
+    rendering both through the real Puppeteer PDF pipeline side by side:
+    the gradient version rasterizes into a visibly blurred, jagged blob in
+    the exported PDF, while the SVG one stays crisp. The clip-path insets
+    below stay percentage-based so they keep revealing one dot at a time
+    regardless of this template's own width/radius. */
+    .resume-sheet .level-bar { display: block; position: relative; width: 57px; height: 9px; margin-top: 6px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='57' height='9'%3E%3Ccircle cx='4.5' cy='4.5' r='4.5' fill='%23d4d4d8'/%3E%3Ccircle cx='16.5' cy='4.5' r='4.5' fill='%23d4d4d8'/%3E%3Ccircle cx='28.5' cy='4.5' r='4.5' fill='%23d4d4d8'/%3E%3Ccircle cx='40.5' cy='4.5' r='4.5' fill='%23d4d4d8'/%3E%3Ccircle cx='52.5' cy='4.5' r='4.5' fill='%23d4d4d8'/%3E%3C/svg%3E"); }
+    .resume-sheet .level-bar::after { content: ""; position: absolute; inset: 0; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='57' height='9'%3E%3Ccircle cx='4.5' cy='4.5' r='4.5' fill='%2318181b'/%3E%3Ccircle cx='16.5' cy='4.5' r='4.5' fill='%2318181b'/%3E%3Ccircle cx='28.5' cy='4.5' r='4.5' fill='%2318181b'/%3E%3Ccircle cx='40.5' cy='4.5' r='4.5' fill='%2318181b'/%3E%3Ccircle cx='52.5' cy='4.5' r='4.5' fill='%2318181b'/%3E%3C/svg%3E"); }
     .resume-sheet .level-bar[data-level="1"]::after { clip-path: inset(0 80% 0 0); }
     .resume-sheet .level-bar[data-level="2"]::after { clip-path: inset(0 60% 0 0); }
     .resume-sheet .level-bar[data-level="3"]::after { clip-path: inset(0 40% 0 0); }
