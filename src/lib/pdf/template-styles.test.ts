@@ -321,6 +321,22 @@ describe("getTemplateCss", () => {
     expect(css).toMatch(/\.entry-meta \{ order: 1; font-size: [^;]+; color: #000000;/);
     expect(css).toMatch(/\.entry-location \{ order: 2;[^}]*color: #5d5d5d;/);
   });
+
+  // .summary isn't wrapped in a <section>, so it misses the shared
+  // `section { margin-top }` rule every other heading's wrapper gets —
+  // without its own matching margin-top, "Profile" (main column) sits
+  // flush at the top while "Details" (the sidebar's first <section>)
+  // sits one section-gap lower, a visible top-Y mismatch between the two
+  // columns' first headings. Confirmed by direct getBoundingClientRect()
+  // measurement in a real browser: both now land at the exact same y.
+  it("Milan's .summary gets its own margin-top matching the shared section rule, so Profile aligns with Details", () => {
+    const css = getTemplateCss("milan");
+    const sectionRule =
+      css.match(/\.resume-sheet\[data-template="milan"\] section \{[^}]*\}/)?.[0] ?? "";
+    const summaryRule = css.match(/\.summary \{[^}]*\}/)?.[0] ?? "";
+    expect(sectionRule).toContain("margin-top: calc(var(--section-gap, 30pt)");
+    expect(summaryRule).toContain("margin: calc(var(--section-gap, 30pt)");
+  });
 });
 
 describe("getCoverLetterCss", () => {
