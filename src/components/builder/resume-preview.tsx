@@ -124,6 +124,10 @@ const TWO_COLUMN_LAYOUT: Partial<
     sidebarKeys: (key) => key === "skills" || key === "languages",
     nameBlockPlacement: "sidebar",
   },
+  milan: {
+    sidebarKeys: (key) => key === "skills" || key === "languages",
+    nameBlockPlacement: "span",
+  },
 };
 
 // data-section is inert for most templates but lets Essential's CSS route

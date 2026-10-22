@@ -169,6 +169,44 @@ describe("getTemplateCss", () => {
     expect(css).toContain(".sidebar-stack::before");
     expect(css).toContain("60% 40% 30% 70% / 60% 30% 70% 40%");
   });
+
+  // Milan's whole trick is reproducing a split photo/name header inside the
+  // single shared header-block element: it must span both outer columns
+  // and then re-declare the exact same column widths/gap internally, or
+  // the avatar and name-block won't land flush with the sidebar/main
+  // columns beneath them.
+  it("Milan's spanning header-block re-declares the outer grid's own column widths and gap", () => {
+    const css = getTemplateCss("milan");
+    expect(css).toContain(
+      ".header-block { grid-column: 1 / -1; display: grid; grid-template-columns: 220px 1fr; column-gap: 32px;",
+    );
+    expect(css).toContain(
+      "grid-template-columns: 220px 1fr; grid-auto-flow: dense; column-gap: 32px;",
+    );
+  });
+
+  // The reference keeps contact info in the sidebar's Details fields, not
+  // a separate contact line under the name — same as Professional.
+  it("Milan hides the shared .contact line", () => {
+    expect(getTemplateCss("milan")).toContain(".contact { display: none; }");
+  });
+
+  // Design brief: gold accent on headings/links only, never on the
+  // skill/language rating dots — those stay fixed neutral ink so they
+  // read the same regardless of the user's chosen accent color.
+  it("Milan's rating dots are fixed ink, not tied to --accent-color", () => {
+    const css = getTemplateCss("milan");
+    const levelBarAfter = css.match(/\.level-bar::after \{[^}]*\}/)?.[0] ?? "";
+    expect(levelBarAfter).not.toContain("var(--accent-color");
+    expect(levelBarAfter).toContain("#18181b");
+  });
+
+  it("Milan's section headings and link text use the gold accent color", () => {
+    const css = getTemplateCss("milan");
+    expect(css).toContain('h3 { font-family: Georgia, "Times New Roman", serif;');
+    expect(css).toContain("color: var(--accent-color, #bb8f4a);");
+    expect(css).toContain(".links-list-item { display: block;");
+  });
 });
 
 describe("getCoverLetterCss", () => {

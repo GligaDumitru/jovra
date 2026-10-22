@@ -16,8 +16,16 @@ describe("TEMPLATE_METADATA", () => {
     }
   });
 
-  it("only essential, professional, banner, confetti, ledger, and atelier are two-column", () => {
-    const twoColumnIds = ["essential", "professional", "banner", "confetti", "ledger", "atelier"];
+  it("only essential, professional, banner, confetti, ledger, atelier, and milan are two-column", () => {
+    const twoColumnIds = [
+      "essential",
+      "professional",
+      "banner",
+      "confetti",
+      "ledger",
+      "atelier",
+      "milan",
+    ];
     for (const id of TEMPLATE_IDS) {
       expect(TEMPLATE_METADATA[id].columns).toBe(twoColumnIds.includes(id) ? 2 : 1);
     }

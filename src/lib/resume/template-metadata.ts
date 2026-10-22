@@ -153,6 +153,16 @@ export const TEMPLATE_METADATA: Record<TemplateId, TemplateCapabilities> = {
     atsFriendly: false,
     supportsDocxExport: false,
   },
+  // Plain white left sidebar (Details/Skills), accent-colored section
+  // headings only — a sidebar still changes reading order the same as
+  // every other two-column template here, same atsFriendly:false answer.
+  milan: {
+    label: "Milan",
+    supportsPhoto: true,
+    columns: 2,
+    atsFriendly: false,
+    supportsDocxExport: false,
+  },
 };
 
 // "Free"/"Experts"/"Customizable" have no real equivalent here —
