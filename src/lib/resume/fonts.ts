@@ -1,4 +1,4 @@
-import { Inter, Lora } from "next/font/google";
+import { Inter, Lato, Lora } from "next/font/google";
 
 import type { FontId } from "@/lib/validations/resume";
 
@@ -7,6 +7,14 @@ import type { FontId } from "@/lib/validations/resume";
 // custom properties without its own font-loading setup.
 export const interFont = Inter({ variable: "--font-resume-inter", subsets: ["latin"] });
 export const loraFont = Lora({ variable: "--font-resume-lora", subsets: ["latin"] });
+// Milan's own baked-in default (not a selectable FontId — see
+// template-styles.ts's milan block) — Lato has no variable axis on Google
+// Fonts, so the static cuts it actually needs must be listed explicitly.
+export const latoFont = Lato({
+  variable: "--font-resume-lato",
+  subsets: ["latin"],
+  weight: ["400", "700"],
+});
 
 // "system-*" options reuse a template's own existing stack (no next/font
 // load) rather than an arbitrary third system font, so choosing them

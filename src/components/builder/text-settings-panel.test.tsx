@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("next/font/google", () => ({
   Inter: () => ({ variable: "--font-resume-inter" }),
   Lora: () => ({ variable: "--font-resume-lora" }),
+  Lato: () => ({ variable: "--font-resume-lato" }),
 }));
 
 import { TextSettingsPanel } from "@/components/builder/text-settings-panel";

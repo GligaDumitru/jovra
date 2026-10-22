@@ -690,13 +690,13 @@ const TEMPLATE_CSS: Record<TemplateId, string> = {
   // accent confined to section headings and link text only — no boxed h1,
   // no border rules, no accent-tied rating dots.
   milan: `
-    .resume-sheet { font-family: Helvetica, Arial, sans-serif; color: #18181b; padding: var(--margin-tb, 48px) var(--margin-lr, 48px); line-height: var(--fit-line-height, var(--user-line-height, 1.5)); overflow-wrap: break-word; word-break: break-word; display: grid; grid-template-columns: 220px 1fr; grid-auto-flow: dense; column-gap: 32px; align-content: start; }
+    .resume-sheet { font-family: var(--font-resume-lato), Helvetica, Arial, sans-serif; color: #18181b; padding: var(--margin-tb, 1in) var(--margin-lr, 1in); line-height: var(--fit-line-height, var(--user-line-height, 1.5)); overflow-wrap: break-word; word-break: break-word; display: grid; grid-template-columns: 220px 1fr; grid-auto-flow: dense; column-gap: 32px; align-content: start; }
     /* Spans both columns, then re-splits itself internally with the exact
     same column widths/gap as the outer grid, so the avatar (column 1) and
     name-block (column 2) land flush with the real sidebar/main columns
     beneath it — a CSS-only way to reproduce the reference's split
     photo/name header without giving this template its own DOM shape. */
-    .resume-sheet .header-block { grid-column: 1 / -1; display: grid; grid-template-columns: 220px 1fr; column-gap: 32px; align-items: center; margin-bottom: calc(24px * var(--fit-spacing-scale, 1)); }
+    .resume-sheet .header-block { grid-column: 1 / -1; display: grid; grid-template-columns: 220px 1fr; column-gap: 32px; align-items: center; margin-bottom: calc(var(--section-gap, 24pt) * var(--fit-spacing-scale, 1)); }
     .resume-sheet .sidebar-stack { grid-column: 1; }
     .resume-sheet .main-stack { grid-column: 2; }
     .resume-sheet .avatar:has(img) { display: flex; width: 96px; height: 96px; border-radius: 999px; }
@@ -705,9 +705,9 @@ const TEMPLATE_CSS: Record<TemplateId, string> = {
     .resume-sheet .headline { color: #52525b; margin: calc(6px * var(--fit-spacing-scale, 1)) 0 0; font-size: calc(13px * var(--fit-font-scale, var(--user-font-scale, 1))); }
     .resume-sheet .contact { display: none; }
     .resume-sheet .summary { font-size: calc(13px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: 0; white-space: pre-line; }
-    .resume-sheet section { margin-top: calc(var(--section-gap, 24px) * var(--fit-spacing-scale, 1)); }
-    .resume-sheet h3 { font-size: calc(15px * var(--fit-font-scale, var(--user-font-scale, 1))); font-weight: 600; color: var(--accent-color, #bb8f4a); margin: 0 0 var(--title-gap, 10px); }
-    .resume-sheet .entry { margin-bottom: calc(var(--entry-gap, 14px) * var(--fit-spacing-scale, 1)); }
+    .resume-sheet section { margin-top: calc(var(--section-gap, 24pt) * var(--fit-spacing-scale, 1)); }
+    .resume-sheet h3 { font-size: calc(15px * var(--fit-font-scale, var(--user-font-scale, 1))); font-weight: 700; color: var(--accent-color, #bb8f4a); margin: 0 0 calc(var(--title-gap, 24pt) * var(--fit-spacing-scale, 1)); }
+    .resume-sheet .entry { margin-bottom: calc(var(--entry-gap, 12pt) * var(--fit-spacing-scale, 1)); }
     .resume-sheet .entry-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
     /* Title forced onto its own line; date range then location follow
     together on the next line, same pairing and order the reference
@@ -722,28 +722,32 @@ const TEMPLATE_CSS: Record<TemplateId, string> = {
     and guaranteed to render identically in the Puppeteer PDF export path,
     unlike a color emoji glyph. */
     .resume-sheet .entry-location::before { content: ""; width: 4px; height: 4px; border-radius: 999px; background: #a1a1aa; flex: none; }
-    .resume-sheet .entry-desc { font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: var(--content-gap, 6px) 0 0; }
+    .resume-sheet .entry-desc { font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: var(--content-gap, 2pt) 0 0; }
     .resume-sheet .entry-desc p { margin: 0 0 4px; }
     .resume-sheet .entry-desc p:last-child { margin-bottom: 0; }
     .resume-sheet .entry-desc ul { margin: 4px 0 0; padding-left: 18px; list-style-type: disc; }
     .resume-sheet .entry-desc ol { margin: 4px 0 0; padding-left: 18px; list-style-type: decimal; }
     .resume-sheet .entry-desc a { color: inherit; text-decoration: underline; }
     .resume-sheet .detail-fields, .resume-sheet .links-list { display: block; }
-    .resume-sheet .detail-field { font-size: calc(11px * var(--fit-font-scale, var(--user-font-scale, 1))); margin-bottom: calc(10px * var(--fit-spacing-scale, 1)); }
+    .resume-sheet .detail-field { font-size: calc(11px * var(--fit-font-scale, var(--user-font-scale, 1))); margin-bottom: calc(var(--entry-gap, 12pt) * var(--fit-spacing-scale, 1)); }
     .resume-sheet .detail-label { display: block; font-weight: 700; color: #18181b; margin-bottom: 2px; }
     .resume-sheet .detail-value { display: block; color: #52525b; overflow-wrap: break-word; }
     .resume-sheet .links-list-item { display: block; font-size: calc(11px * var(--fit-font-scale, var(--user-font-scale, 1))); color: var(--accent-color, #bb8f4a); text-decoration: none; margin-bottom: calc(6px * var(--fit-spacing-scale, 1)); }
     .resume-sheet [data-section="skills"] .proficiency-list,
     .resume-sheet [data-section="languages"] .proficiency-list { display: block; margin: 0; padding: 0; list-style: none; }
     .resume-sheet [data-section="skills"] .proficiency-item,
-    .resume-sheet [data-section="languages"] .proficiency-item { display: block; font-size: calc(11px * var(--fit-font-scale, var(--user-font-scale, 1))); margin-bottom: calc(8px * var(--fit-spacing-scale, 1)); }
+    .resume-sheet [data-section="languages"] .proficiency-item { display: block; font-size: calc(11px * var(--fit-font-scale, var(--user-font-scale, 1))); margin-bottom: calc(var(--entry-gap, 12pt) * var(--fit-spacing-scale, 1)); }
     .resume-sheet [data-section="skills"] .proficiency-name,
     .resume-sheet [data-section="languages"] .proficiency-name { font-weight: 700; }
     /* Fixed neutral-ink dots, unlike Professional/Numeral's accent-tied
     fill — the reference keeps the gold accent on headings/links only and
-    renders the sidebar's rating dots in plain ink regardless of theme. */
-    .resume-sheet .level-bar { display: block; position: relative; width: 46px; height: 6px; margin-top: 4px; background-image: radial-gradient(circle 3px at 3px 3px, #d4d4d8 99%, transparent 100%), radial-gradient(circle 3px at 13px 3px, #d4d4d8 99%, transparent 100%), radial-gradient(circle 3px at 23px 3px, #d4d4d8 99%, transparent 100%), radial-gradient(circle 3px at 33px 3px, #d4d4d8 99%, transparent 100%), radial-gradient(circle 3px at 43px 3px, #d4d4d8 99%, transparent 100%); }
-    .resume-sheet .level-bar::after { content: ""; position: absolute; inset: 0; background-image: radial-gradient(circle 3px at 3px 3px, #18181b 99%, transparent 100%), radial-gradient(circle 3px at 13px 3px, #18181b 99%, transparent 100%), radial-gradient(circle 3px at 23px 3px, #18181b 99%, transparent 100%), radial-gradient(circle 3px at 33px 3px, #18181b 99%, transparent 100%), radial-gradient(circle 3px at 43px 3px, #18181b 99%, transparent 100%); }
+    renders the sidebar's rating dots in plain ink regardless of theme.
+    Bigger (9px) and tighter-pitched (12px) than Professional/Numeral's own
+    dots, matching the reference's noticeably larger, denser row — the
+    clip-path insets below stay percentage-based so they keep revealing one
+    dot at a time regardless of this template's own width/radius. */
+    .resume-sheet .level-bar { display: block; position: relative; width: 57px; height: 9px; margin-top: 6px; background-image: radial-gradient(circle 4.5px at 4.5px 4.5px, #d4d4d8 99%, transparent 100%), radial-gradient(circle 4.5px at 16.5px 4.5px, #d4d4d8 99%, transparent 100%), radial-gradient(circle 4.5px at 28.5px 4.5px, #d4d4d8 99%, transparent 100%), radial-gradient(circle 4.5px at 40.5px 4.5px, #d4d4d8 99%, transparent 100%), radial-gradient(circle 4.5px at 52.5px 4.5px, #d4d4d8 99%, transparent 100%); }
+    .resume-sheet .level-bar::after { content: ""; position: absolute; inset: 0; background-image: radial-gradient(circle 4.5px at 4.5px 4.5px, #18181b 99%, transparent 100%), radial-gradient(circle 4.5px at 16.5px 4.5px, #18181b 99%, transparent 100%), radial-gradient(circle 4.5px at 28.5px 4.5px, #18181b 99%, transparent 100%), radial-gradient(circle 4.5px at 40.5px 4.5px, #18181b 99%, transparent 100%), radial-gradient(circle 4.5px at 52.5px 4.5px, #18181b 99%, transparent 100%); }
     .resume-sheet .level-bar[data-level="1"]::after { clip-path: inset(0 80% 0 0); }
     .resume-sheet .level-bar[data-level="2"]::after { clip-path: inset(0 60% 0 0); }
     .resume-sheet .level-bar[data-level="3"]::after { clip-path: inset(0 40% 0 0); }

@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("next/font/google", () => ({
   Inter: () => ({ variable: "--font-resume-inter" }),
   Lora: () => ({ variable: "--font-resume-lora" }),
+  Lato: () => ({ variable: "--font-resume-lato" }),
 }));
 
 import { ResumePreview } from "@/components/builder/resume-preview";
@@ -396,6 +397,31 @@ describe("ResumePreview — two-column templates", () => {
       ],
     });
     expect(container.querySelector(".sidebar-stack")).toHaveTextContent("Awards");
+  });
+
+  // Same routing as essential — the reference design shows a "Hobbies"
+  // custom section in the sidebar, under Languages.
+  it("also routes custom sections into the milan sidebar", () => {
+    const { container } = renderPreview({
+      templateId: "milan",
+      sectionOrder: ["custom:cs1"],
+      customSections: [
+        {
+          id: "cs1",
+          title: "Hobbies",
+          items: [
+            {
+              id: "i1",
+              heading: "Hiking, Traveling, Snorkeling",
+              subheading: "",
+              dateRange: "",
+              description: "",
+            },
+          ],
+        },
+      ],
+    });
+    expect(container.querySelector(".sidebar-stack")).toHaveTextContent("Hobbies");
   });
 
   it("single-column templates render no sidebar/main split at all", () => {

@@ -225,6 +225,41 @@ describe("getTemplateCss", () => {
     expect(css).toMatch(/\.entry-location \{ order: 2;/);
     expect(css).toMatch(/\.entry-location::before \{ content: ""[^}]*border-radius: 999px/);
   });
+
+  // Milan's own baked-in default font, self-hosted via next/font (see
+  // src/lib/resume/fonts.ts) — not a user-selectable FontId, so it can
+  // only show up as this CSS variable reference, never in FONT_FAMILY_CSS.
+  it("Milan's base font is Lato, not the generic Helvetica/Arial stack every other template falls back to", () => {
+    const css = getTemplateCss("milan");
+    expect(css).toMatch(/\[data-template="milan"\] \{ font-family: var\(--font-resume-lato\)/);
+  });
+
+  // Matches the reference's own "Margins & Paddings" panel: 1in page
+  // margins, 24pt between sections and between a heading and its content,
+  // 12pt between content blocks (entries/detail-fields/skill rows), 2pt
+  // inside one content block (an entry's header row to its description).
+  it("Milan's spacing defaults match the reference's margins-and-paddings panel", () => {
+    const css = getTemplateCss("milan");
+    expect(css).toContain("padding: var(--margin-tb, 1in) var(--margin-lr, 1in);");
+    expect(css).toMatch(/section \{ margin-top: calc\(var\(--section-gap, 24pt\)/);
+    expect(css).toMatch(/h3 \{[^}]*var\(--title-gap, 24pt\)/);
+    expect(css).toMatch(/\.entry \{ margin-bottom: calc\(var\(--entry-gap, 12pt\)/);
+    expect(css).toMatch(/\.detail-field \{[^}]*var\(--entry-gap, 12pt\)/);
+    expect(css).toMatch(/\.entry-desc \{[^}]*var\(--content-gap, 2pt\)/);
+  });
+
+  // The reference's rating dots are noticeably larger and denser than
+  // Professional/Numeral's own — bigger radius, tighter pitch. The
+  // clip-path insets must stay percentage-based (unaffected by this) so
+  // they keep revealing exactly one dot per level regardless of size.
+  it("Milan's rating dots are bigger and more tightly spaced than the shared Professional/Numeral pattern", () => {
+    const css = getTemplateCss("milan");
+    expect(css).toMatch(/\.level-bar \{[^}]*width: 57px; height: 9px/);
+    expect(css).toContain("radial-gradient(circle 4.5px at 4.5px 4.5px");
+    expect(css).toMatch(
+      /\.level-bar\[data-level="3"\]::after \{ clip-path: inset\(0 40% 0 0\); \}/,
+    );
+  });
 });
 
 describe("getCoverLetterCss", () => {

@@ -3,7 +3,7 @@ import { SiteHeader } from "@/components/site-header";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/toast";
 import { env } from "@/lib/env";
-import { interFont, loraFont } from "@/lib/resume/fonts";
+import { interFont, latoFont, loraFont } from "@/lib/resume/fonts";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import type { Metadata, Viewport } from "next";
@@ -13,8 +13,8 @@ import "./globals.css";
 
 // App-chrome typography only — Manrope for wordmark/headings/UI/body, IBM
 // Plex Mono for data labels, Instrument Serif for at most one editorial
-// statement per page. interFont/loraFont below are the résumé document
-// templates' own separate fonts, untouched by this.
+// statement per page. interFont/loraFont/latoFont below are the résumé
+// document templates' own separate fonts, untouched by this.
 const manropeFont = Manrope({
   variable: "--font-manrope",
   subsets: ["latin"],
@@ -56,7 +56,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${manropeFont.variable} ${ibmPlexMonoFont.variable} ${instrumentSerifFont.variable} ${interFont.variable} ${loraFont.variable} h-full antialiased`}
+      className={`${manropeFont.variable} ${ibmPlexMonoFont.variable} ${instrumentSerifFont.variable} ${interFont.variable} ${loraFont.variable} ${latoFont.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <body className="flex min-h-full flex-col" suppressHydrationWarning>
