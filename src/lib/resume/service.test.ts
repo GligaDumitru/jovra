@@ -760,6 +760,43 @@ describe("createResumeFromImport", () => {
     expect(createArg.skills[0].id).toBeTruthy();
   });
 
+  // The AI extraction schema defaults url to "" when it can't find one
+  // (e.g. a "Portfolio" label with no actual link in the PDF) — the real
+  // Resume schema requires url on every link, so this used to crash
+  // ResumeModel.create entirely and surface as a generic import failure.
+  it("drops links with an empty url instead of crashing the create call", async () => {
+    vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(ResumeModel.create).mockResolvedValue({ _id: "new-id" } as never);
+
+    await service.createResumeFromImport({
+      personalDetails: {
+        fullName: "Ada Lovelace",
+        headline: "",
+        email: "",
+        phone: "",
+        location: "",
+        summary: "",
+        nationality: "",
+      },
+      links: [
+        { label: "Portfolio", url: "", type: "portfolio" },
+        { label: "GitHub", url: "https://github.com/ada", type: "portfolio" },
+        { label: "Blank", url: "   ", type: "other" },
+      ],
+      employment: [],
+      education: [],
+      skills: [],
+      languages: [],
+      customSections: [],
+    });
+
+    const createArg = vi.mocked(ResumeModel.create).mock.calls[0][0] as {
+      links: { label: string; url: string }[];
+    };
+    expect(createArg.links).toHaveLength(1);
+    expect(createArg.links[0].label).toBe("GitHub");
+  });
+
   it("falls back to a generic name when the extracted resume has no name", async () => {
     vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
     vi.mocked(ResumeModel.create).mockResolvedValue({ _id: "new-id" } as never);

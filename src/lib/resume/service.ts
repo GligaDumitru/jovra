@@ -514,7 +514,14 @@ export async function createResumeFromImport(data: ImportedResume) {
     userId,
     name: data.personalDetails.fullName || "Imported resume",
     personalDetails: { ...defaultPersonalDetails, ...data.personalDetails },
-    links: data.links.map((link) => ({ ...link, id: randomUUID() })),
+    // Drop links with no url — the AI schema defaults url to "" when it
+    // can't find one (e.g. a "Portfolio" label with no actual link in the
+    // PDF), but the real Resume schema requires url on every entry. An
+    // empty-url link carries no information anyway, so dropping it is
+    // correct, not data loss — previously this crashed create() entirely.
+    links: data.links
+      .filter((link) => link.url.trim())
+      .map((link) => ({ ...link, id: randomUUID() })),
     employment: data.employment.map((entry) => ({
       ...entry,
       id: randomUUID(),
