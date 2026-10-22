@@ -123,7 +123,12 @@ export function LayoutSettingsPanel({
           unit="in"
           min={PAGE_MARGIN_MIN}
           max={PAGE_MARGIN_MAX}
-          step={0.1}
+          // Quarter-inch steps from a 0.25in floor land cleanly on every
+          // common margin preset (0.25/0.5/0.75/1/1.25/1.5) — 0.1in steps
+          // from that same floor can never reach a whole number exactly
+          // (e.g. 1in is 7.5 steps away), which also made it an invalid
+          // target value for range inputs.
+          step={0.25}
           fallback={0.5}
           value={value.marginTopBottom}
           onChange={(next) => onChange({ ...value, marginTopBottom: next })}
@@ -134,7 +139,12 @@ export function LayoutSettingsPanel({
           unit="in"
           min={PAGE_MARGIN_MIN}
           max={PAGE_MARGIN_MAX}
-          step={0.1}
+          // Quarter-inch steps from a 0.25in floor land cleanly on every
+          // common margin preset (0.25/0.5/0.75/1/1.25/1.5) — 0.1in steps
+          // from that same floor can never reach a whole number exactly
+          // (e.g. 1in is 7.5 steps away), which also made it an invalid
+          // target value for range inputs.
+          step={0.25}
           fallback={0.5}
           value={value.marginLeftRight}
           onChange={(next) => onChange({ ...value, marginLeftRight: next })}
