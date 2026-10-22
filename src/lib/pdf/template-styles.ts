@@ -689,79 +689,98 @@ const TEMPLATE_CSS: Record<TemplateId, string> = {
   // .sidebar-stack/.main-stack split as Professional, but with the gold
   // accent confined to section headings and link text only — no boxed h1,
   // no border rules, no accent-tied rating dots.
+  // Values below are sourced from resume-template-spec.md — a direct
+  // pt-level measurement of the reference PDF's content stream (fonts,
+  // colors, gaps), cross-checked against pdf-milan-view2.png — rather
+  // than estimated from screenshots. Font sizes and gaps use pt units
+  // straight from the spec to avoid compounding px-rounding error.
   milan: `
-    .resume-sheet { font-family: var(--font-resume-lato), Helvetica, Arial, sans-serif; color: #18181b; padding: var(--margin-tb, 1in) var(--margin-lr, 1in); line-height: var(--fit-line-height, var(--user-line-height, 1.5)); overflow-wrap: break-word; word-break: break-word; display: grid; grid-template-columns: 220px 1fr; grid-auto-flow: dense; column-gap: 32px; align-content: start; }
+    .resume-sheet { font-family: var(--font-resume-lato), Helvetica, Arial, sans-serif; color: #000000; padding: var(--margin-tb, 30pt) var(--margin-lr, 45pt); line-height: var(--fit-line-height, var(--user-line-height, 1.5)); overflow-wrap: break-word; word-break: break-word; display: grid; grid-template-columns: 220px 1fr; grid-auto-flow: dense; column-gap: 32px; align-content: start; }
     /* Spans both columns, then re-splits itself internally with the exact
     same column widths/gap as the outer grid, so the avatar (column 1) and
     name-block (column 2) land flush with the real sidebar/main columns
     beneath it — a CSS-only way to reproduce the reference's split
-    photo/name header without giving this template its own DOM shape. */
-    .resume-sheet .header-block { grid-column: 1 / -1; display: grid; grid-template-columns: 220px 1fr; column-gap: 32px; align-items: center; margin-bottom: calc(var(--section-gap, 24pt) * var(--fit-spacing-scale, 1)); }
+    photo/name header without giving this template its own DOM shape.
+    36pt margin-bottom (spec: photo bottom → first section title) is this
+    template's own header-specific default for the --section-gap dial —
+    section-to-section gaps further down default to a smaller 30pt. */
+    .resume-sheet .header-block { grid-column: 1 / -1; display: grid; grid-template-columns: 220px 1fr; column-gap: 32px; align-items: center; margin-bottom: calc(var(--section-gap, 36pt) * var(--fit-spacing-scale, 1)); }
     .resume-sheet .sidebar-stack { grid-column: 1; }
     .resume-sheet .main-stack { grid-column: 2; }
-    .resume-sheet .avatar:has(img) { display: flex; width: 96px; height: 96px; border-radius: 999px; }
+    .resume-sheet .avatar:has(img) { display: flex; width: 60pt; height: 60pt; border-radius: 999px; }
     .resume-sheet .name-block { min-width: 0; }
-    .resume-sheet h1 { font-size: calc(28px * var(--fit-font-scale, var(--user-font-scale, 1))); font-weight: 400; margin: 0; }
-    .resume-sheet .headline { color: #52525b; margin: calc(6px * var(--fit-spacing-scale, 1)) 0 0; font-size: calc(13px * var(--fit-font-scale, var(--user-font-scale, 1))); }
+    .resume-sheet h1 { font-size: calc(20.9pt * var(--fit-font-scale, var(--user-font-scale, 1))); font-weight: 400; margin: 0; }
+    .resume-sheet .headline { color: #5d5d5d; margin: calc(6.58pt * var(--fit-spacing-scale, 1)) 0 0; font-size: calc(9.93pt * var(--fit-font-scale, var(--user-font-scale, 1))); }
     .resume-sheet .contact { display: none; }
-    .resume-sheet .summary { font-size: calc(13px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: 0; white-space: pre-line; }
-    .resume-sheet section { margin-top: calc(var(--section-gap, 24pt) * var(--fit-spacing-scale, 1)); }
-    .resume-sheet h3 { font-size: calc(15px * var(--fit-font-scale, var(--user-font-scale, 1))); font-weight: 700; color: var(--accent-color, #bb8f4a); margin: 0 0 calc(var(--title-gap, 24pt) * var(--fit-spacing-scale, 1)); }
-    .resume-sheet .entry { margin-bottom: calc(var(--entry-gap, 12pt) * var(--fit-spacing-scale, 1)); }
-    .resume-sheet .entry-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+    .resume-sheet .summary { color: #5d5d5d; font-size: calc(8.94pt * var(--fit-font-scale, var(--user-font-scale, 1))); margin: 0; white-space: pre-line; }
+    .resume-sheet section { margin-top: calc(var(--section-gap, 30pt) * var(--fit-spacing-scale, 1)); }
+    .resume-sheet h3 { font-size: calc(14.9pt * var(--fit-font-scale, var(--user-font-scale, 1))); font-weight: 400; color: var(--accent-color, #b58e58); margin: 0 0 calc(var(--title-gap, 15pt) * var(--fit-spacing-scale, 1)); }
+    .resume-sheet .entry { margin-bottom: calc(var(--entry-gap, 25pt) * var(--fit-spacing-scale, 1)); }
+    .resume-sheet .entry-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 5pt 15pt; }
     /* Title forced onto its own line; date range then location follow
     together on the next line, same pairing and order the reference
     shows — entry-location sits before entry-meta in the shared markup,
     so the order property swaps their visual sequence without touching
-    the DOM. Regular weight, not bold — the reference's job/education
-    titles are noticeably lighter than the bold inline labels ("Technologies:")
-    inside their own descriptions. */
-    .resume-sheet .entry-title { flex-basis: 100%; font-weight: 400; font-size: calc(13px * var(--fit-font-scale, var(--user-font-scale, 1))); }
+    the DOM. Regular weight, not bold — confirmed against the reference:
+    job/education titles are the same stroke weight as regular body text,
+    only the bold inline labels inside descriptions ("Technologies:") are
+    actually bold. */
+    .resume-sheet .entry-title { flex-basis: 100%; font-weight: 400; font-size: calc(11pt * var(--fit-font-scale, var(--user-font-scale, 1))); }
     /* The sidebar's only possible .entry is a "Hobbies" custom section
     (see TWO_COLUMN_LAYOUT in resume-preview.tsx) — it needs to read like
     a fourth proficiency row, not like a job title, so this overrides the
-    main-column entry-title rule above to match .proficiency-name exactly:
-    same bold weight, same 11px size, same (inherited) color. */
-    .resume-sheet .sidebar-stack .entry-title { font-weight: 700; font-size: calc(11px * var(--fit-font-scale, var(--user-font-scale, 1))); }
+    main-column entry-title rule above to match .proficiency-name's size
+    (weight is already 400 on both — the reference never bolds sidebar
+    labels or skill/language names, confirmed by direct comparison against
+    the genuinely-bold inline description labels). */
+    .resume-sheet .sidebar-stack .entry-title { font-size: calc(8.94pt * var(--fit-font-scale, var(--user-font-scale, 1))); }
     .resume-sheet .sidebar-stack .entry-meta,
-    .resume-sheet .sidebar-stack .entry-desc { font-size: calc(11px * var(--fit-font-scale, var(--user-font-scale, 1))); }
-    .resume-sheet .entry-meta { order: 1; font-size: calc(11px * var(--fit-font-scale, var(--user-font-scale, 1))); color: #71717a; white-space: nowrap; }
-    .resume-sheet .entry-location { order: 2; display: inline-flex; align-items: center; gap: 4px; font-size: calc(11px * var(--fit-font-scale, var(--user-font-scale, 1))); color: #71717a; }
-    /* A plain CSS-drawn dot, not a real icon asset or emoji glyph — same
-    "decorative marker, not an icon" approach as Ledger's heading markers,
-    and guaranteed to render identically in the Puppeteer PDF export path,
-    unlike a color emoji glyph. */
-    .resume-sheet .entry-location::before { content: ""; width: 4px; height: 4px; border-radius: 999px; background: #a1a1aa; flex: none; }
-    .resume-sheet .entry-desc { font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: var(--content-gap, 2pt) 0 0; }
-    .resume-sheet .entry-desc p { margin: 0 0 4px; }
+    .resume-sheet .sidebar-stack .entry-desc { font-size: calc(8.94pt * var(--fit-font-scale, var(--user-font-scale, 1))); }
+    .resume-sheet .entry-meta { order: 1; font-size: calc(8.5pt * var(--fit-font-scale, var(--user-font-scale, 1))); color: #000000; white-space: nowrap; }
+    .resume-sheet .entry-location { order: 2; display: inline-flex; align-items: center; gap: 4pt; font-size: calc(8.5pt * var(--fit-font-scale, var(--user-font-scale, 1))); color: #5d5d5d; }
+    /* A real location-pin icon (the reference's own path data, not a
+    placeholder dot), drawn as an inline SVG background-image rather than
+    a real <img>/icon font — the same technique the rating dots use below,
+    confirmed crisp in the Puppeteer PDF export path. */
+    .resume-sheet .entry-location::before { content: ""; width: 5pt; height: 7pt; flex: none; background-repeat: no-repeat; background-size: contain; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 14'%3E%3Cpath fill-rule='evenodd' fill='%23D6D6D6' d='M5 14C5 14 10 9.317 10 4.919C10 2.202 7.761 0 5 0C2.239 0 0 2.202 0 4.919C0 9.145 5 14 5 14Z M5 7.324C6.329 7.324 7.404 6.264 7.404 4.958C7.404 3.651 6.329 2.592 5.001 2.592C3.673 2.592 2.596 3.652 2.596 4.958C2.596 6.265 3.673 7.324 5.001 7.324Z'/%3E%3C/svg%3E"); }
+    .resume-sheet .entry-desc { color: #5d5d5d; font-size: calc(8.94pt * var(--fit-font-scale, var(--user-font-scale, 1))); margin: calc(var(--content-gap, 12pt) * var(--fit-spacing-scale, 1)) 0 0; }
+    .resume-sheet .entry-desc p { margin: 0 0 6pt; }
     .resume-sheet .entry-desc p:last-child { margin-bottom: 0; }
     .resume-sheet .entry-desc ul { margin: 4px 0 0; padding-left: 18px; list-style-type: disc; }
     .resume-sheet .entry-desc ol { margin: 4px 0 0; padding-left: 18px; list-style-type: decimal; }
     .resume-sheet .entry-desc a { color: inherit; text-decoration: underline; }
     .resume-sheet .detail-fields, .resume-sheet .links-list { display: block; }
-    .resume-sheet .detail-field { font-size: calc(11px * var(--fit-font-scale, var(--user-font-scale, 1))); margin-bottom: calc(var(--entry-gap, 12pt) * var(--fit-spacing-scale, 1)); }
-    .resume-sheet .detail-label { display: block; font-weight: 700; color: #18181b; margin-bottom: 2px; }
-    .resume-sheet .detail-value { display: block; color: #52525b; overflow-wrap: break-word; }
-    .resume-sheet .links-list-item { display: block; font-size: calc(11px * var(--fit-font-scale, var(--user-font-scale, 1))); color: var(--accent-color, #bb8f4a); text-decoration: none; margin-bottom: calc(6px * var(--fit-spacing-scale, 1)); }
+    /* Sidebar field/skill/language spacing is a fixed template constant
+    (10pt / 11pt per the spec), not tied to --entry-gap — that var's
+    default is now 25pt for main-column job/education entries, a visibly
+    different value from the sidebar's own rhythm. */
+    .resume-sheet .detail-field { font-size: calc(8.94pt * var(--fit-font-scale, var(--user-font-scale, 1))); margin-bottom: calc(10pt * var(--fit-spacing-scale, 1)); }
+    .resume-sheet .detail-label { display: block; font-weight: 400; margin-bottom: calc(5pt * var(--fit-spacing-scale, 1)); }
+    .resume-sheet .detail-value { display: block; color: #5d5d5d; overflow-wrap: break-word; }
+    .resume-sheet .links-list-item { display: block; font-size: calc(8.94pt * var(--fit-font-scale, var(--user-font-scale, 1))); color: var(--accent-color, #b58e58); text-decoration: none; margin-bottom: calc(6pt * var(--fit-spacing-scale, 1)); }
     .resume-sheet [data-section="skills"] .proficiency-list,
     .resume-sheet [data-section="languages"] .proficiency-list { display: block; margin: 0; padding: 0; list-style: none; }
     .resume-sheet [data-section="skills"] .proficiency-item,
-    .resume-sheet [data-section="languages"] .proficiency-item { display: block; font-size: calc(11px * var(--fit-font-scale, var(--user-font-scale, 1))); margin-bottom: calc(var(--entry-gap, 12pt) * var(--fit-spacing-scale, 1)); }
-    .resume-sheet [data-section="skills"] .proficiency-name,
-    .resume-sheet [data-section="languages"] .proficiency-name { font-weight: 700; }
+    .resume-sheet [data-section="languages"] .proficiency-item { display: block; font-size: calc(8.94pt * var(--fit-font-scale, var(--user-font-scale, 1))); margin-bottom: calc(11pt * var(--fit-spacing-scale, 1)); }
     /* Fixed neutral-ink dots, unlike Professional/Numeral's accent-tied
     fill — the reference keeps the gold accent on headings/links only and
     renders the sidebar's rating dots in plain ink regardless of theme.
-    Bigger (9px) and tighter-pitched (12px) than Professional/Numeral's own
-    dots, matching the reference's noticeably larger, denser row.
     An inline SVG background-image, not a radial-gradient — verified by
     rendering both through the real Puppeteer PDF pipeline side by side:
     the gradient version rasterizes into a visibly blurred, jagged blob in
-    the exported PDF, while the SVG one stays crisp. The clip-path insets
-    below stay percentage-based so they keep revealing one dot at a time
-    regardless of this template's own width/radius. */
-    .resume-sheet .level-bar { display: block; position: relative; width: 57px; height: 9px; margin-top: 6px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='57' height='9'%3E%3Ccircle cx='4.5' cy='4.5' r='4.5' fill='%23d4d4d8'/%3E%3Ccircle cx='16.5' cy='4.5' r='4.5' fill='%23d4d4d8'/%3E%3Ccircle cx='28.5' cy='4.5' r='4.5' fill='%23d4d4d8'/%3E%3Ccircle cx='40.5' cy='4.5' r='4.5' fill='%23d4d4d8'/%3E%3Ccircle cx='52.5' cy='4.5' r='4.5' fill='%23d4d4d8'/%3E%3C/svg%3E"); }
-    .resume-sheet .level-bar::after { content: ""; position: absolute; inset: 0; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='57' height='9'%3E%3Ccircle cx='4.5' cy='4.5' r='4.5' fill='%2318181b'/%3E%3Ccircle cx='16.5' cy='4.5' r='4.5' fill='%2318181b'/%3E%3Ccircle cx='28.5' cy='4.5' r='4.5' fill='%2318181b'/%3E%3Ccircle cx='40.5' cy='4.5' r='4.5' fill='%2318181b'/%3E%3Ccircle cx='52.5' cy='4.5' r='4.5' fill='%2318181b'/%3E%3C/svg%3E"); }
+    the exported PDF, while the SVG one stays crisp. Geometry (6pt dots,
+    12pt pitch, 54pt total width) and colors (#000000 filled, #e4e4e4
+    empty) are the spec's own measured values. The clip-path insets below
+    stay percentage-based so they keep revealing one dot at a time
+    regardless of this template's own width/radius. background-size:100%
+    100% forces the image to fill the declared pt-sized box exactly — the
+    SVG's own bare width/height attributes are unitless and resolve as
+    CSS px, which would otherwise mismatch a pt-sized element and misalign
+    the image against the percentage clip-path (confirmed by rendering: a
+    distorted sixth mark appeared where the two differently-scaled layers
+    didn't line up). */
+    .resume-sheet .level-bar { display: block; position: relative; width: 54pt; height: 6pt; margin-top: 6pt; background-repeat: no-repeat; background-size: 100% 100%; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='54' height='6'%3E%3Ccircle cx='3' cy='3' r='3' fill='%23e4e4e4'/%3E%3Ccircle cx='15' cy='3' r='3' fill='%23e4e4e4'/%3E%3Ccircle cx='27' cy='3' r='3' fill='%23e4e4e4'/%3E%3Ccircle cx='39' cy='3' r='3' fill='%23e4e4e4'/%3E%3Ccircle cx='51' cy='3' r='3' fill='%23e4e4e4'/%3E%3C/svg%3E"); }
+    .resume-sheet .level-bar::after { content: ""; position: absolute; inset: 0; background-repeat: no-repeat; background-size: 100% 100%; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='54' height='6'%3E%3Ccircle cx='3' cy='3' r='3' fill='%23000000'/%3E%3Ccircle cx='15' cy='3' r='3' fill='%23000000'/%3E%3Ccircle cx='27' cy='3' r='3' fill='%23000000'/%3E%3Ccircle cx='39' cy='3' r='3' fill='%23000000'/%3E%3Ccircle cx='51' cy='3' r='3' fill='%23000000'/%3E%3C/svg%3E"); }
     .resume-sheet .level-bar[data-level="1"]::after { clip-path: inset(0 80% 0 0); }
     .resume-sheet .level-bar[data-level="2"]::after { clip-path: inset(0 60% 0 0); }
     .resume-sheet .level-bar[data-level="3"]::after { clip-path: inset(0 40% 0 0); }

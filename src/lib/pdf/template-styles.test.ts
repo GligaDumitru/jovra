@@ -199,8 +199,8 @@ describe("getTemplateCss", () => {
     const levelBarAfter = css.match(/\.level-bar::after \{[^}]*\}/)?.[0] ?? "";
     expect(levelBarAfter).not.toContain("var(--accent-color");
     // The fill color is URL-encoded inside the inline SVG data-URI
-    // (fill='%2318181b'), not a literal "#18181b" string.
-    expect(levelBarAfter).toContain("fill='%2318181b'");
+    // (fill='%23000000'), not a literal "#000000" string.
+    expect(levelBarAfter).toContain("fill='%23000000'");
   });
 
   // The reference's headings and name are plain sans-serif, matching the
@@ -211,21 +211,42 @@ describe("getTemplateCss", () => {
     expect(css).not.toMatch(/h1 \{[^}]*Georgia/);
     expect(css).toContain("h3 { font-size:");
     expect(css).not.toMatch(/h3 \{[^}]*Georgia/);
-    expect(css).toContain("color: var(--accent-color, #bb8f4a);");
+    expect(css).toContain("color: var(--accent-color, #b58e58);");
     expect(css).toContain(".links-list-item { display: block;");
     expect(css).not.toMatch(/\.links-list-item \{[^}]*text-decoration: underline/);
   });
 
+  // resume-template-spec.md measures section titles, job titles, and the
+  // whole sidebar's labels/skill-names as uniformly Regular (400) — the
+  // only Bold text in the entire reference is an inline lead-in inside a
+  // paragraph ("Technologies:"). Confirmed by zooming into
+  // pdf-milan-view2.png: "Address" and its "Iasi" value share the exact
+  // same stroke weight, differing only in color.
+  it("Milan never bolds section headings, sidebar labels, or skill/language names — only inline description lead-ins are bold", () => {
+    const css = getTemplateCss("milan");
+    expect(css).toMatch(/h3 \{[^}]*font-weight: 400;/);
+    expect(css).toMatch(/\.detail-label \{[^}]*font-weight: 400;/);
+    // No dedicated .proficiency-name rule at all — weight 400 is already
+    // the shared default every other template leaves untouched.
+    expect(css).not.toMatch(/\.proficiency-name \{/);
+    expect(css).not.toMatch(/\.entry-title \{[^}]*font-weight: 700/);
+    expect(css).not.toMatch(/\.detail-label \{[^}]*font-weight: 700/);
+  });
+
   // Date range reads before location in the reference, but entry-location
   // precedes entry-meta in the shared markup — the order property has to
-  // flip their visual sequence. The location marker is a plain CSS dot,
-  // not an emoji glyph — color emoji isn't guaranteed to render in the
-  // Puppeteer PDF export path.
-  it("Milan shows the date range before location, with a CSS-drawn dot marker on the location", () => {
+  // flip their visual sequence. The location marker is the reference's
+  // own pin icon (an SVG path lifted straight from resume-template-spec.md),
+  // not a plain dot or an emoji glyph — color emoji isn't guaranteed to
+  // render in the Puppeteer PDF export path.
+  it("Milan shows the date range before location, with the reference's own pin icon on the location", () => {
     const css = getTemplateCss("milan");
     expect(css).toMatch(/\.entry-meta \{ order: 1;/);
     expect(css).toMatch(/\.entry-location \{ order: 2;/);
-    expect(css).toMatch(/\.entry-location::before \{ content: ""[^}]*border-radius: 999px/);
+    const locationBefore = css.match(/\.entry-location::before \{[^}]*\}/)?.[0] ?? "";
+    expect(locationBefore).toContain('background-image: url("data:image/svg+xml,');
+    expect(locationBefore).toContain("viewBox='0 0 10 14'");
+    expect(locationBefore).toContain("fill='%23D6D6D6'");
   });
 
   // Milan's own baked-in default font, self-hosted via next/font (see
@@ -236,28 +257,34 @@ describe("getTemplateCss", () => {
     expect(css).toMatch(/\[data-template="milan"\] \{ font-family: var\(--font-resume-lato\)/);
   });
 
-  // Matches the reference's own "Margins & Paddings" panel: 1in page
-  // margins, 24pt between sections and between a heading and its content,
-  // 12pt between content blocks (entries/detail-fields/skill rows), 2pt
-  // inside one content block (an entry's header row to its description).
-  it("Milan's spacing defaults match the reference's margins-and-paddings panel", () => {
+  // Matches resume-template-spec.md's own measured defaults: 30pt/45pt
+  // page margins (not a uniform 1in — the earlier "Margins & Paddings"
+  // panel turned out to describe generic slider defaults, not what this
+  // specific PDF actually used), 30pt between sections (36pt for the
+  // header's own first gap), 15pt between a heading and its content,
+  // 25pt between job/education entries, 12pt from an entry's header row
+  // to its first paragraph.
+  it("Milan's spacing defaults match resume-template-spec.md's measured values", () => {
     const css = getTemplateCss("milan");
-    expect(css).toContain("padding: var(--margin-tb, 1in) var(--margin-lr, 1in);");
-    expect(css).toMatch(/section \{ margin-top: calc\(var\(--section-gap, 24pt\)/);
-    expect(css).toMatch(/h3 \{[^}]*var\(--title-gap, 24pt\)/);
-    expect(css).toMatch(/\.entry \{ margin-bottom: calc\(var\(--entry-gap, 12pt\)/);
-    expect(css).toMatch(/\.detail-field \{[^}]*var\(--entry-gap, 12pt\)/);
-    expect(css).toMatch(/\.entry-desc \{[^}]*var\(--content-gap, 2pt\)/);
+    expect(css).toContain("padding: var(--margin-tb, 30pt) var(--margin-lr, 45pt);");
+    expect(css).toMatch(/\.header-block \{[^}]*var\(--section-gap, 36pt\)/);
+    expect(css).toMatch(/section \{ margin-top: calc\(var\(--section-gap, 30pt\)/);
+    expect(css).toMatch(/h3 \{[^}]*var\(--title-gap, 15pt\)/);
+    expect(css).toMatch(/\.entry \{ margin-bottom: calc\(var\(--entry-gap, 25pt\)/);
+    expect(css).toMatch(/\.detail-field \{[^}]*margin-bottom: calc\(10pt/);
+    expect(css).toMatch(/\.entry-desc \{[^}]*var\(--content-gap, 12pt\)/);
   });
 
-  // The reference's rating dots are noticeably larger and denser than
-  // Professional/Numeral's own — bigger radius, tighter pitch. The
-  // clip-path insets must stay percentage-based (unaffected by this) so
-  // they keep revealing exactly one dot per level regardless of size.
-  it("Milan's rating dots are bigger and more tightly spaced than the shared Professional/Numeral pattern", () => {
+  // The reference's rating dots (spec: 6pt diameter, 12pt pitch, 54pt
+  // total width, #000000 filled / #e4e4e4 empty) are smaller and more
+  // tightly packed than this template's earlier, eyeballed geometry. The
+  // clip-path insets must stay percentage-based so they keep revealing
+  // exactly one dot per level regardless of size.
+  it("Milan's rating dots match the spec's measured geometry and colors", () => {
     const css = getTemplateCss("milan");
-    expect(css).toMatch(/\.level-bar \{[^}]*width: 57px; height: 9px/);
-    expect(css).toContain("cx='4.5' cy='4.5' r='4.5'");
+    expect(css).toMatch(/\.level-bar \{[^}]*width: 54pt; height: 6pt/);
+    expect(css).toContain("cx='3' cy='3' r='3'");
+    expect(css).toContain("fill='%23e4e4e4'");
     expect(css).toMatch(
       /\.level-bar\[data-level="3"\]::after \{ clip-path: inset\(0 40% 0 0\); \}/,
     );
@@ -278,27 +305,21 @@ describe("getTemplateCss", () => {
     expect(levelBarAfter).not.toContain("radial-gradient");
   });
 
-  // The reference's job/education titles are regular weight, not bold —
-  // distinctly lighter than the bold inline labels ("Technologies:")
-  // inside their own descriptions.
-  it("Milan's main-column entry titles are regular weight, not bold", () => {
+  // "Strong" text (name, titles, labels, dates) is pure black per the
+  // spec; "body" text (headline, summary, paragraphs, sidebar values,
+  // location) is a muted #5d5d5d — a single consistent gray, not the
+  // several different grays this template used before.
+  it("Milan uses the spec's single muted gray (#5d5d5d) for body/value text, pure black for strong text", () => {
     const css = getTemplateCss("milan");
     expect(css).toMatch(
-      /(?<!\.sidebar-stack )\.entry-title \{ flex-basis: 100%; font-weight: 400;/,
+      /\[data-template="milan"\] \{ font-family: var\(--font-resume-lato\)[^}]*color: #000000;/,
     );
-  });
-
-  // The sidebar's only possible .entry is a "Hobbies" custom section — it
-  // must read like a fourth proficiency row (Skills/Languages), not like
-  // a main-column job title: same bold weight, same 11px size as
-  // .proficiency-name.
-  it("Milan's sidebar entry title (Hobbies) matches the Skills/Languages proficiency-name formatting", () => {
-    const css = getTemplateCss("milan");
-    const sidebarEntryTitle = css.match(/\.sidebar-stack \.entry-title \{[^}]*\}/)?.[0] ?? "";
-    const proficiencyName = css.match(/\.proficiency-name \{[^}]*\}/)?.[0] ?? "";
-    expect(sidebarEntryTitle).toContain("font-weight: 700;");
-    expect(sidebarEntryTitle).toContain("font-size: calc(11px");
-    expect(proficiencyName).toContain("font-weight: 700;");
+    expect(css).toMatch(/\.headline \{ color: #5d5d5d;/);
+    expect(css).toMatch(/\.summary \{ color: #5d5d5d;/);
+    expect(css).toMatch(/\.entry-desc \{ color: #5d5d5d;/);
+    expect(css).toMatch(/\.detail-value \{[^}]*color: #5d5d5d;/);
+    expect(css).toMatch(/\.entry-meta \{ order: 1; font-size: [^;]+; color: #000000;/);
+    expect(css).toMatch(/\.entry-location \{ order: 2;[^}]*color: #5d5d5d;/);
   });
 });
 
