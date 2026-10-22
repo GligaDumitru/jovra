@@ -719,7 +719,15 @@ const TEMPLATE_CSS: Record<TemplateId, string> = {
     Professional already uses for its own "Profile" label, styled here to
     match Milan's own h3s exactly rather than Professional's. */
     .resume-sheet .summary::before { content: "Profile"; display: block; font-size: calc(14.9pt * var(--fit-font-scale, var(--user-font-scale, 1))); font-weight: 400; color: var(--accent-color, #b58e58); margin: 0 0 calc(var(--title-gap, 15pt) * var(--fit-spacing-scale, 1)); }
-    .resume-sheet .summary { color: #5d5d5d; font-size: calc(8.94pt * var(--fit-font-scale, var(--user-font-scale, 1))); margin: 0; white-space: pre-line; }
+    /* .summary isn't wrapped in a <section> (unlike Details/Experience/
+    Education), so it misses the shared section selector's margin-top
+    rule below — without this, "Profile" sits flush at the top of main-stack
+    while "Details" (the sidebar's first <section>) sits one section-gap
+    lower, a visible top-Y mismatch between the two columns' first
+    headings. Same margin-top value/var as that shared rule, so it tracks
+    the same "Between sections" dial — nothing else about .summary or any
+    other element changes. */
+    .resume-sheet .summary { color: #5d5d5d; font-size: calc(8.94pt * var(--fit-font-scale, var(--user-font-scale, 1))); margin: calc(var(--section-gap, 30pt) * var(--fit-spacing-scale, 1)) 0 0; white-space: pre-line; }
     .resume-sheet section { margin-top: calc(var(--section-gap, 30pt) * var(--fit-spacing-scale, 1)); }
     .resume-sheet h3 { font-size: calc(14.9pt * var(--fit-font-scale, var(--user-font-scale, 1))); font-weight: 400; color: var(--accent-color, #b58e58); margin: 0 0 calc(var(--title-gap, 15pt) * var(--fit-spacing-scale, 1)); }
     .resume-sheet .entry { margin-bottom: calc(var(--entry-gap, 25pt) * var(--fit-spacing-scale, 1)); }
