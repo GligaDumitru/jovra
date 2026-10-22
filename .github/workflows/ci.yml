@@ -33,7 +33,14 @@ jobs:
         env: *ci-env
 
   e2e:
-    runs-on: ubuntu-latest
+    # Pinned below ubuntu-latest (currently ubuntu-24.04, image
+    # 20261018.339.1): that image shipped a Linux 6.19+ kernel mongod
+    # refuses to start on ("Linux kernel versions 6.19 and newer has a
+    # known incompatibility with this version of MongoDB" —
+    # https://jira.mongodb.org/browse/SERVER-121912), which kills the
+    # mongodb service container before global-setup can connect. 22.04
+    # runs an independent, older kernel branch unaffected by that bump.
+    runs-on: ubuntu-22.04
     services:
       mongodb:
         image: mongo:8
