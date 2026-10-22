@@ -99,4 +99,35 @@ describe("useOnePageFit", () => {
     expect(result.current.level).toBe(0);
     expect(result.current.overflowing).toBe(false);
   });
+
+  // usePagedPreview imperatively sets --page-height/--page-column-width via
+  // el.style.setProperty, which React never resets between renders. For a
+  // two-column template, PAGINATION_CSS forces .sidebar-stack/.main-stack
+  // to exactly one page's height whenever --page-height is set — so a
+  // stale value left over from the previous settle would make a
+  // near-empty two-column resume measure as "a full page tall" on the
+  // next render, permanently tripping compression and silently
+  // overriding the user's own line-height setting. This hook must clear
+  // both properties (on the element and on any sidebar-stack/main-stack
+  // children) before measuring, so each render starts from a clean slate.
+  it("clears stale --page-height/--page-column-width (on itself and its columns) before measuring", () => {
+    const aspectRatio = PAGE_FORMAT_ASPECT_RATIO.a4;
+    const el = makeElement({ clientWidth: 800, scrollHeightByLevel: [800 * aspectRatio - 10] });
+    el.style.setProperty("--page-height", "1123px");
+    el.style.setProperty("--page-column-width", "698px");
+    const sidebar = document.createElement("div");
+    sidebar.className = "sidebar-stack";
+    sidebar.style.setProperty("--page-height", "1123px");
+    const main = document.createElement("div");
+    main.className = "main-stack";
+    main.style.setProperty("--page-height", "1123px");
+    el.append(sidebar, main);
+
+    renderWithElement(el, "key-1");
+
+    expect(el.style.getPropertyValue("--page-height")).toBe("");
+    expect(el.style.getPropertyValue("--page-column-width")).toBe("");
+    expect(sidebar.style.getPropertyValue("--page-height")).toBe("");
+    expect(main.style.getPropertyValue("--page-height")).toBe("");
+  });
 });
