@@ -7,9 +7,10 @@ import type { FontId } from "@/lib/validations/resume";
 // custom properties without its own font-loading setup.
 export const interFont = Inter({ variable: "--font-resume-inter", subsets: ["latin"] });
 export const loraFont = Lora({ variable: "--font-resume-lora", subsets: ["latin"] });
-// Milan's own baked-in default (not a selectable FontId — see
-// template-styles.ts's milan block) — Lato has no variable axis on Google
-// Fonts, so the static cuts it actually needs must be listed explicitly.
+// Both Milan's own baked-in default (template-styles.ts's milan block)
+// and a selectable FontId any template can opt into below — Lato has no
+// variable axis on Google Fonts, so the static cuts it actually needs
+// are listed explicitly.
 export const latoFont = Lato({
   variable: "--font-resume-lato",
   subsets: ["latin"],
@@ -24,6 +25,7 @@ export const FONT_FAMILY_CSS: Record<FontId, string> = {
   "system-serif": 'Georgia, "Times New Roman", serif',
   inter: "var(--font-resume-inter), Helvetica, Arial, sans-serif",
   lora: 'var(--font-resume-lora), Georgia, "Times New Roman", serif',
+  lato: "var(--font-resume-lato), Helvetica, Arial, sans-serif",
 };
 
 export const FONT_LABELS: Record<FontId, string> = {
@@ -31,4 +33,5 @@ export const FONT_LABELS: Record<FontId, string> = {
   "system-serif": "Serif",
   inter: "Inter",
   lora: "Lora",
+  lato: "Lato",
 };

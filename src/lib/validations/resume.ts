@@ -292,10 +292,10 @@ export const PRESET_ACCENT_COLORS = [
 
 // A deliberately small, curated font list, not "any Google Font" — keeps
 // FOUT/bundle risk bounded. "system-sans"/"system-serif" reuse whichever
-// stack the template already ships; "inter"/"lora" are real
-// next/font/google-loaded alternatives. All three nullable — unset means
-// "use the template's own default."
-export const FONT_IDS = ["system-sans", "system-serif", "inter", "lora"] as const;
+// stack the template already ships; "inter"/"lora"/"lato" are real
+// next/font/google-loaded alternatives. All nullable — unset means "use
+// the template's own default."
+export const FONT_IDS = ["system-sans", "system-serif", "inter", "lora", "lato"] as const;
 export type FontId = (typeof FONT_IDS)[number];
 const fontIdSchema = z.enum(FONT_IDS).nullable();
 

@@ -38,6 +38,25 @@ export function useOnePageFit(
     }
     const aspectRatio = PAGE_FORMAT_ASPECT_RATIO[pageFormat];
 
+    // usePagedPreview imperatively sets --page-height/--page-column-width
+    // via el.style.setProperty — React never resets those between renders,
+    // so a stale value from the *previous* settle lingers here. For a
+    // two-column template that's load-bearing: PAGINATION_CSS forces
+    // .sidebar-stack/.main-stack to exactly one page's height whenever
+    // --page-height is set, so a stale value makes .resume-sheet measure
+    // as "a full page tall" even for near-empty content, permanently
+    // tripping compression (and silently overriding the user's own
+    // line-height setting). Clearing both before measuring makes every
+    // level's scrollHeight reflect this render's actual content, not a
+    // leftover from the last one — usePagedPreview re-sets them correctly
+    // afterward, per the ordering this hook already depends on.
+    el.style.removeProperty("--page-height");
+    el.style.removeProperty("--page-column-width");
+    for (const column of el.querySelectorAll<HTMLElement>(".sidebar-stack, .main-stack")) {
+      column.style.removeProperty("--page-height");
+      column.style.removeProperty("--page-column-width");
+    }
+
     const fitsAtLevel = (testLevel: number): boolean => {
       el.setAttribute("data-fit-level", String(testLevel));
       // Reading scrollHeight right after the attribute change forces a

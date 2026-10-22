@@ -1,7 +1,6 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -28,7 +27,11 @@ const DATE_FORMAT_LABELS: Record<DateFormat, string> = {
   "numeric-slash": "03/2022",
 };
 
-function NumberField({
+// Same raw <input type="range"> pattern as text-settings-panel.tsx's own
+// Line height slider — a drag handle + track, with the live value shown
+// next to the label, matching the reference's own margins-and-paddings
+// panel (a slider per row, not a number box).
+function SliderField({
   id,
   label,
   unit,
@@ -47,27 +50,30 @@ function NumberField({
   step: number;
   fallback: number;
   value: number | null;
-  onChange: (value: number | null) => void;
+  onChange: (value: number) => void;
 }) {
+  const current = value ?? fallback;
+  // "in" fields step by 0.1 — toFixed avoids floating-point noise like
+  // "0.30000000000000004" from repeated slider drags; "pt" fields always
+  // land on whole numbers already.
+  const displayValue = unit === "in" ? current.toFixed(2) : String(current);
+
   return (
     <div className="flex flex-col gap-1.5">
-      <Label htmlFor={id}>{label}</Label>
-      <div className="flex items-center gap-2">
-        <Input
-          id={id}
-          type="number"
-          min={min}
-          max={max}
-          step={step}
-          value={value ?? fallback}
-          onChange={(event) => {
-            const next = event.target.valueAsNumber;
-            onChange(Number.isNaN(next) ? null : next);
-          }}
-          className="w-24"
-        />
-        <span className="t-body text-muted-foreground">{unit}</span>
+      <div className="flex items-center justify-between">
+        <Label htmlFor={id}>{label}</Label>
+        <span className="t-body text-muted-foreground">{`${displayValue} ${unit}`}</span>
       </div>
+      <input
+        id={id}
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={current}
+        onChange={(event) => onChange(Number(event.target.value))}
+        className="w-full"
+      />
     </div>
   );
 }
@@ -110,30 +116,40 @@ export function LayoutSettingsPanel({
         </Select>
       </div>
 
-      <div className="grid grid-cols-2 gap-4">
-        <NumberField
+      <div className="flex flex-col gap-6">
+        <SliderField
           id="layout-margin-tb"
           label="Top & bottom margin"
           unit="in"
           min={PAGE_MARGIN_MIN}
           max={PAGE_MARGIN_MAX}
-          step={0.1}
+          // Quarter-inch steps from a 0.25in floor land cleanly on every
+          // common margin preset (0.25/0.5/0.75/1/1.25/1.5) — 0.1in steps
+          // from that same floor can never reach a whole number exactly
+          // (e.g. 1in is 7.5 steps away), which also made it an invalid
+          // target value for range inputs.
+          step={0.25}
           fallback={0.5}
           value={value.marginTopBottom}
           onChange={(next) => onChange({ ...value, marginTopBottom: next })}
         />
-        <NumberField
+        <SliderField
           id="layout-margin-lr"
           label="Left & right margin"
           unit="in"
           min={PAGE_MARGIN_MIN}
           max={PAGE_MARGIN_MAX}
-          step={0.1}
+          // Quarter-inch steps from a 0.25in floor land cleanly on every
+          // common margin preset (0.25/0.5/0.75/1/1.25/1.5) — 0.1in steps
+          // from that same floor can never reach a whole number exactly
+          // (e.g. 1in is 7.5 steps away), which also made it an invalid
+          // target value for range inputs.
+          step={0.25}
           fallback={0.5}
           value={value.marginLeftRight}
           onChange={(next) => onChange({ ...value, marginLeftRight: next })}
         />
-        <NumberField
+        <SliderField
           id="layout-section-gap"
           label="Between sections"
           unit="pt"
@@ -144,7 +160,7 @@ export function LayoutSettingsPanel({
           value={value.sectionGap}
           onChange={(next) => onChange({ ...value, sectionGap: next })}
         />
-        <NumberField
+        <SliderField
           id="layout-title-gap"
           label="Between titles & content"
           unit="pt"
@@ -155,7 +171,7 @@ export function LayoutSettingsPanel({
           value={value.titleGap}
           onChange={(next) => onChange({ ...value, titleGap: next })}
         />
-        <NumberField
+        <SliderField
           id="layout-entry-gap"
           label="Between content blocks"
           unit="pt"
@@ -166,7 +182,7 @@ export function LayoutSettingsPanel({
           value={value.entryGap}
           onChange={(next) => onChange({ ...value, entryGap: next })}
         />
-        <NumberField
+        <SliderField
           id="layout-content-gap"
           label="Inside the content block"
           unit="pt"

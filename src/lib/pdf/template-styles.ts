@@ -712,6 +712,13 @@ const TEMPLATE_CSS: Record<TemplateId, string> = {
     .resume-sheet h1 { font-size: calc(20.9pt * var(--fit-font-scale, var(--user-font-scale, 1))); font-weight: 400; margin: 0; }
     .resume-sheet .headline { color: #5d5d5d; margin: calc(6.58pt * var(--fit-spacing-scale, 1)) 0 0; font-size: calc(9.93pt * var(--fit-font-scale, var(--user-font-scale, 1))); }
     .resume-sheet .contact { display: none; }
+    /* No <h3> exists for the summary in the shared JSX — "Profile" (the
+    spec's own name for this section, alongside Details/Employment
+    History/...) is generated as CSS content on ::before instead of
+    adding a heading no other template wants. Same established technique
+    Professional already uses for its own "Profile" label, styled here to
+    match Milan's own h3s exactly rather than Professional's. */
+    .resume-sheet .summary::before { content: "Profile"; display: block; font-size: calc(14.9pt * var(--fit-font-scale, var(--user-font-scale, 1))); font-weight: 400; color: var(--accent-color, #b58e58); margin: 0 0 calc(var(--title-gap, 15pt) * var(--fit-spacing-scale, 1)); }
     .resume-sheet .summary { color: #5d5d5d; font-size: calc(8.94pt * var(--fit-font-scale, var(--user-font-scale, 1))); margin: 0; white-space: pre-line; }
     .resume-sheet section { margin-top: calc(var(--section-gap, 30pt) * var(--fit-spacing-scale, 1)); }
     .resume-sheet h3 { font-size: calc(14.9pt * var(--fit-font-scale, var(--user-font-scale, 1))); font-weight: 400; color: var(--accent-color, #b58e58); margin: 0 0 calc(var(--title-gap, 15pt) * var(--fit-spacing-scale, 1)); }

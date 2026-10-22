@@ -7,11 +7,13 @@ import { LayoutSettingsPanel } from "@/components/builder/layout-settings-panel"
 import { defaultLayoutSettings } from "@/lib/validations/resume";
 
 describe("LayoutSettingsPanel", () => {
-  it("shows fallback values for every number field when unset", () => {
+  it("shows fallback values for every slider when unset", () => {
     render(<LayoutSettingsPanel value={defaultLayoutSettings} onChange={vi.fn()} />);
-    expect(screen.getByLabelText("Top & bottom margin")).toHaveValue(0.5);
-    expect(screen.getByLabelText("Between sections")).toHaveValue(18);
-    expect(screen.getByLabelText("Between titles & content")).toHaveValue(6);
+    // jest-dom's toHaveValue checks range inputs against their raw string
+    // value, unlike number inputs — hence the string literals here.
+    expect(screen.getByLabelText("Top & bottom margin")).toHaveValue("0.5");
+    expect(screen.getByLabelText("Between sections")).toHaveValue("18");
+    expect(screen.getByLabelText("Between titles & content")).toHaveValue("6");
   });
 
   it("hides the reset button when nothing is overridden", () => {
@@ -43,23 +45,32 @@ describe("LayoutSettingsPanel", () => {
     expect(onChange).toHaveBeenCalledWith(defaultLayoutSettings);
   });
 
-  it("editing a margin field calls onChange with the numeric value for just that field", () => {
+  it("dragging a margin slider calls onChange with the numeric value for just that field", () => {
     const onChange = vi.fn();
     render(<LayoutSettingsPanel value={defaultLayoutSettings} onChange={onChange} />);
     fireEvent.change(screen.getByLabelText("Top & bottom margin"), { target: { value: "0.75" } });
     expect(onChange).toHaveBeenCalledWith({ ...defaultLayoutSettings, marginTopBottom: 0.75 });
   });
 
-  it("clearing a number field passes null, not NaN", () => {
-    const onChange = vi.fn();
-    render(
-      <LayoutSettingsPanel
-        value={{ ...defaultLayoutSettings, sectionGap: 20 }}
-        onChange={onChange}
-      />,
-    );
-    fireEvent.change(screen.getByLabelText("Between sections"), { target: { value: "" } });
-    expect(onChange).toHaveBeenCalledWith({ ...defaultLayoutSettings, sectionGap: null });
+  it("every margin/spacing control is a range slider, not a number box", () => {
+    render(<LayoutSettingsPanel value={defaultLayoutSettings} onChange={vi.fn()} />);
+    for (const label of [
+      "Top & bottom margin",
+      "Left & right margin",
+      "Between sections",
+      "Between titles & content",
+      "Between content blocks",
+      "Inside the content block",
+    ]) {
+      expect(screen.getByLabelText(label)).toHaveAttribute("type", "range");
+    }
+  });
+
+  it("shows the live value next to each slider's label, matching the reference panel", () => {
+    render(<LayoutSettingsPanel value={defaultLayoutSettings} onChange={vi.fn()} />);
+    // Top & bottom and Left & right margin both default to 0.5in.
+    expect(screen.getAllByText("0.50 in")).toHaveLength(2);
+    expect(screen.getByText("18 pt")).toBeInTheDocument();
   });
 
   it("selecting US Letter calls onChange with that page format", async () => {
