@@ -699,22 +699,29 @@ const TEMPLATE_CSS: Record<TemplateId, string> = {
     .resume-sheet .header-block { grid-column: 1 / -1; display: grid; grid-template-columns: 220px 1fr; column-gap: 32px; align-items: center; margin-bottom: calc(24px * var(--fit-spacing-scale, 1)); }
     .resume-sheet .sidebar-stack { grid-column: 1; }
     .resume-sheet .main-stack { grid-column: 2; }
-    .resume-sheet .avatar:has(img) { display: flex; width: 108px; height: 108px; border-radius: 999px; }
+    .resume-sheet .avatar:has(img) { display: flex; width: 96px; height: 96px; border-radius: 999px; }
     .resume-sheet .name-block { min-width: 0; }
-    .resume-sheet h1 { font-family: Georgia, "Times New Roman", serif; font-size: calc(26px * var(--fit-font-scale, var(--user-font-scale, 1))); font-weight: 700; margin: 0; }
+    .resume-sheet h1 { font-size: calc(28px * var(--fit-font-scale, var(--user-font-scale, 1))); font-weight: 400; margin: 0; }
     .resume-sheet .headline { color: #52525b; margin: calc(6px * var(--fit-spacing-scale, 1)) 0 0; font-size: calc(13px * var(--fit-font-scale, var(--user-font-scale, 1))); }
     .resume-sheet .contact { display: none; }
     .resume-sheet .summary { font-size: calc(13px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: 0; white-space: pre-line; }
     .resume-sheet section { margin-top: calc(var(--section-gap, 24px) * var(--fit-spacing-scale, 1)); }
-    .resume-sheet h3 { font-family: Georgia, "Times New Roman", serif; font-size: calc(14px * var(--fit-font-scale, var(--user-font-scale, 1))); font-weight: 700; color: var(--accent-color, #bb8f4a); margin: 0 0 var(--title-gap, 10px); }
+    .resume-sheet h3 { font-size: calc(15px * var(--fit-font-scale, var(--user-font-scale, 1))); font-weight: 600; color: var(--accent-color, #bb8f4a); margin: 0 0 var(--title-gap, 10px); }
     .resume-sheet .entry { margin-bottom: calc(var(--entry-gap, 14px) * var(--fit-spacing-scale, 1)); }
     .resume-sheet .entry-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
-    /* Title forced onto its own line; location + date range follow
-    together on the next line, same pairing the reference shows. */
+    /* Title forced onto its own line; date range then location follow
+    together on the next line, same pairing and order the reference
+    shows — entry-location sits before entry-meta in the shared markup,
+    so the order property swaps their visual sequence without touching
+    the DOM. */
     .resume-sheet .entry-title { flex-basis: 100%; font-weight: 700; font-size: calc(13px * var(--fit-font-scale, var(--user-font-scale, 1))); }
-    .resume-sheet .entry-location { display: inline; font-size: calc(11px * var(--fit-font-scale, var(--user-font-scale, 1))); color: #71717a; }
-    .resume-sheet .entry-meta { font-size: calc(11px * var(--fit-font-scale, var(--user-font-scale, 1))); color: #71717a; white-space: nowrap; }
-    .resume-sheet .entry-location ~ .entry-meta::before { content: "•"; margin-right: 10px; color: #d4d4d8; }
+    .resume-sheet .entry-meta { order: 1; font-size: calc(11px * var(--fit-font-scale, var(--user-font-scale, 1))); color: #71717a; white-space: nowrap; }
+    .resume-sheet .entry-location { order: 2; display: inline-flex; align-items: center; gap: 4px; font-size: calc(11px * var(--fit-font-scale, var(--user-font-scale, 1))); color: #71717a; }
+    /* A plain CSS-drawn dot, not a real icon asset or emoji glyph — same
+    "decorative marker, not an icon" approach as Ledger's heading markers,
+    and guaranteed to render identically in the Puppeteer PDF export path,
+    unlike a color emoji glyph. */
+    .resume-sheet .entry-location::before { content: ""; width: 4px; height: 4px; border-radius: 999px; background: #a1a1aa; flex: none; }
     .resume-sheet .entry-desc { font-size: calc(12px * var(--fit-font-scale, var(--user-font-scale, 1))); margin: var(--content-gap, 6px) 0 0; }
     .resume-sheet .entry-desc p { margin: 0 0 4px; }
     .resume-sheet .entry-desc p:last-child { margin-bottom: 0; }
@@ -723,13 +730,15 @@ const TEMPLATE_CSS: Record<TemplateId, string> = {
     .resume-sheet .entry-desc a { color: inherit; text-decoration: underline; }
     .resume-sheet .detail-fields, .resume-sheet .links-list { display: block; }
     .resume-sheet .detail-field { font-size: calc(11px * var(--fit-font-scale, var(--user-font-scale, 1))); margin-bottom: calc(10px * var(--fit-spacing-scale, 1)); }
-    .resume-sheet .detail-label { display: block; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; font-size: calc(9px * var(--fit-font-scale, var(--user-font-scale, 1))); color: #a1a1aa; margin-bottom: 2px; }
-    .resume-sheet .detail-value { display: block; overflow-wrap: break-word; }
-    .resume-sheet .links-list-item { display: block; font-size: calc(11px * var(--fit-font-scale, var(--user-font-scale, 1))); color: var(--accent-color, #bb8f4a); text-decoration: underline; margin-bottom: calc(6px * var(--fit-spacing-scale, 1)); }
+    .resume-sheet .detail-label { display: block; font-weight: 700; color: #18181b; margin-bottom: 2px; }
+    .resume-sheet .detail-value { display: block; color: #52525b; overflow-wrap: break-word; }
+    .resume-sheet .links-list-item { display: block; font-size: calc(11px * var(--fit-font-scale, var(--user-font-scale, 1))); color: var(--accent-color, #bb8f4a); text-decoration: none; margin-bottom: calc(6px * var(--fit-spacing-scale, 1)); }
     .resume-sheet [data-section="skills"] .proficiency-list,
     .resume-sheet [data-section="languages"] .proficiency-list { display: block; margin: 0; padding: 0; list-style: none; }
     .resume-sheet [data-section="skills"] .proficiency-item,
     .resume-sheet [data-section="languages"] .proficiency-item { display: block; font-size: calc(11px * var(--fit-font-scale, var(--user-font-scale, 1))); margin-bottom: calc(8px * var(--fit-spacing-scale, 1)); }
+    .resume-sheet [data-section="skills"] .proficiency-name,
+    .resume-sheet [data-section="languages"] .proficiency-name { font-weight: 700; }
     /* Fixed neutral-ink dots, unlike Professional/Numeral's accent-tied
     fill — the reference keeps the gold accent on headings/links only and
     renders the sidebar's rating dots in plain ink regardless of theme. */
