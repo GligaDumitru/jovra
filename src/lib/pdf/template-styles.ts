@@ -8,10 +8,21 @@ import type { CoverLetterTemplateId, TemplateId } from "@/lib/validations/resume
 // page; these custom properties are what that attribute controls.
 // Line-height inherits from `.resume-sheet` normally, but spacing/font-size
 // don't inherit that way, so they're threaded through calc() per rule.
+//
+// --fit-line-height/--fit-font-scale are min(compression target, user's own
+// value), not a flat override — a flat override completely discards the
+// Text settings panel's line-height slider and S/M/L font-size buttons the
+// moment any compression kicks in (which is most of the time for a resume
+// long enough to need it), so both controls looked dead: every slider
+// position rendered the identical 1.15 line-height, and "S" rendered the
+// identical 0.92 scale as "M"/"L". min() lets a user value already at or
+// below the compression target pass through untouched (the controls become
+// live again once their value is at least as compressed as the target)
+// while still clamping larger/looser values down to fit, same as before.
 const FIT_LEVEL_CSS = `
-  .resume-sheet[data-fit-level="1"] { --fit-line-height: 1.15; }
-  .resume-sheet[data-fit-level="2"] { --fit-line-height: 1.15; --fit-spacing-scale: 0.75; }
-  .resume-sheet[data-fit-level="3"] { --fit-line-height: 1.15; --fit-spacing-scale: 0.75; --fit-font-scale: 0.92; }
+  .resume-sheet[data-fit-level="1"] { --fit-line-height: min(1.15, var(--user-line-height, 1.15)); }
+  .resume-sheet[data-fit-level="2"] { --fit-line-height: min(1.15, var(--user-line-height, 1.15)); --fit-spacing-scale: 0.75; }
+  .resume-sheet[data-fit-level="3"] { --fit-line-height: min(1.15, var(--user-line-height, 1.15)); --fit-spacing-scale: 0.75; --fit-font-scale: min(0.92, var(--user-font-scale, 0.92)); }
 `;
 
 // Paginated preview, opt-in via `data-paginated="true"` (set only by the
