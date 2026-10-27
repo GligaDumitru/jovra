@@ -31,6 +31,24 @@ describe("getTemplateCss", () => {
     }
   });
 
+  // The auto-fit compression levels must not flat-override the user's own
+  // line-height/font-size choice — that made the Text settings panel's
+  // slider and S/M/L buttons look dead on any resume long enough to need
+  // compression (which is most of them), since every position rendered the
+  // identical compressed value regardless of what was picked. min() lets an
+  // already-compressed user value win over the auto-fit target.
+  it("auto-fit compression takes the user's own line-height/font-scale into account instead of flatly overriding it", () => {
+    for (const id of TEMPLATE_IDS) {
+      const css = getTemplateCss(id);
+      expect(css).toContain(
+        '[data-fit-level="1"] { --fit-line-height: min(1.15, var(--user-line-height, 1.15)); }',
+      );
+      expect(css).toContain(
+        '[data-fit-level="3"] { --fit-line-height: min(1.15, var(--user-line-height, 1.15)); --fit-spacing-scale: 0.75; --fit-font-scale: min(0.92, var(--user-font-scale, 0.92)); }',
+      );
+    }
+  });
+
   // Fieldnote's whole design brief is "no photo" — the shared avatar slot
   // only ever renders visible if a template's own CSS adds an
   // `.avatar:has(img)` override rule un-hiding it; Fieldnote must never add
