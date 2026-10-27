@@ -8,9 +8,13 @@ import { cn } from "@/lib/utils";
 // a real <input type="range"> stretched invisibly over a custom-painted
 // track + knob, so keyboard/screen-reader/touch behavior all come free
 // from the native control while the visuals match the design exactly.
-// Defaults (trackWidth 557 / knobWidth 23 / knobHeight 32 / trackHeight 7)
-// are the mockup's own measured values — override them for a different
-// layout without losing the pixel-perfect default.
+// trackWidth is optional: pass a number for a fixed pixel-exact track (the
+// standalone demo), or omit it to let the track fill its flex/grid parent
+// — the knob's own position is computed via a CSS calc() against 100%
+// either way, so it stays correct at any container width without a
+// ResizeObserver. knobWidth/knobHeight/trackHeight are the mockup's own
+// measured values — override them for a different look without losing the
+// pixel-perfect default.
 export function RangeSlider({
   value,
   min,
@@ -19,7 +23,7 @@ export function RangeSlider({
   onChange,
   ariaLabel,
   ariaValueText,
-  trackWidth = 557,
+  trackWidth,
   knobWidth = 23,
   knobHeight = 32,
   trackHeight = 7,
@@ -39,15 +43,16 @@ export function RangeSlider({
   className?: string;
 }) {
   const percent = max === min ? 0 : (value - min) / (max - min);
-  // The knob's own width is subtracted from the travel distance so its
+  // The knob's own width is subtracted from the travel distance (via a
+  // calc() against the container's actual 100%, fixed or fluid) so its
   // LEFT edge sits flush with the track's left edge at the minimum and its
   // RIGHT edge sits flush with the track's right edge at the maximum —
   // matching the mockup, where the knob never overhangs the track ends.
-  const knobLeft = percent * (trackWidth - knobWidth);
+  const knobLeft = `calc((100% - ${knobWidth}px) * ${percent})`;
 
   return (
     <div
-      className={cn("relative shrink-0", className)}
+      className={cn("relative shrink-0", trackWidth === undefined && "w-full", className)}
       style={{ width: trackWidth, height: knobHeight }}
     >
       {/* The real input comes first in DOM order so the knob below — a

@@ -9,8 +9,8 @@ vi.mock("@/components/builder/template-picker", () => ({
 vi.mock("@/components/builder/text-settings-panel", () => ({
   TextSettingsPanel: () => <div>text-settings-content</div>,
 }));
-vi.mock("@/components/builder/layout-settings-panel", () => ({
-  LayoutSettingsPanel: () => <div>layout-settings-content</div>,
+vi.mock("@/components/builder/margins-and-paddings-panel", () => ({
+  MarginsAndPaddingsPanel: () => <div>layout-settings-content</div>,
 }));
 
 import { CustomizePanel } from "@/components/builder/customize-panel";
