@@ -298,8 +298,26 @@ describe("getTemplateCss", () => {
     expect(css).toContain("cx='3' cy='3' r='3'");
     expect(css).toContain("fill='%23e4e4e4'");
     expect(css).toMatch(
-      /\.level-bar\[data-level="3"\]::after \{ clip-path: inset\(0 40% 0 0\); \}/,
+      /\.level-bar\[data-level="3"\]::after \{ clip-path: inset\(0 38.89% 0 0\); \}/,
     );
+  });
+
+  // The clip-path cut for each level must land at the midpoint between a
+  // dot's center and the next one (dots sit at cx 3/15/27/39/51pt in the
+  // 54pt box), not a generic 20%-per-level step — a generic step lands
+  // unevenly close to a dot's edge depending on level (level 4's old 20%
+  // cut left only 1.2pt of clearance past dot 4's edge, under half of
+  // every other level's ~3pt), and since these are hard-edged SVG circles
+  // with no gradient feather to absorb the error, that thin margin got
+  // shaved by rasterization rounding — dot 4 rendered visibly flattened
+  // while dots 1-3 stayed round.
+  it("Milan's level-bar clip-path cuts sit at the midpoint between dots, giving every level equal clearance", () => {
+    const css = getTemplateCss("milan");
+    expect(css).toContain('.level-bar[data-level="1"]::after { clip-path: inset(0 83.33% 0 0); }');
+    expect(css).toContain('.level-bar[data-level="2"]::after { clip-path: inset(0 61.11% 0 0); }');
+    expect(css).toContain('.level-bar[data-level="3"]::after { clip-path: inset(0 38.89% 0 0); }');
+    expect(css).toContain('.level-bar[data-level="4"]::after { clip-path: inset(0 16.67% 0 0); }');
+    expect(css).toContain('.level-bar[data-level="5"]::after { clip-path: inset(0 0 0 0); }');
   });
 
   // Confirmed by rendering both through the real Puppeteer PDF pipeline:
