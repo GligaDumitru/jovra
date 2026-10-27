@@ -31,6 +31,18 @@ describe("getTemplateCss", () => {
     }
   });
 
+  // A skill/language row that lands on a real PDF page boundary must not
+  // get its level-bar dots sliced in half by the page edge — `avoid-column`
+  // alone is a no-op in that fragmentation context, only `avoid` covers
+  // both the paginated preview's CSS columns and Puppeteer's native pages.
+  it("protects entries and proficiency rows from being split across a real page boundary, not just a CSS column", () => {
+    for (const id of TEMPLATE_IDS) {
+      const css = getTemplateCss(id);
+      expect(css).toContain(".entry { break-inside: avoid; }");
+      expect(css).toContain(".proficiency-item { break-inside: avoid; }");
+    }
+  });
+
   // Fieldnote's whole design brief is "no photo" — the shared avatar slot
   // only ever renders visible if a template's own CSS adds an
   // `.avatar:has(img)` override rule un-hiding it; Fieldnote must never add

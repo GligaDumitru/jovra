@@ -51,9 +51,14 @@ const COLUMN_PAGINATION_CSS = `
 // Keeps the column engine's page-splitting from stranding an entry half on
 // one page or orphaning a heading at the bottom of one. Applied
 // unconditionally since PDF export's native pagination has the same
-// don't-split-an-entry concern.
+// don't-split-an-entry concern — but that's a *page* fragmentation context,
+// not a *column* one, so `avoid-column` alone is a no-op there; `avoid`
+// covers both. Without it, a skill/language row that lands on a real PDF
+// page boundary gets its level-bar dots sliced clean in half by the page
+// edge, rendering as flattened half-circles instead of round dots.
 const PAGE_BREAK_CSS = `
-  .resume-sheet .entry { break-inside: avoid-column; }
+  .resume-sheet .entry { break-inside: avoid; }
+  .resume-sheet .proficiency-item { break-inside: avoid; }
   .resume-sheet h3 { break-after: avoid-column; }
 `;
 
