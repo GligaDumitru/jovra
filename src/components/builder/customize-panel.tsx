@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { LayoutSettingsPanel } from "@/components/builder/layout-settings-panel";
+import { MarginsAndPaddingsPanel } from "@/components/builder/margins-and-paddings-panel";
 import { TemplatePicker } from "@/components/builder/template-picker";
 import { TextSettingsPanel } from "@/components/builder/text-settings-panel";
 import { cn } from "@/lib/utils";
@@ -72,7 +72,7 @@ export function CustomizePanel({
       )}
       {tab === "text" && <TextSettingsPanel value={textSettings} onChange={onTextSettingsChange} />}
       {tab === "layout" && (
-        <LayoutSettingsPanel value={layoutSettings} onChange={onLayoutSettingsChange} />
+        <MarginsAndPaddingsPanel value={layoutSettings} onChange={onLayoutSettingsChange} />
       )}
     </div>
   );
