@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 // measured values — override them for a different look without losing the
 // pixel-perfect default.
 export function RangeSlider({
+  id,
   value,
   min,
   max,
@@ -29,6 +30,7 @@ export function RangeSlider({
   trackHeight = 7,
   className,
 }: {
+  id?: string;
   value: number;
   min: number;
   max: number;
@@ -52,13 +54,26 @@ export function RangeSlider({
 
   return (
     <div
-      className={cn("relative shrink-0", trackWidth === undefined && "w-full", className)}
+      className={cn(
+        "relative",
+        // Fluid mode must be a flex item that GROWS AND SHRINKS to fill
+        // whatever space its siblings (e.g. a fixed-width label and pill)
+        // leave behind — w-full alone resolves against the flex
+        // container's own full width, not "remaining space", so paired
+        // with shrink-0 it refused to shrink and pushed the row's other
+        // children out past the container's right edge. Fixed mode keeps
+        // shrink-0: a deliberately pixel-exact track (the standalone
+        // demo) must never be shrunk by its siblings.
+        trackWidth === undefined ? "min-w-0 flex-1" : "shrink-0",
+        className,
+      )}
       style={{ width: trackWidth, height: knobHeight }}
     >
       {/* The real input comes first in DOM order so the knob below — a
       later sibling — can react to it via Tailwind's peer-* variant, which
       only looks forward through the sibling chain. */}
       <input
+        id={id}
         type="range"
         min={min}
         max={max}

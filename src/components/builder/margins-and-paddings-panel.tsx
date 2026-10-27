@@ -225,6 +225,7 @@ function SliderField({
         {label}
       </label>
       <RangeSlider
+        id={id}
         value={current}
         min={min}
         max={max}

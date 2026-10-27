@@ -75,6 +75,31 @@ describe("MarginsAndPaddingsPanel", () => {
     }
   });
 
+  // The slider's wrapping div must grow AND shrink to fill exactly the
+  // space its fixed-width siblings (label, pill) leave behind — w-full
+  // alone resolves against the whole flex row's width, not "remaining
+  // space", so paired with shrink-0 it refused to shrink and pushed the
+  // pill (and the row itself) out past the panel's right edge the moment
+  // a drag pushed a slider toward its max. flex-1 + min-w-0 is what
+  // actually constrains it.
+  it("each slider's track is a shrinkable flex-1 item, not a fixed w-full one that can overflow its row", () => {
+    render(<MarginsAndPaddingsPanel value={defaultLayoutSettings} onChange={vi.fn()} />);
+    const track = screen.getByLabelText("Between sections").parentElement;
+    expect(track).toHaveClass("flex-1");
+    expect(track).toHaveClass("min-w-0");
+    expect(track).not.toHaveClass("w-full");
+    expect(track).not.toHaveClass("shrink-0");
+  });
+
+  it("each slider's label is a real <label for> pointing at the input's own id, not just an aria-label", () => {
+    render(<MarginsAndPaddingsPanel value={defaultLayoutSettings} onChange={vi.fn()} />);
+    const input = screen.getByLabelText("Between sections");
+    expect(input).toHaveAttribute("id");
+    const label = document.querySelector(`label[for="${input.id}"]`);
+    expect(label).not.toBeNull();
+    expect(label).toHaveTextContent("Between sections");
+  });
+
   it("pt sliders span the real 0-36 schema range, not the mockup's own 2-98", () => {
     render(<MarginsAndPaddingsPanel value={defaultLayoutSettings} onChange={vi.fn()} />);
     const sectionGap = screen.getByLabelText("Between sections");
