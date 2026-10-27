@@ -51,9 +51,14 @@ const COLUMN_PAGINATION_CSS = `
 // Keeps the column engine's page-splitting from stranding an entry half on
 // one page or orphaning a heading at the bottom of one. Applied
 // unconditionally since PDF export's native pagination has the same
-// don't-split-an-entry concern.
+// don't-split-an-entry concern — but that's a *page* fragmentation context,
+// not a *column* one, so `avoid-column` alone is a no-op there; `avoid`
+// covers both. Without it, a skill/language row that lands on a real PDF
+// page boundary gets its level-bar dots sliced clean in half by the page
+// edge, rendering as flattened half-circles instead of round dots.
 const PAGE_BREAK_CSS = `
-  .resume-sheet .entry { break-inside: avoid-column; }
+  .resume-sheet .entry { break-inside: avoid; }
+  .resume-sheet .proficiency-item { break-inside: avoid; }
   .resume-sheet h3 { break-after: avoid-column; }
 `;
 
@@ -793,13 +798,24 @@ const TEMPLATE_CSS: Record<TemplateId, string> = {
     CSS px, which would otherwise mismatch a pt-sized element and misalign
     the image against the percentage clip-path (confirmed by rendering: a
     distorted sixth mark appeared where the two differently-scaled layers
-    didn't line up). */
+    didn't line up).
+    The clip-path percentages themselves are the exact midpoint between
+    each dot's center and the next one (dots sit at cx 3/15/27/39/51 in
+    the 54pt box, so e.g. level 3's cut sits at (27+39)/2=33pt, not a
+    round 40%) — not the naive 80/60/40/20/0 generic quarter-steps. Those
+    generic steps land unevenly close to a dot's edge depending on level:
+    level 4's old 20% cut fell just 1.2pt past dot 4's edge, under half
+    the ~3pt clearance every other level got, and since these are
+    hard-edged SVG circles (no gradient feather to absorb the error the
+    way Professional/Numeral's radial-gradient dots do), that sliver got
+    shaved off by rasterization rounding — dot 4 rendered visibly
+    flattened on its right edge while dots 1-3 stayed round. */
     .resume-sheet .level-bar { display: block; position: relative; width: 54pt; height: 6pt; margin-top: 6pt; background-repeat: no-repeat; background-size: 100% 100%; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='54' height='6'%3E%3Ccircle cx='3' cy='3' r='3' fill='%23e4e4e4'/%3E%3Ccircle cx='15' cy='3' r='3' fill='%23e4e4e4'/%3E%3Ccircle cx='27' cy='3' r='3' fill='%23e4e4e4'/%3E%3Ccircle cx='39' cy='3' r='3' fill='%23e4e4e4'/%3E%3Ccircle cx='51' cy='3' r='3' fill='%23e4e4e4'/%3E%3C/svg%3E"); }
     .resume-sheet .level-bar::after { content: ""; position: absolute; inset: 0; background-repeat: no-repeat; background-size: 100% 100%; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='54' height='6'%3E%3Ccircle cx='3' cy='3' r='3' fill='%23000000'/%3E%3Ccircle cx='15' cy='3' r='3' fill='%23000000'/%3E%3Ccircle cx='27' cy='3' r='3' fill='%23000000'/%3E%3Ccircle cx='39' cy='3' r='3' fill='%23000000'/%3E%3Ccircle cx='51' cy='3' r='3' fill='%23000000'/%3E%3C/svg%3E"); }
-    .resume-sheet .level-bar[data-level="1"]::after { clip-path: inset(0 80% 0 0); }
-    .resume-sheet .level-bar[data-level="2"]::after { clip-path: inset(0 60% 0 0); }
-    .resume-sheet .level-bar[data-level="3"]::after { clip-path: inset(0 40% 0 0); }
-    .resume-sheet .level-bar[data-level="4"]::after { clip-path: inset(0 20% 0 0); }
+    .resume-sheet .level-bar[data-level="1"]::after { clip-path: inset(0 83.33% 0 0); }
+    .resume-sheet .level-bar[data-level="2"]::after { clip-path: inset(0 61.11% 0 0); }
+    .resume-sheet .level-bar[data-level="3"]::after { clip-path: inset(0 38.89% 0 0); }
+    .resume-sheet .level-bar[data-level="4"]::after { clip-path: inset(0 16.67% 0 0); }
     .resume-sheet .level-bar[data-level="5"]::after { clip-path: inset(0 0 0 0); }
     .resume-sheet[data-paginated="true"] { height: auto; overflow: visible; }
   `,
