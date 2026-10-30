@@ -385,6 +385,23 @@ describe("getTemplateCss", () => {
     expect(sectionRule).toContain("margin-top: calc(var(--section-gap, 30pt)");
     expect(summaryRule).toContain("margin: calc(var(--section-gap, 30pt)");
   });
+
+  // .summary and .entry-desc's line-height must NOT reference
+  // --fit-line-height — that var always resolves to a literal value once
+  // auto-fit compression is active (FIT_LEVEL_CSS's own 1.15 floor), which
+  // silently overrode any line-height set here regardless of its value.
+  // Routing through --user-line-height only keeps these two elements
+  // readable/open-looking even on a resume that needs page-fit compression
+  // elsewhere, while still letting an explicit Text-panel choice apply.
+  it("Milan's Profile and description text line-height stays independent of auto-fit compression", () => {
+    const css = getTemplateCss("milan");
+    const summaryRule = css.match(/\.summary \{[^}]*\}/)?.[0] ?? "";
+    const entryDescRule = css.match(/\.entry-desc \{ color: #5d5d5d[^}]*\}/)?.[0] ?? "";
+    expect(summaryRule).toContain("line-height: var(--user-line-height, 1.6)");
+    expect(summaryRule).not.toContain("--fit-line-height");
+    expect(entryDescRule).toContain("line-height: var(--user-line-height, 1.6)");
+    expect(entryDescRule).not.toContain("--fit-line-height");
+  });
 });
 
 describe("getCoverLetterCss", () => {
