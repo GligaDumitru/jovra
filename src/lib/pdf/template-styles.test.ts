@@ -402,6 +402,31 @@ describe("getTemplateCss", () => {
     expect(entryDescRule).toContain("line-height: var(--user-line-height, 1.6)");
     expect(entryDescRule).not.toContain("--fit-line-height");
   });
+
+  // Every other template had the identical latent issue Milan's own fix
+  // (above) addressed: .summary/.entry-desc had no line-height of their
+  // own, so they inherited the template root's, which routes through
+  // --fit-line-height — flattened to a literal 1.15 the moment any
+  // auto-fit compression is active. Each template now keeps its own
+  // already-established baseline (the same value its root rule already
+  // used as a fallback) but reads it off --user-line-height instead, so
+  // it's no longer silently overridden by compression.
+  it("every other template's Profile/description line-height is also independent of auto-fit compression", () => {
+    for (const id of TEMPLATE_IDS) {
+      if (id === "milan") {
+        continue; // its own dedicated test above uses a different baseline (1.6)
+      }
+      const css = getTemplateCss(id);
+      const summaryRule = css.match(/\.summary \{ font-size: calc\(13px[^}]*\}/)?.[0];
+      const entryDescRule = css.match(/\.entry-desc \{ font-size: calc\(12px[^}]*\}/)?.[0];
+      expect(summaryRule, `${id}: .summary rule not found`).toBeDefined();
+      expect(entryDescRule, `${id}: .entry-desc rule not found`).toBeDefined();
+      expect(summaryRule).toContain("line-height: var(--user-line-height,");
+      expect(summaryRule).not.toContain("--fit-line-height");
+      expect(entryDescRule).toContain("line-height: var(--user-line-height,");
+      expect(entryDescRule).not.toContain("--fit-line-height");
+    }
+  });
 });
 
 describe("getCoverLetterCss", () => {
