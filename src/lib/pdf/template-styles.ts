@@ -743,7 +743,10 @@ const TEMPLATE_CSS: Record<TemplateId, string> = {
     headings. Same margin-top value/var as that shared rule, so it tracks
     the same "Between sections" dial — nothing else about .summary or any
     other element changes. */
-    .resume-sheet .summary { color: #5d5d5d; font-size: calc(8.94pt * var(--fit-font-scale, var(--user-font-scale, 1))); margin: calc(var(--section-gap, 30pt) * var(--fit-spacing-scale, 1)) 0 0; white-space: pre-line; }
+    /* line-height kept off --fit-line-height, same reasoning as
+    .entry-desc below: the auto-fit clamp (min 1.15) silently overrode
+    any value here whenever the page needed compression. */
+    .resume-sheet .summary { color: #5d5d5d; font-size: calc(8.94pt * var(--fit-font-scale, var(--user-font-scale, 1))); line-height: var(--user-line-height, 1.6); margin: calc(var(--section-gap, 30pt) * var(--fit-spacing-scale, 1)) 0 0; white-space: pre-line; }
     .resume-sheet section { margin-top: calc(var(--section-gap, 30pt) * var(--fit-spacing-scale, 1)); }
     .resume-sheet h3 { font-size: calc(14.9pt * var(--fit-font-scale, var(--user-font-scale, 1))); font-weight: 400; color: var(--accent-color, #b58e58); margin: 0 0 calc(var(--title-gap, 15pt) * var(--fit-spacing-scale, 1)); }
     .resume-sheet .entry { margin-bottom: calc(var(--entry-gap, 25pt) * var(--fit-spacing-scale, 1)); }
@@ -774,8 +777,16 @@ const TEMPLATE_CSS: Record<TemplateId, string> = {
     a real <img>/icon font — the same technique the rating dots use below,
     confirmed crisp in the Puppeteer PDF export path. */
     .resume-sheet .entry-location::before { content: ""; width: 5pt; height: 7pt; flex: none; background-repeat: no-repeat; background-size: contain; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 14'%3E%3Cpath fill-rule='evenodd' fill='%23D6D6D6' d='M5 14C5 14 10 9.317 10 4.919C10 2.202 7.761 0 5 0C2.239 0 0 2.202 0 4.919C0 9.145 5 14 5 14Z M5 7.324C6.329 7.324 7.404 6.264 7.404 4.958C7.404 3.651 6.329 2.592 5.001 2.592C3.673 2.592 2.596 3.652 2.596 4.958C2.596 6.265 3.673 7.324 5.001 7.324Z'/%3E%3C/svg%3E"); }
-    .resume-sheet .entry-desc { color: #5d5d5d; font-size: calc(8.94pt * var(--fit-font-scale, var(--user-font-scale, 1))); margin: calc(var(--content-gap, 12pt) * var(--fit-spacing-scale, 1)) 0 0; }
-    .resume-sheet .entry-desc p { margin: 0 0 6pt; }
+    /* line-height deliberately does NOT go through --fit-line-height (the
+    auto-fit compression chain) — it did in two earlier edits, and since
+    this resume needs compression to fit, --fit-line-height always
+    resolved to its own 1.15 floor and silently overrode whatever value
+    was set here, regardless of what it was. Description text keeps a
+    fixed, generous 1.6 (still respecting a smaller --user-line-height
+    from the Text panel slider if the user explicitly chose one) so it
+    never looks cramped, independent of page-fit compression. */
+    .resume-sheet .entry-desc { color: #5d5d5d; font-size: calc(8.94pt * var(--fit-font-scale, var(--user-font-scale, 1))); line-height: var(--user-line-height, 1.6); margin: calc(var(--content-gap, 12pt) * var(--fit-spacing-scale, 1)) 0 0; }
+    .resume-sheet .entry-desc p { margin: 0 0 calc(10pt * var(--fit-spacing-scale, 1)); }
     .resume-sheet .entry-desc p:last-child { margin-bottom: 0; }
     .resume-sheet .entry-desc ul { margin: 4px 0 0; padding-left: 18px; list-style-type: disc; }
     .resume-sheet .entry-desc ol { margin: 4px 0 0; padding-left: 18px; list-style-type: decimal; }
