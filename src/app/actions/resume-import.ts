@@ -8,6 +8,7 @@ import { z } from "zod";
 
 import { signIn } from "@/auth";
 import { AI_MODEL, isAiConfigured } from "@/lib/ai/client";
+import { requireUser } from "@/lib/auth/dal";
 import { claimEmail } from "@/lib/auth/service";
 import { createResumeFromImport } from "@/lib/resume/service";
 import { importedResumeSchema } from "@/lib/validations/ai";
@@ -79,6 +80,16 @@ async function extractResumeFromDocx(buffer: Buffer) {
 export async function importResumeAction(
   formData: FormData,
 ): Promise<{ id: string } | { error: string }> {
+  // Authorization first, before the file is read and long before the
+  // model is called. createResumeFromImport does require a session, but
+  // it only runs *after* extraction, so an unauthenticated caller used to
+  // be able to loop this action and spend AI budget for the cost of an
+  // HTTP request — the sign-in error came back after the bill.
+  const user = await requireUser();
+  if (!user) {
+    return { error: "Sign in to import a resume." };
+  }
+
   // Structural validation before the (much more expensive) AI check — a
   // malformed upload should say so, not report an unrelated config problem.
   const file = formData.get("resume");
