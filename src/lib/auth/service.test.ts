@@ -14,6 +14,7 @@ vi.mock("@/models/User", () => ({
     findOne: vi.fn(),
     findById: vi.fn(),
     findByIdAndUpdate: vi.fn(),
+    findOneAndUpdate: vi.fn(),
     create: vi.fn(),
     deleteOne: vi.fn(),
   },
@@ -21,6 +22,7 @@ vi.mock("@/models/User", () => ({
 
 import {
   claimEmail,
+  consumeOnboardingClaimToken,
   linkGithubAccount,
   registerUser,
   requestLoginLink,
@@ -30,6 +32,7 @@ import {
   verifyEmailToken,
   verifyLoginLinkToken,
 } from "@/lib/auth/service";
+import { hashToken } from "@/lib/auth/tokens";
 import { sendLoginLinkEmail, sendPasswordResetEmail, sendVerificationEmail } from "@/lib/email";
 import { UserModel } from "@/models/User";
 
@@ -345,8 +348,29 @@ describe("claimEmail", () => {
     const result = await claimEmail("new@x.com", "Ada");
 
     expect(result.claimed).toBe(true);
-    expect(UserModel.create).toHaveBeenCalledWith({ email: "new@x.com", name: "Ada" });
+    expect(UserModel.create).toHaveBeenCalledWith(
+      expect.objectContaining({ email: "new@x.com", name: "Ada" }),
+    );
     expect(sendLoginLinkEmail).not.toHaveBeenCalled();
+  });
+
+  it("mints a hashed, expiring claim token bound to the new account", async () => {
+    vi.mocked(UserModel.findOne).mockResolvedValue(null as never);
+    vi.mocked(UserModel.create).mockResolvedValue({ _id: "new-id" } as never);
+
+    const result = await claimEmail("new@x.com", "Ada");
+
+    expect(result.claimed && result.claimToken).toMatch(/^[0-9a-f]{64}$/);
+    const created = vi.mocked(UserModel.create).mock.calls[0][0] as {
+      onboardingClaimTokenHash: string;
+      onboardingClaimTokenExpiresAt: Date;
+    };
+    // Only the hash is persisted, never the raw token the caller gets back.
+    expect(created.onboardingClaimTokenHash).not.toBe(
+      result.claimed ? result.claimToken : undefined,
+    );
+    expect(created.onboardingClaimTokenHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(created.onboardingClaimTokenExpiresAt.getTime()).toBeGreaterThan(Date.now());
   });
 
   it("never silently claims an email that already has an account — sends a real login link instead", async () => {
@@ -361,6 +385,32 @@ describe("claimEmail", () => {
       "taken@x.com",
       expect.stringContaining("https://jovra.test/api/auth/login-link?token="),
     );
+  });
+});
+
+describe("consumeOnboardingClaimToken", () => {
+  it("returns an error for an unknown or expired token", async () => {
+    vi.mocked(UserModel.findOneAndUpdate).mockResolvedValue(null as never);
+
+    const result = await consumeOnboardingClaimToken("nope");
+
+    expect(result).toEqual({ error: "Invalid or expired onboarding claim." });
+  });
+
+  it("matches on the token hash and expiry and clears both in the same query", async () => {
+    vi.mocked(UserModel.findOneAndUpdate).mockResolvedValue({ _id: "u1" } as never);
+
+    const result = await consumeOnboardingClaimToken("raw-token");
+
+    expect(result).toEqual({ success: true, user: { _id: "u1" } });
+    const [filter, update] = vi.mocked(UserModel.findOneAndUpdate).mock.calls[0];
+    expect(filter).toEqual({
+      onboardingClaimTokenHash: hashToken("raw-token"),
+      onboardingClaimTokenExpiresAt: { $gt: expect.any(Date) },
+    });
+    expect(update).toEqual({
+      $set: { onboardingClaimTokenHash: null, onboardingClaimTokenExpiresAt: null },
+    });
   });
 });
 

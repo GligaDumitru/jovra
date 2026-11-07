@@ -31,6 +31,13 @@ const userSchema = new Schema(
     // Resend cooldown — requestLoginLink no-ops (doesn't re-send or error)
     // if this is too recent, so nothing here needs its own TTL index.
     loginLinkLastSentAt: { type: Date, default: null },
+    // Single-use handoff for the onboarding-claim provider: claimEmail()
+    // mints this when it creates a brand-new account, and the provider's
+    // authorize() consumes it atomically. Hash-only and short-lived like
+    // every other token above — the provider endpoint is publicly
+    // reachable, so an email alone must never authorize a session.
+    onboardingClaimTokenHash: { type: String, default: null },
+    onboardingClaimTokenExpiresAt: { type: Date, default: null },
     // Set on a GitHub sign-in whose email matches an existing account that
     // isn't linked to this GitHub identity yet — holds the pending identity
     // until /link-account's password check confirms the link (auth.ts's

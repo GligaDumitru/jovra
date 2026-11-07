@@ -3,7 +3,7 @@ import Credentials from "next-auth/providers/credentials";
 import GitHub from "next-auth/providers/github";
 
 import { verifyPassword } from "@/lib/auth/password";
-import { verifyLoginLinkToken } from "@/lib/auth/service";
+import { consumeOnboardingClaimToken, verifyLoginLinkToken } from "@/lib/auth/service";
 import { connectToDatabase } from "@/lib/db";
 import { loginSchema } from "@/lib/validations/auth";
 import { UserModel } from "@/models/User";
@@ -63,26 +63,30 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         return { id: result.user._id.toString(), email: result.user.email, name: result.user.name };
       },
     }),
-    // Trusts the email with zero further proof — safe only because
-    // claimEmailAction (the sole caller) already confirmed via claimEmail()
-    // that this exact email was just created, atomically, in this request.
+    // Onboarding handoff. This callback route is publicly reachable, so a
+    // submitted email is never proof of anything — the only thing accepted
+    // here is the short-lived single-use token claimEmail() bound to the
+    // account it just created, consumed inside consumeOnboardingClaimToken.
     Credentials({
       id: "onboarding-claim",
       name: "Onboarding",
-      credentials: { email: {} },
+      credentials: { token: {} },
       authorize: async (raw) => {
-        const email = typeof raw?.email === "string" ? raw.email : null;
-        if (!email) {
+        const token = typeof raw?.token === "string" ? raw.token : null;
+        if (!token) {
           return null;
         }
 
-        await connectToDatabase();
-        const user = await UserModel.findOne({ email });
-        if (!user) {
+        const result = await consumeOnboardingClaimToken(token);
+        if ("error" in result) {
           return null;
         }
 
-        return { id: user._id.toString(), email: user.email, name: user.name };
+        return {
+          id: result.user._id.toString(),
+          email: result.user.email,
+          name: result.user.name,
+        };
       },
     }),
   ],

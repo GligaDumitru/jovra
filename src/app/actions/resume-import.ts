@@ -172,7 +172,7 @@ export async function uploadCvAction(
   }
 
   try {
-    await signIn("onboarding-claim", { email, redirect: false });
+    await signIn("onboarding-claim", { token: claimResult.claimToken, redirect: false });
   } catch (error) {
     if (error instanceof AuthError) {
       return { error: "Something went wrong signing you in. Try again." };

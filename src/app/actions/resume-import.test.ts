@@ -189,9 +189,13 @@ describe("uploadCvAction", () => {
     expect(signIn).not.toHaveBeenCalled();
   });
 
-  it("signs in and creates a resume from a PDF on a newly claimed email", async () => {
+  it("signs in with the claim token and creates a resume from a PDF on a newly claimed email", async () => {
     vi.mocked(isAiConfigured).mockReturnValue(true);
-    vi.mocked(claimEmail).mockResolvedValue({ claimed: true, user: { _id: "u1" } } as never);
+    vi.mocked(claimEmail).mockResolvedValue({
+      claimed: true,
+      user: { _id: "u1" },
+      claimToken: "claim-token",
+    } as never);
     vi.mocked(signIn).mockResolvedValue(undefined as never);
     vi.mocked(generateObject).mockResolvedValue({ object: { personalDetails: {} } } as never);
     vi.mocked(createResumeFromImport).mockResolvedValue("new-id");
@@ -200,7 +204,7 @@ describe("uploadCvAction", () => {
 
     expect(claimEmail).toHaveBeenCalledWith("new@b.com", "new");
     expect(signIn).toHaveBeenCalledWith("onboarding-claim", {
-      email: "new@b.com",
+      token: "claim-token",
       redirect: false,
     });
     expect(result).toEqual({ id: "new-id" });
