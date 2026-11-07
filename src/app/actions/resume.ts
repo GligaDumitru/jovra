@@ -109,7 +109,16 @@ export async function saveLinksAction(
     return { error: "Check the form for errors." };
   }
 
-  const saved = await saveResumeSection({ links: parsed.data }, resumeId, expectedUpdatedAt);
+  // Clearing the legacy personalDetails.website in the same update is
+  // what retires the read-time migration in resolveLinks. Personal-detail
+  // saves no longer replace the whole subdocument (they must not touch
+  // the photo), so without this a legacy resume whose links are later all
+  // removed would have its old website reappear as a link on next read.
+  const saved = await saveResumeSection(
+    { links: parsed.data, "personalDetails.website": "" },
+    resumeId,
+    expectedUpdatedAt,
+  );
   if (!saved) {
     return { error: "That resume could no longer be found." };
   }
