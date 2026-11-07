@@ -6,9 +6,12 @@ import { UserModel } from "../src/models/User";
 import {
   E2E_BUILDER_USER,
   E2E_DASHBOARD_USER,
+  E2E_HOSTILE_PHOTO_URL,
   E2E_LINK_USER,
   E2E_MOBILE_USER,
   E2E_MONGODB_URI,
+  E2E_PHOTO_SHARE_ID,
+  E2E_PHOTO_USER,
   E2E_REORDER_USER,
   E2E_SHARE_PAGINATED_USER,
   E2E_SHARE_USER,
@@ -40,17 +43,27 @@ async function seedUser(user: { email: string; password: string; name: string })
 export default async function globalSetup() {
   await mongoose.connect(E2E_MONGODB_URI);
 
-  const [, builderUser, shareUser, dashboardUser, reorderUser, , sharePaginatedUser, mobileUser] =
-    await Promise.all([
-      seedUser(E2E_TEST_USER),
-      seedUser(E2E_BUILDER_USER),
-      seedUser(E2E_SHARE_USER),
-      seedUser(E2E_DASHBOARD_USER),
-      seedUser(E2E_REORDER_USER),
-      seedUser(E2E_LINK_USER),
-      seedUser(E2E_SHARE_PAGINATED_USER),
-      seedUser(E2E_MOBILE_USER),
-    ]);
+  const [
+    ,
+    builderUser,
+    shareUser,
+    dashboardUser,
+    reorderUser,
+    ,
+    sharePaginatedUser,
+    mobileUser,
+    photoUser,
+  ] = await Promise.all([
+    seedUser(E2E_TEST_USER),
+    seedUser(E2E_BUILDER_USER),
+    seedUser(E2E_SHARE_USER),
+    seedUser(E2E_DASHBOARD_USER),
+    seedUser(E2E_REORDER_USER),
+    seedUser(E2E_LINK_USER),
+    seedUser(E2E_SHARE_PAGINATED_USER),
+    seedUser(E2E_MOBILE_USER),
+    seedUser(E2E_PHOTO_USER),
+  ]);
 
   // Attaches a pending GitHub identity exactly like src/auth.ts's signIn
   // callback does mid-OAuth-flow — see E2E_LINK_USER's own comment for why
@@ -138,6 +151,30 @@ export default async function globalSetup() {
       personalDetails: { fullName: "E2E Share Paginated User", headline: "QA Engineer" },
       templateId: "minimal",
       sharingEnabled: false,
+    },
+    { upsert: true, setDefaultsOnInsert: true },
+  );
+
+  // Photo-SSRF regression spec: a resume already holding a photo URL we
+  // never issued, pinned to a known shareId with sharing on. This is the
+  // state a write from before the schema was tightened would have left in
+  // the database, so the spec exercises the read-time guard specifically,
+  // not just the write-side rejection.
+  await ResumeModel.findOneAndUpdate(
+    { userId: photoUser._id },
+    {
+      userId: photoUser._id,
+      name: "Photo SSRF Resume",
+      personalDetails: {
+        fullName: "E2E Photo User",
+        headline: "QA Engineer",
+        photo: { url: E2E_HOSTILE_PHOTO_URL, pathname: "../../someone-elses-blob.jpg" },
+        showPhoto: true,
+      },
+      templateId: "minimal",
+      shareId: E2E_PHOTO_SHARE_ID,
+      sharingEnabled: true,
+      archivedAt: null,
     },
     { upsert: true, setDefaultsOnInsert: true },
   );

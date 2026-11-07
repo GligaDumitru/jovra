@@ -3,6 +3,7 @@
 import { del, put } from "@vercel/blob";
 import { randomUUID } from "node:crypto";
 
+import { isTrustedPhotoPathname } from "@/lib/photo/photo-url";
 import { processPhoto } from "@/lib/photo/process-photo";
 import { setPhoto } from "@/lib/resume/service";
 import type { PhotoInput } from "@/lib/validations/resume";
@@ -11,6 +12,22 @@ import type { PhotoInput } from "@/lib/validations/resume";
 // with its own file-handling concerns, not another section-save action.
 const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
 const ALLOWED_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+
+// The pathname being deleted comes back out of the database, so it is
+// re-checked rather than trusted: before the schema was tightened, that
+// field accepted any string, and del() on an attacker-chosen pathname
+// removes whatever blob it names. Best-effort either way — a cleanup
+// failure shouldn't fail the upload or removal itself.
+async function deletePreviousBlob(previousPhoto: PhotoInput | null) {
+  if (!previousPhoto) {
+    return;
+  }
+  if (!isTrustedPhotoPathname(previousPhoto.pathname)) {
+    console.error("Refusing to delete a blob outside the resume-photos namespace");
+    return;
+  }
+  await del(previousPhoto.pathname).catch((error: unknown) => console.error(error));
+}
 
 export async function uploadPhotoAction(
   formData: FormData,
@@ -42,10 +59,7 @@ export async function uploadPhotoAction(
 
     const photo: PhotoInput = { url: blob.url, pathname: blob.pathname };
     const { previousPhoto, updatedAt } = await setPhoto(photo, resumeId);
-    // Best-effort — a cleanup failure shouldn't fail the upload itself.
-    if (previousPhoto) {
-      await del(previousPhoto.pathname).catch((error: unknown) => console.error(error));
-    }
+    await deletePreviousBlob(previousPhoto);
 
     return { photo, updatedAt };
   } catch (error) {
@@ -59,9 +73,7 @@ export async function removePhotoAction(
 ): Promise<{ error: string } | { updatedAt: string | null }> {
   try {
     const { previousPhoto, updatedAt } = await setPhoto(null, resumeId);
-    if (previousPhoto) {
-      await del(previousPhoto.pathname).catch((error: unknown) => console.error(error));
-    }
+    await deletePreviousBlob(previousPhoto);
     return { updatedAt };
   } catch (error) {
     console.error(error);

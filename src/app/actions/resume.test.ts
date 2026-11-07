@@ -94,6 +94,49 @@ describe("savePersonalDetailsAction", () => {
 
     expect(result).toEqual({ updatedAt: "2024-01-01T00:00:00.000Z", conflict: false });
   });
+
+  // Field-by-field rather than a whole-subdocument $set, so the photo
+  // this action is not allowed to write survives the save.
+  it("writes personalDetails field by field and never writes photo", async () => {
+    vi.mocked(saveResumeSection).mockResolvedValue({
+      updatedAt: new Date(),
+      conflict: false,
+    } as never);
+
+    await savePersonalDetailsAction({ ...defaultPersonalDetails, fullName: "Ada" }, "r1");
+
+    const [update] = vi.mocked(saveResumeSection).mock.calls[0];
+    expect(update).toHaveProperty("personalDetails.fullName", "Ada");
+    expect(update).not.toHaveProperty("personalDetails");
+    expect(Object.keys(update)).not.toContain("personalDetails.photo");
+  });
+
+  // The SSRF: a photo URL submitted here would be fetched server-side by
+  // Puppeteer during PDF export and rendered into the download.
+  it("discards an attacker-supplied photo instead of storing it", async () => {
+    vi.mocked(saveResumeSection).mockResolvedValue({
+      updatedAt: new Date(),
+      conflict: false,
+    } as never);
+
+    const result = await savePersonalDetailsAction(
+      {
+        ...defaultPersonalDetails,
+        photo: {
+          url: "http://169.254.169.254/latest/meta-data/",
+          pathname: "../../other-users-blob.jpg",
+        },
+      },
+      "r1",
+    );
+
+    // The save still succeeds — the field is dropped, not rejected, so a
+    // legacy photo value can never freeze a user's autosave.
+    expect(result).toEqual(expect.objectContaining({ conflict: false }));
+    const [update] = vi.mocked(saveResumeSection).mock.calls[0];
+    expect(JSON.stringify(update)).not.toContain("169.254.169.254");
+    expect(JSON.stringify(update)).not.toContain("other-users-blob");
+  });
 });
 
 describe("saveEmploymentAction", () => {

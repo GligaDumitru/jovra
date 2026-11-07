@@ -55,7 +55,10 @@ describe("uploadPhotoAction", () => {
 
   it("accepts jpeg, png, and webp", async () => {
     vi.mocked(processPhoto).mockResolvedValue(Buffer.from("x"));
-    vi.mocked(put).mockResolvedValue({ url: "https://x.com/a.jpg", pathname: "a.jpg" } as never);
+    vi.mocked(put).mockResolvedValue({
+      url: "https://store.public.blob.vercel-storage.com/resume-photos/11111111-1111-4111-8111-111111111111.jpg",
+      pathname: "resume-photos/11111111-1111-4111-8111-111111111111.jpg",
+    } as never);
     vi.mocked(setPhoto).mockResolvedValue({ previousPhoto: null, updatedAt: null });
 
     for (const type of ["image/jpeg", "image/png", "image/webp"]) {
@@ -67,26 +70,35 @@ describe("uploadPhotoAction", () => {
   it("deletes the previous blob after a successful upload", async () => {
     vi.mocked(processPhoto).mockResolvedValue(Buffer.from("x"));
     vi.mocked(put).mockResolvedValue({
-      url: "https://x.com/new.jpg",
-      pathname: "new.jpg",
+      url: "https://store.public.blob.vercel-storage.com/resume-photos/22222222-2222-4222-8222-222222222222.jpg",
+      pathname: "resume-photos/22222222-2222-4222-8222-222222222222.jpg",
     } as never);
     vi.mocked(setPhoto).mockResolvedValue({
-      previousPhoto: { url: "https://x.com/old.jpg", pathname: "old.jpg" },
+      previousPhoto: {
+        url: "https://store.public.blob.vercel-storage.com/resume-photos/33333333-3333-4333-8333-333333333333.jpg",
+        pathname: "resume-photos/33333333-3333-4333-8333-333333333333.jpg",
+      },
       updatedAt: "2024-01-01T00:00:00.000Z",
     });
 
     const result = await uploadPhotoAction(formDataWith("photo", fakeFile()));
 
-    expect(del).toHaveBeenCalledWith("old.jpg");
+    expect(del).toHaveBeenCalledWith("resume-photos/33333333-3333-4333-8333-333333333333.jpg");
     expect(result).toEqual({
-      photo: { url: "https://x.com/new.jpg", pathname: "new.jpg" },
+      photo: {
+        url: "https://store.public.blob.vercel-storage.com/resume-photos/22222222-2222-4222-8222-222222222222.jpg",
+        pathname: "resume-photos/22222222-2222-4222-8222-222222222222.jpg",
+      },
       updatedAt: "2024-01-01T00:00:00.000Z",
     });
   });
 
   it("does not attempt to delete anything on a first-ever upload (no previous photo)", async () => {
     vi.mocked(processPhoto).mockResolvedValue(Buffer.from("x"));
-    vi.mocked(put).mockResolvedValue({ url: "https://x.com/a.jpg", pathname: "a.jpg" } as never);
+    vi.mocked(put).mockResolvedValue({
+      url: "https://store.public.blob.vercel-storage.com/resume-photos/11111111-1111-4111-8111-111111111111.jpg",
+      pathname: "resume-photos/11111111-1111-4111-8111-111111111111.jpg",
+    } as never);
     vi.mocked(setPhoto).mockResolvedValue({ previousPhoto: null, updatedAt: null });
 
     await uploadPhotoAction(formDataWith("photo", fakeFile()));
@@ -105,11 +117,14 @@ describe("uploadPhotoAction", () => {
   it("still succeeds even if deleting the old blob fails (best-effort cleanup)", async () => {
     vi.mocked(processPhoto).mockResolvedValue(Buffer.from("x"));
     vi.mocked(put).mockResolvedValue({
-      url: "https://x.com/new.jpg",
-      pathname: "new.jpg",
+      url: "https://store.public.blob.vercel-storage.com/resume-photos/22222222-2222-4222-8222-222222222222.jpg",
+      pathname: "resume-photos/22222222-2222-4222-8222-222222222222.jpg",
     } as never);
     vi.mocked(setPhoto).mockResolvedValue({
-      previousPhoto: { url: "https://x.com/old.jpg", pathname: "old.jpg" },
+      previousPhoto: {
+        url: "https://store.public.blob.vercel-storage.com/resume-photos/33333333-3333-4333-8333-333333333333.jpg",
+        pathname: "resume-photos/33333333-3333-4333-8333-333333333333.jpg",
+      },
       updatedAt: "2024-01-01T00:00:00.000Z",
     });
     vi.mocked(del).mockRejectedValue(new Error("blob delete failed"));
@@ -121,16 +136,37 @@ describe("uploadPhotoAction", () => {
 });
 
 describe("removePhotoAction", () => {
+  // The pathname handed to del() comes back out of the database, where a
+  // crafted value could have been stored before the schema was tightened.
+  it("refuses to delete a blob outside the resume-photos namespace", async () => {
+    vi.mocked(setPhoto).mockResolvedValue({
+      previousPhoto: {
+        url: "https://store.public.blob.vercel-storage.com/resume-photos/33333333-3333-4333-8333-333333333333.jpg",
+        pathname: "../../someone-elses-blob.jpg",
+      },
+      updatedAt: "2024-01-01T00:00:00.000Z",
+    });
+
+    const result = await removePhotoAction("r1");
+
+    expect(del).not.toHaveBeenCalled();
+    // The user's own removal still succeeds — only the stray delete is skipped.
+    expect(result).toEqual({ updatedAt: "2024-01-01T00:00:00.000Z" });
+  });
+
   it("clears the photo and deletes the old blob", async () => {
     vi.mocked(setPhoto).mockResolvedValue({
-      previousPhoto: { url: "https://x.com/old.jpg", pathname: "old.jpg" },
+      previousPhoto: {
+        url: "https://store.public.blob.vercel-storage.com/resume-photos/33333333-3333-4333-8333-333333333333.jpg",
+        pathname: "resume-photos/33333333-3333-4333-8333-333333333333.jpg",
+      },
       updatedAt: "2024-01-01T00:00:00.000Z",
     });
 
     const result = await removePhotoAction("r1");
 
     expect(setPhoto).toHaveBeenCalledWith(null, "r1");
-    expect(del).toHaveBeenCalledWith("old.jpg");
+    expect(del).toHaveBeenCalledWith("resume-photos/33333333-3333-4333-8333-333333333333.jpg");
     expect(result).toEqual({ updatedAt: "2024-01-01T00:00:00.000Z" });
   });
 

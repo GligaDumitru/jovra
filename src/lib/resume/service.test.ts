@@ -338,13 +338,53 @@ describe("setSharing", () => {
 });
 
 describe("setPhoto", () => {
+  // setPhoto is the only writer of the field the PDF export fetches, so it
+  // re-checks even though its sole caller passes what Blob just returned.
+  it("refuses a photo URL outside the blob store", async () => {
+    vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
+
+    await expect(
+      service.setPhoto(
+        {
+          url: "http://169.254.169.254/latest/meta-data/",
+          pathname: "resume-photos/11111111-1111-4111-8111-111111111111.jpg",
+        },
+        "r1",
+      ),
+    ).rejects.toThrow("not a Jovra blob");
+    expect(ResumeModel.findOneAndUpdate).not.toHaveBeenCalled();
+  });
+
+  it("refuses a pathname outside the resume-photos namespace", async () => {
+    vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
+
+    await expect(
+      service.setPhoto(
+        {
+          url: "https://store.public.blob.vercel-storage.com/resume-photos/11111111-1111-4111-8111-111111111111.jpg",
+          pathname: "../../someone-elses-blob.jpg",
+        },
+        "r1",
+      ),
+    ).rejects.toThrow("not a Jovra blob");
+    expect(ResumeModel.findOneAndUpdate).not.toHaveBeenCalled();
+  });
+
   it("throws when a resumeId is given but no matching resume exists (not the first-save case)", async () => {
     vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
     vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
     vi.mocked(ResumeModel.findOne).mockReturnValue(queryMock(null) as never);
 
     await expect(
-      service.setPhoto({ url: "https://x.com/a.jpg", pathname: "a.jpg" }, "r1"),
+      service.setPhoto(
+        {
+          url: "https://store.public.blob.vercel-storage.com/resume-photos/11111111-1111-4111-8111-111111111111.jpg",
+          pathname: "resume-photos/11111111-1111-4111-8111-111111111111.jpg",
+        },
+        "r1",
+      ),
     ).rejects.toThrow("No resume to attach a photo to yet");
   });
 
@@ -356,7 +396,10 @@ describe("setPhoto", () => {
       queryMock({ updatedAt: new Date("2024-01-01T00:00:00.000Z") }) as never,
     );
 
-    const result = await service.setPhoto({ url: "https://x.com/a.jpg", pathname: "a.jpg" });
+    const result = await service.setPhoto({
+      url: "https://store.public.blob.vercel-storage.com/resume-photos/11111111-1111-4111-8111-111111111111.jpg",
+      pathname: "resume-photos/11111111-1111-4111-8111-111111111111.jpg",
+    });
 
     expect(result.previousPhoto).toBeNull();
     expect(result.updatedAt).toBe("2024-01-01T00:00:00.000Z");
@@ -365,7 +408,10 @@ describe("setPhoto", () => {
   it("returns the previous photo so the caller can delete the old blob", async () => {
     vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
     vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
-    const oldPhoto = { url: "https://x.com/old.jpg", pathname: "old.jpg" };
+    const oldPhoto = {
+      url: "https://store.public.blob.vercel-storage.com/resume-photos/33333333-3333-4333-8333-333333333333.jpg",
+      pathname: "resume-photos/33333333-3333-4333-8333-333333333333.jpg",
+    };
     vi.mocked(ResumeModel.findOne).mockReturnValue(
       queryMock({ personalDetails: { photo: oldPhoto } }) as never,
     );
@@ -374,7 +420,10 @@ describe("setPhoto", () => {
     );
 
     const result = await service.setPhoto(
-      { url: "https://x.com/new.jpg", pathname: "new.jpg" },
+      {
+        url: "https://store.public.blob.vercel-storage.com/resume-photos/22222222-2222-4222-8222-222222222222.jpg",
+        pathname: "resume-photos/22222222-2222-4222-8222-222222222222.jpg",
+      },
       "r1",
     );
 

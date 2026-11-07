@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { isTrustedPhotoPathname, isTrustedPhotoUrl } from "@/lib/photo/photo-url";
+
 // Resume sections are draft/autosave state, not a gated submission —
 // fields stay lenient (no "required") so saving mid-fill-out never
 // blocks on an empty field the user hasn't gotten to yet.
@@ -21,10 +23,16 @@ const targetLocaleSchema = z.union([z.literal(""), z.enum(TARGET_LOCALES)]);
 // storage key) alongside `url` is what lets replace/remove actually
 // delete the previous blob instead of leaking orphaned files. Nullable
 // as a whole object, so "no photo" is one state, not two.
+//
+// Both fields are checked against the shape uploadPhotoAction actually
+// produces, not just parsed as a URL and a string. A bare z.url() here
+// let any origin through, and the PDF export fetches this URL server-side
+// — see lib/photo/photo-url.ts for why that is a server-side request
+// forgery, and del() on an arbitrary pathname an arbitrary deletion.
 const photoSchema = z
   .object({
-    url: z.url(),
-    pathname: z.string(),
+    url: z.url().refine(isTrustedPhotoUrl, "Not a Jovra photo URL"),
+    pathname: z.string().refine(isTrustedPhotoPathname, "Not a Jovra photo path"),
   })
   .nullable();
 

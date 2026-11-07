@@ -15,42 +15,43 @@ import {
   renameResume,
   restoreArchivedResume,
   restoreDeletedEntry,
+  type ResumeSectionUpdate,
   saveResumeSection,
   setSharing,
 } from "@/lib/resume/service";
 import { sanitizeHtml } from "@/lib/sanitize-html";
 import {
-  type CoverLetterInput,
-  type CustomSectionInput,
-  type DeletedEntrySection,
-  type EducationEntryInput,
-  type EmploymentEntryInput,
-  type LanguageEntryInput,
-  type LayoutSettingsInput,
-  type LinkEntryInput,
-  type PersonalDetailsInput,
-  type SkillEntryInput,
-  type TemplateId,
-  type TextSettingsInput,
   accentColorSchema,
+  type CoverLetterInput,
   coverLetterSchema,
+  type CustomSectionInput,
   customSectionItemSchema,
   customSectionsSchema,
+  type DeletedEntrySection,
+  type EducationEntryInput,
   educationEntrySchema,
   educationSchema,
+  type EmploymentEntryInput,
   employmentEntrySchema,
   employmentSchema,
+  type LanguageEntryInput,
   languageEntrySchema,
   languagesSchema,
+  type LayoutSettingsInput,
   layoutSettingsSchema,
+  type LinkEntryInput,
   linkEntrySchema,
   linksSchema,
+  type PersonalDetailsInput,
   personalDetailsSchema,
   resumeNameSchema,
   sectionOrderSchema,
+  type SkillEntryInput,
   skillEntrySchema,
   skillsSchema,
+  type TemplateId,
   templateIdSchema,
+  type TextSettingsInput,
   textSettingsSchema,
 } from "@/lib/validations/resume";
 
@@ -63,21 +64,35 @@ export type SaveResult = { error?: string; updatedAt?: string; conflict?: boolea
 // resume-id-context.tsx). Omitted, it's the legacy single-document
 // behavior; when present but not owned by the caller, saveResumeSection
 // returns null and these surface that as a real error.
+
+// `photo` is omitted from the parse, so the autosave payload can never
+// write it — uploadPhotoAction/removePhotoAction own that field and set
+// it from what Vercel Blob returns. Two reasons this is an omit rather
+// than a validation: a hostile URL submitted here reaches the PDF
+// export's headless browser (see lib/photo/photo-url.ts), and parsing a
+// photo that fails validation would otherwise fail the whole save and
+// freeze autosave for anyone holding a legacy photo value.
+//
+// Omitting it also means the write has to be field-by-field: a whole
+// `personalDetails` subdocument $set would drop the stored photo along
+// with it.
+const personalDetailsWritableSchema = personalDetailsSchema.omit({ photo: true });
+
 export async function savePersonalDetailsAction(
   input: PersonalDetailsInput,
   resumeId?: string,
   expectedUpdatedAt?: string,
 ): Promise<SaveResult> {
-  const parsed = personalDetailsSchema.safeParse(input);
+  const parsed = personalDetailsWritableSchema.safeParse(input);
   if (!parsed.success) {
     return { error: "Check the form for errors." };
   }
 
-  const saved = await saveResumeSection(
-    { personalDetails: parsed.data },
-    resumeId,
-    expectedUpdatedAt,
-  );
+  const fields = Object.fromEntries(
+    Object.entries(parsed.data).map(([key, value]) => [`personalDetails.${key}`, value]),
+  ) as ResumeSectionUpdate;
+
+  const saved = await saveResumeSection(fields, resumeId, expectedUpdatedAt);
   if (!saved) {
     return { error: "That resume could no longer be found." };
   }
