@@ -106,3 +106,19 @@ export const E2E_MOBILE_USER = {
   password: "E2eTestPassw0rd!",
   name: "E2E Mobile User",
 };
+
+// Photo-SSRF regression spec: seeded with a resume whose stored photo URL
+// points at a host we never issued (global-setup.ts), which is exactly the
+// state a pre-fix write could leave behind. Its own account and its own
+// fixed shareId so the spec can hit the public page without driving the
+// sharing UI, and without racing the other share accounts.
+export const E2E_PHOTO_USER = {
+  email: "e2e-photo@jovra.test",
+  password: "E2eTestPassw0rd!",
+  name: "E2E Photo User",
+};
+
+// Deliberately a dead local port: if the read-time guard ever regresses,
+// the page tries to load this and the spec's request listener sees it.
+export const E2E_HOSTILE_PHOTO_URL = "http://127.0.0.1:9/ssrf-probe.jpg";
+export const E2E_PHOTO_SHARE_ID = "e2ephotossrf";

@@ -32,9 +32,42 @@ describe("resolvePersonalDetails", () => {
     expect(resolvePersonalDetails(stored).showDateOfBirth).toBe(true);
   });
 
+  // Read-side backstop for the photo SSRF: every render surface, including
+  // the /print pages Puppeteer loads for PDF export, resolves through here.
+  it("drops a stored photo whose URL is not one we issued", () => {
+    const stored = {
+      photo: { url: "http://169.254.169.254/latest/meta-data/", pathname: "x.jpg" },
+      showPhoto: true,
+    } as Partial<typeof defaultPersonalDetails>;
+
+    expect(resolvePersonalDetails(stored).photo).toBeNull();
+  });
+
+  it("keeps a stored photo that is a real blob URL", () => {
+    const photo = {
+      url: "https://store.public.blob.vercel-storage.com/resume-photos/11111111-1111-4111-8111-111111111111.jpg",
+      pathname: "resume-photos/11111111-1111-4111-8111-111111111111.jpg",
+    };
+    const stored = { photo, showPhoto: true } as Partial<typeof defaultPersonalDetails>;
+
+    expect(resolvePersonalDetails(stored).photo).toEqual(photo);
+  });
+
+  it("does not force showPhoto on for a photo it just dropped", () => {
+    const stored = {
+      photo: { url: "https://evil.test/a.jpg", pathname: "a.jpg" },
+      // showPhoto genuinely absent, as on a legacy document.
+    } as Partial<typeof defaultPersonalDetails>;
+
+    expect(resolvePersonalDetails(stored).showPhoto).toBe(false);
+  });
+
   it("forces showPhoto true for a legacy photo uploaded before the field existed", () => {
     const stored = {
-      photo: { url: "https://x.com/a.jpg", pathname: "a.jpg" },
+      photo: {
+        url: "https://store.public.blob.vercel-storage.com/resume-photos/11111111-1111-4111-8111-111111111111.jpg",
+        pathname: "resume-photos/11111111-1111-4111-8111-111111111111.jpg",
+      },
       // showPhoto genuinely absent from the stored document, not `false`.
     } as Partial<typeof defaultPersonalDetails>;
     expect(resolvePersonalDetails(stored).showPhoto).toBe(true);
@@ -42,7 +75,10 @@ describe("resolvePersonalDetails", () => {
 
   it("does not override an explicit showPhoto: false even with a photo present", () => {
     const stored = {
-      photo: { url: "https://x.com/a.jpg", pathname: "a.jpg" },
+      photo: {
+        url: "https://store.public.blob.vercel-storage.com/resume-photos/11111111-1111-4111-8111-111111111111.jpg",
+        pathname: "resume-photos/11111111-1111-4111-8111-111111111111.jpg",
+      },
       showPhoto: false,
     };
     expect(resolvePersonalDetails(stored).showPhoto).toBe(false);

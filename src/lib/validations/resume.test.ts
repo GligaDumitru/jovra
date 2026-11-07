@@ -91,9 +91,37 @@ describe("personalDetailsSchema", () => {
   it("accepts a real photo object", () => {
     const result = personalDetailsSchema.safeParse({
       ...defaultPersonalDetails,
-      photo: { url: "https://example.com/a.jpg", pathname: "a.jpg" },
+      photo: {
+        url: "https://store.public.blob.vercel-storage.com/resume-photos/11111111-1111-4111-8111-111111111111.jpg",
+        pathname: "resume-photos/11111111-1111-4111-8111-111111111111.jpg",
+      },
     });
     expect(result.success).toBe(true);
+  });
+
+  // The photo URL is fetched server-side during PDF export, so the schema
+  // only accepts the Blob-store shape uploadPhotoAction produces — a bare
+  // z.url() here was the SSRF's entry point.
+  it("rejects a photo URL pointing anywhere but the blob store", () => {
+    const result = personalDetailsSchema.safeParse({
+      ...defaultPersonalDetails,
+      photo: {
+        url: "http://169.254.169.254/latest/meta-data/",
+        pathname: "resume-photos/11111111-1111-4111-8111-111111111111.jpg",
+      },
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("rejects a photo pathname outside the resume-photos namespace", () => {
+    const result = personalDetailsSchema.safeParse({
+      ...defaultPersonalDetails,
+      photo: {
+        url: "https://store.public.blob.vercel-storage.com/resume-photos/11111111-1111-4111-8111-111111111111.jpg",
+        pathname: "../../someone-elses-blob.jpg",
+      },
+    });
+    expect(result.success).toBe(false);
   });
 
   it("rejects a photo object with an invalid url", () => {

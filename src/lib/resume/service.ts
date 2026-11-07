@@ -4,6 +4,7 @@ import "server-only";
 
 import { getSession } from "@/lib/auth/dal";
 import { connectToDatabase } from "@/lib/db";
+import { isTrustedPhotoPathname, isTrustedPhotoUrl } from "@/lib/photo/photo-url";
 import { sanitizeHtml } from "@/lib/sanitize-html";
 import type { ImportedResume } from "@/lib/validations/ai";
 import {
@@ -132,11 +133,22 @@ export function resolvePersonalDetails(
   personalDetails: Partial<PersonalDetailsInput> | undefined,
 ): PersonalDetailsInput {
   const resolved = { ...defaultPersonalDetails, ...personalDetails };
+
+  // Read-side backstop for the photo SSRF. Every render surface — the
+  // builder, the public share page, and the two /print pages Puppeteer
+  // loads for PDF export — comes through here, so a URL that is not one
+  // we issued is dropped before anything can fetch it. The write paths
+  // already refuse to store one; this also covers values written before
+  // they did.
+  if (resolved.photo && !isTrustedPhotoUrl(resolved.photo.url)) {
+    resolved.photo = null;
+  }
+
   // Backward-compat: a resume with a photo uploaded before `showPhoto`
   // existed has that field absent, which must not read as "hide a photo
   // the user already made visible" — the default `false` is only
   // correct for a genuinely new resume.
-  if (personalDetails?.showPhoto === undefined && personalDetails?.photo?.url) {
+  if (personalDetails?.showPhoto === undefined && resolved.photo?.url) {
     resolved.showPhoto = true;
   }
   return resolved;
@@ -161,7 +173,18 @@ export function resolveLinks(resume: {
   return [{ id: "legacy-website", label: "Website", url: legacyWebsite, type: "other" }];
 }
 
-export type ResumeSectionUpdate = {
+// Dot-notation writes for individual personalDetails fields.
+// savePersonalDetailsAction uses these instead of replacing the whole
+// subdocument, because it is not allowed to write `photo` and a
+// whole-subdocument $set would drop the stored one. `photo` itself is
+// absent here by design — setPhoto owns that field.
+type PersonalDetailsFieldUpdate = {
+  [
+    K in keyof Omit<PersonalDetailsInput, "photo"> as `personalDetails.${K}`
+  ]?: PersonalDetailsInput[K];
+};
+
+export type ResumeSectionUpdate = PersonalDetailsFieldUpdate & {
   name?: string;
   personalDetails?: PersonalDetailsInput;
   links?: LinkEntryInput[];
@@ -286,6 +309,13 @@ export async function setPhoto(photo: PhotoInput, resumeId?: string) {
 
   if (!userId && !anonId) {
     throw new Error("No resume identity available to update a photo for");
+  }
+
+  // Defense in depth: setPhoto is only ever called with what Vercel Blob
+  // just returned, so this should never fire — but it is the one function
+  // that writes the field, and the field is the SSRF sink.
+  if (photo && (!isTrustedPhotoUrl(photo.url) || !isTrustedPhotoPathname(photo.pathname))) {
+    throw new Error("Refusing to store a photo that is not a Jovra blob");
   }
 
   const filter = resumeFilter(userId, anonId, resumeId);
