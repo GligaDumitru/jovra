@@ -20,6 +20,12 @@ jobs:
           HUSKY: 0
       - run: pnpm lint
       - run: pnpm format:check
+      # Fails the build if a production dependency picks up a known
+      # advisory. The production tree is at zero as of the Phase 1 patch
+      # (next 16.4.5 closed two unauthenticated-RCE advisories), and this
+      # is what keeps it there — a vulnerable transitive sat unnoticed for
+      # months because nothing checked.
+      - run: pnpm audit --prod --audit-level=moderate
       - run: pnpm test
         env: &ci-env
           MONGODB_URI: mongodb://ci-placeholder:27017/jovra
