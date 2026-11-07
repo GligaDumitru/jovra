@@ -170,17 +170,18 @@ describe("claimEmailAction", () => {
     expect(signIn).not.toHaveBeenCalled();
   });
 
-  it("signs in with the given redirect on a newly claimed email", async () => {
+  it("signs in with the claim token, not the email, on a newly claimed email", async () => {
     vi.mocked(claimEmail).mockResolvedValue({
       claimed: true,
       user: { _id: "new-id" },
+      claimToken: "claim-token",
     } as never);
     vi.mocked(signIn).mockResolvedValue(undefined as never);
 
     await claimEmailAction({ email: "new@x.com", name: "Ada" }, "/builder/new-id");
 
     expect(signIn).toHaveBeenCalledWith("onboarding-claim", {
-      email: "new@x.com",
+      token: "claim-token",
       redirectTo: "/builder/new-id",
     });
   });

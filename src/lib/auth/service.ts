@@ -18,6 +18,9 @@ const VERIFICATION_TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
 const RESET_TOKEN_TTL_MS = 60 * 60 * 1000;
 const LOGIN_LINK_TTL_MS = 10 * 60 * 1000;
 const LOGIN_LINK_RESEND_COOLDOWN_MS = 60 * 1000;
+// Deliberately much shorter than the emailed-link TTLs: this token never
+// leaves the server, it only has to survive the same request that minted it.
+const ONBOARDING_CLAIM_TTL_MS = 2 * 60 * 1000;
 
 export async function registerUser(input: RegisterInput) {
   await connectToDatabase();
@@ -178,6 +181,11 @@ export async function requestLoginLink(email: string) {
 // ownership, so this only ever creates a *new* account; an email that
 // already belongs to someone gets a real magic link instead of being
 // silently signed into.
+//
+// The returned claimToken is the *only* thing that authorizes an
+// onboarding-claim sign-in. It's bound to the account this call just
+// created and expires in minutes, so the publicly reachable provider
+// callback can't be driven with an attacker-supplied email alone.
 export async function claimEmail(email: string, name: string) {
   await connectToDatabase();
 
@@ -187,8 +195,39 @@ export async function claimEmail(email: string, name: string) {
     return { claimed: false as const };
   }
 
-  const user = await UserModel.create({ email, name });
-  return { claimed: true as const, user };
+  const { raw, hash } = generateToken();
+  const user = await UserModel.create({
+    email,
+    name,
+    onboardingClaimTokenHash: hash,
+    onboardingClaimTokenExpiresAt: new Date(Date.now() + ONBOARDING_CLAIM_TTL_MS),
+  });
+
+  return { claimed: true as const, user, claimToken: raw };
+}
+
+// Single-use counterpart to claimEmail's token, called from the
+// onboarding-claim provider's authorize(). The clearing update is the same
+// query that matches the token, so two concurrent callbacks replaying one
+// token can't both come back with a user.
+export async function consumeOnboardingClaimToken(token: string) {
+  await connectToDatabase();
+
+  const user = await UserModel.findOneAndUpdate(
+    {
+      onboardingClaimTokenHash: hashToken(token),
+      onboardingClaimTokenExpiresAt: { $gt: new Date() },
+    },
+    {
+      $set: { onboardingClaimTokenHash: null, onboardingClaimTokenExpiresAt: null },
+    },
+  );
+
+  if (!user) {
+    return { error: "Invalid or expired onboarding claim." as const };
+  }
+
+  return { success: true as const, user };
 }
 
 export async function verifyLoginLinkToken(token: string) {

@@ -131,7 +131,7 @@ export async function claimEmailAction(
   }
 
   try {
-    await signIn("onboarding-claim", { email: parsed.data.email, redirectTo });
+    await signIn("onboarding-claim", { token: result.claimToken, redirectTo });
   } catch (error) {
     if (error instanceof AuthError) {
       return { error: "Something went wrong signing you in. Try again." };

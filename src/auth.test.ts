@@ -13,7 +13,10 @@ vi.mock("next-auth/providers/credentials", () => ({
 }));
 vi.mock("next-auth/providers/github", () => ({ default: { id: "github" } }));
 vi.mock("@/lib/auth/password", () => ({ verifyPassword: vi.fn() }));
-vi.mock("@/lib/auth/service", () => ({ verifyLoginLinkToken: vi.fn() }));
+vi.mock("@/lib/auth/service", () => ({
+  verifyLoginLinkToken: vi.fn(),
+  consumeOnboardingClaimToken: vi.fn(),
+}));
 vi.mock("@/lib/db", () => ({ connectToDatabase: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("@/models/User", () => ({
   UserModel: { findOne: vi.fn(), create: vi.fn() },
@@ -22,7 +25,7 @@ vi.mock("@/models/User", () => ({
 import NextAuth from "next-auth";
 
 import { verifyPassword } from "@/lib/auth/password";
-import { verifyLoginLinkToken } from "@/lib/auth/service";
+import { consumeOnboardingClaimToken, verifyLoginLinkToken } from "@/lib/auth/service";
 import { UserModel } from "@/models/User";
 
 function queryMock(resolvedValue: unknown) {
@@ -148,27 +151,38 @@ describe("login-link credentials provider", () => {
 });
 
 describe("onboarding-claim credentials provider", () => {
-  it("returns null when no email is given", async () => {
+  it("returns null when no token is given", async () => {
     const config = await loadConfig();
     const result = await config.providers[3].authorize?.({});
     expect(result).toBeNull();
   });
 
-  it("returns null when no user exists for the email (never silently creates one)", async () => {
-    vi.mocked(UserModel.findOne).mockResolvedValue(null as never);
+  // The callback route is public: an email is not a credential here.
+  it("ignores a submitted email entirely — no token, no session", async () => {
     const config = await loadConfig();
-    const result = await config.providers[3].authorize?.({ email: "a@b.com" });
+    const result = await config.providers[3].authorize?.({ email: "victim@b.com" });
+    expect(result).toBeNull();
+    expect(consumeOnboardingClaimToken).not.toHaveBeenCalled();
+    expect(UserModel.findOne).not.toHaveBeenCalled();
+  });
+
+  it("returns null for an invalid, expired or already-consumed token", async () => {
+    vi.mocked(consumeOnboardingClaimToken).mockResolvedValue({
+      error: "Invalid or expired onboarding claim.",
+    } as never);
+    const config = await loadConfig();
+    const result = await config.providers[3].authorize?.({ token: "stale-token" });
     expect(result).toBeNull();
   });
 
-  it("returns the user for an email that was already claimed via claimEmailAction", async () => {
-    vi.mocked(UserModel.findOne).mockResolvedValue({
-      _id: { toString: () => "u1" },
-      email: "a@b.com",
-      name: "Ana",
+  it("returns the account the consumed claim token was bound to", async () => {
+    vi.mocked(consumeOnboardingClaimToken).mockResolvedValue({
+      success: true,
+      user: { _id: { toString: () => "u1" }, email: "a@b.com", name: "Ana" },
     } as never);
     const config = await loadConfig();
-    const result = await config.providers[3].authorize?.({ email: "a@b.com" });
+    const result = await config.providers[3].authorize?.({ token: "good-token" });
+    expect(consumeOnboardingClaimToken).toHaveBeenCalledWith("good-token");
     expect(result).toEqual({ id: "u1", email: "a@b.com", name: "Ana" });
   });
 });
