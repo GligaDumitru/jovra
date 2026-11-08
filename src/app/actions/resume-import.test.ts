@@ -10,6 +10,7 @@ vi.mock("@/auth", () => ({ signIn: vi.fn() }));
 vi.mock("ai", () => ({ generateObject: vi.fn() }));
 vi.mock("mammoth", () => ({ default: { extractRawText: vi.fn() } }));
 vi.mock("@/lib/ai/client", () => ({ AI_MODEL: "fake-model", isAiConfigured: vi.fn() }));
+vi.mock("@/lib/auth/dal", () => ({ requireUser: vi.fn() }));
 vi.mock("@/lib/auth/service", () => ({ claimEmail: vi.fn() }));
 vi.mock("@/lib/resume/service", () => ({ createResumeFromImport: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
@@ -20,6 +21,7 @@ import mammoth from "mammoth";
 import { importResumeAction, uploadCvAction } from "@/app/actions/resume-import";
 import { signIn } from "@/auth";
 import { isAiConfigured } from "@/lib/ai/client";
+import { requireUser } from "@/lib/auth/dal";
 import { claimEmail } from "@/lib/auth/service";
 import { createResumeFromImport } from "@/lib/resume/service";
 
@@ -43,9 +45,26 @@ function formDataWith(key: string, value: unknown) {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  // importResumeAction is the signed-in dashboard path; the one spec that
+  // cares about the signed-out case overrides this.
+  vi.mocked(requireUser).mockResolvedValue({ id: "u1" } as never);
 });
 
 describe("importResumeAction", () => {
+  // Authorization used to happen inside createResumeFromImport, which runs
+  // after extraction — so an unauthenticated caller got the model run (and
+  // the bill) before the sign-in error came back.
+  it("rejects a signed-out caller before reading the file or calling the model", async () => {
+    vi.mocked(requireUser).mockResolvedValue(null);
+
+    const result = await importResumeAction(formDataWith("resume", fakePdf()));
+
+    expect(result).toEqual({ error: "Sign in to import a resume." });
+    expect(isAiConfigured).not.toHaveBeenCalled();
+    expect(generateObject).not.toHaveBeenCalled();
+    expect(createResumeFromImport).not.toHaveBeenCalled();
+  });
+
   it("rejects when no file is provided", async () => {
     const result = await importResumeAction(formDataWith("resume", undefined));
     expect(result).toEqual({ error: "No file received." });

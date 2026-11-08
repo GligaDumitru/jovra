@@ -1,7 +1,15 @@
 import type { Browser } from "puppeteer-core";
 import "server-only";
 
+import { isAllowedRenderRequest } from "./allowed-render-request";
 import { PAGE_FORMAT_WIDTH_PX } from "./page-dimensions";
+
+// Every wait in this function is bounded. An export spawns a Chromium
+// process, and the endpoint is reachable by anonymous visitors through
+// the anon-draft cookie, so an unbounded navigation is a way to pin a
+// function instance open for as long as the platform allows.
+const NAVIGATION_TIMEOUT_MS = 20_000;
+const PDF_TIMEOUT_MS = 30_000;
 
 // @sparticuz/chromium's binary only runs on Vercel/Lambda, not local
 // `next start` — gate on VERCEL, not NODE_ENV, since both are "production"
@@ -59,7 +67,25 @@ export async function renderPdf({
     if (cookieHeader) {
       await page.setExtraHTTPHeaders({ Cookie: cookieHeader });
     }
-    await page.goto(url, { waitUntil: "networkidle0" });
+
+    // The session cookie above goes to this app's own origin, and the
+    // only other host the print page legitimately needs is the blob
+    // store the avatar comes from. Everything else is refused, so a URL
+    // that reaches the rendered markup cannot turn the export into a
+    // server-side fetch of the attacker's choosing.
+    const pageOrigin = new URL(url).origin;
+    await page.setRequestInterception(true);
+    page.on("request", (request) => {
+      if (isAllowedRenderRequest(request.url(), pageOrigin)) {
+        void request.continue();
+        return;
+      }
+      console.warn("Blocked a cross-origin request during PDF render", request.url());
+      void request.abort();
+    });
+
+    page.setDefaultNavigationTimeout(NAVIGATION_TIMEOUT_MS);
+    await page.goto(url, { waitUntil: "networkidle0", timeout: NAVIGATION_TIMEOUT_MS });
     // The print page still renders inside the app's normal root layout —
     // hide the app chrome and zero the sheet's top/bottom padding (now
     // owned by Puppeteer's native margin instead), print-only overrides
@@ -84,6 +110,7 @@ export async function renderPdf({
       format,
       printBackground: true,
       margin: { top: margin, bottom: margin, left: "0", right: "0" },
+      timeout: PDF_TIMEOUT_MS,
     });
     return Buffer.from(pdf);
   } finally {

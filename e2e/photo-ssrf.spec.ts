@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { E2E_HOSTILE_PHOTO_URL, E2E_PHOTO_SHARE_ID } from "./env";
+import { E2E_HOSTILE_PHOTO_URL, E2E_PHOTO_SHARE_ID, E2E_PHOTO_USER } from "./env";
 
 // A resume photo URL used to be writable by the ordinary personal-details
 // autosave, which accepted any `z.url()`. The PDF export renders the photo
@@ -55,4 +55,34 @@ test("the same resume renders its initials fallback instead of the rejected phot
   await expect(page.locator(".avatar")).toContainText("EU");
 
   await context.close();
+});
+
+// The export's headless browser now refuses every request outside this
+// app's own origin and the blob store (lib/pdf/allowed-render-request.ts).
+// This account's resume still carries a hostile photo URL pointing at a
+// dead local port, which is the shape that would previously have stalled
+// `networkidle0` until the navigation timed out.
+test("exporting a resume carrying a hostile photo URL still returns a PDF, promptly", async ({
+  page,
+}) => {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(E2E_PHOTO_USER.email);
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "Use password instead" }).click();
+  await page.getByLabel("Password").fill(E2E_PHOTO_USER.password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL("/");
+
+  const startedAt = Date.now();
+  const response = await page.request.get("/api/resumes/export");
+  const elapsed = Date.now() - startedAt;
+
+  expect(response.status()).toBe(200);
+  const body = await response.body();
+  expect(body.subarray(0, 5).toString("ascii")).toBe("%PDF-");
+
+  // Comfortably under render-pdf.ts's 20s navigation timeout: the blocked
+  // request is aborted outright, so the page reaches network-idle instead
+  // of waiting out a connection to a host that will never answer.
+  expect(elapsed).toBeLessThan(15_000);
 });
