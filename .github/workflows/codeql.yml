@@ -1,0 +1,44 @@
+# Code scanning was disabled on this repository — the alerts API returned
+# "Code scanning is not enabled" — so nothing was looking at the source
+# for the classes of bug the security review had to find by hand (the
+# SSRF in the photo URL, the authorization check that ran after the
+# expensive work).
+#
+# Configured as a workflow rather than through default setup so the query
+# suite is reviewable in the repo and runs on the same events as CI.
+name: CodeQL
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # Catches newly published queries against code nobody has touched.
+    - cron: "17 4 * * 1"
+
+jobs:
+  analyze:
+    name: Analyze
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: github/codeql-action/init@v3
+        with:
+          languages: javascript-typescript
+          # security-extended adds the lower-precision queries that catch
+          # exactly what this codebase turned out to have: request forgery
+          # from a stored value, and unvalidated data reaching a sink.
+          queries: security-extended
+
+      # No build step: the JS/TS extractor reads source directly, and a
+      # Next.js production build here would only slow the job down.
+      - uses: github/codeql-action/analyze@v3
+        with:
+          category: "/language:javascript-typescript"
