@@ -35,7 +35,7 @@ test("a stored photo URL we never issued is not rendered on the public share pag
   await expect(page.getByRole("heading", { name: "E2E Photo User" })).toBeVisible();
 
   // The page rendered, so the guard did not simply break the document.
-  expect(page.locator(`img[src*="${hostileHost}"]`)).toHaveCount(0);
+  await expect(page.locator(`img[src*="${hostileHost}"]`)).toHaveCount(0);
   expect(attempted).toEqual([]);
 
   await context.close();
