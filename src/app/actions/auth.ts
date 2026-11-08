@@ -14,6 +14,11 @@ import {
   resetPassword,
   updateProfile,
 } from "@/lib/auth/service";
+import {
+  consumeEmailRateLimit,
+  consumeRateLimitForCaller,
+  peekEmailRateLimit,
+} from "@/lib/rate-limit";
 import type {
   ClaimEmailInput,
   ForgotPasswordInput,
@@ -106,7 +111,22 @@ export async function requestLoginLinkAction(input: RequestLoginLinkInput): Prom
     return { error: "Enter a valid email." };
   }
 
-  await requestLoginLink(parsed.data.email);
+  // Metered per recipient rather than per caller: this action is also the
+  // first step of the ordinary sign-in flow, so keying it on the sender's
+  // address would lock out everyone behind one office connection.
+  // peek/consume rather than a single charge, because requestLoginLink
+  // no-ops inside its own 60-second resend cooldown — only mail that
+  // actually goes out should cost budget, or simply reaching the password
+  // step repeatedly would exhaust it.
+  const budget = await peekEmailRateLimit(parsed.data.email);
+  if (!budget.allowed) {
+    return { error: "Too many requests. Try again in a little while." };
+  }
+
+  const { sent } = await requestLoginLink(parsed.data.email);
+  if (sent) {
+    await consumeEmailRateLimit(parsed.data.email);
+  }
 
   return { message: "Check your email for the link." };
 }
@@ -117,6 +137,13 @@ export async function claimEmailAction(
   input: ClaimEmailInput,
   redirectTo: string,
 ): Promise<ActionResult> {
+  // Creates an account, and on a collision sends a magic link to the
+  // submitted address — both reasons to meter it.
+  const limit = await consumeRateLimitForCaller("signup");
+  if (!limit.allowed) {
+    return { error: "Too many requests. Try again in a little while." };
+  }
+
   const parsed = claimEmailSchema.safeParse(input);
   if (!parsed.success) {
     return { error: "Enter a valid name and email." };

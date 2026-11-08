@@ -10,6 +10,7 @@ import { signIn } from "@/auth";
 import { AI_MODEL, isAiConfigured } from "@/lib/ai/client";
 import { requireUser } from "@/lib/auth/dal";
 import { claimEmail } from "@/lib/auth/service";
+import { consumeRateLimitForCaller } from "@/lib/rate-limit";
 import { createResumeFromImport } from "@/lib/resume/service";
 import { importedResumeSchema } from "@/lib/validations/ai";
 
@@ -142,6 +143,15 @@ const uploadCvEmailSchema = z.email();
 export async function uploadCvAction(
   formData: FormData,
 ): Promise<{ id: string } | { error: string }> {
+  // The public homepage path: no session to key on, an account created on
+  // success, and an AI call either way. Metered on upload rather than
+  // signup so a visitor retrying a bad file does not burn their one
+  // account-creation allowance.
+  const limit = await consumeRateLimitForCaller("upload");
+  if (!limit.allowed) {
+    return { error: "Too many uploads for now. Try again in a little while." };
+  }
+
   const file = formData.get("resume");
   const emailRaw = formData.get("email");
 

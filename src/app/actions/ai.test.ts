@@ -7,6 +7,7 @@ vi.mock("@/lib/resume/service", () => ({
   getActiveResume: vi.fn(),
   resolveLinks: vi.fn(() => []),
 }));
+vi.mock("@/lib/rate-limit", () => ({ consumeRateLimitForCaller: vi.fn() }));
 
 import { generateObject, generateText } from "ai";
 
@@ -17,10 +18,37 @@ import {
   rewriteBulletAction,
 } from "@/app/actions/ai";
 import { isAiConfigured } from "@/lib/ai/client";
+import { consumeRateLimitForCaller } from "@/lib/rate-limit";
 import { getActiveResume } from "@/lib/resume/service";
 
 beforeEach(() => {
   vi.resetAllMocks();
+  // Reset first: the limiter defaults to "allowed" for every spec that
+  // isn't about rate limiting.
+  vi.mocked(consumeRateLimitForCaller).mockResolvedValue({
+    allowed: true,
+    limit: 20,
+    remaining: 19,
+    retryAfterSeconds: 0,
+  });
+});
+
+// Server Actions are callable directly, so an unmetered AI action is an
+// endpoint for spending this account's model budget.
+describe("AI rate limiting", () => {
+  it("refuses an over-limit caller before reaching the model", async () => {
+    vi.mocked(consumeRateLimitForCaller).mockResolvedValue({
+      allowed: false,
+      limit: 20,
+      remaining: 0,
+      retryAfterSeconds: 900,
+    });
+
+    const result = await rewriteBulletAction("make this better");
+
+    expect(result).toEqual({ error: "Too many requests. Try again in a little while." });
+    expect(generateText).not.toHaveBeenCalled();
+  });
 });
 
 describe("rewriteBulletAction", () => {

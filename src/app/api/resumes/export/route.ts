@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 
 import { env } from "@/lib/env";
 import { renderPdf } from "@/lib/pdf/render-pdf";
+import { consumeRateLimitForCaller, rateLimitResponse } from "@/lib/rate-limit";
 import { getActiveResume, markResumeExported } from "@/lib/resume/service";
 
 // Streams the PDF directly to the client — no persistent storage, nothing
@@ -13,6 +14,13 @@ import { getActiveResume, markResumeExported } from "@/lib/resume/service";
 // HTML — Next 16 blocks react-dom/server anywhere reachable from a Route
 // Handler, and this is the sanctioned way around it.
 export async function GET(request: Request) {
+  // Every export launches Chromium, and anonymous visitors reach this
+  // through the anon-draft cookie.
+  const limit = await consumeRateLimitForCaller("export");
+  if (!limit.allowed) {
+    return rateLimitResponse(limit);
+  }
+
   // An explicit resumeId makes this export the exact resume open in the
   // builder, not silently the user's most-recently-touched one.
   const resumeId = new URL(request.url).searchParams.get("resumeId") ?? undefined;

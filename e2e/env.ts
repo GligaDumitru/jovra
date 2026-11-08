@@ -122,3 +122,13 @@ export const E2E_PHOTO_USER = {
 // the page tries to load this and the spec's request listener sees it.
 export const E2E_HOSTILE_PHOTO_URL = "http://127.0.0.1:9/ssrf-probe.jpg";
 export const E2E_PHOTO_SHARE_ID = "e2ephotossrf";
+
+// Rate-limit spec: its own account so the limiter keys on `user:<id>`
+// rather than this machine's address, which every other spec shares.
+// Without that isolation, exhausting a bucket here would 429 unrelated
+// specs running in parallel.
+export const E2E_RATE_LIMIT_USER = {
+  email: "e2e-rate-limit@jovra.test",
+  password: "E2eTestPassw0rd!",
+  name: "E2E Rate Limit User",
+};

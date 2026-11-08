@@ -156,8 +156,9 @@ export async function requestLoginLink(email: string) {
     Date.now() - user.loginLinkLastSentAt.getTime() < LOGIN_LINK_RESEND_COOLDOWN_MS
   ) {
     // Cooldown — no-op rather than resend or error, so the client sees the
-    // same generic "check your email" outcome either way.
-    return;
+    // same generic "check your email" outcome either way. Reported back so
+    // the caller's rate limit only charges for mail that was really sent.
+    return { sent: false as const };
   }
 
   const { raw, hash } = generateToken();
@@ -174,6 +175,8 @@ export async function requestLoginLink(email: string) {
     // delivery failure leak anything beyond the generic client message.
     console.error("Failed to send login link email", error);
   }
+
+  return { sent: true as const };
 }
 
 // Shared by the onboarding wizard's Contact Info step and the homepage

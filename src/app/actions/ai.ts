@@ -4,6 +4,7 @@ import { generateObject, generateText } from "ai";
 
 import { AI_MODEL, isAiConfigured } from "@/lib/ai/client";
 import { summarizeResumeForPrompt } from "@/lib/ai/summarize-resume";
+import { consumeRateLimitForCaller } from "@/lib/rate-limit";
 import { getActiveResume, resolveLinks } from "@/lib/resume/service";
 import {
   keywordGapSchema,
@@ -48,6 +49,13 @@ async function loadResumeData(resumeId?: string) {
 }
 
 export async function rewriteBulletAction(text: string): Promise<AiResult<string>> {
+  // Each call below is a model invocation billed to this account, and
+  // Server Actions are callable directly rather than only through the UI.
+  const limit = await consumeRateLimitForCaller("ai");
+  if (!limit.allowed) {
+    return { error: "Too many requests. Try again in a little while." };
+  }
+
   if (!isAiConfigured()) {
     return { error: NOT_CONFIGURED_ERROR };
   }
@@ -70,6 +78,11 @@ export async function rewriteBulletAction(text: string): Promise<AiResult<string
 }
 
 export async function critiqueResumeAction(resumeId?: string): Promise<AiResult<ResumeCritique>> {
+  const limit = await consumeRateLimitForCaller("ai");
+  if (!limit.allowed) {
+    return { error: "Too many requests. Try again in a little while." };
+  }
+
   if (!isAiConfigured()) {
     return { error: NOT_CONFIGURED_ERROR };
   }
@@ -98,6 +111,11 @@ export async function analyzeJobDescriptionAction(
   jobDescription: string,
   resumeId?: string,
 ): Promise<AiResult<KeywordGap>> {
+  const limit = await consumeRateLimitForCaller("ai");
+  if (!limit.allowed) {
+    return { error: "Too many requests. Try again in a little while." };
+  }
+
   if (!isAiConfigured()) {
     return { error: NOT_CONFIGURED_ERROR };
   }
@@ -130,6 +148,11 @@ export async function generateCoverLetterAction(
   resumeId?: string,
   tone?: CoverLetterTone,
 ): Promise<AiResult<string>> {
+  const limit = await consumeRateLimitForCaller("ai");
+  if (!limit.allowed) {
+    return { error: "Too many requests. Try again in a little while." };
+  }
+
   if (!isAiConfigured()) {
     return { error: NOT_CONFIGURED_ERROR };
   }

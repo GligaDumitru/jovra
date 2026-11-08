@@ -2,9 +2,18 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { registerUser } from "@/lib/auth/service";
+import { consumeRateLimitForCaller, rateLimitResponse } from "@/lib/rate-limit";
 import { registerSchema } from "@/lib/validations/auth";
 
 export async function POST(request: Request) {
+  // Before the body is read: account creation was unbounded, so this was
+  // a way to fill the users collection and to make the app send
+  // verification mail to arbitrary addresses.
+  const limit = await consumeRateLimitForCaller("signup");
+  if (!limit.allowed) {
+    return rateLimitResponse(limit);
+  }
+
   const body = await request.json();
   const parsed = registerSchema.safeParse(body);
 

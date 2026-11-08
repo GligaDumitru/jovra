@@ -21,6 +21,11 @@ vi.mock("@/lib/auth/service", () => ({
   updateProfile: vi.fn(),
 }));
 vi.mock("@/lib/auth/dal", () => ({ requireUser: vi.fn() }));
+vi.mock("@/lib/rate-limit", () => ({
+  consumeEmailRateLimit: vi.fn(),
+  consumeRateLimitForCaller: vi.fn(),
+  peekEmailRateLimit: vi.fn(),
+}));
 
 import { redirect } from "next/navigation";
 
@@ -47,6 +52,11 @@ import {
   resetPassword,
   updateProfile,
 } from "@/lib/auth/service";
+import {
+  consumeEmailRateLimit,
+  consumeRateLimitForCaller,
+  peekEmailRateLimit,
+} from "@/lib/rate-limit";
 
 beforeEach(() => {
   // resetAllMocks, not clearAllMocks — also clears any mockResolvedValue/
@@ -54,6 +64,27 @@ beforeEach(() => {
   // history (a rejection left over from one test otherwise leaks into the
   // next one that calls the same mock without its own explicit setup).
   vi.resetAllMocks();
+  // Reset first: the limiter defaults to "allowed" for every spec that
+  // isn't about rate limiting.
+  vi.mocked(consumeRateLimitForCaller).mockResolvedValue({
+    allowed: true,
+    limit: 20,
+    remaining: 19,
+    retryAfterSeconds: 0,
+  });
+  vi.mocked(consumeEmailRateLimit).mockResolvedValue({
+    allowed: true,
+    limit: 20,
+    remaining: 19,
+    retryAfterSeconds: 0,
+  });
+  vi.mocked(peekEmailRateLimit).mockResolvedValue({
+    allowed: true,
+    limit: 20,
+    remaining: 19,
+    retryAfterSeconds: 0,
+  });
+  vi.mocked(requestLoginLink).mockResolvedValue({ sent: true });
 });
 
 describe("loginAction", () => {
@@ -150,6 +181,58 @@ describe("requestLoginLinkAction", () => {
     const result = await requestLoginLinkAction({ email: "a@b.com" });
     expect(result).toEqual({ message: "Check your email for the link." });
     expect(requestLoginLink).toHaveBeenCalledWith("a@b.com");
+  });
+});
+
+describe("rate limiting on the account and email paths", () => {
+  it("refuses an over-limit claim before creating an account", async () => {
+    vi.mocked(consumeRateLimitForCaller).mockResolvedValue({
+      allowed: false,
+      limit: 20,
+      remaining: 0,
+      retryAfterSeconds: 900,
+    });
+
+    const result = await claimEmailAction({ email: "new@x.com", name: "Ada" }, "/builder");
+
+    expect(result).toEqual({ error: "Too many requests. Try again in a little while." });
+    expect(claimEmail).not.toHaveBeenCalled();
+  });
+
+  // Each accepted call puts mail in an inbox the caller names, so the
+  // limit is keyed on that inbox rather than on the caller.
+  it("refuses an over-limit login-link request before sending mail", async () => {
+    vi.mocked(peekEmailRateLimit).mockResolvedValue({
+      allowed: false,
+      limit: 20,
+      remaining: 0,
+      retryAfterSeconds: 900,
+    });
+
+    const result = await requestLoginLinkAction({ email: "someone@x.com" });
+
+    expect(result).toEqual({ error: "Too many requests. Try again in a little while." });
+    expect(peekEmailRateLimit).toHaveBeenCalledWith("someone@x.com");
+    expect(requestLoginLink).not.toHaveBeenCalled();
+  });
+
+  // requestLoginLink no-ops inside its own 60-second resend cooldown.
+  // Charging for those would exhaust the budget just by returning to the
+  // sign-in form, which is the first step of every password login too.
+  it("charges the budget only when mail actually went out", async () => {
+    vi.mocked(requestLoginLink).mockResolvedValue({ sent: false });
+
+    await requestLoginLinkAction({ email: "someone@x.com" });
+
+    expect(consumeEmailRateLimit).not.toHaveBeenCalled();
+  });
+
+  it("charges the budget when a message is sent", async () => {
+    vi.mocked(requestLoginLink).mockResolvedValue({ sent: true });
+
+    await requestLoginLinkAction({ email: "someone@x.com" });
+
+    expect(consumeEmailRateLimit).toHaveBeenCalledWith("someone@x.com");
   });
 });
 

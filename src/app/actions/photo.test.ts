@@ -3,11 +3,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@vercel/blob", () => ({ put: vi.fn(), del: vi.fn() }));
 vi.mock("@/lib/photo/process-photo", () => ({ processPhoto: vi.fn() }));
 vi.mock("@/lib/resume/service", () => ({ setPhoto: vi.fn() }));
+vi.mock("@/lib/rate-limit", () => ({ consumeRateLimitForCaller: vi.fn() }));
 
 import { del, put } from "@vercel/blob";
 
 import { removePhotoAction, uploadPhotoAction } from "@/app/actions/photo";
 import { processPhoto } from "@/lib/photo/process-photo";
+import { consumeRateLimitForCaller } from "@/lib/rate-limit";
 import { setPhoto } from "@/lib/resume/service";
 
 function fakeFile({
@@ -29,6 +31,14 @@ function formDataWith(key: string, value: unknown) {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  // Reset first: the limiter defaults to "allowed" for every spec that
+  // isn't about rate limiting.
+  vi.mocked(consumeRateLimitForCaller).mockResolvedValue({
+    allowed: true,
+    limit: 20,
+    remaining: 19,
+    retryAfterSeconds: 0,
+  });
   // del()'s return value is always .catch()'d by the real action code —
   // give it a resolved-by-default Promise so tests that don't care about
   // the delete outcome don't crash on `undefined.catch`.
@@ -132,6 +142,25 @@ describe("uploadPhotoAction", () => {
     const result = await uploadPhotoAction(formDataWith("photo", fakeFile()));
 
     expect("error" in result).toBe(false);
+  });
+});
+
+describe("photo upload rate limiting", () => {
+  it("refuses an over-limit upload before processing or storing the file", async () => {
+    vi.mocked(consumeRateLimitForCaller).mockResolvedValue({
+      allowed: false,
+      limit: 20,
+      remaining: 0,
+      retryAfterSeconds: 900,
+    });
+
+    const result = await uploadPhotoAction(formDataWith("photo", fakeFile()));
+
+    expect(result).toEqual({
+      error: "Too many uploads for now. Try again in a little while.",
+    });
+    expect(processPhoto).not.toHaveBeenCalled();
+    expect(put).not.toHaveBeenCalled();
   });
 });
 

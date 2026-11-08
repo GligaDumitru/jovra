@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { renderResumeDocx } from "@/lib/docx/render-docx";
+import { consumeRateLimitForCaller, rateLimitResponse } from "@/lib/rate-limit";
 import { getActiveResume, markResumeExported, resolveLinks } from "@/lib/resume/service";
 import { TEMPLATE_METADATA } from "@/lib/resume/template-metadata";
 import { defaultSectionOrder, type TemplateId } from "@/lib/validations/resume";
@@ -9,6 +10,11 @@ import { defaultSectionOrder, type TemplateId } from "@/lib/validations/resume";
 // an unsupported template is intentional, not a bug: a broken
 // auto-generated DOCX is worse than honestly not offering one.
 export async function GET(request: Request) {
+  const limit = await consumeRateLimitForCaller("export");
+  if (!limit.allowed) {
+    return rateLimitResponse(limit);
+  }
+
   const resumeId = new URL(request.url).searchParams.get("resumeId") ?? undefined;
   const resume = await getActiveResume(resumeId);
   if (!resume) {

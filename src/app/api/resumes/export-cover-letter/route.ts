@@ -3,11 +3,17 @@ import { NextResponse } from "next/server";
 
 import { env } from "@/lib/env";
 import { renderPdf } from "@/lib/pdf/render-pdf";
+import { consumeRateLimitForCaller, rateLimitResponse } from "@/lib/rate-limit";
 import { getActiveResume, markResumeExported } from "@/lib/resume/service";
 
 // Same reasoning as app/api/resumes/export/route.ts — navigates Puppeteer to
 // a real Server Component page instead of hand-building HTML.
 export async function GET(request: Request) {
+  const limit = await consumeRateLimitForCaller("export");
+  if (!limit.allowed) {
+    return rateLimitResponse(limit);
+  }
+
   const resumeId = new URL(request.url).searchParams.get("resumeId") ?? undefined;
   const resume = await getActiveResume(resumeId);
   if (!resume) {
