@@ -39,7 +39,16 @@ export function LoginLinkForm({ token, labels }: { token: string; labels: LoginL
 
   function signIn() {
     startTransition(async () => {
-      const result = await completeLoginLinkAction(token);
+      let result: Awaited<ReturnType<typeof completeLoginLinkAction>>;
+      try {
+        result = await completeLoginLinkAction(token);
+      } catch {
+        // A rejected transition leaves `error` null and re-enables the
+        // button with nothing on screen, which reads as a dead control.
+        setError(labels.invalidToken);
+        return;
+      }
+
       if (result?.error) {
         setError(result.error);
         return;
