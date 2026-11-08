@@ -185,7 +185,7 @@ describe("requestLoginLink", () => {
     expect(UserModel.create).toHaveBeenCalledWith({ email: "new@x.com", name: "new" });
     expect(sendLoginLinkEmail).toHaveBeenCalledWith(
       "new@x.com",
-      expect.stringContaining("https://jovra.test/api/auth/login-link?token="),
+      expect.stringContaining("https://jovra.test/login-link?token="),
     );
   });
 
@@ -383,7 +383,7 @@ describe("claimEmail", () => {
     expect(UserModel.create).not.toHaveBeenCalled();
     expect(sendLoginLinkEmail).toHaveBeenCalledWith(
       "taken@x.com",
-      expect.stringContaining("https://jovra.test/api/auth/login-link?token="),
+      expect.stringContaining("https://jovra.test/login-link?token="),
     );
   });
 });

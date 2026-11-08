@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import bcrypt from "bcryptjs";
 import mongoose from "mongoose";
 
@@ -10,6 +12,8 @@ import {
   E2E_EXPIRED_SHARE_ID,
   E2E_HOSTILE_PHOTO_URL,
   E2E_LINK_USER,
+  E2E_MAGIC_LINK_TOKEN,
+  E2E_MAGIC_LINK_USER,
   E2E_MOBILE_USER,
   E2E_MONGODB_URI,
   E2E_PHOTO_SHARE_ID,
@@ -65,6 +69,7 @@ export default async function globalSetup() {
     photoUser,
     ,
     shareRotateUser,
+    ,
   ] = await Promise.all([
     seedUser(E2E_TEST_USER),
     seedUser(E2E_BUILDER_USER),
@@ -77,7 +82,22 @@ export default async function globalSetup() {
     seedUser(E2E_PHOTO_USER),
     seedUser(E2E_RATE_LIMIT_USER),
     seedUser(E2E_SHARE_ROTATE_USER),
+    seedUser(E2E_MAGIC_LINK_USER),
   ]);
+
+  // A live magic-link token, stored the way requestLoginLink stores one
+  // (hash only, with a future expiry). Seeded rather than mailed: there
+  // is no inbox in CI, and the happy path — a real token actually
+  // signing someone in through the confirmation page — is the half of
+  // this flow worth proving.
+  await UserModel.findOneAndUpdate(
+    { email: E2E_MAGIC_LINK_USER.email },
+    {
+      loginLinkTokenHash: createHash("sha256").update(E2E_MAGIC_LINK_TOKEN).digest("hex"),
+      loginLinkTokenExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
+      loginLinkLastSentAt: new Date(),
+    },
+  );
 
   // Attaches a pending GitHub identity exactly like src/auth.ts's signIn
   // callback does mid-OAuth-flow — see E2E_LINK_USER's own comment for why

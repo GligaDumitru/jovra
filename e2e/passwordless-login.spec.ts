@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { E2E_LINK_USER, E2E_TEST_USER } from "./env";
+import { E2E_LINK_USER, E2E_MAGIC_LINK_TOKEN, E2E_TEST_USER } from "./env";
 
 test.describe("login wizard", () => {
   test("email step, then password step, signs in the seeded user", async ({ page }) => {
@@ -58,12 +58,54 @@ test.describe("login wizard", () => {
     await expect(page.getByRole("link", { name: "Register" })).toHaveCount(0);
   });
 
-  test("visiting the login-link route with an invalid token redirects to login with an error", async ({
+  // The emailed link used to sign the visitor in on the GET itself,
+  // which made it login CSRF: anyone who could get a victim's browser to
+  // follow a link could sign that victim into an account of their
+  // choosing. It now lands on a confirmation page, and the token leaves
+  // the address bar as soon as the page has it.
+  test("an emailed link lands on a confirmation page and signs nobody in by itself", async ({
     page,
   }) => {
+    await page.goto("/login-link?token=not-a-real-token");
+
+    await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+    // No session was established just by arriving.
+    await expect(page.getByRole("link", { name: "Dashboard" })).toHaveCount(0);
+    // And the token is out of the visible URL and this history entry.
+    await expect(page).toHaveURL("/login-link");
+  });
+
+  test("confirming with an invalid token reports it instead of signing in", async ({ page }) => {
+    await page.goto("/login-link?token=not-a-real-token");
+    await page.getByRole("button", { name: "Sign in" }).click();
+
+    await expect(page.getByText(/invalid or has expired/i)).toBeVisible();
+    await expect(page).toHaveURL("/login-link");
+  });
+
+  // The half that matters: a real token still signs the user in, just on
+  // a press rather than on arrival.
+  test("confirming a valid token signs the user in", async ({ page }) => {
+    await page.goto(`/login-link?token=${E2E_MAGIC_LINK_TOKEN}`);
+    await page.getByRole("button", { name: "Sign in" }).click();
+
+    await expect(page).toHaveURL("/");
+    await page.goto("/dashboard");
+    await expect(page).toHaveURL("/dashboard");
+  });
+
+  test("a link with no token at all explains itself rather than erroring", async ({ page }) => {
+    await page.goto("/login-link");
+
+    await expect(page.getByText(/missing its sign-in code/i)).toBeVisible();
+    await expect(page.getByRole("link", { name: "Back to login" })).toBeVisible();
+  });
+
+  // Links already in inboxes when this shipped still have to work.
+  test("the old route forwards to the confirmation page, carrying the token", async ({ page }) => {
     await page.goto("/api/auth/login-link?token=not-a-real-token");
-    await expect(page).toHaveURL(/\/login\?error=invalid_token/);
-    await expect(page.getByText(/invalid or expired/i)).toBeVisible();
+
+    await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
   });
 });
 
