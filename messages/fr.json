@@ -144,6 +144,6 @@
     "done": "Terminé",
     "newLink": "Obtenir un nouveau lien",
     "newLinkCreated": "Nouveau lien créé",
-    "expiresHint": "Les liens expirent 90 jours après l'activation du partage."
+    "expiresHint": "Les liens expirent 90 jours après leur création."
   }
 }

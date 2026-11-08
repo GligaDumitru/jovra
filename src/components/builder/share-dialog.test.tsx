@@ -60,30 +60,65 @@ beforeEach(() => {
 
 describe("ShareDialog", () => {
   it("shows 'Share' on the trigger when sharing is disabled", () => {
-    render(<ShareDialog labels={labels} initialShareId={null} initialSharingEnabled={false} />);
+    render(
+      <ShareDialog
+        labels={labels}
+        initialShareId={null}
+        initialShareExpiresAt={null}
+        initialSharingEnabled={false}
+      />,
+    );
     expect(screen.getByRole("button", { name: "Share" })).toBeInTheDocument();
   });
 
   it("shows 'Shared' on the trigger when sharing is already enabled", () => {
-    render(<ShareDialog labels={labels} initialShareId="abc" initialSharingEnabled={true} />);
+    render(
+      <ShareDialog
+        labels={labels}
+        initialShareId="abc"
+        initialShareExpiresAt={null}
+        initialSharingEnabled={true}
+      />,
+    );
     expect(screen.getByRole("button", { name: "Shared" })).toBeInTheDocument();
   });
 
   it("opens the dialog on click, showing the disabled hint when sharing is off", async () => {
-    render(<ShareDialog labels={labels} initialShareId={null} initialSharingEnabled={false} />);
+    render(
+      <ShareDialog
+        labels={labels}
+        initialShareId={null}
+        initialShareExpiresAt={null}
+        initialSharingEnabled={false}
+      />,
+    );
     await userEvent.click(screen.getByRole("button", { name: "Share" }));
     expect(screen.getByText("Share this resume")).toBeInTheDocument();
     expect(screen.getByText("Nothing is shared until you turn sharing on.")).toBeInTheDocument();
   });
 
   it("does not show the share link when sharing is off", async () => {
-    render(<ShareDialog labels={labels} initialShareId={null} initialSharingEnabled={false} />);
+    render(
+      <ShareDialog
+        labels={labels}
+        initialShareId={null}
+        initialShareExpiresAt={null}
+        initialSharingEnabled={false}
+      />,
+    );
     await userEvent.click(screen.getByRole("button", { name: "Share" }));
     expect(screen.queryByRole("button", { name: "Copy link" })).not.toBeInTheDocument();
   });
 
   it("shows the share link and copy button when sharing is already on", async () => {
-    render(<ShareDialog labels={labels} initialShareId="abc123" initialSharingEnabled={true} />);
+    render(
+      <ShareDialog
+        labels={labels}
+        initialShareId="abc123"
+        initialShareExpiresAt={null}
+        initialSharingEnabled={true}
+      />,
+    );
     await userEvent.click(screen.getByRole("button", { name: "Shared" }));
     expect(screen.getByRole("button", { name: "Copy link" })).toBeInTheDocument();
     expect(screen.getByText(/\/r\/abc123/)).toBeInTheDocument();
@@ -95,7 +130,14 @@ describe("ShareDialog", () => {
       sharingEnabled: true,
       updatedAt: "2024-01-01T00:00:00.000Z",
     });
-    render(<ShareDialog labels={labels} initialShareId={null} initialSharingEnabled={false} />);
+    render(
+      <ShareDialog
+        labels={labels}
+        initialShareId={null}
+        initialShareExpiresAt={null}
+        initialSharingEnabled={false}
+      />,
+    );
     await userEvent.click(screen.getByRole("button", { name: "Share" }));
     await userEvent.click(screen.getByRole("switch", { name: "Sharing off" }));
 
@@ -109,7 +151,14 @@ describe("ShareDialog", () => {
       sharingEnabled: false,
       error: "Couldn't update sharing.",
     });
-    render(<ShareDialog labels={labels} initialShareId={null} initialSharingEnabled={false} />);
+    render(
+      <ShareDialog
+        labels={labels}
+        initialShareId={null}
+        initialShareExpiresAt={null}
+        initialSharingEnabled={false}
+      />,
+    );
     await userEvent.click(screen.getByRole("button", { name: "Share" }));
     await userEvent.click(screen.getByRole("switch", { name: "Sharing off" }));
 
@@ -117,7 +166,14 @@ describe("ShareDialog", () => {
   });
 
   it("copying the link calls the clipboard API and flips the button text to 'Copied'", async () => {
-    render(<ShareDialog labels={labels} initialShareId="abc123" initialSharingEnabled={true} />);
+    render(
+      <ShareDialog
+        labels={labels}
+        initialShareId="abc123"
+        initialShareExpiresAt={null}
+        initialSharingEnabled={true}
+      />,
+    );
     await userEvent.click(screen.getByRole("button", { name: "Shared" }));
     await userEvent.click(screen.getByRole("button", { name: "Copy link" }));
 
@@ -128,7 +184,14 @@ describe("ShareDialog", () => {
   });
 
   it("closing via Done hides the dialog", async () => {
-    render(<ShareDialog labels={labels} initialShareId={null} initialSharingEnabled={false} />);
+    render(
+      <ShareDialog
+        labels={labels}
+        initialShareId={null}
+        initialShareExpiresAt={null}
+        initialSharingEnabled={false}
+      />,
+    );
     await userEvent.click(screen.getByRole("button", { name: "Share" }));
     await userEvent.click(screen.getByRole("button", { name: "Done" }));
     expect(screen.queryByText("Share this resume")).not.toBeInTheDocument();

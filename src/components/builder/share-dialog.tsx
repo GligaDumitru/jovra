@@ -34,14 +34,19 @@ export function ShareDialog({
   labels,
   initialShareId,
   initialSharingEnabled,
+  initialShareExpiresAt,
 }: {
   labels: BuilderLabels;
   initialShareId: string | null;
   initialSharingEnabled: boolean;
+  // Null on links created before expiry existed — those genuinely never
+  // expire, so the dialog must not claim otherwise.
+  initialShareExpiresAt: string | null;
 }) {
   const [open, setOpen] = useState(false);
   const [shareId, setShareId] = useState(initialShareId);
   const [sharingEnabled, setSharingEnabled] = useState(initialSharingEnabled);
+  const [shareExpiresAt, setShareExpiresAt] = useState(initialShareExpiresAt);
   const [copied, setCopied] = useState(false);
   const [rotated, setRotated] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -63,6 +68,7 @@ export function ShareDialog({
       setError(null);
       setSharingEnabled(result.sharingEnabled);
       setShareId(result.shareId);
+      setShareExpiresAt(result.shareExpiresAt ?? null);
       if (updatedAtRef && result.updatedAt) {
         updatedAtRef.current = result.updatedAt;
       }
@@ -131,7 +137,12 @@ export function ShareDialog({
           )}
           {shareUrl && (
             <div className="flex items-center justify-between gap-2">
-              <p className="t-caption text-muted-foreground">{labels.shareExpiresHint}</p>
+              {/* A legacy link carries no expiry and never gets one until
+                  it is rotated or sharing is re-enabled, so promising one
+                  here would be wrong. */}
+              <p className="t-caption text-muted-foreground">
+                {shareExpiresAt ? labels.shareExpiresHint : ""}
+              </p>
               {/* Revokes this one link without revoking sharing itself —
                   the lever you want when a link has travelled further
                   than intended. */}

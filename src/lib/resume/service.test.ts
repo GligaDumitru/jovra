@@ -513,6 +513,45 @@ describe("setSharing and rotateShareLink", () => {
     expect(new Date(result.shareExpiresAt!).getTime()).toBeGreaterThan(Date.now());
   });
 
+  // A second tab re-sending setSharing(true) on a link that is already
+  // live would otherwise keep pushing its expiry out — a renewal nobody
+  // asked for, on a link the owner may have shared months ago.
+  it("does not renew a live link when sharing is already on", async () => {
+    const expiry = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000);
+    const doc = resumeDoc({ shareId: "existing", sharingEnabled: true, shareExpiresAt: expiry });
+    vi.mocked(ResumeModel.findOne).mockResolvedValue(doc as never);
+
+    await service.setSharing(true);
+
+    expect(doc.shareExpiresAt).toBe(expiry);
+  });
+
+  it("does renew a link whose window has already run out", async () => {
+    const doc = resumeDoc({
+      shareId: "existing",
+      sharingEnabled: true,
+      shareExpiresAt: new Date("2020-01-01T00:00:00.000Z"),
+    });
+    vi.mocked(ResumeModel.findOne).mockResolvedValue(doc as never);
+
+    const result = await service.setSharing(true);
+
+    expect(new Date(result.shareExpiresAt!).getTime()).toBeGreaterThan(Date.now());
+  });
+
+  // A link from before expiry existed stays non-expiring until the owner
+  // does something explicit — rotating it, or switching sharing off and
+  // back on. A redundant enable is not that.
+  it("leaves a legacy link without an expiry when sharing is already on", async () => {
+    const doc = resumeDoc({ shareId: "legacy", sharingEnabled: true, shareExpiresAt: null });
+    vi.mocked(ResumeModel.findOne).mockResolvedValue(doc as never);
+
+    const result = await service.setSharing(true);
+
+    expect(doc.shareExpiresAt).toBeNull();
+    expect(result.shareExpiresAt).toBeNull();
+  });
+
   it("leaves the expiry alone when sharing is turned off", async () => {
     const expiry = new Date("2030-01-01T00:00:00.000Z");
     const doc = resumeDoc({ shareId: "existing", sharingEnabled: true, shareExpiresAt: expiry });

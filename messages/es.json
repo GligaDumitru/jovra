@@ -144,6 +144,6 @@
     "done": "Listo",
     "newLink": "Obtener un enlace nuevo",
     "newLinkCreated": "Enlace nuevo creado",
-    "expiresHint": "Los enlaces caducan 90 días después de activar el uso compartido."
+    "expiresHint": "Los enlaces caducan 90 días después de crearse."
   }
 }

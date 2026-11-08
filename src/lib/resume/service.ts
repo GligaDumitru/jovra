@@ -291,9 +291,14 @@ export async function setSharing(enabled: boolean, resumeId?: string) {
   if (enabled && !resume.shareId) {
     resume.shareId = randomBytes(9).toString("base64url");
   }
-  if (enabled) {
-    // Re-enabling restarts the clock, including for a link whose window
-    // had already run out — turning sharing back on is an explicit act.
+  // Stamped when a link starts sharing, not on every call that says
+  // enabled. A second tab re-sending setSharing(true) on a link that is
+  // already live would otherwise keep pushing its expiry out, which is a
+  // renewal nobody asked for. Re-enabling after sharing was off, or on a
+  // window that has already run out, is an explicit act and does restart
+  // the clock; a legacy link with no expiry at all keeps none until then.
+  const windowHasRunOut = Boolean(resume.shareExpiresAt && resume.shareExpiresAt <= new Date());
+  if (enabled && (!resume.sharingEnabled || windowHasRunOut)) {
     resume.shareExpiresAt = new Date(Date.now() + SHARE_LINK_TTL_MS);
   }
   resume.sharingEnabled = enabled;
