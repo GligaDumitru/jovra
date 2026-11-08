@@ -116,53 +116,42 @@ export async function consumeRateLimit(
   };
 }
 
-// Reads the current window without incrementing it. The auth buckets use
-// this so that only *failed* attempts cost budget: a person signing in
-// correctly thirty times (or a test suite doing the same) is not the
-// thing being limited, and charging them for it locks out the legitimate
-// case long before it inconveniences anyone guessing.
-export async function peekRateLimit(
-  bucket: RateLimitBucket,
-  key: string,
-): Promise<RateLimitResult> {
-  const { limit, windowMs } = POLICIES[bucket];
-  const now = Date.now();
-  const windowStart = Math.floor(now / windowMs) * windowMs;
-  const resetAt = windowStart + windowMs;
+// Releases one unit back to a window. Paired with consumeRateLimit to
+// make "charge only for X" atomic: reserve the budget first, then refund
+// it when X turns out not to have happened. A peek-then-charge sequence
+// looks equivalent and is not — concurrent callers all pass the peek
+// while the count is still below the limit, and all proceed.
+//
+// No upsert: a refund against a window that no longer exists (it expired
+// between the two calls) should do nothing, not resurrect it.
+export async function refundRateLimit(bucket: RateLimitBucket, key: string): Promise<void> {
+  const { windowMs } = POLICIES[bucket];
+  const windowStart = Math.floor(Date.now() / windowMs) * windowMs;
 
   await connectToDatabase();
 
-  const doc = await RateLimitModel.findById(`${bucket}:${key}:${windowStart}`).lean();
-  const count: number = doc?.count ?? 0;
-
-  return {
-    allowed: count < limit,
-    limit,
-    remaining: Math.max(0, limit - count),
-    retryAfterSeconds: Math.max(1, Math.ceil((resetAt - now) / 1000)),
-  };
-}
-
-export async function peekRateLimitForCaller(bucket: RateLimitBucket): Promise<RateLimitResult> {
-  return peekRateLimit(bucket, await callerKey());
+  await RateLimitModel.updateOne(
+    { _id: `${bucket}:${key}:${windowStart}`, count: { $gt: 0 } },
+    { $inc: { count: -1 } },
+  );
 }
 
 // Mail is limited on two axes at once: per recipient (don't let one
 // inbox be bombed) and per source (don't let one caller spray thousands
 // of addresses). Both are consumed, so neither axis can be sidestepped
 // by varying the other.
-export async function peekEmailRateLimit(recipient: string): Promise<RateLimitResult> {
-  const perRecipient = await peekRateLimit("email-send", `email:${recipient.toLowerCase()}`);
-  if (!perRecipient.allowed) {
-    return perRecipient;
-  }
-  return peekRateLimit("email-source", `ip:${await callerIp()}`);
-}
-
 export async function consumeEmailRateLimit(recipient: string): Promise<RateLimitResult> {
   const perRecipient = await consumeRateLimit("email-send", `email:${recipient.toLowerCase()}`);
   const perSource = await consumeRateLimit("email-source", `ip:${await callerIp()}`);
   return perRecipient.allowed ? perSource : perRecipient;
+}
+
+// Gives back what consumeEmailRateLimit took, for the case where the
+// message turned out not to be sent (requestLoginLink's own resend
+// cooldown). Both axes, so the pair stays balanced.
+export async function refundEmailRateLimit(recipient: string): Promise<void> {
+  await refundRateLimit("email-send", `email:${recipient.toLowerCase()}`);
+  await refundRateLimit("email-source", `ip:${await callerIp()}`);
 }
 
 // Convenience for the common case: limit this caller on this bucket.
@@ -173,6 +162,10 @@ export async function consumeRateLimitForCaller(bucket: RateLimitBucket): Promis
 // A rate-limited response for Route Handlers. Retry-After is a real
 // header clients and crawlers already understand, so it is worth setting
 // rather than returning a bare 429.
+export async function refundRateLimitForCaller(bucket: RateLimitBucket): Promise<void> {
+  await refundRateLimit(bucket, await callerKey());
+}
+
 export function rateLimitResponse(result: RateLimitResult): Response {
   return Response.json(
     { error: "Too many requests. Try again shortly." },

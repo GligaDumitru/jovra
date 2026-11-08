@@ -2,11 +2,7 @@ import { AuthError } from "next-auth";
 import { NextResponse } from "next/server";
 
 import { signIn } from "@/auth";
-import {
-  consumeRateLimitForCaller,
-  peekRateLimitForCaller,
-  rateLimitResponse,
-} from "@/lib/rate-limit";
+import { consumeRateLimitForCaller, rateLimitResponse } from "@/lib/rate-limit";
 
 // Magic-link sign-in — reached by clicking the emailed link, so this is a
 // GET a browser navigates to directly, not a Server Action a form submits.
@@ -14,8 +10,12 @@ import {
 // app/actions/auth.ts: a successful signIn() throws Next.js's internal
 // redirect signal, which must propagate past this catch, not be caught.
 export async function GET(request: Request) {
-  // Only a failed attempt costs budget — see src/auth.ts for why.
-  const budget = await peekRateLimitForCaller("auth-attempt");
+  // Reserved up front — see src/auth.ts. There is no refund on the happy
+  // path here: a successful signIn throws Next's redirect signal, which
+  // must propagate rather than be caught, so there is no point after it
+  // at which this handler still runs. A magic link is single-use and
+  // arrives by mail, so a user cannot reach this often enough to matter.
+  const budget = await consumeRateLimitForCaller("auth-attempt");
   if (!budget.allowed) {
     return rateLimitResponse(budget);
   }
@@ -33,7 +33,6 @@ export async function GET(request: Request) {
     await signIn("login-link", { token, redirectTo: "/" });
   } catch (error) {
     if (error instanceof AuthError) {
-      await consumeRateLimitForCaller("auth-attempt");
       redirectUrl.searchParams.set("error", "invalid_token");
       return NextResponse.redirect(redirectUrl);
     }

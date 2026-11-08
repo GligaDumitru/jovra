@@ -5,7 +5,7 @@ vi.mock("next/headers", () => ({ headers: vi.fn() }));
 vi.mock("@/lib/auth/dal", () => ({ getSession: vi.fn() }));
 vi.mock("@/lib/db", () => ({ connectToDatabase: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("@/models/RateLimit", () => ({
-  RateLimitModel: { findOneAndUpdate: vi.fn(), findById: vi.fn() },
+  RateLimitModel: { findOneAndUpdate: vi.fn(), updateOne: vi.fn() },
 }));
 
 import { getSession } from "@/lib/auth/dal";
@@ -14,8 +14,9 @@ import {
   callerKey,
   consumeEmailRateLimit,
   consumeRateLimit,
-  peekRateLimit,
   rateLimitResponse,
+  refundEmailRateLimit,
+  refundRateLimit,
 } from "@/lib/rate-limit";
 import { RateLimitModel } from "@/models/RateLimit";
 import { headers } from "next/headers";
@@ -174,38 +175,43 @@ describe("consumeEmailRateLimit", () => {
   });
 });
 
-describe("peekRateLimit", () => {
-  function storedCount(count: number | null) {
-    vi.mocked(RateLimitModel.findById).mockReturnValue({
-      lean: vi.fn().mockResolvedValue(count === null ? null : { count }),
-    } as never);
-  }
+describe("refundRateLimit", () => {
+  // The pairing that makes "charge only for failures" safe: reserve
+  // first, give it back if the thing being charged for did not happen.
+  // A peek-then-charge sequence reads as equivalent and is not —
+  // concurrent callers all pass the peek while the count is still low.
+  it("decrements the same window the charge went to", async () => {
+    await refundRateLimit("auth-attempt", "ip:1.2.3.4");
 
-  // The auth buckets charge only for failures, so they need to ask
-  // "is there budget left" without spending any.
-  it("reports the remaining budget without incrementing anything", async () => {
-    storedCount(4);
-
-    const result = await peekRateLimit("email-send", "ip:1.2.3.4");
-
-    expect(result).toMatchObject({ allowed: true, limit: 20, remaining: 16 });
-    expect(RateLimitModel.findOneAndUpdate).not.toHaveBeenCalled();
+    const [filter, update] = vi.mocked(RateLimitModel.updateOne).mock.calls[0] as unknown as [
+      { _id: string; count: { $gt: number } },
+      { $inc: { count: number } },
+    ];
+    expect(filter._id).toMatch(/^auth-attempt:ip:1\.2\.3\.4:\d+$/);
+    expect(update).toEqual({ $inc: { count: -1 } });
   });
 
-  it("is already exhausted at the limit, since no further attempt would fit", async () => {
-    storedCount(20);
-    await expect(peekRateLimit("email-send", "ip:1.2.3.4")).resolves.toMatchObject({
-      allowed: false,
-      remaining: 0,
-    });
+  // No upsert, and guarded on a positive count: a refund against a window
+  // that expired in between must do nothing, not resurrect it or drive it
+  // negative.
+  it("never creates or underflows a window", async () => {
+    await refundRateLimit("ai", "user:u1");
+
+    const [filter, , options] = vi.mocked(RateLimitModel.updateOne).mock.calls[0];
+    expect((filter as unknown as { count: unknown }).count).toEqual({ $gt: 0 });
+    expect(options).toBeUndefined();
   });
 
-  it("treats an absent window as a full budget", async () => {
-    storedCount(null);
-    await expect(peekRateLimit("ai", "user:u1")).resolves.toMatchObject({
-      allowed: true,
-      remaining: 20,
-    });
+  it("gives back both axes of an email charge", async () => {
+    vi.mocked(headers).mockResolvedValue(headerJar({ "x-real-ip": "198.51.100.4" }) as never);
+
+    await refundEmailRateLimit("Ada@Example.com");
+
+    const ids = vi
+      .mocked(RateLimitModel.updateOne)
+      .mock.calls.map(([filter]) => String((filter as unknown as { _id: string })._id));
+    expect(ids[0]).toMatch(/^email-send:email:ada@example\.com:\d+$/);
+    expect(ids[1]).toMatch(/^email-source:ip:198\.51\.100\.4:\d+$/);
   });
 });
 

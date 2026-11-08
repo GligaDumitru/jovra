@@ -24,7 +24,7 @@ vi.mock("@/lib/auth/dal", () => ({ requireUser: vi.fn() }));
 vi.mock("@/lib/rate-limit", () => ({
   consumeEmailRateLimit: vi.fn(),
   consumeRateLimitForCaller: vi.fn(),
-  peekEmailRateLimit: vi.fn(),
+  refundEmailRateLimit: vi.fn(),
 }));
 
 import { redirect } from "next/navigation";
@@ -55,7 +55,7 @@ import {
 import {
   consumeEmailRateLimit,
   consumeRateLimitForCaller,
-  peekEmailRateLimit,
+  refundEmailRateLimit,
 } from "@/lib/rate-limit";
 
 beforeEach(() => {
@@ -73,12 +73,6 @@ beforeEach(() => {
     retryAfterSeconds: 0,
   });
   vi.mocked(consumeEmailRateLimit).mockResolvedValue({
-    allowed: true,
-    limit: 20,
-    remaining: 19,
-    retryAfterSeconds: 0,
-  });
-  vi.mocked(peekEmailRateLimit).mockResolvedValue({
     allowed: true,
     limit: 20,
     remaining: 19,
@@ -202,7 +196,7 @@ describe("rate limiting on the account and email paths", () => {
   // Each accepted call puts mail in an inbox the caller names, so the
   // limit is keyed on that inbox rather than on the caller.
   it("refuses an over-limit login-link request before sending mail", async () => {
-    vi.mocked(peekEmailRateLimit).mockResolvedValue({
+    vi.mocked(consumeEmailRateLimit).mockResolvedValue({
       allowed: false,
       limit: 20,
       remaining: 0,
@@ -212,27 +206,31 @@ describe("rate limiting on the account and email paths", () => {
     const result = await requestLoginLinkAction({ email: "someone@x.com" });
 
     expect(result).toEqual({ error: "Too many requests. Try again in a little while." });
-    expect(peekEmailRateLimit).toHaveBeenCalledWith("someone@x.com");
+    expect(consumeEmailRateLimit).toHaveBeenCalledWith("someone@x.com");
     expect(requestLoginLink).not.toHaveBeenCalled();
   });
 
-  // requestLoginLink no-ops inside its own 60-second resend cooldown.
-  // Charging for those would exhaust the budget just by returning to the
-  // sign-in form, which is the first step of every password login too.
-  it("charges the budget only when mail actually went out", async () => {
+  // requestLoginLink no-ops inside its own 60-second resend cooldown, and
+  // charging for those would exhaust the budget just by returning to the
+  // sign-in form. The budget is reserved up front and given back instead
+  // of being checked first and charged later, which would let concurrent
+  // requests all pass the check and all send.
+  it("refunds the reservation when no mail went out", async () => {
     vi.mocked(requestLoginLink).mockResolvedValue({ sent: false });
 
     await requestLoginLinkAction({ email: "someone@x.com" });
 
-    expect(consumeEmailRateLimit).not.toHaveBeenCalled();
+    expect(consumeEmailRateLimit).toHaveBeenCalledWith("someone@x.com");
+    expect(refundEmailRateLimit).toHaveBeenCalledWith("someone@x.com");
   });
 
-  it("charges the budget when a message is sent", async () => {
+  it("keeps the reservation when a message is sent", async () => {
     vi.mocked(requestLoginLink).mockResolvedValue({ sent: true });
 
     await requestLoginLinkAction({ email: "someone@x.com" });
 
     expect(consumeEmailRateLimit).toHaveBeenCalledWith("someone@x.com");
+    expect(refundEmailRateLimit).not.toHaveBeenCalled();
   });
 });
 

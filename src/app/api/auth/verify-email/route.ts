@@ -3,13 +3,14 @@ import { NextResponse } from "next/server";
 import { verifyEmailToken } from "@/lib/auth/service";
 import {
   consumeRateLimitForCaller,
-  peekRateLimitForCaller,
   rateLimitResponse,
+  refundRateLimitForCaller,
 } from "@/lib/rate-limit";
 
 export async function GET(request: Request) {
-  // Only a failed attempt costs budget — see src/auth.ts for why.
-  const budget = await peekRateLimitForCaller("auth-attempt");
+  // Reserved up front and refunded on success, so only failed attempts
+  // cost budget without a check-then-charge race — see src/auth.ts.
+  const budget = await consumeRateLimitForCaller("auth-attempt");
   if (!budget.allowed) {
     return rateLimitResponse(budget);
   }
@@ -24,8 +25,8 @@ export async function GET(request: Request) {
   }
 
   const result = await verifyEmailToken(token);
-  if (!result.success) {
-    await consumeRateLimitForCaller("auth-attempt");
+  if (result.success) {
+    await refundRateLimitForCaller("auth-attempt");
   }
   redirectUrl.searchParams.set(
     result.success ? "verified" : "error",

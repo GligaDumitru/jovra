@@ -17,7 +17,7 @@ import {
 import {
   consumeEmailRateLimit,
   consumeRateLimitForCaller,
-  peekEmailRateLimit,
+  refundEmailRateLimit,
 } from "@/lib/rate-limit";
 import type {
   ClaimEmailInput,
@@ -114,18 +114,21 @@ export async function requestLoginLinkAction(input: RequestLoginLinkInput): Prom
   // Metered per recipient rather than per caller: this action is also the
   // first step of the ordinary sign-in flow, so keying it on the sender's
   // address would lock out everyone behind one office connection.
-  // peek/consume rather than a single charge, because requestLoginLink
-  // no-ops inside its own 60-second resend cooldown — only mail that
-  // actually goes out should cost budget, or simply reaching the password
-  // step repeatedly would exhaust it.
-  const budget = await peekEmailRateLimit(parsed.data.email);
+  // Reserve first, refund if no mail went out. requestLoginLink no-ops
+  // inside its own 60-second resend cooldown, and charging for those
+  // would exhaust the budget just by returning to the sign-in form — but
+  // checking the budget before sending and charging after would let a
+  // burst of concurrent requests all pass the check while the count is
+  // still low, and all send. Reserving is the only ordering that holds
+  // under concurrency.
+  const budget = await consumeEmailRateLimit(parsed.data.email);
   if (!budget.allowed) {
     return { error: "Too many requests. Try again in a little while." };
   }
 
   const { sent } = await requestLoginLink(parsed.data.email);
-  if (sent) {
-    await consumeEmailRateLimit(parsed.data.email);
+  if (!sent) {
+    await refundEmailRateLimit(parsed.data.email);
   }
 
   return { message: "Check your email for the link." };

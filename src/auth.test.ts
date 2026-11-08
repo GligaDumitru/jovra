@@ -21,7 +21,7 @@ vi.mock("@/lib/db", () => ({ connectToDatabase: vi.fn().mockResolvedValue(undefi
 vi.mock("@/lib/rate-limit", () => ({
   callerIp: vi.fn(),
   consumeRateLimit: vi.fn(),
-  peekRateLimit: vi.fn(),
+  refundRateLimit: vi.fn(),
 }));
 vi.mock("@/models/User", () => ({
   UserModel: { findOne: vi.fn(), create: vi.fn() },
@@ -31,7 +31,7 @@ import NextAuth from "next-auth";
 
 import { verifyPassword } from "@/lib/auth/password";
 import { consumeOnboardingClaimToken, verifyLoginLinkToken } from "@/lib/auth/service";
-import { callerIp, consumeRateLimit, peekRateLimit } from "@/lib/rate-limit";
+import { callerIp, consumeRateLimit, refundRateLimit } from "@/lib/rate-limit";
 import { UserModel } from "@/models/User";
 
 function queryMock(resolvedValue: unknown) {
@@ -59,7 +59,7 @@ beforeEach(() => {
   // Reset first: the limiter defaults to "allowed" for every spec that
   // isn't about rate limiting.
   vi.mocked(callerIp).mockResolvedValue("1.2.3.4");
-  vi.mocked(peekRateLimit).mockResolvedValue({
+  vi.mocked(consumeRateLimit).mockResolvedValue({
     allowed: true,
     limit: 100,
     remaining: 99,
@@ -143,7 +143,7 @@ describe("password credentials provider", () => {
 // Credential stuffing is the attack on this provider specifically.
 describe("password provider rate limiting", () => {
   it("refuses an over-limit caller without checking the password", async () => {
-    vi.mocked(peekRateLimit).mockResolvedValue({
+    vi.mocked(consumeRateLimit).mockResolvedValue({
       allowed: false,
       limit: 100,
       remaining: 0,
@@ -164,7 +164,7 @@ describe("password provider rate limiting", () => {
   // Only failures cost budget. Charging successful sign-ins would lock out
   // the legitimate case — a shared office address, or this project's own
   // e2e suite — long before it inconvenienced anyone guessing.
-  it("charges the budget for a wrong password", async () => {
+  it("keeps the reserved attempt for a wrong password", async () => {
     vi.mocked(UserModel.findOne).mockResolvedValue({
       _id: { toString: () => "u1" },
       email: "a@b.com",
@@ -177,18 +177,22 @@ describe("password provider rate limiting", () => {
     await config.providers[1].authorize?.({ email: "a@b.com", password: "wrong" });
 
     expect(consumeRateLimit).toHaveBeenCalledWith("auth-attempt", "ip:1.2.3.4");
+    expect(refundRateLimit).not.toHaveBeenCalled();
   });
 
-  it("charges the budget for an unknown account", async () => {
+  it("keeps the reserved attempt for an unknown account", async () => {
     vi.mocked(UserModel.findOne).mockResolvedValue(null as never);
 
     const config = await loadConfig();
     await config.providers[1].authorize?.({ email: "nobody@b.com", password: "whatever" });
 
     expect(consumeRateLimit).toHaveBeenCalledWith("auth-attempt", "ip:1.2.3.4");
+    expect(refundRateLimit).not.toHaveBeenCalled();
   });
 
-  it("does not charge the budget for a successful sign-in", async () => {
+  // Reserved then given back, rather than checked then charged: a check
+  // first would let concurrent attempts all pass while the count is low.
+  it("refunds the reserved attempt on a successful sign-in", async () => {
     vi.mocked(UserModel.findOne).mockResolvedValue({
       _id: { toString: () => "u1" },
       email: "a@b.com",
@@ -205,7 +209,7 @@ describe("password provider rate limiting", () => {
     });
 
     expect(result).toEqual({ id: "u1", email: "a@b.com", name: "Ana" });
-    expect(consumeRateLimit).not.toHaveBeenCalled();
+    expect(refundRateLimit).toHaveBeenCalledWith("auth-attempt", "ip:1.2.3.4");
   });
 });
 
