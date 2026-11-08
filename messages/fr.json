@@ -141,6 +141,9 @@
     "copyLink": "Copier le lien",
     "copied": "Copié",
     "disabledHint": "Toute personne disposant du lien peut consulter une copie en lecture seule de ce CV. Rien n'est partagé tant que vous n'avez pas activé le partage.",
-    "done": "Terminé"
+    "done": "Terminé",
+    "newLink": "Obtenir un nouveau lien",
+    "newLinkCreated": "Nouveau lien créé",
+    "expiresHint": "Les liens expirent 90 jours après leur création."
   }
 }

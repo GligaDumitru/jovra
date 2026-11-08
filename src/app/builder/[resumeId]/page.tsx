@@ -56,6 +56,9 @@ async function BuilderData({ params }: { params: Promise<{ resumeId: string }> }
       initialTextSettings={resume.textSettings ?? defaultTextSettings}
       initialLayoutSettings={resume.layoutSettings ?? defaultLayoutSettings}
       initialShareId={resume.shareId ?? null}
+      initialShareExpiresAt={
+        resume.shareExpiresAt ? new Date(resume.shareExpiresAt).toISOString() : null
+      }
       initialSharingEnabled={resume.sharingEnabled ?? false}
       initialUpdatedAt={resume.updatedAt ? resume.updatedAt.toISOString() : null}
     />

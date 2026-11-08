@@ -1,6 +1,11 @@
 import { expect, test } from "@playwright/test";
 
-import { E2E_SHARE_PAGINATED_USER, E2E_SHARE_USER } from "./env";
+import {
+  E2E_EXPIRED_SHARE_ID,
+  E2E_SHARE_PAGINATED_USER,
+  E2E_SHARE_ROTATE_USER,
+  E2E_SHARE_USER,
+} from "./env";
 
 test("enabling sharing produces a working public link, disabling it 404s that link", async ({
   page,
@@ -181,4 +186,55 @@ test("sharing settings are hidden behind a compact trigger until opened", async 
 
   await page.getByRole("button", { name: "Done" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
+});
+
+// A share link used to be permanent and irrevocable short of turning
+// sharing off for everyone. These cover the two halves of the fix: a
+// link can be replaced without disabling sharing, and an expired one
+// stops working on its own.
+test("getting a new link revokes the old one while sharing stays on", async ({ page, browser }) => {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(E2E_SHARE_ROTATE_USER.email);
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "Use password instead" }).click();
+  await page.getByLabel("Password").fill(E2E_SHARE_ROTATE_USER.password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL("/");
+  await page.goto("/builder");
+
+  await page.getByRole("button", { name: "Share", exact: true }).click();
+  await page.getByRole("switch", { name: "Sharing off" }).click();
+  await expect(page.getByRole("switch", { name: "Sharing on" })).toBeVisible();
+
+  const firstUrl = (await page.getByText(/\/r\//).textContent())!.trim();
+
+  await page.getByRole("button", { name: "Get a new link" }).click();
+  await expect(page.getByRole("button", { name: "New link created" })).toBeVisible();
+
+  const secondUrl = (await page.getByText(/\/r\//).textContent())!.trim();
+  expect(secondUrl).not.toBe(firstUrl);
+
+  const publicContext = await browser.newContext();
+  const publicPage = await publicContext.newPage();
+
+  // The new link works...
+  await publicPage.goto(secondUrl);
+  await expect(publicPage.getByRole("heading", { name: "E2E Share Rotate User" })).toBeVisible();
+
+  // ...and the old one is gone, without sharing having been turned off.
+  await publicPage.goto(firstUrl);
+  await expect(
+    publicPage.getByRole("heading", { name: "This page didn't make the cut" }),
+  ).toBeVisible();
+
+  await publicContext.close();
+  await expect(page.getByRole("switch", { name: "Sharing on" })).toBeVisible();
+});
+
+test("a share link past its expiry no longer resolves", async ({ page }) => {
+  // Seeded already expired (global-setup.ts) — the 90-day window cannot
+  // be waited out in a test, and faking the server's clock from here
+  // would prove less than seeding the state the clock produces.
+  await page.goto(`/r/${E2E_EXPIRED_SHARE_ID}`);
+  await expect(page.getByRole("heading", { name: "This page didn't make the cut" })).toBeVisible();
 });

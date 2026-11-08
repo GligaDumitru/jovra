@@ -98,6 +98,9 @@ export function BuilderShell({
   initialTextSettings,
   initialLayoutSettings,
   initialShareId,
+  // Optional: a resume created before share expiry existed simply has
+  // none, and the dialog renders accordingly.
+  initialShareExpiresAt = null,
   initialSharingEnabled,
   initialUpdatedAt,
 }: {
@@ -121,6 +124,7 @@ export function BuilderShell({
   initialTextSettings: TextSettingsInput;
   initialLayoutSettings: LayoutSettingsInput;
   initialShareId: string | null;
+  initialShareExpiresAt?: string | null;
   initialSharingEnabled: boolean;
   // Stale-write detection — the resume's updatedAt at load time, compared
   // server-side on every save. Null on a brand-new, never-saved draft.
@@ -547,6 +551,7 @@ export function BuilderShell({
               <ShareDialog
                 labels={labels}
                 initialShareId={initialShareId}
+                initialShareExpiresAt={initialShareExpiresAt}
                 initialSharingEnabled={initialSharingEnabled}
               />
               <div className="flex gap-2">

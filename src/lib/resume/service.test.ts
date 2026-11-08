@@ -455,7 +455,7 @@ describe("markResumeExported", () => {
 });
 
 describe("getSharedResume", () => {
-  it("only matches an enabled, non-archived share", async () => {
+  it("only matches an enabled, non-archived, unexpired share", async () => {
     vi.mocked(ResumeModel.findOne).mockReturnValue(queryMock({ _id: "r1" }) as never);
 
     await service.getSharedResume("share-1");
@@ -464,7 +464,127 @@ describe("getSharedResume", () => {
       shareId: "share-1",
       sharingEnabled: true,
       archivedAt: null,
+      // A link issued before expiry existed has no date and keeps
+      // working; everything issued since stops at its own.
+      $or: [{ shareExpiresAt: null }, { shareExpiresAt: { $gt: expect.any(Date) } }],
     });
+  });
+});
+
+describe("setSharing and rotateShareLink", () => {
+  function resumeDoc(overrides: Record<string, unknown> = {}) {
+    return {
+      shareId: null,
+      sharingEnabled: false,
+      shareExpiresAt: null,
+      updatedAt: new Date("2024-01-01T00:00:00.000Z"),
+      save: vi.fn().mockResolvedValue(undefined),
+      ...overrides,
+    };
+  }
+
+  beforeEach(() => {
+    vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
+  });
+
+  it("stamps an expiry when sharing is turned on", async () => {
+    const doc = resumeDoc();
+    vi.mocked(ResumeModel.findOne).mockResolvedValue(doc as never);
+
+    const result = await service.setSharing(true);
+
+    expect(doc.shareId).toMatch(/^[A-Za-z0-9_-]+$/);
+    expect(new Date(result.shareExpiresAt!).getTime()).toBeGreaterThan(Date.now());
+  });
+
+  // Turning sharing back on is an explicit act, so it restarts the clock
+  // even on a link whose window had already run out.
+  it("restarts the window when sharing is re-enabled on an existing link", async () => {
+    const doc = resumeDoc({
+      shareId: "existing",
+      shareExpiresAt: new Date("2020-01-01T00:00:00.000Z"),
+    });
+    vi.mocked(ResumeModel.findOne).mockResolvedValue(doc as never);
+
+    const result = await service.setSharing(true);
+
+    expect(doc.shareId).toBe("existing");
+    expect(new Date(result.shareExpiresAt!).getTime()).toBeGreaterThan(Date.now());
+  });
+
+  // A second tab re-sending setSharing(true) on a link that is already
+  // live would otherwise keep pushing its expiry out — a renewal nobody
+  // asked for, on a link the owner may have shared months ago.
+  it("does not renew a live link when sharing is already on", async () => {
+    const expiry = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000);
+    const doc = resumeDoc({ shareId: "existing", sharingEnabled: true, shareExpiresAt: expiry });
+    vi.mocked(ResumeModel.findOne).mockResolvedValue(doc as never);
+
+    await service.setSharing(true);
+
+    expect(doc.shareExpiresAt).toBe(expiry);
+  });
+
+  it("does renew a link whose window has already run out", async () => {
+    const doc = resumeDoc({
+      shareId: "existing",
+      sharingEnabled: true,
+      shareExpiresAt: new Date("2020-01-01T00:00:00.000Z"),
+    });
+    vi.mocked(ResumeModel.findOne).mockResolvedValue(doc as never);
+
+    const result = await service.setSharing(true);
+
+    expect(new Date(result.shareExpiresAt!).getTime()).toBeGreaterThan(Date.now());
+  });
+
+  // A link from before expiry existed stays non-expiring until the owner
+  // does something explicit — rotating it, or switching sharing off and
+  // back on. A redundant enable is not that.
+  it("leaves a legacy link without an expiry when sharing is already on", async () => {
+    const doc = resumeDoc({ shareId: "legacy", sharingEnabled: true, shareExpiresAt: null });
+    vi.mocked(ResumeModel.findOne).mockResolvedValue(doc as never);
+
+    const result = await service.setSharing(true);
+
+    expect(doc.shareExpiresAt).toBeNull();
+    expect(result.shareExpiresAt).toBeNull();
+  });
+
+  it("leaves the expiry alone when sharing is turned off", async () => {
+    const expiry = new Date("2030-01-01T00:00:00.000Z");
+    const doc = resumeDoc({ shareId: "existing", sharingEnabled: true, shareExpiresAt: expiry });
+    vi.mocked(ResumeModel.findOne).mockResolvedValue(doc as never);
+
+    await service.setSharing(false);
+
+    expect(doc.shareExpiresAt).toBe(expiry);
+    expect(doc.sharingEnabled).toBe(false);
+  });
+
+  // Revoking one link without revoking sharing for everyone else.
+  it("rotating replaces the id and starts a fresh window", async () => {
+    const doc = resumeDoc({
+      shareId: "old-id",
+      sharingEnabled: true,
+      shareExpiresAt: new Date("2025-01-01T00:00:00.000Z"),
+    });
+    vi.mocked(ResumeModel.findOne).mockResolvedValue(doc as never);
+
+    const result = await service.rotateShareLink();
+
+    expect(result.shareId).not.toBe("old-id");
+    expect(doc.sharingEnabled).toBe(true);
+    expect(new Date(result.shareExpiresAt).getTime()).toBeGreaterThan(Date.now());
+  });
+
+  it("refuses to rotate a resume the caller does not own", async () => {
+    vi.mocked(ResumeModel.findOne).mockResolvedValue(null as never);
+
+    await expect(service.rotateShareLink("someone-elses")).rejects.toThrow(
+      "No resume to rotate a share link for",
+    );
   });
 });
 

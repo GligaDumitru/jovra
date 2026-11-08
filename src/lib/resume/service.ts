@@ -266,6 +266,11 @@ export async function saveResumeSection(
   return { ...saved, conflict };
 }
 
+// Long enough not to interrupt an active job hunt, short enough that a
+// link posted somewhere forgotten stops working. Re-enabling sharing or
+// rotating the link starts a fresh window.
+const SHARE_LINK_TTL_MS = 90 * 24 * 60 * 60 * 1000;
+
 export async function setSharing(enabled: boolean, resumeId?: string) {
   const session = await getSession();
   await connectToDatabase();
@@ -286,12 +291,55 @@ export async function setSharing(enabled: boolean, resumeId?: string) {
   if (enabled && !resume.shareId) {
     resume.shareId = randomBytes(9).toString("base64url");
   }
+  // Stamped when a link starts sharing, not on every call that says
+  // enabled. A second tab re-sending setSharing(true) on a link that is
+  // already live would otherwise keep pushing its expiry out, which is a
+  // renewal nobody asked for. Re-enabling after sharing was off, or on a
+  // window that has already run out, is an explicit act and does restart
+  // the clock; a legacy link with no expiry at all keeps none until then.
+  const windowHasRunOut = Boolean(resume.shareExpiresAt && resume.shareExpiresAt <= new Date());
+  if (enabled && (!resume.sharingEnabled || windowHasRunOut)) {
+    resume.shareExpiresAt = new Date(Date.now() + SHARE_LINK_TTL_MS);
+  }
   resume.sharingEnabled = enabled;
   await resume.save({ validateModifiedOnly: true });
 
   return {
     shareId: resume.shareId,
     sharingEnabled: resume.sharingEnabled,
+    shareExpiresAt: resume.shareExpiresAt ? resume.shareExpiresAt.toISOString() : null,
+    updatedAt: resume.updatedAt.toISOString(),
+  };
+}
+
+// Invalidates the old link and issues a new one. Until now the only way
+// to revoke a link that had been forwarded further than intended was to
+// turn sharing off entirely, which also took it away from everyone the
+// owner did mean to share it with.
+export async function rotateShareLink(resumeId?: string) {
+  const session = await getSession();
+  await connectToDatabase();
+
+  const userId = session?.user?.id;
+  const anonId = userId ? undefined : (await cookies()).get(ANON_DRAFT_COOKIE)?.value;
+
+  if (!userId && !anonId) {
+    throw new Error("No resume identity available to rotate a share link for");
+  }
+
+  const resume = await ResumeModel.findOne(resumeFilter(userId, anonId, resumeId));
+  if (!resume) {
+    throw new Error("No resume to rotate a share link for");
+  }
+
+  resume.shareId = randomBytes(9).toString("base64url");
+  resume.shareExpiresAt = new Date(Date.now() + SHARE_LINK_TTL_MS);
+  await resume.save({ validateModifiedOnly: true });
+
+  return {
+    shareId: resume.shareId,
+    sharingEnabled: resume.sharingEnabled,
+    shareExpiresAt: resume.shareExpiresAt.toISOString(),
     updatedAt: resume.updatedAt.toISOString(),
   };
 }
@@ -366,7 +414,15 @@ export async function markResumeExported(resumeId?: string) {
 // old link. Archived (soft-deleted) resumes are excluded too.
 export async function getSharedResume(shareId: string) {
   await connectToDatabase();
-  return ResumeModel.findOne({ shareId, sharingEnabled: true, archivedAt: null }).lean();
+  // shareExpiresAt null means a link issued before expiry existed — those
+  // keep working rather than breaking on deploy; every link issued since
+  // carries a date and stops at it.
+  return ResumeModel.findOne({
+    shareId,
+    sharingEnabled: true,
+    archivedAt: null,
+    $or: [{ shareExpiresAt: null }, { shareExpiresAt: { $gt: new Date() } }],
+  }).lean();
 }
 
 // Durable half of the undo story — a separate, self-purging (TTL-indexed)

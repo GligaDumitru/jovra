@@ -46,6 +46,9 @@ export async function getBuilderLabels() {
     copied: s("copied"),
     shareDisabledHint: s("disabledHint"),
     shareDone: s("done"),
+    shareNewLink: s("newLink"),
+    shareNewLinkCreated: s("newLinkCreated"),
+    shareExpiresHint: s("expiresHint"),
   };
 }
 
