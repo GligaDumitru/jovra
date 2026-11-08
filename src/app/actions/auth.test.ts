@@ -31,6 +31,7 @@ import { redirect } from "next/navigation";
 
 import {
   claimEmailAction,
+  completeLoginLinkAction,
   forgotPasswordAction,
   githubSignInAction,
   linkGithubAccountAction,
@@ -333,6 +334,63 @@ describe("claimEmailAction", () => {
     const result = await claimEmailAction({ email: "new@x.com", name: "Ada" }, "/builder");
 
     expect(result).toEqual({ error: "Something went wrong signing you in. Try again." });
+  });
+});
+
+// The emailed link used to sign the visitor in on GET, which made it
+// login CSRF. It now lands on a page whose button calls this.
+describe("completeLoginLinkAction", () => {
+  it("refuses an empty token without spending an attempt", async () => {
+    const result = await completeLoginLinkAction("");
+
+    expect(result).toEqual({ error: "That link is missing its sign-in code." });
+    expect(consumeRateLimitForCaller).not.toHaveBeenCalled();
+    expect(signIn).not.toHaveBeenCalled();
+  });
+
+  // redirect: false on purpose — the caller is a client transition,
+  // where a redirect thrown by signIn is swallowed and leaves the page
+  // blank. The form routes on success instead.
+  it("signs in with the login-link provider without redirecting", async () => {
+    vi.mocked(signIn).mockResolvedValue(undefined as never);
+
+    const result = await completeLoginLinkAction("a-real-token");
+
+    expect(signIn).toHaveBeenCalledWith("login-link", {
+      token: "a-real-token",
+      redirect: false,
+    });
+    expect(result).toEqual({ message: "Signed in." });
+  });
+
+  it("reports an invalid or expired link rather than throwing at the user", async () => {
+    vi.mocked(signIn).mockRejectedValue(new AuthError("CredentialsSignin"));
+
+    const result = await completeLoginLinkAction("stale-token");
+
+    expect(result).toEqual({ error: "That link is invalid or has expired." });
+  });
+
+  it("is metered, so a stolen-link guessing loop runs out of attempts", async () => {
+    vi.mocked(consumeRateLimitForCaller).mockResolvedValue({
+      allowed: false,
+      limit: 100,
+      remaining: 0,
+      retryAfterSeconds: 900,
+    });
+
+    const result = await completeLoginLinkAction("whatever");
+
+    expect(result).toEqual({ error: "Too many requests. Try again in a little while." });
+    expect(signIn).not.toHaveBeenCalled();
+  });
+
+  // A redirect thrown by a successful signIn has to reach Next, not be
+  // swallowed into an error message.
+  it("lets a non-AuthError propagate", async () => {
+    vi.mocked(signIn).mockRejectedValue(new Error("NEXT_REDIRECT"));
+
+    await expect(completeLoginLinkAction("a-real-token")).rejects.toThrow("NEXT_REDIRECT");
   });
 });
 

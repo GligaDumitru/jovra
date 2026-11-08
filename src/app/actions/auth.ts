@@ -202,6 +202,42 @@ export async function claimEmailAction(
   }
 }
 
+// The emailed magic link lands on /login-link, which renders a button
+// that calls this. The sign-in therefore happens on a POST the visitor
+// pressed, not on a GET their browser was told to make — see
+// components/auth/login-link-form.tsx.
+export async function completeLoginLinkAction(token: string): Promise<ActionResult> {
+  if (!token) {
+    return { error: "That link is missing its sign-in code." };
+  }
+
+  // Reserved, with no refund on the happy path: a successful signIn
+  // throws Next's redirect signal, which has to propagate rather than be
+  // caught, so no code after it runs. A magic link is single-use and
+  // arrives by mail, so nobody reaches this often enough for the
+  // unrefunded attempt to matter.
+  const budget = await consumeRateLimitForCaller("auth-attempt");
+  if (!budget.allowed) {
+    return { error: "Too many requests. Try again in a little while." };
+  }
+
+  // redirect: false, unlike the other signIn call sites here. Those run
+  // from a form submit that can absorb Next's redirect signal; this one
+  // is called from a transition in a client component, where the throw
+  // is swallowed and leaves the page blank instead of navigating. The
+  // caller routes on success instead.
+  try {
+    await signIn("login-link", { token, redirect: false });
+  } catch (error) {
+    if (error instanceof AuthError) {
+      return { error: "That link is invalid or has expired." };
+    }
+    throw error;
+  }
+
+  return { message: "Signed in." };
+}
+
 export async function linkGithubAccountAction(
   input: LinkGithubAccountInput,
 ): Promise<ActionResult> {

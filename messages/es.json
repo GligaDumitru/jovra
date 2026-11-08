@@ -145,5 +145,14 @@
     "newLink": "Obtener un enlace nuevo",
     "newLinkCreated": "Enlace nuevo creado",
     "expiresHint": "Los enlaces caducan 90 días después de crearse."
+  },
+  "LoginLinkPage": {
+    "title": "Inicia sesión en Jovra",
+    "description": "Confirma que fuiste tú quien pidió este enlace.",
+    "confirm": "Iniciar sesión",
+    "signingIn": "Iniciando sesión…",
+    "missingToken": "A ese enlace le falta su código de acceso. Pide uno nuevo desde la página de inicio de sesión.",
+    "invalidToken": "Ese enlace no es válido o ha caducado. Pide uno nuevo desde la página de inicio de sesión.",
+    "backToLogin": "Volver al inicio de sesión"
   }
 }

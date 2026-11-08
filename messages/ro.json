@@ -145,5 +145,14 @@
     "newLink": "Obține un link nou",
     "newLinkCreated": "Link nou creat",
     "expiresHint": "Linkurile expiră la 90 de zile după creare."
+  },
+  "LoginLinkPage": {
+    "title": "Autentifică-te în Jovra",
+    "description": "Confirmă că tu ai cerut acest link.",
+    "confirm": "Autentificare",
+    "signingIn": "Se autentifică…",
+    "missingToken": "Acestui link îi lipsește codul de autentificare. Cere unul nou din pagina de autentificare.",
+    "invalidToken": "Linkul este invalid sau a expirat. Cere unul nou din pagina de autentificare.",
+    "backToLogin": "Înapoi la autentificare"
   }
 }

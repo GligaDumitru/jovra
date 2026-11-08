@@ -145,5 +145,14 @@
     "newLink": "Obtenir un nouveau lien",
     "newLinkCreated": "Nouveau lien créé",
     "expiresHint": "Les liens expirent 90 jours après leur création."
+  },
+  "LoginLinkPage": {
+    "title": "Connexion à Jovra",
+    "description": "Confirmez que c'est bien vous qui avez demandé ce lien.",
+    "confirm": "Se connecter",
+    "signingIn": "Connexion…",
+    "missingToken": "Il manque le code de connexion à ce lien. Demandez-en un nouveau depuis la page de connexion.",
+    "invalidToken": "Ce lien est invalide ou a expiré. Demandez-en un nouveau depuis la page de connexion.",
+    "backToLogin": "Retour à la connexion"
   }
 }

@@ -145,3 +145,14 @@ export const E2E_SHARE_ROTATE_USER = {
 // Seeded with shareExpiresAt already in the past (global-setup.ts): the
 // 90-day window cannot be waited out in a test.
 export const E2E_EXPIRED_SHARE_ID = "e2eexpiredshare";
+// Magic-link happy path: the only way to exercise a real, valid token
+// end to end without a live inbox is to seed its hash directly
+// (global-setup.ts), the same "seed the hard-to-reach precondition"
+// approach E2E_LINK_USER already uses for a pending GitHub link.
+export const E2E_MAGIC_LINK_USER = {
+  email: "e2e-magic-link@jovra.test",
+  password: "E2eTestPassw0rd!",
+  name: "E2E Magic Link User",
+};
+
+export const E2E_MAGIC_LINK_TOKEN = "e2e-magic-link-token-0123456789abcdef";

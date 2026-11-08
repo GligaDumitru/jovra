@@ -167,7 +167,9 @@ export async function requestLoginLink(email: string) {
   user.loginLinkLastSentAt = new Date();
   await user.save();
 
-  const loginUrl = `${env.APP_URL}/api/auth/login-link?token=${raw}`;
+  // Points at the confirmation page, not a Route Handler that would
+  // sign the visitor in on GET — see components/auth/login-link-form.tsx.
+  const loginUrl = `${env.APP_URL}/login-link?token=${raw}`;
   try {
     await sendLoginLinkEmail(email, loginUrl);
   } catch (error) {
