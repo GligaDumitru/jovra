@@ -21,6 +21,11 @@ vi.mock("@/lib/auth/service", () => ({
   updateProfile: vi.fn(),
 }));
 vi.mock("@/lib/auth/dal", () => ({ requireUser: vi.fn() }));
+vi.mock("@/lib/rate-limit", () => ({
+  consumeEmailRateLimit: vi.fn(),
+  consumeRateLimitForCaller: vi.fn(),
+  refundEmailRateLimit: vi.fn(),
+}));
 
 import { redirect } from "next/navigation";
 
@@ -47,6 +52,11 @@ import {
   resetPassword,
   updateProfile,
 } from "@/lib/auth/service";
+import {
+  consumeEmailRateLimit,
+  consumeRateLimitForCaller,
+  refundEmailRateLimit,
+} from "@/lib/rate-limit";
 
 beforeEach(() => {
   // resetAllMocks, not clearAllMocks — also clears any mockResolvedValue/
@@ -54,6 +64,21 @@ beforeEach(() => {
   // history (a rejection left over from one test otherwise leaks into the
   // next one that calls the same mock without its own explicit setup).
   vi.resetAllMocks();
+  // Reset first: the limiter defaults to "allowed" for every spec that
+  // isn't about rate limiting.
+  vi.mocked(consumeRateLimitForCaller).mockResolvedValue({
+    allowed: true,
+    limit: 20,
+    remaining: 19,
+    retryAfterSeconds: 0,
+  });
+  vi.mocked(consumeEmailRateLimit).mockResolvedValue({
+    allowed: true,
+    limit: 20,
+    remaining: 19,
+    retryAfterSeconds: 0,
+  });
+  vi.mocked(requestLoginLink).mockResolvedValue({ sent: true });
 });
 
 describe("loginAction", () => {
@@ -153,6 +178,121 @@ describe("requestLoginLinkAction", () => {
   });
 });
 
+describe("rate limiting on the account and email paths", () => {
+  // claimEmail's collision branch mails the submitted address. Metered on
+  // signup alone, the larger signup allowance would have been a way to
+  // put more mail in one inbox than the email bucket permits.
+  it("charges the email budget for a claim that collided and sent a link", async () => {
+    vi.mocked(claimEmail).mockResolvedValue({ claimed: false, sent: true });
+
+    await claimEmailAction({ email: "taken@x.com", name: "Ada" }, "/builder");
+
+    expect(consumeEmailRateLimit).toHaveBeenCalledWith("taken@x.com");
+    expect(refundEmailRateLimit).not.toHaveBeenCalled();
+  });
+
+  it("gives it back when the claim created an account instead of mailing one", async () => {
+    vi.mocked(claimEmail).mockResolvedValue({
+      claimed: true,
+      user: { _id: "new-id" },
+      claimToken: "t",
+    } as never);
+    vi.mocked(signIn).mockResolvedValue(undefined as never);
+
+    await claimEmailAction({ email: "new@x.com", name: "Ada" }, "/builder");
+
+    expect(refundEmailRateLimit).toHaveBeenCalledWith("new@x.com");
+  });
+
+  it("gives it back when the collision path sent nothing (resend cooldown)", async () => {
+    vi.mocked(claimEmail).mockResolvedValue({ claimed: false, sent: false });
+
+    await claimEmailAction({ email: "taken@x.com", name: "Ada" }, "/builder");
+
+    expect(refundEmailRateLimit).toHaveBeenCalledWith("taken@x.com");
+  });
+
+  it("refuses a claim whose recipient has no email budget left", async () => {
+    vi.mocked(consumeEmailRateLimit).mockResolvedValue({
+      allowed: false,
+      limit: 20,
+      remaining: 0,
+      retryAfterSeconds: 900,
+    });
+
+    const result = await claimEmailAction({ email: "taken@x.com", name: "Ada" }, "/builder");
+
+    expect(result).toEqual({ error: "Too many requests. Try again in a little while." });
+    expect(claimEmail).not.toHaveBeenCalled();
+  });
+
+  it("refuses an over-limit claim before creating an account", async () => {
+    vi.mocked(consumeRateLimitForCaller).mockResolvedValue({
+      allowed: false,
+      limit: 20,
+      remaining: 0,
+      retryAfterSeconds: 900,
+    });
+
+    const result = await claimEmailAction({ email: "new@x.com", name: "Ada" }, "/builder");
+
+    expect(result).toEqual({ error: "Too many requests. Try again in a little while." });
+    expect(claimEmail).not.toHaveBeenCalled();
+  });
+
+  // Each accepted call puts mail in an inbox the caller names, so the
+  // limit is keyed on that inbox rather than on the caller.
+  it("refuses an over-limit login-link request before sending mail", async () => {
+    vi.mocked(consumeEmailRateLimit).mockResolvedValue({
+      allowed: false,
+      limit: 20,
+      remaining: 0,
+      retryAfterSeconds: 900,
+    });
+
+    const result = await requestLoginLinkAction({ email: "someone@x.com" });
+
+    expect(result).toEqual({ error: "Too many requests. Try again in a little while." });
+    expect(consumeEmailRateLimit).toHaveBeenCalledWith("someone@x.com");
+    expect(requestLoginLink).not.toHaveBeenCalled();
+  });
+
+  // requestLoginLink no-ops inside its own 60-second resend cooldown, and
+  // charging for those would exhaust the budget just by returning to the
+  // sign-in form. The budget is reserved up front and given back instead
+  // of being checked first and charged later, which would let concurrent
+  // requests all pass the check and all send.
+  it("refunds the reservation when no mail went out", async () => {
+    vi.mocked(requestLoginLink).mockResolvedValue({ sent: false });
+
+    await requestLoginLinkAction({ email: "someone@x.com" });
+
+    expect(consumeEmailRateLimit).toHaveBeenCalledWith("someone@x.com");
+    expect(refundEmailRateLimit).toHaveBeenCalledWith("someone@x.com");
+  });
+
+  // A throw between reserving and sending would otherwise leave the
+  // budget charged for a message that never went anywhere. Repeat that
+  // and the login wizard locks itself out, password option included.
+  it("gives the reservation back when the send throws, and lets the error through", async () => {
+    vi.mocked(requestLoginLink).mockRejectedValue(new Error("mail provider down"));
+
+    await expect(requestLoginLinkAction({ email: "someone@x.com" })).rejects.toThrow(
+      "mail provider down",
+    );
+    expect(refundEmailRateLimit).toHaveBeenCalledWith("someone@x.com");
+  });
+
+  it("keeps the reservation when a message is sent", async () => {
+    vi.mocked(requestLoginLink).mockResolvedValue({ sent: true });
+
+    await requestLoginLinkAction({ email: "someone@x.com" });
+
+    expect(consumeEmailRateLimit).toHaveBeenCalledWith("someone@x.com");
+    expect(refundEmailRateLimit).not.toHaveBeenCalled();
+  });
+});
+
 describe("claimEmailAction", () => {
   it("rejects an invalid payload without calling the service", async () => {
     const result = await claimEmailAction({ email: "bad", name: "" }, "/builder");
@@ -161,7 +301,7 @@ describe("claimEmailAction", () => {
   });
 
   it("returns the collision message and never calls signIn when the email is already claimed", async () => {
-    vi.mocked(claimEmail).mockResolvedValue({ claimed: false });
+    vi.mocked(claimEmail).mockResolvedValue({ claimed: false, sent: true });
     const result = await claimEmailAction({ email: "taken@x.com", name: "Ada" }, "/builder");
     expect(result).toEqual({
       error:

@@ -14,6 +14,12 @@ vi.mock("@/lib/auth/dal", () => ({ requireUser: vi.fn() }));
 vi.mock("@/lib/auth/service", () => ({ claimEmail: vi.fn() }));
 vi.mock("@/lib/resume/service", () => ({ createResumeFromImport: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("@/lib/rate-limit", () => ({
+  consumeEmailRateLimit: vi.fn(),
+  consumeRateLimitForCaller: vi.fn(),
+  consumeRateLimitForIp: vi.fn(),
+  refundEmailRateLimit: vi.fn(),
+}));
 
 import { generateObject } from "ai";
 import mammoth from "mammoth";
@@ -23,6 +29,11 @@ import { signIn } from "@/auth";
 import { isAiConfigured } from "@/lib/ai/client";
 import { requireUser } from "@/lib/auth/dal";
 import { claimEmail } from "@/lib/auth/service";
+import {
+  consumeEmailRateLimit,
+  consumeRateLimitForCaller,
+  consumeRateLimitForIp,
+} from "@/lib/rate-limit";
 import { createResumeFromImport } from "@/lib/resume/service";
 
 function fakePdf({ size = 1000, type = "application/pdf" }: { size?: number; type?: string } = {}) {
@@ -48,6 +59,12 @@ beforeEach(() => {
   // importResumeAction is the signed-in dashboard path; the one spec that
   // cares about the signed-out case overrides this.
   vi.mocked(requireUser).mockResolvedValue({ id: "u1" } as never);
+  // The limiter defaults to "allowed" for every spec that isn't about
+  // rate limiting.
+  const allowed = { allowed: true, limit: 20, remaining: 19, retryAfterSeconds: 0 };
+  vi.mocked(consumeRateLimitForCaller).mockResolvedValue(allowed);
+  vi.mocked(consumeRateLimitForIp).mockResolvedValue(allowed);
+  vi.mocked(consumeEmailRateLimit).mockResolvedValue(allowed);
 });
 
 describe("importResumeAction", () => {
@@ -150,6 +167,54 @@ function formDataWithEmail(file: File | undefined, email: string | undefined) {
   return fd;
 }
 
+describe("upload rate limiting", () => {
+  // uploadCvAction creates the account it would otherwise be keyed on:
+  // claim a new email, get a new session, get a fresh per-user budget.
+  // Email ownership is never proven, so that loop is free — the address
+  // is the one identifier the caller cannot mint.
+  it("also charges the upload against the caller's address", async () => {
+    vi.mocked(isAiConfigured).mockReturnValue(true);
+    vi.mocked(claimEmail).mockResolvedValue({ claimed: false, sent: true });
+
+    await uploadCvAction(formDataWithEmail(fakePdf(), "new@b.com"));
+
+    expect(consumeRateLimitForIp).toHaveBeenCalledWith("upload");
+  });
+
+  it("refuses when the address has no upload budget left, even on a fresh account", async () => {
+    vi.mocked(consumeRateLimitForIp).mockResolvedValue({
+      allowed: false,
+      limit: 20,
+      remaining: 0,
+      retryAfterSeconds: 900,
+    });
+
+    const result = await uploadCvAction(formDataWithEmail(fakePdf(), "new@b.com"));
+
+    expect(result).toEqual({
+      error: "Too many uploads for now. Try again in a little while.",
+    });
+    expect(claimEmail).not.toHaveBeenCalled();
+  });
+
+  it("refuses an over-limit anonymous upload before claiming an email or calling the model", async () => {
+    vi.mocked(consumeRateLimitForCaller).mockResolvedValue({
+      allowed: false,
+      limit: 20,
+      remaining: 0,
+      retryAfterSeconds: 900,
+    });
+
+    const result = await uploadCvAction(formDataWithEmail(fakePdf(), "new@b.com"));
+
+    expect(result).toEqual({
+      error: "Too many uploads for now. Try again in a little while.",
+    });
+    expect(claimEmail).not.toHaveBeenCalled();
+    expect(generateObject).not.toHaveBeenCalled();
+  });
+});
+
 describe("uploadCvAction", () => {
   it("rejects when no file is provided", async () => {
     const result = await uploadCvAction(formDataWithEmail(undefined, "a@b.com"));
@@ -197,7 +262,7 @@ describe("uploadCvAction", () => {
 
   it("returns the collision message and never signs in when the email is already claimed", async () => {
     vi.mocked(isAiConfigured).mockReturnValue(true);
-    vi.mocked(claimEmail).mockResolvedValue({ claimed: false });
+    vi.mocked(claimEmail).mockResolvedValue({ claimed: false, sent: true });
 
     const result = await uploadCvAction(formDataWithEmail(fakePdf(), "taken@b.com"));
 

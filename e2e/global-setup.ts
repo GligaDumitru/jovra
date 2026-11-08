@@ -1,6 +1,7 @@
 import bcrypt from "bcryptjs";
 import mongoose from "mongoose";
 
+import { RateLimitModel } from "../src/models/RateLimit";
 import { ResumeModel } from "../src/models/Resume";
 import { UserModel } from "../src/models/User";
 import {
@@ -12,6 +13,7 @@ import {
   E2E_MONGODB_URI,
   E2E_PHOTO_SHARE_ID,
   E2E_PHOTO_USER,
+  E2E_RATE_LIMIT_USER,
   E2E_REORDER_USER,
   E2E_SHARE_PAGINATED_USER,
   E2E_SHARE_USER,
@@ -43,6 +45,12 @@ async function seedUser(user: { email: string; password: string; name: string })
 export default async function globalSetup() {
   await mongoose.connect(E2E_MONGODB_URI);
 
+  // Rate-limit counters are per fixed window, so a second run inside the
+  // same hour would otherwise start against a partly-spent budget — and
+  // the spec that deliberately exhausts a bucket would leave it exhausted
+  // for the next run.
+  await RateLimitModel.deleteMany({});
+
   const [
     ,
     builderUser,
@@ -53,6 +61,7 @@ export default async function globalSetup() {
     sharePaginatedUser,
     mobileUser,
     photoUser,
+    ,
   ] = await Promise.all([
     seedUser(E2E_TEST_USER),
     seedUser(E2E_BUILDER_USER),
@@ -63,6 +72,7 @@ export default async function globalSetup() {
     seedUser(E2E_SHARE_PAGINATED_USER),
     seedUser(E2E_MOBILE_USER),
     seedUser(E2E_PHOTO_USER),
+    seedUser(E2E_RATE_LIMIT_USER),
   ]);
 
   // Attaches a pending GitHub identity exactly like src/auth.ts's signIn

@@ -10,6 +10,12 @@ import { signIn } from "@/auth";
 import { AI_MODEL, isAiConfigured } from "@/lib/ai/client";
 import { requireUser } from "@/lib/auth/dal";
 import { claimEmail } from "@/lib/auth/service";
+import {
+  consumeEmailRateLimit,
+  consumeRateLimitForCaller,
+  consumeRateLimitForIp,
+  refundEmailRateLimit,
+} from "@/lib/rate-limit";
 import { createResumeFromImport } from "@/lib/resume/service";
 import { importedResumeSchema } from "@/lib/validations/ai";
 
@@ -142,6 +148,22 @@ const uploadCvEmailSchema = z.email();
 export async function uploadCvAction(
   formData: FormData,
 ): Promise<{ id: string } | { error: string }> {
+  // The public homepage path: no session to key on, an account created on
+  // success, and an AI call either way. Metered on upload rather than
+  // signup so a visitor retrying a bad file does not burn their one
+  // account-creation allowance.
+  //
+  // Charged against the address as well as the caller, because this
+  // action *creates the account* it would otherwise be keyed on: claim a
+  // new email, get a new session, get a fresh per-user budget. Email
+  // ownership is never proven, so that loop is free. The address is the
+  // one identifier the caller cannot mint.
+  const limit = await consumeRateLimitForCaller("upload");
+  const perAddress = await consumeRateLimitForIp("upload");
+  if (!limit.allowed || !perAddress.allowed) {
+    return { error: "Too many uploads for now. Try again in a little while." };
+  }
+
   const file = formData.get("resume");
   const emailRaw = formData.get("email");
 
@@ -174,7 +196,25 @@ export async function uploadCvAction(
     };
   }
 
-  const claimResult = await claimEmail(email, email.split("@")[0]);
+  // Same reservation shape as claimEmailAction: the collision branch
+  // mails the submitted address, so it is metered like any other send.
+  const emailBudget = await consumeEmailRateLimit(email);
+  if (!emailBudget.allowed) {
+    return { error: "Too many requests. Try again in a little while." };
+  }
+
+  let claimResult: Awaited<ReturnType<typeof claimEmail>>;
+  try {
+    claimResult = await claimEmail(email, email.split("@")[0]);
+  } catch (error) {
+    await refundEmailRateLimit(email);
+    throw error;
+  }
+
+  if (claimResult.claimed || !claimResult.sent) {
+    await refundEmailRateLimit(email);
+  }
+
   if (!claimResult.claimed) {
     return {
       error:

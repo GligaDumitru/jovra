@@ -5,6 +5,7 @@ import GitHub from "next-auth/providers/github";
 import { verifyPassword } from "@/lib/auth/password";
 import { consumeOnboardingClaimToken, verifyLoginLinkToken } from "@/lib/auth/service";
 import { connectToDatabase } from "@/lib/db";
+import { callerIp, consumeRateLimit, refundRateLimit } from "@/lib/rate-limit";
 import { loginSchema } from "@/lib/validations/auth";
 import { UserModel } from "@/models/User";
 
@@ -28,6 +29,25 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           return null;
         }
 
+        // Credential stuffing: this is the one provider where guessing is
+        // the attack. Only *failed* attempts should cost budget — someone
+        // signing in correctly over and over is not what is being limited,
+        // and charging them for it would lock out the legitimate case long
+        // before it inconvenienced anyone guessing. So the attempt is
+        // reserved up front and refunded on success, rather than checked
+        // first and charged later: concurrent attempts would all pass a
+        // check while the count was still low.
+        //
+        // Keyed on the address, so trying a thousand accounts once each
+        // costs the same as trying one account a thousand times. callerIp
+        // rather than callerKey because callerKey reads the session, and
+        // this runs *inside* the sign-in that would be establishing it.
+        const key = `ip:${await callerIp()}`;
+        const budget = await consumeRateLimit("auth-attempt", key);
+        if (!budget.allowed) {
+          return null;
+        }
+
         await connectToDatabase();
         const user = await UserModel.findOne({ email: parsed.data.email });
         // Old code's face-login branch bypassed bcrypt entirely — never skip it here.
@@ -39,6 +59,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         if (!valid) {
           return null;
         }
+
+        await refundRateLimit("auth-attempt", key);
 
         return { id: user._id.toString(), email: user.email, name: user.name };
       },

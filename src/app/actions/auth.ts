@@ -14,6 +14,11 @@ import {
   resetPassword,
   updateProfile,
 } from "@/lib/auth/service";
+import {
+  consumeEmailRateLimit,
+  consumeRateLimitForCaller,
+  refundEmailRateLimit,
+} from "@/lib/rate-limit";
 import type {
   ClaimEmailInput,
   ForgotPasswordInput,
@@ -106,7 +111,36 @@ export async function requestLoginLinkAction(input: RequestLoginLinkInput): Prom
     return { error: "Enter a valid email." };
   }
 
-  await requestLoginLink(parsed.data.email);
+  // Metered per recipient rather than per caller: this action is also the
+  // first step of the ordinary sign-in flow, so keying it on the sender's
+  // address would lock out everyone behind one office connection.
+  // Reserve first, refund if no mail went out. requestLoginLink no-ops
+  // inside its own 60-second resend cooldown, and charging for those
+  // would exhaust the budget just by returning to the sign-in form — but
+  // checking the budget before sending and charging after would let a
+  // burst of concurrent requests all pass the check while the count is
+  // still low, and all send. Reserving is the only ordering that holds
+  // under concurrency.
+  const budget = await consumeEmailRateLimit(parsed.data.email);
+  if (!budget.allowed) {
+    return { error: "Too many requests. Try again in a little while." };
+  }
+
+  // A throw after the reservation would otherwise leave the budget
+  // charged for a message that never went anywhere — repeat that and the
+  // login wizard locks itself out, password option included, until the
+  // window rolls over.
+  let sent: boolean;
+  try {
+    ({ sent } = await requestLoginLink(parsed.data.email));
+  } catch (error) {
+    await refundEmailRateLimit(parsed.data.email);
+    throw error;
+  }
+
+  if (!sent) {
+    await refundEmailRateLimit(parsed.data.email);
+  }
 
   return { message: "Check your email for the link." };
 }
@@ -117,12 +151,40 @@ export async function claimEmailAction(
   input: ClaimEmailInput,
   redirectTo: string,
 ): Promise<ActionResult> {
+  // Creates an account, and on a collision sends a magic link to the
+  // submitted address — both reasons to meter it.
+  const limit = await consumeRateLimitForCaller("signup");
+  if (!limit.allowed) {
+    return { error: "Too many requests. Try again in a little while." };
+  }
+
   const parsed = claimEmailSchema.safeParse(input);
   if (!parsed.success) {
     return { error: "Enter a valid name and email." };
   }
 
-  const result = await claimEmail(parsed.data.email, parsed.data.name);
+  // The collision branch of claimEmail mails the address it was given,
+  // so the email budget is reserved around the call and given back when
+  // no message resulted — otherwise the signup bucket's larger allowance
+  // would be a way to send more mail to one inbox than the email bucket
+  // permits.
+  const emailBudget = await consumeEmailRateLimit(parsed.data.email);
+  if (!emailBudget.allowed) {
+    return { error: "Too many requests. Try again in a little while." };
+  }
+
+  let result: Awaited<ReturnType<typeof claimEmail>>;
+  try {
+    result = await claimEmail(parsed.data.email, parsed.data.name);
+  } catch (error) {
+    await refundEmailRateLimit(parsed.data.email);
+    throw error;
+  }
+
+  if (result.claimed || !result.sent) {
+    await refundEmailRateLimit(parsed.data.email);
+  }
+
   if (!result.claimed) {
     return {
       error:

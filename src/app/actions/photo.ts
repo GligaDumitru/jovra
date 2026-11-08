@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 
 import { isTrustedPhotoPathname } from "@/lib/photo/photo-url";
 import { processPhoto } from "@/lib/photo/process-photo";
+import { consumeRateLimitForCaller } from "@/lib/rate-limit";
 import { setPhoto } from "@/lib/resume/service";
 import type { PhotoInput } from "@/lib/validations/resume";
 
@@ -33,6 +34,12 @@ export async function uploadPhotoAction(
   formData: FormData,
   resumeId?: string,
 ): Promise<{ photo: PhotoInput; updatedAt: string | null } | { error: string }> {
+  // 8MB apiece, resized through sharp and stored in blob storage.
+  const limit = await consumeRateLimitForCaller("upload");
+  if (!limit.allowed) {
+    return { error: "Too many uploads for now. Try again in a little while." };
+  }
+
   const file = formData.get("photo");
   if (!(file instanceof File)) {
     return { error: "No photo file received." };
