@@ -156,9 +156,11 @@ export function resolvePersonalDetails(
 
 // Read-time migration: personalDetails.website (removed from the Zod
 // schema, kept on the Mongoose schema for this) seeds a real Links list
-// the first time a resume is displayed — never written back, so it
-// naturally stops mattering once the next personal-details save
-// replaces the subdocument without it.
+// the first time a resume is displayed. saveLinksAction clears it in the
+// same update that writes the links array — the point at which the
+// migrated value has been superseded by a real stored link. Until then
+// it has to survive, since nothing else holds that URL, which is why
+// clearing it is tied to the links save and not to every save.
 export function resolveLinks(resume: {
   links?: LinkEntryInput[];
   personalDetails?: { website?: string };
@@ -182,6 +184,10 @@ type PersonalDetailsFieldUpdate = {
   [
     K in keyof Omit<PersonalDetailsInput, "photo"> as `personalDetails.${K}`
   ]?: PersonalDetailsInput[K];
+} & {
+  // Legacy, off-schema field — see resolveLinks. Only saveLinksAction
+  // writes it, and only ever to clear it.
+  "personalDetails.website"?: string;
 };
 
 export type ResumeSectionUpdate = PersonalDetailsFieldUpdate & {

@@ -139,6 +139,53 @@ describe("savePersonalDetailsAction", () => {
   });
 });
 
+// Personal-detail saves stopped replacing the whole personalDetails
+// subdocument (they must not be able to write the photo), so the legacy
+// website field is no longer wiped as a side effect of an unrelated save.
+// resolveLinks reads that field whenever the links array is empty, so it
+// has to be cleared at the point a real links array is stored instead.
+describe("saveLinksAction and the legacy website migration", () => {
+  it("clears personalDetails.website in the same update that writes the links", async () => {
+    vi.mocked(saveResumeSection).mockResolvedValue({
+      updatedAt: new Date(),
+      conflict: false,
+    } as never);
+
+    await saveLinksAction(
+      [{ id: "1", label: "Portfolio", url: "https://ada.example", type: "portfolio" }],
+      "r1",
+    );
+
+    const [update] = vi.mocked(saveResumeSection).mock.calls[0];
+    expect(update).toHaveProperty("personalDetails.website", "");
+    expect(update).toHaveProperty("links");
+  });
+
+  it("clears it on an empty links array too — that is the case it guards", async () => {
+    vi.mocked(saveResumeSection).mockResolvedValue({
+      updatedAt: new Date(),
+      conflict: false,
+    } as never);
+
+    await saveLinksAction([], "r1");
+
+    const [update] = vi.mocked(saveResumeSection).mock.calls[0];
+    expect(update).toHaveProperty("personalDetails.website", "");
+  });
+
+  it("leaves the website alone when some other section is saved", async () => {
+    vi.mocked(saveResumeSection).mockResolvedValue({
+      updatedAt: new Date(),
+      conflict: false,
+    } as never);
+
+    await savePersonalDetailsAction(defaultPersonalDetails, "r1");
+
+    const [update] = vi.mocked(saveResumeSection).mock.calls[0];
+    expect(update).not.toHaveProperty("personalDetails.website");
+  });
+});
+
 describe("saveEmploymentAction", () => {
   it("sanitizes the description HTML before saving", async () => {
     vi.mocked(saveResumeSection).mockResolvedValue({
