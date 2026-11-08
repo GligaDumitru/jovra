@@ -1,0 +1,41 @@
+# The audit that started this work found 49 advisories, two of them
+# unauthenticated RCE in the pinned framework version. Nothing was
+# watching the dependency tree, which is why a critical advisory sat
+# unnoticed. CI now fails on a vulnerable production dependency
+# (ci.yml's `pnpm audit --prod`); this is the other half — it opens the
+# PR instead of waiting for someone to notice a red build.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 10
+    # Security fixes should arrive as their own PR, immediately and
+    # individually. Routine version bumps are grouped so a weekly run
+    # produces a couple of reviewable PRs rather than thirty.
+    groups:
+      production-minor-and-patch:
+        applies-to: version-updates
+        dependency-type: production
+        update-types: ["minor", "patch"]
+      development:
+        applies-to: version-updates
+        dependency-type: development
+        update-types: ["minor", "patch"]
+    # Majors stay individual: next, react and mongoose each need their
+    # own migration read, and grouping them hides that.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    commit-message:
+      prefix: "chore(deps)"
+      prefix-development: "chore(deps-dev)"
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: "chore(ci)"
