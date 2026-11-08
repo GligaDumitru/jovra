@@ -141,6 +141,9 @@
     "copyLink": "Copiază linkul",
     "copied": "Copiat",
     "disabledHint": "Oricine are linkul poate vedea o copie needitabilă a acestui CV. Nimic nu este distribuit până nu activezi distribuirea.",
-    "done": "Gata"
+    "done": "Gata",
+    "newLink": "Obține un link nou",
+    "newLinkCreated": "Link nou creat",
+    "expiresHint": "Linkurile expiră la 90 de zile după activarea partajării."
   }
 }

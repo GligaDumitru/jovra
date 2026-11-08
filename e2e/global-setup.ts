@@ -7,6 +7,7 @@ import { UserModel } from "../src/models/User";
 import {
   E2E_BUILDER_USER,
   E2E_DASHBOARD_USER,
+  E2E_EXPIRED_SHARE_ID,
   E2E_HOSTILE_PHOTO_URL,
   E2E_LINK_USER,
   E2E_MOBILE_USER,
@@ -16,6 +17,7 @@ import {
   E2E_RATE_LIMIT_USER,
   E2E_REORDER_USER,
   E2E_SHARE_PAGINATED_USER,
+  E2E_SHARE_ROTATE_USER,
   E2E_SHARE_USER,
   E2E_TEST_USER,
 } from "./env";
@@ -62,6 +64,7 @@ export default async function globalSetup() {
     mobileUser,
     photoUser,
     ,
+    shareRotateUser,
   ] = await Promise.all([
     seedUser(E2E_TEST_USER),
     seedUser(E2E_BUILDER_USER),
@@ -73,6 +76,7 @@ export default async function globalSetup() {
     seedUser(E2E_MOBILE_USER),
     seedUser(E2E_PHOTO_USER),
     seedUser(E2E_RATE_LIMIT_USER),
+    seedUser(E2E_SHARE_ROTATE_USER),
   ]);
 
   // Attaches a pending GitHub identity exactly like src/auth.ts's signIn
@@ -184,6 +188,41 @@ export default async function globalSetup() {
       templateId: "minimal",
       shareId: E2E_PHOTO_SHARE_ID,
       sharingEnabled: true,
+      archivedAt: null,
+    },
+    { upsert: true, setDefaultsOnInsert: true },
+  );
+
+  // Share-rotation spec: sharing starts off every run (the spec turns it
+  // on itself) and the account holds exactly one resume. deleteMany
+  // first, like the dashboard user: this spec rotates share ids, and a
+  // stray second resume left by an earlier run would make /builder
+  // resolve to whichever was touched last.
+  await ResumeModel.deleteMany({ userId: shareRotateUser._id });
+  await ResumeModel.create({
+    userId: shareRotateUser._id,
+    name: "Share Rotate Resume",
+    personalDetails: { fullName: "E2E Share Rotate User", headline: "QA Engineer" },
+    templateId: "minimal",
+    sharingEnabled: false,
+    archivedAt: null,
+  });
+
+  // A share that is enabled and non-archived but past its window — the
+  // only thing stopping it is shareExpiresAt, which is the point. Owned
+  // by an anon draft rather than a seeded account: attaching it to one
+  // would give that account a second resume, and /builder would then
+  // resolve to whichever was touched last.
+  await ResumeModel.findOneAndUpdate(
+    { shareId: E2E_EXPIRED_SHARE_ID },
+    {
+      anonId: "e2e-expired-share-anon",
+      name: "Expired Share Resume",
+      personalDetails: { fullName: "E2E Expired Share", headline: "QA Engineer" },
+      templateId: "minimal",
+      shareId: E2E_EXPIRED_SHARE_ID,
+      sharingEnabled: true,
+      shareExpiresAt: new Date(Date.now() - 24 * 60 * 60 * 1000),
       archivedAt: null,
     },
     { upsert: true, setDefaultsOnInsert: true },

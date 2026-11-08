@@ -132,3 +132,16 @@ export const E2E_RATE_LIMIT_USER = {
   password: "E2eTestPassw0rd!",
   name: "E2E Rate Limit User",
 };
+
+// Share-link rotation spec: its own account, since the test turns
+// sharing on and replaces the link, and the other share accounts assert
+// their own link's stability.
+export const E2E_SHARE_ROTATE_USER = {
+  email: "e2e-share-rotate@jovra.test",
+  password: "E2eTestPassw0rd!",
+  name: "E2E Share Rotate User",
+};
+
+// Seeded with shareExpiresAt already in the past (global-setup.ts): the
+// 90-day window cannot be waited out in a test.
+export const E2E_EXPIRED_SHARE_ID = "e2eexpiredshare";

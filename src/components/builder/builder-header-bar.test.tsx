@@ -54,6 +54,9 @@ const labels: BuilderLabels = {
   copied: "",
   shareDisabledHint: "",
   shareDone: "",
+  shareNewLink: "Get a new link",
+  shareNewLinkCreated: "New link created",
+  shareExpiresHint: "Links expire 90 days after sharing is turned on.",
 };
 
 beforeEach(() => {

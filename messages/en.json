@@ -141,6 +141,9 @@
     "copyLink": "Copy link",
     "copied": "Copied",
     "disabledHint": "Anyone with the link can view a read-only copy of this resume. Nothing is shared until you turn sharing on.",
-    "done": "Done"
+    "done": "Done",
+    "newLink": "Get a new link",
+    "newLinkCreated": "New link created",
+    "expiresHint": "Links expire 90 days after sharing is turned on."
   }
 }

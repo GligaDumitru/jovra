@@ -383,12 +383,14 @@ describe("setSharingAction", () => {
     vi.mocked(setSharing).mockResolvedValue({
       shareId: "abc",
       sharingEnabled: true,
+      shareExpiresAt: new Date("2030-01-01T00:00:00.000Z").toISOString(),
       updatedAt: "2024-01-01T00:00:00.000Z",
     });
     const result = await setSharingAction(true, "r1");
     expect(result).toEqual({
       shareId: "abc",
       sharingEnabled: true,
+      shareExpiresAt: "2030-01-01T00:00:00.000Z",
       updatedAt: "2024-01-01T00:00:00.000Z",
     });
   });

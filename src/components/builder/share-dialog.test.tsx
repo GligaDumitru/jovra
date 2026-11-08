@@ -48,6 +48,9 @@ const labels: BuilderLabels = {
   copied: "Copied",
   shareDisabledHint: "Nothing is shared until you turn sharing on.",
   shareDone: "Done",
+  shareNewLink: "Get a new link",
+  shareNewLinkCreated: "New link created",
+  shareExpiresHint: "Links expire 90 days after sharing is turned on.",
 };
 
 beforeEach(() => {

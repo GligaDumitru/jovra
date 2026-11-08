@@ -228,6 +228,13 @@ const resumeSchema = new Schema(
     // (caused a real production incident before this was fixed).
     shareId: { type: String, unique: true, sparse: true },
     sharingEnabled: { type: Boolean, default: false },
+    // A share link that never expires is a credential with no end date:
+    // it outlives the job hunt it was made for, and the only way to stop
+    // it is to notice and turn sharing off. Set when sharing is enabled
+    // or the link is rotated; null on links created before this existed,
+    // which getSharedResume treats as non-expiring so nobody's live link
+    // breaks on deploy.
+    shareExpiresAt: { type: Date, default: null },
     // Soft-delete, 30-day TTL (MongoDB only expires documents with a real
     // Date here, so `null` is permanently exempt). Longer than
     // DeletedResumeEntry's 24h since a whole resume is costlier to lose.

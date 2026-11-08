@@ -141,6 +141,9 @@
     "copyLink": "Copiar enlace",
     "copied": "Copiado",
     "disabledHint": "Cualquiera con el enlace puede ver una copia de solo lectura de este currículum. No se comparte nada hasta que actives la opción de compartir.",
-    "done": "Listo"
+    "done": "Listo",
+    "newLink": "Obtener un enlace nuevo",
+    "newLinkCreated": "Enlace nuevo creado",
+    "expiresHint": "Los enlaces caducan 90 días después de activar el uso compartido."
   }
 }

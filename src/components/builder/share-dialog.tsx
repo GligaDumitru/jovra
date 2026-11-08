@@ -2,7 +2,7 @@
 
 import { useState, useSyncExternalStore, useTransition } from "react";
 
-import { setSharingAction } from "@/app/actions/resume";
+import { rotateShareLinkAction, setSharingAction } from "@/app/actions/resume";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -43,6 +43,7 @@ export function ShareDialog({
   const [shareId, setShareId] = useState(initialShareId);
   const [sharingEnabled, setSharingEnabled] = useState(initialSharingEnabled);
   const [copied, setCopied] = useState(false);
+  const [rotated, setRotated] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -50,10 +51,11 @@ export function ShareDialog({
   const resumeId = useResumeId();
   const updatedAtRef = useResumeUpdatedAtRef();
 
-  function toggle() {
-    const next = !sharingEnabled;
+  // One handler for both calls: they return the same shape, and the only
+  // difference is which server action produced it.
+  function apply(run: () => Promise<Awaited<ReturnType<typeof setSharingAction>>>) {
     startTransition(async () => {
-      const result = await setSharingAction(next, resumeId);
+      const result = await run();
       if (result.error) {
         setError(result.error);
         return;
@@ -65,6 +67,24 @@ export function ShareDialog({
         updatedAtRef.current = result.updatedAt;
       }
     });
+  }
+
+  function rotate() {
+    setCopied(false);
+    apply(async () => {
+      const result = await rotateShareLinkAction(resumeId);
+      if (!result.error) {
+        setRotated(true);
+        setTimeout(() => setRotated(false), 3000);
+      }
+      return result;
+    });
+  }
+
+  function toggle() {
+    const next = !sharingEnabled;
+    setRotated(false);
+    apply(() => setSharingAction(next, resumeId));
   }
 
   const shareUrl = sharingEnabled && shareId && origin ? `${origin}/r/${shareId}` : null;
@@ -106,6 +126,17 @@ export function ShareDialog({
               <p className="t-caption min-w-0 flex-1 truncate text-muted-foreground">{shareUrl}</p>
               <Button type="button" variant="ghost" size="sm" onClick={copyLink}>
                 {copied ? labels.copied : labels.copyLink}
+              </Button>
+            </div>
+          )}
+          {shareUrl && (
+            <div className="flex items-center justify-between gap-2">
+              <p className="t-caption text-muted-foreground">{labels.shareExpiresHint}</p>
+              {/* Revokes this one link without revoking sharing itself —
+                  the lever you want when a link has travelled further
+                  than intended. */}
+              <Button type="button" variant="ghost" size="sm" onClick={rotate} disabled={isPending}>
+                {rotated ? labels.shareNewLinkCreated : labels.shareNewLink}
               </Button>
             </div>
           )}

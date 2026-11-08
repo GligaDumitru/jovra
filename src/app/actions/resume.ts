@@ -16,6 +16,7 @@ import {
   restoreArchivedResume,
   restoreDeletedEntry,
   type ResumeSectionUpdate,
+  rotateShareLink,
   saveResumeSection,
   setSharing,
 } from "@/lib/resume/service";
@@ -377,20 +378,35 @@ export async function saveCoverLetterAction(
   return { updatedAt: saved.updatedAt.toISOString(), conflict: saved.conflict };
 }
 
+type SharingResult = {
+  shareId: string | null;
+  sharingEnabled: boolean;
+  shareExpiresAt?: string | null;
+  updatedAt?: string;
+  error?: string;
+};
+
 export async function setSharingAction(
   enabled: boolean,
   resumeId?: string,
-): Promise<{
-  shareId: string | null;
-  sharingEnabled: boolean;
-  updatedAt?: string;
-  error?: string;
-}> {
+): Promise<SharingResult> {
   try {
     return await setSharing(enabled, resumeId);
   } catch (error) {
     console.error(error);
     return { shareId: null, sharingEnabled: false, error: "Couldn't update sharing." };
+  }
+}
+
+// Revoking one link without revoking sharing itself: the old URL 404s
+// immediately, everyone the owner still means to share with gets the new
+// one. Previously the only lever was turning sharing off for everybody.
+export async function rotateShareLinkAction(resumeId?: string): Promise<SharingResult> {
+  try {
+    return await rotateShareLink(resumeId);
+  } catch (error) {
+    console.error(error);
+    return { shareId: null, sharingEnabled: false, error: "Couldn't create a new link." };
   }
 }
 
