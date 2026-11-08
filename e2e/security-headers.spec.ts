@@ -85,3 +85,20 @@ test("the builder loads and works with no CSP violations reported", async ({ pag
 
   expect(violations).toEqual([]);
 });
+
+// The magic-link page carries a live sign-in token in its query string
+// until the client strips it. Site-wide, strict-origin-when-cross-origin
+// still sends the full URL as the Referer of *same-origin* subresource
+// requests, which is enough to put a working token in an access log.
+test("the magic-link page sends no referrer at all", async ({ request }) => {
+  const response = await request.get("/login-link?token=not-a-real-token");
+
+  expect(response.status()).toBe(200);
+  expect(response.headers()["referrer-policy"]).toBe("no-referrer");
+});
+
+test("every other page keeps the site-wide referrer policy", async ({ request }) => {
+  const response = await request.get("/login");
+
+  expect(response.headers()["referrer-policy"]).toBe("strict-origin-when-cross-origin");
+});

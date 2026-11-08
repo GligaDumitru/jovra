@@ -59,7 +59,21 @@ const SECURITY_HEADERS = [
 
 const nextConfig: NextConfig = {
   async headers() {
-    return [{ source: "/:path*", headers: SECURITY_HEADERS }];
+    return [
+      { source: "/:path*", headers: SECURITY_HEADERS },
+      // The magic-link confirmation page carries a live sign-in token in
+      // its query string until the client strips it. Site-wide the
+      // policy is strict-origin-when-cross-origin, which still sends the
+      // *full* URL as the Referer of same-origin subresource requests —
+      // enough to land a working token in an access log. This one route
+      // sends no Referer at all. It cannot un-send the token on the
+      // initial document request; that is what the single-use token and
+      // its ten-minute window are for.
+      {
+        source: "/login-link",
+        headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
+      },
+    ];
   },
   // Enables Partial Prerendering: static shells (marketing/auth pages, and
   // the shared site-header chrome) ship instantly from the CDN, while
