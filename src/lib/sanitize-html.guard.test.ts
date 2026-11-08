@@ -60,9 +60,16 @@ const PERSISTS_RESUME_DATA = [
 // passed straight into a save call is the easy way to slip past a
 // line-anchored pattern.
 const HTML_WRITE_PATTERNS = [
-  new RegExp(`(?:^|[{,(]|\\s)${HTML_FIELDS}:\\s*[^,\\n]`),
-  new RegExp(`\\.${HTML_FIELDS}\\s*=\\s*[^=]`),
+  new RegExp(`(?:^|[{,(]|\\s)${HTML_FIELDS}:`),
+  new RegExp(`\\.${HTML_FIELDS}\\s*=(?!=)`),
 ];
+
+// Prettier wraps at 100 columns, so a long value lands on the line after
+// its property name. Checking only the line the field appears on would
+// then read an unsanitized multiline write as clean — and would reject a
+// perfectly good sanitized one. The window is the field's own line plus
+// the next few, which covers any wrap this formatter produces.
+const WRITE_LOOKAHEAD_LINES = 3;
 
 // Lines that name the field but do not store it.
 function isWrite(line: string) {
@@ -111,10 +118,16 @@ describe("stored-HTML invariant", () => {
     const offenders = persisting
       .flatMap((file) => {
         const path = repoPath(file);
-        return readFileSync(file, "utf8")
-          .split("\n")
-          .map((line, index) => ({ path, line: index + 1, text: line.trim() }))
-          .filter(({ text }) => isWrite(text) && !text.includes("sanitizeHtml"));
+        const lines = readFileSync(file, "utf8").split("\n");
+        return lines
+          .map((line, index) => ({
+            path,
+            line: index + 1,
+            text: line.trim(),
+            // The value may have wrapped onto the following lines.
+            expression: lines.slice(index, index + 1 + WRITE_LOOKAHEAD_LINES).join(" "),
+          }))
+          .filter(({ text, expression }) => isWrite(text) && !expression.includes("sanitizeHtml"));
       })
       .map(({ path, line, text }) => `src/${path}:${line} ${text}`);
 
