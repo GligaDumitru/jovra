@@ -3,7 +3,64 @@ import createNextIntlPlugin from "next-intl/plugin";
 
 const withNextIntl = createNextIntlPlugin();
 
+// The app shipped with no security response headers at all. These are
+// the ones that cost nothing and close real gaps:
+//
+// The CSP is the one that matters. It cannot be nonce-strict here —
+// Next's inline bootstrap and the preview's generated <style> blocks both
+// need 'unsafe-inline', and a nonce would force every statically
+// prerendered page to render dynamically, which is the whole point of the
+// cacheComponents setup above. What it does buy is an origin allowlist:
+// stored HTML is rendered raw through dangerouslySetInnerHTML, so if a
+// sanitization gap ever appeared, the injected markup still could not
+// reach an attacker's host to load a script, post data, or beacon out.
+//
+// frame-ancestors is what prevents a third-party page from framing the
+// builder and clickjacking a real user's session; X-Frame-Options says
+// the same thing for anything that predates CSP level 2.
+const BLOB_HOST = "https://*.public.blob.vercel-storage.com";
+
+const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  "base-uri 'self'",
+  "object-src 'none'",
+  "frame-ancestors 'none'",
+  // Sign-in and every save post back to this origin and nowhere else.
+  "form-action 'self'",
+  "script-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline'",
+  // Resume photos come from Vercel Blob; data:/blob: cover inlined and
+  // locally generated images (the photo cropper).
+  `img-src 'self' data: blob: ${BLOB_HOST}`,
+  "font-src 'self' data:",
+  `connect-src 'self' ${BLOB_HOST}`,
+  "upgrade-insecure-requests",
+].join("; ");
+
+const SECURITY_HEADERS = [
+  { key: "Content-Security-Policy", value: CONTENT_SECURITY_POLICY },
+  {
+    key: "Strict-Transport-Security",
+    value: "max-age=63072000; includeSubDomains; preload",
+  },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "X-Frame-Options", value: "DENY" },
+  // Keeps the magic-link token in /api/auth/login-link?token=... out of
+  // the Referer sent to any third party the landing page touches.
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  {
+    key: "Permissions-Policy",
+    value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+  },
+  // Served from this origin only; no reason for a browser to let another
+  // site read a response cross-origin.
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+];
+
 const nextConfig: NextConfig = {
+  async headers() {
+    return [{ source: "/:path*", headers: SECURITY_HEADERS }];
+  },
   // Enables Partial Prerendering: static shells (marketing/auth pages, and
   // the shared site-header chrome) ship instantly from the CDN, while
   // session/cookie/param-dependent slices stream in behind Suspense. See
