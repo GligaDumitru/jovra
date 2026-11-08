@@ -194,8 +194,11 @@ export async function claimEmail(email: string, name: string) {
 
   const existing = await UserModel.findOne({ email });
   if (existing) {
-    await requestLoginLink(email);
-    return { claimed: false as const };
+    // Reported back so the caller can charge its email budget for a
+    // message that actually went out. This branch mails a stranger's
+    // address on demand, so it has to be metered like every other send.
+    const { sent } = await requestLoginLink(email);
+    return { claimed: false as const, sent };
   }
 
   const { raw, hash } = generateToken();

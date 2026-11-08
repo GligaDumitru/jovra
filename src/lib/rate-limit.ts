@@ -142,8 +142,15 @@ export async function refundRateLimit(bucket: RateLimitBucket, key: string): Pro
 // by varying the other.
 export async function consumeEmailRateLimit(recipient: string): Promise<RateLimitResult> {
   const perRecipient = await consumeRateLimit("email-send", `email:${recipient.toLowerCase()}`);
-  const perSource = await consumeRateLimit("email-source", `ip:${await callerIp()}`);
-  return perRecipient.allowed ? perSource : perRecipient;
+  // Short-circuit rather than charge both: a caller hammering one
+  // recipient would otherwise keep spending the source budget on
+  // requests that were already refused, and that budget is shared by
+  // everyone behind the same address. Denying one inbox must not deny
+  // password-reset mail to the person at the next desk.
+  if (!perRecipient.allowed) {
+    return perRecipient;
+  }
+  return consumeRateLimit("email-source", `ip:${await callerIp()}`);
 }
 
 // Gives back what consumeEmailRateLimit took, for the case where the
@@ -152,6 +159,14 @@ export async function consumeEmailRateLimit(recipient: string): Promise<RateLimi
 export async function refundEmailRateLimit(recipient: string): Promise<void> {
   await refundRateLimit("email-send", `email:${recipient.toLowerCase()}`);
   await refundRateLimit("email-source", `ip:${await callerIp()}`);
+}
+
+// Charges a bucket against the caller's address specifically, ignoring
+// any session. Pairs with consumeRateLimitForCaller where a per-account
+// limit alone is escapable — signing up again is free, so a new account
+// is a new budget.
+export async function consumeRateLimitForIp(bucket: RateLimitBucket): Promise<RateLimitResult> {
+  return consumeRateLimit(bucket, `ip:${await callerIp()}`);
 }
 
 // Convenience for the common case: limit this caller on this bucket.

@@ -173,6 +173,22 @@ describe("consumeEmailRateLimit", () => {
       allowed: false,
     });
   });
+
+  // Otherwise hammering one inbox drains a budget shared by everyone
+  // behind the same address, and the person at the next desk stops
+  // receiving password-reset mail.
+  it("stops charging the source once the recipient has already been refused", async () => {
+    countReturns(21);
+
+    await consumeEmailRateLimit("ada@example.com");
+
+    const buckets = vi
+      .mocked(RateLimitModel.findOneAndUpdate)
+      .mock.calls.map(
+        ([filter]) => String((filter as unknown as { _id: string })._id).split(":")[0],
+      );
+    expect(buckets).toEqual(["email-send"]);
+  });
 });
 
 describe("refundRateLimit", () => {

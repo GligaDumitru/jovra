@@ -126,7 +126,18 @@ export async function requestLoginLinkAction(input: RequestLoginLinkInput): Prom
     return { error: "Too many requests. Try again in a little while." };
   }
 
-  const { sent } = await requestLoginLink(parsed.data.email);
+  // A throw after the reservation would otherwise leave the budget
+  // charged for a message that never went anywhere — repeat that and the
+  // login wizard locks itself out, password option included, until the
+  // window rolls over.
+  let sent: boolean;
+  try {
+    ({ sent } = await requestLoginLink(parsed.data.email));
+  } catch (error) {
+    await refundEmailRateLimit(parsed.data.email);
+    throw error;
+  }
+
   if (!sent) {
     await refundEmailRateLimit(parsed.data.email);
   }
@@ -152,7 +163,28 @@ export async function claimEmailAction(
     return { error: "Enter a valid name and email." };
   }
 
-  const result = await claimEmail(parsed.data.email, parsed.data.name);
+  // The collision branch of claimEmail mails the address it was given,
+  // so the email budget is reserved around the call and given back when
+  // no message resulted — otherwise the signup bucket's larger allowance
+  // would be a way to send more mail to one inbox than the email bucket
+  // permits.
+  const emailBudget = await consumeEmailRateLimit(parsed.data.email);
+  if (!emailBudget.allowed) {
+    return { error: "Too many requests. Try again in a little while." };
+  }
+
+  let result: Awaited<ReturnType<typeof claimEmail>>;
+  try {
+    result = await claimEmail(parsed.data.email, parsed.data.name);
+  } catch (error) {
+    await refundEmailRateLimit(parsed.data.email);
+    throw error;
+  }
+
+  if (result.claimed || !result.sent) {
+    await refundEmailRateLimit(parsed.data.email);
+  }
+
   if (!result.claimed) {
     return {
       error:
