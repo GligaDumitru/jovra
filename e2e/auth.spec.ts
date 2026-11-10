@@ -11,20 +11,14 @@ test("a new visitor can register and is told to verify their email", async ({ pa
   await page.getByLabel("Password").fill("RegisterPassw0rd!");
   await page.getByRole("button", { name: "Create account" }).click();
 
-  // Registration calls out to Resend for real. Locally, .env.local's real
-  // key lets it succeed. CI runs with a placeholder key (no real email
-  // provider needed just to prove the request pipeline works end to end),
-  // so Resend genuinely rejects it and registerUser rolls the account back
-  // — assert whichever outcome the configured key actually produces, rather
-  // than requiring CI to hold a real, working third-party API key.
-  if (process.env.CI) {
-    await expect(page.getByText("We couldn't send the verification email")).toBeVisible({
-      timeout: 15_000,
-    });
-  } else {
-    await expect(page).toHaveURL(/\/login\?registered=1/, { timeout: 15_000 });
-    await expect(page.getByText("Account created. Check your email")).toBeVisible();
-  }
+  // One outcome in both environments now. This used to branch on CI:
+  // registration called Resend for real, succeeding locally on .env.local's
+  // key and failing on CI's placeholder, so the test asserted whichever the
+  // configured key produced. The suite now runs with EMAIL_TRANSPORT=noop
+  // (playwright.config.ts), so no send is attempted anywhere and the happy
+  // path is the only path — which is the one worth asserting.
+  await expect(page).toHaveURL(/\/login\?registered=1/, { timeout: 15_000 });
+  await expect(page.getByText("Account created. Check your email")).toBeVisible();
 });
 
 test("the seeded verified user can log in and log out", async ({ page }) => {
