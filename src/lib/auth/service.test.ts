@@ -196,6 +196,29 @@ describe("resetPassword", () => {
     expect(user.emailVerificationTokenExpiresAt).toBeNull();
   });
 
+  // Sessions are stateless JWTs, so this stamp is the whole revocation
+  // mechanism (auth.ts's jwt callback enforces it). A reset is what someone
+  // does after noticing their account is compromised; without this the
+  // intruder's token kept working for the rest of its 30-day life.
+  it("stamps sessionsValidFrom so sessions older than the reset are evicted", async () => {
+    const before = Date.now();
+    const user = {
+      passwordHash: "old-hash",
+      emailVerifiedAt: new Date("2020-01-01T00:00:00.000Z"),
+      passwordResetTokenHash: "hash",
+      passwordResetTokenExpiresAt: new Date(Date.now() + 60_000),
+      sessionsValidFrom: null as Date | null,
+      save: vi.fn().mockResolvedValue(undefined),
+    };
+    vi.mocked(UserModel.findOne).mockResolvedValue(user as never);
+
+    await resetPassword({ token: "good", password: "new-long-enough" });
+
+    expect(user.sessionsValidFrom).toBeInstanceOf(Date);
+    expect(user.sessionsValidFrom!.getTime()).toBeGreaterThanOrEqual(before);
+    expect(user.save).toHaveBeenCalled();
+  });
+
   it("leaves an already-set emailVerifiedAt where it is", async () => {
     const originalDate = new Date("2020-01-01T00:00:00.000Z");
     const user = {
@@ -319,6 +342,41 @@ describe("verifyLoginLinkToken", () => {
     expect(user.passwordHash).toBeNull();
     expect(user.emailVerificationTokenHash).toBeNull();
     expect(user.emailVerificationTokenExpiresAt).toBeNull();
+  });
+
+  // claimEmail signs its visitor straight in to a brand-new unverified
+  // account under whatever address they typed, so a session on an
+  // unverified account is not evidence of ownership either.
+  it("revokes sessions established while the account was unverified", async () => {
+    const before = Date.now();
+    const user = {
+      loginLinkTokenHash: "hash",
+      loginLinkTokenExpiresAt: new Date(Date.now() + 60_000),
+      emailVerifiedAt: null,
+      sessionsValidFrom: null as Date | null,
+      save: vi.fn().mockResolvedValue(undefined),
+    };
+    vi.mocked(UserModel.findOne).mockResolvedValue(user as never);
+
+    await verifyLoginLinkToken("good-token");
+
+    expect(user.sessionsValidFrom).toBeInstanceOf(Date);
+    expect(user.sessionsValidFrom!.getTime()).toBeGreaterThanOrEqual(before);
+  });
+
+  it("does not revoke sessions on a magic-link sign-in to an already-verified account", async () => {
+    const user = {
+      loginLinkTokenHash: "hash",
+      loginLinkTokenExpiresAt: new Date(Date.now() + 60_000),
+      emailVerifiedAt: new Date("2020-01-01T00:00:00.000Z"),
+      sessionsValidFrom: null as Date | null,
+      save: vi.fn().mockResolvedValue(undefined),
+    };
+    vi.mocked(UserModel.findOne).mockResolvedValue(user as never);
+
+    await verifyLoginLinkToken("good-token");
+
+    expect(user.sessionsValidFrom).toBeNull();
   });
 
   // The mirror case: on a verified account the password was either chosen
