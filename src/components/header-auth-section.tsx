@@ -1,7 +1,7 @@
 import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
 
-import { AccountNav } from "@/components/account-nav";
+import { AccountNavSlot } from "@/components/account-nav-slot";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
@@ -20,7 +20,7 @@ export async function HeaderAuthSection() {
 
   if (session?.user) {
     return (
-      <AccountNav
+      <AccountNavSlot
         name={session.user.name ?? null}
         email={session.user.email ?? ""}
         image={session.user.image ?? null}
