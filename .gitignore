@@ -46,3 +46,9 @@ yarn-error.log*
 next-env.d.ts
 design_handoff_jovra_brand3
 design-reference
+
+# claude code local state
+.claude/scheduled_tasks.lock
+
+# loose screenshots at repo root
+/*.png

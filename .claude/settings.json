@@ -1,0 +1,6 @@
+{
+  "enabledPlugins": {
+    "mongodb-atlas@claude-plugins-official": true,
+    "resend@claude-plugins-official": true
+  }
+}
