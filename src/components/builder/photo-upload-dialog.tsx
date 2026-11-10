@@ -28,7 +28,11 @@ export function PhotoUploadDialog({
   imageSrc: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onCropped: (blob: Blob) => Promise<void>;
+  // Resolves with the upload's error message when it fails, so this
+  // dialog can show it and stay open. Throwing instead would be
+  // indistinguishable from getCroppedImageBlob's own failures below,
+  // whose messages are internal and not worth showing anyone.
+  onCropped: (blob: Blob) => Promise<string | void>;
 }) {
   const [crop, setCrop] = useState({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1);
@@ -44,7 +48,16 @@ export function PhotoUploadDialog({
     setError(null);
     try {
       const blob = await getCroppedImageBlob(imageSrc, croppedAreaPixels);
-      await onCropped(blob);
+      const uploadError = await onCropped(blob);
+      // A failed upload used to close the dialog exactly as a successful
+      // one did, leaving the message behind it in the field — so the photo
+      // simply never appeared, with the explanation somewhere the user had
+      // stopped looking. Keep the dialog up with its own error instead;
+      // the crop is still loaded, so retrying is one click.
+      if (uploadError) {
+        setError(uploadError);
+        return;
+      }
       onOpenChange(false);
     } catch {
       setError("Couldn't process that photo. Try again.");

@@ -39,13 +39,16 @@ export function PhotoField({
     setSelectedImageSrc(URL.createObjectURL(file));
   }
 
-  async function handleCropped(blob: Blob) {
+  // Returns the message rather than setting it here: the dialog is still
+  // open at this point and is where the user is looking, so it shows the
+  // failure and stays put. `error` below is still this component's own,
+  // for the remove path, which has no dialog of its own.
+  async function handleCropped(blob: Blob): Promise<string | void> {
     const formData = new FormData();
     formData.set("photo", blob, "photo.jpg");
     const result = await uploadPhotoAction(formData, resumeId);
     if ("error" in result) {
-      setError(result.error);
-      return;
+      return result.error;
     }
     if (updatedAtRef && result.updatedAt) {
       updatedAtRef.current = result.updatedAt;

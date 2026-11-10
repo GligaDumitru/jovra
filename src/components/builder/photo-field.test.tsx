@@ -7,16 +7,26 @@ vi.mock("@/app/actions/photo", () => ({
   uploadPhotoAction: vi.fn(),
   removePhotoAction: vi.fn(),
 }));
+// Records what onCropped resolves with. The real dialog shows that message
+// and stays open (photo-upload-dialog.test.tsx covers that half); all this
+// component owes it is the message itself.
+const { croppedResults } = vi.hoisted(() => ({ croppedResults: [] as (string | void)[] }));
+
 vi.mock("@/components/builder/photo-upload-dialog", () => ({
   PhotoUploadDialog: ({
     onCropped,
     onOpenChange,
   }: {
-    onCropped: (blob: Blob) => void;
+    onCropped: (blob: Blob) => Promise<string | void>;
     onOpenChange: (open: boolean) => void;
   }) => (
     <>
-      <button type="button" onClick={() => onCropped(new Blob(["x"], { type: "image/jpeg" }))}>
+      <button
+        type="button"
+        onClick={async () => {
+          croppedResults.push(await onCropped(new Blob(["x"], { type: "image/jpeg" })));
+        }}
+      >
         confirm-crop
       </button>
       <button type="button" onClick={() => onOpenChange(false)}>
@@ -35,6 +45,7 @@ function makeImageFile() {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  croppedResults.length = 0;
   URL.createObjectURL = vi.fn(() => "blob:fake-url");
   URL.revokeObjectURL = vi.fn();
 });
@@ -74,14 +85,14 @@ describe("PhotoField", () => {
     expect(onChange).toHaveBeenCalledWith({ url: "https://x.com/new.jpg", pathname: "new.jpg" });
   });
 
-  it("shows an error and does not call onChange when upload fails", async () => {
+  it("hands the upload's error back to the dialog and does not call onChange", async () => {
     vi.mocked(uploadPhotoAction).mockResolvedValue({ error: "Couldn't upload that photo." });
     const onChange = vi.fn();
     render(<PhotoField value={null} onChange={onChange} />);
     await userEvent.upload(screen.getByLabelText("Choose photo file"), makeImageFile());
     await userEvent.click(screen.getByRole("button", { name: "confirm-crop" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't upload that photo.");
+    expect(croppedResults).toEqual(["Couldn't upload that photo."]);
     expect(onChange).not.toHaveBeenCalled();
   });
 

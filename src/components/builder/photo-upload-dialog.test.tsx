@@ -66,6 +66,28 @@ describe("PhotoUploadDialog", () => {
     expect(onOpenChange).not.toHaveBeenCalledWith(false);
   });
 
+  // The other half of the same rule, for the upload rather than the crop.
+  // A failed upload used to close this dialog exactly as a successful one
+  // did, leaving its message behind in photo-field.tsx — so the photo
+  // simply never appeared, with the explanation somewhere the user had
+  // already stopped looking.
+  it("shows the upload's own message and stays open when onCropped reports a failure", async () => {
+    vi.mocked(getCroppedImageBlob).mockResolvedValue(new Blob(["x"]));
+    const onOpenChange = vi.fn();
+    render(
+      <PhotoUploadDialog
+        imageSrc="blob:x"
+        open
+        onOpenChange={onOpenChange}
+        onCropped={vi.fn().mockResolvedValue("Couldn't upload that photo.")}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "simulate-crop" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save photo" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't upload that photo.");
+    expect(onOpenChange).not.toHaveBeenCalledWith(false);
+  });
+
   it("Cancel closes the dialog without saving", async () => {
     const onOpenChange = vi.fn();
     render(
