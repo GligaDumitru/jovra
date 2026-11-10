@@ -14,8 +14,13 @@ import { UserModel } from "@/models/User";
 // is where it's written).
 const GITHUB_LINK_TTL_MS = 10 * 60 * 1000;
 
+const SESSION_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
+
 export const { handlers, auth, signIn, signOut } = NextAuth({
-  session: { strategy: "jwt" },
+  // 30 days is Auth.js's own default; stated here so it is a decision
+  // rather than something inherited, and so the number sits next to the
+  // revocation check in the jwt callback that bounds its blast radius.
+  session: { strategy: "jwt", maxAge: SESSION_MAX_AGE_SECONDS },
   pages: {
     signIn: "/login",
   },
@@ -173,6 +178,26 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           ? await UserModel.findOne({ _id: token.sub }).lean()
           : null;
       if (dbUser) {
+        // `user` is only present on the sign-in call, so this records when
+        // the credentials behind this session were actually proved. The
+        // JWT's own `iat` can't serve: Auth.js re-signs the token on every
+        // session check, so it always looks freshly issued.
+        if (user) {
+          token.authAt = Date.now();
+        }
+
+        // The revocation check. Returning null from this callback makes
+        // Auth.js clear the session cookie and treat the request as signed
+        // out — the only way to kill a stateless JWT before it expires. A
+        // token predating the account's sessionsValidFrom (set by
+        // resetPassword) is one of those the reset was meant to evict, and
+        // so is a token from before this field existed, which carries no
+        // authAt at all.
+        const validFrom = dbUser.sessionsValidFrom?.getTime();
+        if (validFrom && !(typeof token.authAt === "number" && token.authAt >= validFrom)) {
+          return null;
+        }
+
         token.sub = dbUser._id.toString();
         token.name = dbUser.name;
         token.email = dbUser.email;

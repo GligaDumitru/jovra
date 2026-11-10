@@ -41,6 +41,7 @@ function queryMock(resolvedValue: unknown) {
 async function loadConfig() {
   await import("@/auth");
   const config = vi.mocked(NextAuth).mock.calls[0][0] as unknown as {
+    session: { strategy: string; maxAge: number };
     providers: Array<{ id?: string; authorize?: (raw: unknown) => Promise<unknown> }>;
     callbacks: {
       signIn: (args: { user: never; account: never }) => Promise<unknown>;
@@ -356,7 +357,14 @@ describe("jwt callback", () => {
       token: { sub: "old" },
       user: { email: "a@b.com" } as never,
     });
-    expect(token).toEqual({ sub: "db-id", name: "Ana", email: "a@b.com", picture: "pic.png" });
+    expect(token).toEqual({
+      sub: "db-id",
+      name: "Ana",
+      email: "a@b.com",
+      picture: "pic.png",
+      // Stamped only on the sign-in call — see the revocation tests below.
+      authAt: expect.any(Number),
+    });
   });
 
   // No client-side SessionProvider/useSession() anywhere in this app, so
@@ -394,6 +402,105 @@ describe("jwt callback", () => {
       user: undefined as never,
     });
     expect(token).toEqual({});
+  });
+});
+
+// Sessions are stateless JWTs with no server-side record, so a password
+// reset used to leave a stolen session working for the rest of the token's
+// 30-day life — and a reset is precisely what someone does on noticing
+// their account is compromised. resetPassword stamps sessionsValidFrom and
+// this callback, which already re-reads the user on every session check,
+// turns that into revocation.
+describe("jwt callback session revocation", () => {
+  function dbUser(fields: Record<string, unknown>) {
+    return queryMock({
+      _id: { toString: () => "u1" },
+      name: "Ana",
+      email: "a@b.com",
+      image: null,
+      ...fields,
+    });
+  }
+
+  it("revokes a token whose sign-in predates sessionsValidFrom", async () => {
+    vi.mocked(UserModel.findOne).mockReturnValue(
+      dbUser({ sessionsValidFrom: new Date(2_000) }) as never,
+    );
+    const config = await loadConfig();
+
+    const token = await config.callbacks.jwt({
+      token: { sub: "u1", authAt: 1_000 },
+      user: undefined as never,
+    });
+
+    // Null is what makes Auth.js clear the session cookie.
+    expect(token).toBeNull();
+  });
+
+  it("keeps a token whose sign-in came after sessionsValidFrom", async () => {
+    vi.mocked(UserModel.findOne).mockReturnValue(
+      dbUser({ sessionsValidFrom: new Date(2_000) }) as never,
+    );
+    const config = await loadConfig();
+
+    const token = await config.callbacks.jwt({
+      token: { sub: "u1", authAt: 3_000 },
+      user: undefined as never,
+    });
+
+    expect(token).toMatchObject({ sub: "u1", authAt: 3_000 });
+  });
+
+  // Tokens minted before sessionsValidFrom existed carry no authAt. They
+  // are by definition older than any revocation, so they have to go.
+  it("revokes a token with no authAt once the account has a revocation stamp", async () => {
+    vi.mocked(UserModel.findOne).mockReturnValue(
+      dbUser({ sessionsValidFrom: new Date(2_000) }) as never,
+    );
+    const config = await loadConfig();
+
+    const token = await config.callbacks.jwt({
+      token: { sub: "u1" },
+      user: undefined as never,
+    });
+
+    expect(token).toBeNull();
+  });
+
+  it("leaves sessions alone on an account that has never revoked", async () => {
+    vi.mocked(UserModel.findOne).mockReturnValue(dbUser({ sessionsValidFrom: null }) as never);
+    const config = await loadConfig();
+
+    const token = await config.callbacks.jwt({
+      token: { sub: "u1" },
+      user: undefined as never,
+    });
+
+    expect(token).toMatchObject({ sub: "u1" });
+  });
+
+  // The signing-in-again case: the stamp is in the past by the time the
+  // new sign-in happens, so the fresh authAt must survive its own check.
+  // Getting this backwards would make the account permanently unusable.
+  it("admits a fresh sign-in that happens after a revocation", async () => {
+    vi.mocked(UserModel.findOne).mockReturnValue(
+      dbUser({ sessionsValidFrom: new Date(Date.now() - 1_000) }) as never,
+    );
+    const config = await loadConfig();
+
+    const token = await config.callbacks.jwt({
+      token: {},
+      user: { email: "a@b.com" } as never,
+    });
+
+    expect(token).toMatchObject({ sub: "u1" });
+  });
+});
+
+describe("session configuration", () => {
+  it("states the JWT lifetime explicitly instead of inheriting the default", async () => {
+    const config = await loadConfig();
+    expect(config.session).toEqual({ strategy: "jwt", maxAge: 30 * 24 * 60 * 60 });
   });
 });
 
