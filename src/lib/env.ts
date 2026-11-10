@@ -10,10 +10,28 @@ const envSchema = z.object({
   RESEND_API_KEY: z.string().min(1, "RESEND_API_KEY is required"),
   EMAIL_FROM: z.string().min(1, "EMAIL_FROM is required"),
   APP_URL: z.string().min(1, "APP_URL is required"),
+  // "noop" drops outgoing mail instead of handing it to Resend. The e2e
+  // suite needs it: rate-limit.spec.ts posts to /api/auth/forgot-password
+  // 20 times in a row on purpose, and auth/passwordless specs each
+  // trigger sends of their own, so a full run spent ~25 messages of real
+  // quota — against @jovra.test addresses that can only bounce, which
+  // costs sending reputation on top of the quota. See the guard below:
+  // this is refused outside localhost so it can never silently disable
+  // mail in a real deployment.
+  EMAIL_TRANSPORT: z.enum(["resend", "noop"]).default("resend"),
   // Optional, not fail-closed — AI features are supplementary, so a
   // missing key degrades them gracefully instead of blocking every route.
   AI_GATEWAY_API_KEY: z.string().min(1).optional(),
 });
+
+function isLocalUrl(url: string): boolean {
+  try {
+    const { hostname } = new URL(url);
+    return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]";
+  } catch {
+    return false;
+  }
+}
 
 function loadEnv() {
   const parsed = envSchema.safeParse(process.env);
@@ -22,6 +40,17 @@ function loadEnv() {
     const missing = parsed.error.issues.map((issue) => issue.path.join(".")).join(", ");
     throw new Error(
       `Invalid or missing environment variables: ${missing}. Check .env.local against .env.example.`,
+    );
+  }
+
+  // Fail at boot, not at the first send that quietly goes nowhere. A
+  // deployment that sets EMAIL_TRANSPORT=noop by accident would otherwise
+  // look healthy while every verification and password-reset mail
+  // vanished.
+  if (parsed.data.EMAIL_TRANSPORT === "noop" && !isLocalUrl(parsed.data.APP_URL)) {
+    throw new Error(
+      `EMAIL_TRANSPORT=noop is only allowed when APP_URL points at localhost (got ${parsed.data.APP_URL}). ` +
+        "It exists for the e2e suite; unset it to send mail through Resend.",
     );
   }
 

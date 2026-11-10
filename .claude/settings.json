@@ -1,4 +1,28 @@
 {
+  "permissions": {
+    "deny": [
+      "Read(.env)",
+      "Read(.env.*)",
+      "Read(**/.env)",
+      "Read(**/.env.*)",
+      "Bash(cat .env*)",
+      "Bash(cat **/.env*)",
+      "Bash(head .env*)",
+      "Bash(tail .env*)",
+      "Bash(grep * .env*)",
+      "Bash(env)",
+      "Bash(env *)",
+      "Bash(printenv*)",
+      "Bash(vercel env *)",
+      "Bash(vc env *)",
+      "Bash(gh secret *)",
+      "mcp__plugin_vercel_vercel__get_project_env",
+      "mcp__plugin_vercel_vercel__filter_project_envs",
+      "mcp__plugin_vercel_vercel__create_project_env",
+      "mcp__plugin_vercel_vercel__edit_project_env",
+      "mcp__plugin_vercel_vercel__get_shared_env_var"
+    ]
+  },
   "enabledPlugins": {
     "mongodb-atlas@claude-plugins-official": true,
     "resend@claude-plugins-official": true
