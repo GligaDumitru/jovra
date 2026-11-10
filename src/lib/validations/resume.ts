@@ -390,6 +390,29 @@ export const sectionOrderSchema = z.array(z.string());
 
 export const defaultSectionOrder: string[] = ["employment", "education", "skills", "languages"];
 
+// The onboarding wizard's handoff, shared by finishOnboardingAction and
+// the /builder/new/finish page it redirects through, so the two cannot
+// drift apart on what a resume may be seeded with.
+export const onboardingResumeSchema = z.object({
+  templateId: templateIdSchema,
+  fullName: z.string().trim().max(120),
+  email: z.union([z.literal(""), z.email()]),
+});
+
+export type OnboardingResumeInput = z.infer<typeof onboardingResumeSchema>;
+
+// The same fields as they arrive on /builder/new/finish: query parameters,
+// which anyone can write and which Auth.js's post-sign-in redirect is the
+// only legitimate source of. Each field falls back to its empty/default
+// value instead of failing the parse — that page is the tail of signup, so
+// a bad parameter must cost the seeded value, never the resume. Derived
+// from the shape above rather than restated, so the limits stay in step.
+export const onboardingResumeParamsSchema = z.object({
+  templateId: onboardingResumeSchema.shape.templateId.catch("minimal"),
+  fullName: onboardingResumeSchema.shape.fullName.catch(""),
+  email: onboardingResumeSchema.shape.email.catch(""),
+});
+
 export const COVER_LETTER_TEMPLATE_IDS = ["formal", "modern"] as const;
 export type CoverLetterTemplateId = (typeof COVER_LETTER_TEMPLATE_IDS)[number];
 const coverLetterTemplateIdSchema = z.enum(COVER_LETTER_TEMPLATE_IDS);
