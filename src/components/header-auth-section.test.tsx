@@ -7,6 +7,8 @@ vi.mock("next-intl/server", () => ({
   getLocale: vi.fn(async () => "en"),
 }));
 vi.mock("@/lib/auth/dal", () => ({ getSession: vi.fn() }));
+// account-nav-slot.tsx loads this through next/dynamic, so the mocked
+// component arrives a tick after render — hence findByText below.
 vi.mock("@/components/account-nav", () => ({
   AccountNav: ({ name, email }: { name: string | null; email: string }) => (
     <div>account-nav: {name ?? email}</div>
@@ -26,7 +28,7 @@ describe("HeaderAuthSection", () => {
       user: { name: "Ana", email: "ana@example.com" },
     } as never);
     render(await HeaderAuthSection());
-    expect(screen.getByText("account-nav: Ana")).toBeInTheDocument();
+    expect(await screen.findByText("account-nav: Ana")).toBeInTheDocument();
   });
 
   it("falls back to the email when the user has no name", async () => {
@@ -34,7 +36,7 @@ describe("HeaderAuthSection", () => {
       user: { name: null, email: "ana@example.com" },
     } as never);
     render(await HeaderAuthSection());
-    expect(screen.getByText("account-nav: ana@example.com")).toBeInTheDocument();
+    expect(await screen.findByText("account-nav: ana@example.com")).toBeInTheDocument();
   });
 
   it("shows theme/language controls plus a sign-in link and Create my resume CTA when signed out", async () => {

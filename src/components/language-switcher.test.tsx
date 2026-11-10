@@ -12,8 +12,11 @@ vi.mock("@/app/actions/locale", () => ({ setLocaleAction: vi.fn().mockResolvedVa
 import { LanguageSwitcher } from "@/components/language-switcher";
 
 describe("LanguageSwitcher", () => {
-  it("resolves the locale and aria-label, passing them to the menu", async () => {
+  // The Select itself is now loaded on first click (see
+  // language-switcher-trigger.tsx), so what renders up front is a plain
+  // button carrying the same flag and label.
+  it("resolves the locale and aria-label, passing them to the trigger", async () => {
     render(await LanguageSwitcher());
-    expect(screen.getByRole("combobox", { name: "Header.language" })).toHaveTextContent("🇷🇴");
+    expect(screen.getByRole("button", { name: "Header.language" })).toHaveTextContent("🇷🇴");
   });
 });

@@ -19,9 +19,13 @@ import { LOCALE_FLAGS, LOCALE_LABELS, SUPPORTED_LOCALES, type Locale } from "@/i
 export function LanguageSwitcherMenu({
   currentLocale,
   ariaLabel,
+  defaultOpen,
 }: {
   currentLocale: string;
   ariaLabel: string;
+  // Set by language-switcher-trigger.tsx, which mounts this component in
+  // response to the click that is meant to open it.
+  defaultOpen?: boolean;
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -37,7 +41,12 @@ export function LanguageSwitcherMenu({
   }
 
   return (
-    <Select value={currentLocale} onValueChange={selectLocale} disabled={isPending}>
+    <Select
+      value={currentLocale}
+      onValueChange={selectLocale}
+      disabled={isPending}
+      defaultOpen={defaultOpen}
+    >
       <SelectTrigger
         className="w-auto shrink-0 gap-1 border-none px-2 shadow-none"
         aria-label={ariaLabel}
