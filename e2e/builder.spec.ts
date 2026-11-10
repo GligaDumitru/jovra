@@ -174,15 +174,43 @@ test("uploading a photo shows it in the live preview and persists across reload"
   await page.locator('input[type="file"]').setInputFiles("src/app/apple-icon.png");
   await expect(page.getByText("Adjust your photo")).toBeVisible();
 
+  // This test blocks every Dependabot PR intermittently: it fails on
+  // "Change photo" *after* the dialog has already closed, three times in
+  // a row (CI runs with retries: 2), then passes outright on the next
+  // run. Two candidate causes, and the assertions below separate them
+  // rather than guess: uploadPhotoAction being slower than the default 5s
+  // assertion timeout (encode, upload to Blob, write the document), or
+  // the action returning an error — which closes the dialog just the same
+  // and leaves the message in the field, looking identical to a timeout.
+  // Waiting on the action's own round-trip removes the first; asserting
+  // on the error element names the second if it is what's happening.
+  const photoSaved = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      response.url().startsWith(new URL(page.url()).origin + "/builder") &&
+      response.status() === 200,
+    { timeout: 30_000 },
+  );
   await page.getByRole("button", { name: "Save photo" }).click();
+  await photoSaved;
   await expect(page.getByRole("dialog")).toBeHidden({ timeout: 10_000 });
 
-  await expect(page.getByRole("button", { name: "Change photo" })).toBeVisible();
-  await expect(page.locator(".resume-sheet .avatar img")).toBeVisible();
+  // A failed upload closes the dialog too and leaves its message in the
+  // field (photo-field.tsx), so an assertion on the error reports what
+  // actually went wrong instead of a bare "element(s) not found". Scoped
+  // to the <p role="alert"> that renders it — getByRole("alert") alone
+  // also matches Next's always-present empty route announcer.
+  await expect(page.locator('p[role="alert"]')).toBeHidden();
+  await expect(page.getByRole("button", { name: "Change photo" })).toBeVisible({
+    timeout: 15_000,
+  });
+  await expect(page.locator(".resume-sheet .avatar img")).toBeVisible({ timeout: 15_000 });
 
   await page.reload();
-  await expect(page.getByRole("button", { name: "Change photo" })).toBeVisible();
-  await expect(page.locator(".resume-sheet .avatar img")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Change photo" })).toBeVisible({
+    timeout: 15_000,
+  });
+  await expect(page.locator(".resume-sheet .avatar img")).toBeVisible({ timeout: 15_000 });
 
   await page.getByRole("button", { name: "Remove" }).click();
   await expect(page.getByRole("button", { name: "Upload photo" })).toBeVisible();

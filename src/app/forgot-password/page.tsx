@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Forgot password" };
 export default function ForgotPasswordPage() {
   return (
     <AuthShell>
-      <Suspense fallback={<AuthFormSkeleton fields={1} />}>
+      <Suspense fallback={<AuthFormSkeleton fields={1} title="Reset your password" />}>
         <ForgotPasswordBody />
       </Suspense>
     </AuthShell>
