@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Register" };
 export default function RegisterPage() {
   return (
     <AuthShell>
-      <Suspense fallback={<AuthFormSkeleton fields={3} />}>
+      <Suspense fallback={<AuthFormSkeleton fields={3} title="Create your account" />}>
         <RegisterBody />
       </Suspense>
     </AuthShell>

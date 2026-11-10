@@ -1,0 +1,14 @@
+# CodeRabbit flagged every PR for docstring coverage below its 80% default.
+# That threshold measures `/** */` blocks, and this codebase has none in
+# 289 TypeScript files — the convention here is a narrative `//` comment
+# above the declaration explaining *why* the code is shaped the way it is,
+# which the check does not count. Turning it off keeps the signal on this
+# repo honest rather than teaching everyone to scroll past a permanent
+# warning; the same reasoning the CodeQL workflow is gated on.
+#
+# Everything else stays on CodeRabbit's defaults.
+version: 2
+reviews:
+  pre_merge_checks:
+    docstrings:
+      mode: "off"

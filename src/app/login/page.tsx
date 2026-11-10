@@ -21,7 +21,7 @@ type LoginSearchParams = Promise<{
 export default function LoginPage({ searchParams }: { searchParams: LoginSearchParams }) {
   return (
     <AuthShell>
-      <Suspense fallback={<AuthFormSkeleton fields={1} />}>
+      <Suspense fallback={<AuthFormSkeleton fields={1} title="Sign in" />}>
         <LoginBody searchParams={searchParams} />
       </Suspense>
     </AuthShell>

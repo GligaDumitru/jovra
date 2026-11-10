@@ -7,7 +7,7 @@ vi.mock("resend", () => ({
   }),
 }));
 vi.mock("@/lib/env", () => ({
-  env: { RESEND_API_KEY: "key", EMAIL_FROM: "noreply@jovra.test" },
+  env: { RESEND_API_KEY: "key", EMAIL_FROM: "noreply@jovra.test", EMAIL_TRANSPORT: "resend" },
 }));
 
 import { sendLoginLinkEmail, sendPasswordResetEmail, sendVerificationEmail } from "@/lib/email";
@@ -66,5 +66,25 @@ describe("sendLoginLinkEmail", () => {
   it("throws when Resend reports an error", async () => {
     send.mockResolvedValue({ error: { message: "bounced" } });
     await expect(sendLoginLinkEmail("a@b.com", "url")).rejects.toThrow(/bounced/);
+  });
+});
+
+// The e2e suite runs with EMAIL_TRANSPORT=noop so its deliberate flood of
+// forgot-password requests (rate-limit.spec.ts sends 20 in a row) never
+// reaches the real Resend account.
+describe("EMAIL_TRANSPORT=noop", () => {
+  it("delivers nothing to Resend", async () => {
+    vi.resetModules();
+    vi.doMock("@/lib/env", () => ({
+      env: { RESEND_API_KEY: "key", EMAIL_FROM: "noreply@jovra.test", EMAIL_TRANSPORT: "noop" },
+    }));
+    const email = await import("@/lib/email");
+
+    await email.sendVerificationEmail("a@b.com", "url");
+    await email.sendPasswordResetEmail("a@b.com", "url");
+    await email.sendLoginLinkEmail("a@b.com", "url");
+
+    expect(send).not.toHaveBeenCalled();
+    vi.doUnmock("@/lib/env");
   });
 });
