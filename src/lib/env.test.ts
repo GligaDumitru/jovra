@@ -10,7 +10,13 @@ const REQUIRED = {
   APP_URL: "https://jovra.test",
 };
 
-const ENV_KEYS = [...Object.keys(REQUIRED), "NODE_ENV", "AI_GATEWAY_API_KEY", "EMAIL_TRANSPORT"];
+const ENV_KEYS = [
+  ...Object.keys(REQUIRED),
+  "NODE_ENV",
+  "AI_GATEWAY_API_KEY",
+  "EMAIL_TRANSPORT",
+  "BLOB_PUBLIC_HOSTNAME",
+];
 const originalValues: Record<string, string | undefined> = {};
 
 beforeEach(() => {
@@ -73,5 +79,39 @@ describe("env", () => {
     await expect(import("@/lib/env")).rejects.toThrow(
       /only allowed when APP_URL points at localhost/,
     );
+  });
+});
+
+// Optional, and only the PDF renderer reads it — but a malformed value
+// would silently stop matching this deployment's own blob host and blank
+// out every avatar in an export, so it fails at boot instead.
+describe("BLOB_PUBLIC_HOSTNAME", () => {
+  beforeEach(() => {
+    Object.assign(process.env, REQUIRED);
+  });
+
+  it("is undefined when unset, which leaves the renderer's generic check in place", async () => {
+    delete process.env.BLOB_PUBLIC_HOSTNAME;
+    const { env } = await import("@/lib/env");
+    expect(env.BLOB_PUBLIC_HOSTNAME).toBeUndefined();
+  });
+
+  it("accepts a bare Vercel Blob public hostname", async () => {
+    process.env.BLOB_PUBLIC_HOSTNAME = "store123.public.blob.vercel-storage.com";
+    const { env } = await import("@/lib/env");
+    expect(env.BLOB_PUBLIC_HOSTNAME).toBe("store123.public.blob.vercel-storage.com");
+  });
+
+  it("refuses a value carrying a scheme, a path or the wrong domain", async () => {
+    for (const value of [
+      "https://store.public.blob.vercel-storage.com",
+      "store.public.blob.vercel-storage.com/resume-photos",
+      "store.blob.vercel-storage.com",
+      "evil.test",
+    ]) {
+      vi.resetModules();
+      process.env.BLOB_PUBLIC_HOSTNAME = value;
+      await expect(import("@/lib/env")).rejects.toThrow("BLOB_PUBLIC_HOSTNAME");
+    }
   });
 });

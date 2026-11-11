@@ -64,6 +64,18 @@ const HTML_WRITE_PATTERNS = [
   new RegExp(`\\.${HTML_FIELDS}\\s*=(?!=)`),
 ];
 
+// Naming the field is not the only way to store it. A write that pushes a
+// whole entry object — `$push: { [section]: data }` — stores its
+// `description` without the word appearing anywhere on the line, so the
+// patterns above read the file as clean. That is exactly how the undo
+// tombstone path carried unsanitized HTML back into a live resume.
+//
+// `$push`/`$addToSet` always append a whole entry, so they always count.
+// `$set` is only suspect when its key is computed: the literal-key `$set`s
+// in this codebase write a single scalar at a known dot-path, and the
+// field-name patterns above already cover those.
+const WHOLE_ENTRY_WRITE_PATTERNS = [/\$(?:push|addToSet):/, /\$(?:set|setOnInsert):\s*\{\s*\[/];
+
 // Prettier wraps at 100 columns, so a long value lands on the line after
 // its property name. Checking only the line the field appears on would
 // then read an unsanitized multiline write as clean — and would reject a
@@ -76,7 +88,9 @@ function isWrite(line: string) {
   if (isComment(line)) {
     return false;
   }
-  return HTML_WRITE_PATTERNS.some((pattern) => pattern.test(line));
+  return [...HTML_WRITE_PATTERNS, ...WHOLE_ENTRY_WRITE_PATTERNS].some((pattern) =>
+    pattern.test(line),
+  );
 }
 
 function isComment(line: string) {
@@ -106,7 +120,7 @@ describe("stored-HTML invariant", () => {
     expect(sinks).toEqual([...ALLOWED_RAW_HTML_SINKS].sort());
   });
 
-  it("sanitizes every description/body write in every file that persists resume data", () => {
+  it("sanitizes every description/body and whole-entry write in every file that persists resume data", () => {
     const persisting = sourceFiles().filter((file) =>
       persistsResumeData(readFileSync(file, "utf8")),
     );
@@ -132,5 +146,42 @@ describe("stored-HTML invariant", () => {
       .map(({ path, line, text }) => `src/${path}:${line} ${text}`);
 
     expect(offenders).toEqual([]);
+  });
+});
+
+// The scan above can only fail on code that exists. These cover the
+// patterns themselves, so a future simplification of the regexes can't
+// quietly stop matching the shape that caused the original miss.
+describe("the guard's own write detection", () => {
+  it("flags a computed-key $push, the shape that stored HTML without naming the field", () => {
+    expect(isWrite("      $push: { [tombstone.section]: tombstone.data },")).toBe(true);
+  });
+
+  it("flags a literal-key $push of a whole entry", () => {
+    expect(isWrite('        { $push: { "customSections.$.items": tombstone.data } },')).toBe(true);
+  });
+
+  it("flags a computed-key $set", () => {
+    expect(isWrite("    { $set: { [field]: value } },")).toBe(true);
+  });
+
+  it("still flags a bare description property and a direct assignment", () => {
+    expect(isWrite("    description: entry.description,")).toBe(true);
+    expect(isWrite("    entry.description = raw;")).toBe(true);
+  });
+
+  it("does not flag a literal-key $set of a single scalar", () => {
+    expect(isWrite('    { $set: { "personalDetails.photo": photo } },')).toBe(false);
+    expect(isWrite("    { $set: { archivedAt: new Date() } },")).toBe(false);
+  });
+
+  it("does not flag a comment that mentions a write", () => {
+    expect(isWrite("// whole-subdocument $set would drop the stored one")).toBe(false);
+    expect(isWrite("  // description is sanitized above")).toBe(false);
+  });
+
+  it("does not flag reading the field", () => {
+    expect(isWrite("  if (item.description) {")).toBe(false);
+    expect(isWrite("  const text = entry.description === other.description;")).toBe(false);
   });
 });

@@ -120,6 +120,25 @@ export async function resetPassword(input: ResetPasswordInput) {
   user.passwordHash = await hashPassword(input.password);
   user.passwordResetTokenHash = null;
   user.passwordResetTokenExpiresAt = null;
+  // Changing the password evicts every session that existed before it.
+  // Sessions are stateless JWTs, so this timestamp is the only revocation
+  // mechanism there is (auth.ts's jwt callback enforces it); a reset is
+  // exactly what someone does after noticing their account is compromised,
+  // and until now it left the intruder's token working for up to 30 days.
+  // This signs the resetting user out of their own other sessions too,
+  // which is the point — they continue from /login with the new password.
+  user.sessionsValidFrom = new Date();
+  // Clicking an emailed reset link proves the same inbox ownership the
+  // verification token does, so treat it as verification too. Otherwise an
+  // account someone else registered under this address is a dead end for
+  // its real owner: they can set a password here and still be refused at
+  // sign-in, with nothing in the UI explaining why. The token reached only
+  // this inbox, so there is no one else this can be acting for.
+  if (!user.emailVerifiedAt) {
+    user.emailVerifiedAt = new Date();
+    user.emailVerificationTokenHash = null;
+    user.emailVerificationTokenExpiresAt = null;
+  }
   await user.save();
 
   return { success: true as const };
@@ -255,8 +274,33 @@ export async function verifyLoginLinkToken(token: string) {
   // The link itself just proved ownership of this inbox — the same signal
   // email-verification's own token flow proves, so this is the moment to
   // set it here too, not something a separate step still needs to gate.
+  //
+  // Any password on the account was set *before* that proof existed, and
+  // registerUser lets anyone set one on any address: the verification mail
+  // goes to the real owner, who may well ignore it, while the account —
+  // and the password — persist. Promoting the account to verified without
+  // dropping that password hands whoever registered it a working
+  // credentials login (auth.ts gates only on passwordHash + emailVerifiedAt)
+  // over everything the real owner then builds. So verification by a
+  // channel other than the account's own verification token discards every
+  // credential accumulated while unverified, leaving a passwordless
+  // account: inbox ownership is proved, knowledge of that password is not.
+  // The owner can set their own via "forgot password".
+  //
+  // Sessions established while the account was unverified go the same way,
+  // for the same reason. `claimEmail` signs its visitor straight in to a
+  // brand-new unverified account addressed to whoever they typed, so until
+  // this proof arrived any of those sessions might have belonged to someone
+  // other than the owner. Stamped inside this branch only: an ordinary
+  // magic-link sign-in to an already-verified account must not sign the
+  // owner out of their other devices. The sign-in this call is part of
+  // survives, since auth.ts stamps its `authAt` after this returns.
   if (!user.emailVerifiedAt) {
     user.emailVerifiedAt = new Date();
+    user.passwordHash = null;
+    user.emailVerificationTokenHash = null;
+    user.emailVerificationTokenExpiresAt = null;
+    user.sessionsValidFrom = new Date();
   }
   // A passwordless account (no passwordHash) can never complete GitHub
   // linking through linkGithubAccount below — there's no password to
@@ -279,15 +323,37 @@ export async function verifyLoginLinkToken(token: string) {
   return { success: true as const, user };
 }
 
-// /link-account (the page, not this action) needs to know which proof
-// method to ask for before rendering: a password account gets the
-// existing password form; a passwordless account (magic-link or
-// onboarding-claim in origin) gets a "confirm by email" form instead,
-// since it has no password for linkGithubAccount below to check.
-export async function userHasPassword(email: string): Promise<boolean> {
+// /link-account (the page, not this action) needs two things before
+// rendering: whether there is a link to complete at all, and which proof
+// method to ask for — a password account gets the existing password form,
+// a passwordless one (magic-link or onboarding-claim in origin) gets a
+// "confirm by email" form, since it has no password for linkGithubAccount
+// below to check.
+//
+// Returning null for anything other than an account mid-flow is what
+// keeps this from being an email-existence oracle. The page takes its
+// address from an unauthenticated query parameter, and the previous
+// version of this answered "does this address have a password account"
+// for any address asked, with no rate limit — which is exactly the
+// population credential stuffing and account pre-hijacking target. A
+// pending link exists only because auth.ts's signIn callback just wrote
+// one, so only an address actually being linked right now gets an answer;
+// every other address, registered or not, gets the same nothing. Expiry
+// is part of that: distinguishing "expired" from "no such account" would
+// put the oracle straight back.
+export async function getPendingGithubLink(
+  email: string,
+): Promise<{ hasPassword: boolean } | null> {
   await connectToDatabase();
-  const user = await UserModel.findOne({ email }).select("passwordHash").lean();
-  return Boolean(user?.passwordHash);
+  const user = await UserModel.findOne({
+    email,
+    pendingGithubId: { $ne: null },
+    pendingGithubLinkExpiresAt: { $gt: new Date() },
+  })
+    .select("passwordHash")
+    .lean();
+
+  return user ? { hasPassword: Boolean(user.passwordHash) } : null;
 }
 
 // GitHub OAuth landed on an email that already has a password account

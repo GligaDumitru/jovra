@@ -20,6 +20,8 @@ import {
 import { isAiConfigured } from "@/lib/ai/client";
 import { consumeRateLimitForCaller } from "@/lib/rate-limit";
 import { getActiveResume } from "@/lib/resume/service";
+import { AI_BULLET_MAX_CHARS, AI_JOB_DESCRIPTION_MAX_CHARS } from "@/lib/validations/ai";
+import { COVER_LETTER_TONES } from "@/lib/validations/resume";
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -179,5 +181,88 @@ describe("generateCoverLetterAction", () => {
     const result = await generateCoverLetterAction("job description");
 
     expect(result).toEqual({ data: "<p>Dear...</p>" });
+  });
+});
+
+// The 20-calls-per-hour limit bounds how many invocations a caller gets,
+// not what each one costs. Unbounded input made each of those 20 worth up
+// to a megabyte of prompt — and a new account, which requestLoginLink
+// hands out for any address, is a fresh budget.
+describe("AI input size limits", () => {
+  beforeEach(() => {
+    vi.mocked(isAiConfigured).mockReturnValue(true);
+    vi.mocked(getActiveResume).mockResolvedValue({ personalDetails: {} } as never);
+    vi.mocked(generateText).mockResolvedValue({ text: "out" } as never);
+    vi.mocked(generateObject).mockResolvedValue({ object: {} } as never);
+  });
+
+  it("refuses an oversized bullet without calling the model", async () => {
+    const result = await rewriteBulletAction("a".repeat(AI_BULLET_MAX_CHARS + 1));
+
+    expect(result.error).toContain("10,000 characters");
+    expect(generateText).not.toHaveBeenCalled();
+  });
+
+  it("accepts a bullet at exactly the cap", async () => {
+    const result = await rewriteBulletAction("a".repeat(AI_BULLET_MAX_CHARS));
+
+    expect(result.error).toBeUndefined();
+    expect(generateText).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses an oversized job description in both actions", async () => {
+    const tooLong = "a".repeat(AI_JOB_DESCRIPTION_MAX_CHARS + 1);
+
+    expect((await analyzeJobDescriptionAction(tooLong)).error).toContain("20,000 characters");
+    expect((await generateCoverLetterAction(tooLong)).error).toContain("20,000 characters");
+    expect(generateObject).not.toHaveBeenCalled();
+    expect(generateText).not.toHaveBeenCalled();
+  });
+
+  it("accepts a job description at exactly the cap", async () => {
+    const result = await generateCoverLetterAction("a".repeat(AI_JOB_DESCRIPTION_MAX_CHARS));
+
+    expect(result.error).toBeUndefined();
+    expect(generateText).toHaveBeenCalledTimes(1);
+  });
+
+  // Typed `string` for the UI's benefit; a Server Action is a public
+  // endpoint that can be handed anything.
+  it("refuses a non-string payload rather than throwing on .trim()", async () => {
+    for (const value of [null, undefined, 42, { toString: () => "x" }, ["a"]]) {
+      expect((await rewriteBulletAction(value as never)).error).toBeTruthy();
+      expect((await analyzeJobDescriptionAction(value as never)).error).toBeTruthy();
+    }
+    expect(generateText).not.toHaveBeenCalled();
+    expect(generateObject).not.toHaveBeenCalled();
+  });
+});
+
+describe("generateCoverLetterAction tone validation", () => {
+  beforeEach(() => {
+    vi.mocked(isAiConfigured).mockReturnValue(true);
+    vi.mocked(getActiveResume).mockResolvedValue({ personalDetails: {} } as never);
+    vi.mocked(generateText).mockResolvedValue({ text: "out" } as never);
+  });
+
+  // TONE_INSTRUCTIONS was indexed with whatever arrived. Never exploitable
+  // — a miss yields undefined and a key like "__proto__" an object that
+  // stringifies harmlessly — but the prompt should be total.
+  it("falls back to the base prompt for an unrecognised tone", async () => {
+    await generateCoverLetterAction("job description", "r1", "__proto__" as never);
+
+    const call = vi.mocked(generateText).mock.calls[0][0] as { system: string };
+    expect(call.system).toContain("You write concise, specific cover letters");
+    expect(call.system).not.toContain("Tone:");
+    expect(call.system).not.toContain("[object Object]");
+  });
+
+  it("still applies every real tone", async () => {
+    for (const tone of COVER_LETTER_TONES) {
+      vi.mocked(generateText).mockClear();
+      await generateCoverLetterAction("job description", "r1", tone);
+      const call = vi.mocked(generateText).mock.calls[0][0] as { system: string };
+      expect(call.system).toContain("Tone:");
+    }
   });
 });

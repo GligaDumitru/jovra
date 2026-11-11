@@ -102,12 +102,17 @@ export default async function globalSetup() {
   // Attaches a pending GitHub identity exactly like src/auth.ts's signIn
   // callback does mid-OAuth-flow — see E2E_LINK_USER's own comment for why
   // this is seeded directly rather than driven through a real GitHub login.
+  //
+  // Expiry is hours out rather than the real flow's ten minutes: both
+  // /link-account and linkGithubAccount refuse an expired pending link, and
+  // a full suite run takes long enough that a ten-minute window could lapse
+  // before this spec gets its turn.
   await UserModel.findOneAndUpdate(
     { email: E2E_LINK_USER.email },
     {
       pendingGithubId: "e2e-github-account-id",
       pendingGithubImage: null,
-      pendingGithubLinkExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
+      pendingGithubLinkExpiresAt: new Date(Date.now() + 4 * 60 * 60 * 1000),
     },
   );
 

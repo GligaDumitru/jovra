@@ -43,6 +43,7 @@ import {
   type LinkEntryInput,
   linkEntrySchema,
   linksSchema,
+  onboardingResumeSchema,
   type PersonalDetailsInput,
   personalDetailsSchema,
   resumeNameSchema,
@@ -507,13 +508,7 @@ export async function finishOnboardingAction(input: {
   fullName: string;
   email: string;
 }): Promise<{ id: string } | { error: string }> {
-  const parsed = z
-    .object({
-      templateId: templateIdSchema,
-      fullName: z.string().trim().max(120),
-      email: z.union([z.literal(""), z.email()]),
-    })
-    .safeParse(input);
+  const parsed = onboardingResumeSchema.safeParse(input);
   if (!parsed.success) {
     return { error: "Check the form for errors." };
   }

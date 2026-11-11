@@ -5,7 +5,7 @@ import "server-only";
 import { getSession } from "@/lib/auth/dal";
 import { connectToDatabase } from "@/lib/db";
 import { isTrustedPhotoPathname, isTrustedPhotoUrl } from "@/lib/photo/photo-url";
-import { sanitizeHtml } from "@/lib/sanitize-html";
+import { sanitizeHtml, sanitizeHtmlFields } from "@/lib/sanitize-html";
 import type { ImportedResume } from "@/lib/validations/ai";
 import {
   defaultPersonalDetails,
@@ -347,6 +347,32 @@ export async function rotateShareLink(resumeId?: string) {
 // Sets/clears personalDetails.photo immediately (not the debounced
 // autosave every other field uses), so autosave's debounce can never
 // leave the DB pointing at a blob that isn't actually uploaded yet.
+// The same identity and ownership checks setPhoto below performs, exposed
+// so the upload action can run them *before* it writes anything to blob
+// storage. setPhoto throws on a caller with no identity, or on a resumeId
+// they do not own — but a throw there is too late: the object is already
+// public, permanent and referenced by no database row, so nothing will
+// ever clean it up.
+//
+// Mirrors setPhoto's upsert rule rather than inventing its own: with no
+// resumeId an identity is enough (an anon draft has no document until
+// something is saved into it), and only an explicit resumeId has to
+// resolve to a resume the caller owns.
+export async function canAttachPhoto(resumeId?: string): Promise<boolean> {
+  const { userId, anonId } = await resolveIdentity();
+  if (!userId && !anonId) {
+    return false;
+  }
+  if (!resumeId) {
+    return true;
+  }
+  await connectToDatabase();
+  const owned = await ResumeModel.findOne(resumeFilter(userId, anonId, resumeId))
+    .select("_id")
+    .lean();
+  return Boolean(owned);
+}
+
 // Scoped to just this field via dot-path $set to avoid clobbering a
 // concurrent autosave of some other field.
 //
@@ -440,13 +466,20 @@ export async function recordDeletedEntry(params: {
     return;
   }
   await connectToDatabase();
+  // Sanitized here rather than in the calling action, even though the
+  // sibling section saves sanitize in theirs: the tombstone's payload is
+  // a `Mixed` blob that later gets `$push`ed back into the live resume
+  // under a computed key, so this is the only point every route into that
+  // blob passes through. A stored-XSS payload that got in here would be
+  // restored into the resume and rendered raw by the preview and the PDF
+  // export.
   await DeletedResumeEntryModel.create({
     userId: userId ?? null,
     anonId: anonId ?? null,
     resumeId: params.resumeId ?? null,
     section: params.section,
     customSectionId: params.customSectionId ?? null,
-    data: params.data,
+    data: sanitizeHtmlFields(params.data),
   });
 }
 
@@ -489,11 +522,18 @@ export async function restoreDeletedEntry(id: string, resumeId?: string) {
 
   const resumeUpdateFilter = resumeFilter(userId, anonId, resumeId);
 
+  // Sanitized again on the way out, not only on the way in: tombstones
+  // written before recordDeletedEntry sanitized are still inside the 24h
+  // TTL window, and this is the write that puts the value back where the
+  // preview renders it raw. Sanitizing a second time is a no-op on an
+  // already-clean value. Called inline at each `$push` rather than hoisted
+  // into a variable so the sanitizer sits in the same expression as the
+  // write, which is what the guard in sanitize-html.guard.test.ts reads.
   if (tombstone.section === "custom") {
     if (tombstone.customSectionId) {
       await ResumeModel.updateOne(
         { ...resumeUpdateFilter, "customSections.id": tombstone.customSectionId },
-        { $push: { "customSections.$.items": tombstone.data } },
+        { $push: { "customSections.$.items": sanitizeHtmlFields(tombstone.data) } },
       );
     }
     // customSectionId missing/no-longer-matching: the parent section was
@@ -501,7 +541,7 @@ export async function restoreDeletedEntry(id: string, resumeId?: string) {
     // orphaned item into nothing.
   } else {
     await ResumeModel.updateOne(resumeUpdateFilter, {
-      $push: { [tombstone.section]: tombstone.data },
+      $push: { [tombstone.section]: sanitizeHtmlFields(tombstone.data) },
     });
   }
 

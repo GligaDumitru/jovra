@@ -22,6 +22,19 @@ const envSchema = z.object({
   // Optional, not fail-closed — AI features are supplementary, so a
   // missing key degrades them gracefully instead of blocking every route.
   AI_GATEWAY_API_KEY: z.string().min(1).optional(),
+  // This deployment's own blob host, e.g.
+  // "abc123.public.blob.vercel-storage.com". Only the PDF renderer reads
+  // it, to pin the one cross-origin host it permits to this store instead
+  // of any tenant's (lib/pdf/allowed-render-request.ts). Optional because
+  // a wrong value would blank out avatars in every export: unset, the
+  // renderer keeps matching the generic Vercel Blob hostname shape.
+  BLOB_PUBLIC_HOSTNAME: z
+    .string()
+    .regex(
+      /^[a-z0-9][a-z0-9-]*\.public\.blob\.vercel-storage\.com$/,
+      "BLOB_PUBLIC_HOSTNAME must be a bare Vercel Blob public hostname, with no scheme or path",
+    )
+    .optional(),
 });
 
 function isLocalUrl(url: string): boolean {

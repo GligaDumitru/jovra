@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { sanitizeHtml } from "@/lib/sanitize-html";
+import { sanitizeHtml, sanitizeHtmlFields } from "@/lib/sanitize-html";
 
 describe("sanitizeHtml", () => {
   it("keeps allowed structural tags", () => {
@@ -68,5 +68,51 @@ describe("sanitizeHtml", () => {
 
   it("returns an empty string for empty input", () => {
     expect(sanitizeHtml("")).toBe("");
+  });
+});
+
+describe("sanitizeHtmlFields", () => {
+  it("sanitizes a description without touching the other fields", () => {
+    expect(
+      sanitizeHtmlFields({
+        id: "1",
+        company: "Acme",
+        description: '<img src=x onerror="alert(1)"><p>Did stuff.</p>',
+      }),
+    ).toEqual({ id: "1", company: "Acme", description: "<p>Did stuff.</p>" });
+  });
+
+  it("sanitizes a body field too", () => {
+    expect(sanitizeHtmlFields({ body: "<script>alert(1)</script><p>hi</p>" })).toEqual({
+      body: "<p>hi</p>",
+    });
+  });
+
+  it("returns an entry with no HTML field unchanged", () => {
+    const entry = { id: "1", name: "Go", level: null };
+    expect(sanitizeHtmlFields(entry)).toBe(entry);
+  });
+
+  it("leaves a non-string description alone rather than coercing it", () => {
+    const entry = { id: "1", description: { $ne: null } };
+    expect(sanitizeHtmlFields(entry)).toBe(entry);
+  });
+
+  it("sanitizes every element of an array of entries", () => {
+    expect(
+      sanitizeHtmlFields([{ description: "<b>a</b><script>x</script>" }, { id: "2" }]),
+    ).toEqual([{ description: "<b>a</b>" }, { id: "2" }]);
+  });
+
+  it("passes primitives and null through", () => {
+    expect(sanitizeHtmlFields(null)).toBeNull();
+    expect(sanitizeHtmlFields(undefined)).toBeUndefined();
+    expect(sanitizeHtmlFields("plain")).toBe("plain");
+    expect(sanitizeHtmlFields(7)).toBe(7);
+  });
+
+  it("is idempotent, so sanitizing on both write and restore is safe", () => {
+    const once = sanitizeHtmlFields({ description: '<a href="https://x.test">x</a><i>y</i>' });
+    expect(sanitizeHtmlFields(once)).toEqual(once);
   });
 });

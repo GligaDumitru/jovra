@@ -156,3 +156,19 @@ export const E2E_MAGIC_LINK_USER = {
 };
 
 export const E2E_MAGIC_LINK_TOKEN = "e2e-magic-link-token-0123456789abcdef";
+
+// GitHub does not pass repository secrets to workflows triggered by a
+// Dependabot pull request — those read from a separate Dependabot secrets
+// store — so BLOB_READ_WRITE_TOKEN arrives empty on every one of them and
+// the photo upload genuinely fails. Since #166 made a failed upload keep
+// its dialog open and report the message, that failure is now deterministic
+// rather than intermittent, and it blocked all seven open Dependabot PRs.
+//
+// A test that cannot run without a credential should say so rather than
+// fail: the one spec that performs a real upload skips on this flag, and
+// Playwright reports it as skipped. Every other run — ordinary pushes and
+// non-Dependabot pull requests — has the secret and exercises the full
+// path. Adding the token to the repository's Dependabot secrets would also
+// work, and would be strictly better; this makes the suite honest in the
+// meantime, and keeps working whether or not that happens.
+export const HAS_BLOB_TOKEN = Boolean(process.env.BLOB_READ_WRITE_TOKEN);

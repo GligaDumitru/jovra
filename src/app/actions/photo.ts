@@ -4,30 +4,32 @@ import { del, put } from "@vercel/blob";
 import { randomUUID } from "node:crypto";
 
 import { isTrustedPhotoPathname } from "@/lib/photo/photo-url";
-import { processPhoto } from "@/lib/photo/process-photo";
+import { processPhoto, UnsupportedPhotoFormatError } from "@/lib/photo/process-photo";
 import { consumeRateLimitForCaller } from "@/lib/rate-limit";
-import { setPhoto } from "@/lib/resume/service";
+import { canAttachPhoto, setPhoto } from "@/lib/resume/service";
 import type { PhotoInput } from "@/lib/validations/resume";
 
 // Kept separate from actions/resume.ts — a discrete upload/delete flow
 // with its own file-handling concerns, not another section-save action.
 const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
 const ALLOWED_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+const WRONG_FORMAT_ERROR = "Photos must be a JPEG, PNG, or WebP image.";
 
-// The pathname being deleted comes back out of the database, so it is
-// re-checked rather than trusted: before the schema was tightened, that
-// field accepted any string, and del() on an attacker-chosen pathname
-// removes whatever blob it names. Best-effort either way — a cleanup
-// failure shouldn't fail the upload or removal itself.
-async function deletePreviousBlob(previousPhoto: PhotoInput | null) {
-  if (!previousPhoto) {
+// Used for both the photo being replaced (whose pathname comes back out of
+// the database, so it is re-checked rather than trusted: before the schema
+// was tightened that field accepted any string, and del() on an
+// attacker-chosen pathname removes whatever blob it names) and for an
+// upload whose database write did not land. Best-effort either way — a
+// cleanup failure shouldn't fail the upload or removal itself.
+async function deletePhotoBlob(photo: PhotoInput | null) {
+  if (!photo) {
     return;
   }
-  if (!isTrustedPhotoPathname(previousPhoto.pathname)) {
+  if (!isTrustedPhotoPathname(photo.pathname)) {
     console.error("Refusing to delete a blob outside the resume-photos namespace");
     return;
   }
-  await del(previousPhoto.pathname).catch((error: unknown) => console.error(error));
+  await del(photo.pathname).catch((error: unknown) => console.error(error));
 }
 
 export async function uploadPhotoAction(
@@ -44,12 +46,28 @@ export async function uploadPhotoAction(
   if (!(file instanceof File)) {
     return { error: "No photo file received." };
   }
+  // A cheap first pass only: `file.type` is whatever the multipart part
+  // declared, so it is the caller's claim about the file. processPhoto
+  // checks the actual container below, and that is the real gate.
   if (!ALLOWED_MIME_TYPES.has(file.type)) {
-    return { error: "Photos must be a JPEG, PNG, or WebP image." };
+    return { error: WRONG_FORMAT_ERROR };
   }
   if (file.size > MAX_UPLOAD_BYTES) {
     return { error: "That photo is too large — try one under 8MB." };
   }
+
+  // Authorized before anything is stored. setPhoto enforces this too, but
+  // it runs after put(): a caller with no session and no anon-draft
+  // cookie, or one naming someone else's resumeId, used to leave a
+  // publicly readable object behind on every attempt — referenced by no
+  // row, so never cleaned up, up to 20 times an hour per address.
+  if (!(await canAttachPhoto(resumeId))) {
+    return { error: "There's no resume to attach that photo to." };
+  }
+
+  // Holds the blob between its creation and the database write that gives
+  // it an owner, so the catch below can undo a half-finished upload.
+  let uploaded: PhotoInput | null = null;
 
   try {
     const buffer = Buffer.from(await file.arrayBuffer());
@@ -64,13 +82,26 @@ export async function uploadPhotoAction(
       addRandomSuffix: false,
     });
 
-    const photo: PhotoInput = { url: blob.url, pathname: blob.pathname };
-    const { previousPhoto, updatedAt } = await setPhoto(photo, resumeId);
-    await deletePreviousBlob(previousPhoto);
+    uploaded = { url: blob.url, pathname: blob.pathname };
+    const { previousPhoto, updatedAt } = await setPhoto(uploaded, resumeId);
+    await deletePhotoBlob(previousPhoto);
 
-    return { photo, updatedAt };
+    return { photo: uploaded, updatedAt };
   } catch (error) {
     console.error(error);
+    // Whatever failed, it may have failed after the object was stored and
+    // before anything referenced it — a race that deleted the resume
+    // between the check above and the write, a database error, a
+    // validation throw inside setPhoto. Drop it instead of leaving a
+    // permanent orphan. (Nothing is stored yet when processPhoto is the
+    // one that threw, and deletePhotoBlob no-ops on null.)
+    await deletePhotoBlob(uploaded);
+    // The declared MIME type passed but the bytes are some other format —
+    // say so, rather than reporting it as a transient failure the caller
+    // should retry.
+    if (error instanceof UnsupportedPhotoFormatError) {
+      return { error: WRONG_FORMAT_ERROR };
+    }
     return { error: "Couldn't upload that photo. Try again." };
   }
 }
@@ -80,7 +111,7 @@ export async function removePhotoAction(
 ): Promise<{ error: string } | { updatedAt: string | null }> {
   try {
     const { previousPhoto, updatedAt } = await setPhoto(null, resumeId);
-    await deletePreviousBlob(previousPhoto);
+    await deletePhotoBlob(previousPhoto);
     return { updatedAt };
   } catch (error) {
     console.error(error);

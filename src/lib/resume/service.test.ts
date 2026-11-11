@@ -337,6 +337,45 @@ describe("setSharing", () => {
   });
 });
 
+// The upload action calls this before it writes anything to blob storage,
+// because setPhoto's own throw comes after the object already exists.
+describe("canAttachPhoto", () => {
+  it("is false for a visitor with neither a session nor an anon-draft cookie", async () => {
+    vi.mocked(getSession).mockResolvedValue(null);
+    vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
+
+    expect(await service.canAttachPhoto()).toBe(false);
+    expect(ResumeModel.findOne).not.toHaveBeenCalled();
+  });
+
+  // Mirrors setPhoto's upsert rule: with no resumeId there may be no
+  // document yet, so an identity is the whole requirement.
+  it("is true for an identity with no resumeId, without looking for a document", async () => {
+    vi.mocked(getSession).mockResolvedValue(null);
+    vi.mocked(cookies).mockResolvedValue(cookieJar({ jovra_anon_draft: "anon-1" }) as never);
+
+    expect(await service.canAttachPhoto()).toBe(true);
+    expect(ResumeModel.findOne).not.toHaveBeenCalled();
+  });
+
+  it("checks an explicit resumeId against the caller's own resumes", async () => {
+    vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
+    vi.mocked(ResumeModel.findOne).mockReturnValue(queryMock({ _id: "r1" }) as never);
+
+    expect(await service.canAttachPhoto("r1")).toBe(true);
+    expect(ResumeModel.findOne).toHaveBeenCalledWith({ _id: "r1", userId: "u1" });
+  });
+
+  it("is false for a resumeId the caller does not own", async () => {
+    vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
+    vi.mocked(ResumeModel.findOne).mockReturnValue(queryMock(null) as never);
+
+    expect(await service.canAttachPhoto("someone-elses-id")).toBe(false);
+  });
+});
+
 describe("setPhoto", () => {
   // setPhoto is the only writer of the field the PDF export fetches, so it
   // re-checks even though its sole caller passes what Blob just returned.
@@ -676,6 +715,70 @@ describe("recordDeletedEntry / getRecentlyDeletedEntries / restoreDeletedEntry",
     expect(ResumeModel.updateOne).toHaveBeenCalledWith(
       { _id: "r1", userId: "u1", "customSections.id": "cs1" },
       { $push: { "customSections.$.items": { heading: "x" } } },
+    );
+  });
+
+  // The tombstone's payload is the one resume write that stores a whole
+  // entry under a computed key, so it never went through the per-field
+  // sanitizing the section saves do. Unsanitized, a restore put the HTML
+  // straight back into the live resume, which the preview, the shared
+  // /r/<shareId> page and the PDF export all render raw.
+  it("recordDeletedEntry sanitizes the description before storing the tombstone", async () => {
+    vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
+    vi.mocked(DeletedResumeEntryModel.create).mockResolvedValue({} as never);
+
+    await service.recordDeletedEntry({
+      section: "employment",
+      data: {
+        id: "e1",
+        company: "Acme",
+        description: '<img src=x onerror="alert(1)"><p>Did stuff.</p>',
+      },
+      resumeId: "r1",
+    });
+
+    expect(DeletedResumeEntryModel.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: { id: "e1", company: "Acme", description: "<p>Did stuff.</p>" },
+      }),
+    );
+  });
+
+  // Tombstones written before the fix above are still inside the 24h TTL
+  // window, so the restore has to sanitize on the way out as well.
+  it("restoreDeletedEntry sanitizes a tombstone that was stored unsanitized", async () => {
+    vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
+    vi.mocked(DeletedResumeEntryModel.findOneAndDelete).mockResolvedValue({
+      section: "employment",
+      data: { id: "e1", description: '<img src=x onerror="alert(1)"><p>Did stuff.</p>' },
+    } as never);
+    vi.mocked(ResumeModel.updateOne).mockResolvedValue({} as never);
+
+    await service.restoreDeletedEntry("t1", "r1");
+
+    expect(ResumeModel.updateOne).toHaveBeenCalledWith(
+      { _id: "r1", userId: "u1" },
+      { $push: { employment: { id: "e1", description: "<p>Did stuff.</p>" } } },
+    );
+  });
+
+  it("restoreDeletedEntry sanitizes an unsanitized custom-section item too", async () => {
+    vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
+    vi.mocked(DeletedResumeEntryModel.findOneAndDelete).mockResolvedValue({
+      section: "custom",
+      customSectionId: "cs1",
+      data: { id: "i1", description: "<script>alert(1)</script><p>keep</p>" },
+    } as never);
+    vi.mocked(ResumeModel.updateOne).mockResolvedValue({} as never);
+
+    await service.restoreDeletedEntry("t1", "r1");
+
+    expect(ResumeModel.updateOne).toHaveBeenCalledWith(
+      { _id: "r1", userId: "u1", "customSections.id": "cs1" },
+      { $push: { "customSections.$.items": { id: "i1", description: "<p>keep</p>" } } },
     );
   });
 });
