@@ -347,6 +347,32 @@ export async function rotateShareLink(resumeId?: string) {
 // Sets/clears personalDetails.photo immediately (not the debounced
 // autosave every other field uses), so autosave's debounce can never
 // leave the DB pointing at a blob that isn't actually uploaded yet.
+// The same identity and ownership checks setPhoto below performs, exposed
+// so the upload action can run them *before* it writes anything to blob
+// storage. setPhoto throws on a caller with no identity, or on a resumeId
+// they do not own — but a throw there is too late: the object is already
+// public, permanent and referenced by no database row, so nothing will
+// ever clean it up.
+//
+// Mirrors setPhoto's upsert rule rather than inventing its own: with no
+// resumeId an identity is enough (an anon draft has no document until
+// something is saved into it), and only an explicit resumeId has to
+// resolve to a resume the caller owns.
+export async function canAttachPhoto(resumeId?: string): Promise<boolean> {
+  const { userId, anonId } = await resolveIdentity();
+  if (!userId && !anonId) {
+    return false;
+  }
+  if (!resumeId) {
+    return true;
+  }
+  await connectToDatabase();
+  const owned = await ResumeModel.findOne(resumeFilter(userId, anonId, resumeId))
+    .select("_id")
+    .lean();
+  return Boolean(owned);
+}
+
 // Scoped to just this field via dot-path $set to avoid clobbering a
 // concurrent autosave of some other field.
 //
