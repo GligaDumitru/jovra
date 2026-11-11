@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-import { E2E_BUILDER_USER, E2E_REORDER_USER, E2E_SHARE_USER } from "./env";
+import { E2E_BUILDER_USER, E2E_REORDER_USER, E2E_SHARE_USER, HAS_BLOB_TOKEN } from "./env";
 
 // dnd-kit's keyboard sensor synchronously updates an aria-live="assertive"
 // status region every time an arrow-key press registers a new collision
@@ -157,6 +157,14 @@ test("selecting a phone country code composes the dial code into the preview, an
 test("uploading a photo shows it in the live preview and persists across reload", async ({
   page,
 }) => {
+  // The only spec that stores a real blob, so the only one that needs the
+  // credential — see HAS_BLOB_TOKEN in env.ts for why a Dependabot run
+  // never has it.
+  test.skip(
+    !HAS_BLOB_TOKEN,
+    "needs a real BLOB_READ_WRITE_TOKEN, which Dependabot-triggered runs never receive",
+  );
+
   await page.goto("/login");
   await page.getByLabel("Email").fill(E2E_SHARE_USER.email);
   await page.getByRole("button", { name: "Next" }).click();
