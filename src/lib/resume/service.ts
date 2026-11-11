@@ -5,7 +5,7 @@ import "server-only";
 import { getSession } from "@/lib/auth/dal";
 import { connectToDatabase } from "@/lib/db";
 import { isTrustedPhotoPathname, isTrustedPhotoUrl } from "@/lib/photo/photo-url";
-import { sanitizeHtml } from "@/lib/sanitize-html";
+import { sanitizeHtml, sanitizeHtmlFields } from "@/lib/sanitize-html";
 import type { ImportedResume } from "@/lib/validations/ai";
 import {
   defaultPersonalDetails,
@@ -440,13 +440,20 @@ export async function recordDeletedEntry(params: {
     return;
   }
   await connectToDatabase();
+  // Sanitized here rather than in the calling action, even though the
+  // sibling section saves sanitize in theirs: the tombstone's payload is
+  // a `Mixed` blob that later gets `$push`ed back into the live resume
+  // under a computed key, so this is the only point every route into that
+  // blob passes through. A stored-XSS payload that got in here would be
+  // restored into the resume and rendered raw by the preview and the PDF
+  // export.
   await DeletedResumeEntryModel.create({
     userId: userId ?? null,
     anonId: anonId ?? null,
     resumeId: params.resumeId ?? null,
     section: params.section,
     customSectionId: params.customSectionId ?? null,
-    data: params.data,
+    data: sanitizeHtmlFields(params.data),
   });
 }
 
@@ -489,11 +496,18 @@ export async function restoreDeletedEntry(id: string, resumeId?: string) {
 
   const resumeUpdateFilter = resumeFilter(userId, anonId, resumeId);
 
+  // Sanitized again on the way out, not only on the way in: tombstones
+  // written before recordDeletedEntry sanitized are still inside the 24h
+  // TTL window, and this is the write that puts the value back where the
+  // preview renders it raw. Sanitizing a second time is a no-op on an
+  // already-clean value. Called inline at each `$push` rather than hoisted
+  // into a variable so the sanitizer sits in the same expression as the
+  // write, which is what the guard in sanitize-html.guard.test.ts reads.
   if (tombstone.section === "custom") {
     if (tombstone.customSectionId) {
       await ResumeModel.updateOne(
         { ...resumeUpdateFilter, "customSections.id": tombstone.customSectionId },
-        { $push: { "customSections.$.items": tombstone.data } },
+        { $push: { "customSections.$.items": sanitizeHtmlFields(tombstone.data) } },
       );
     }
     // customSectionId missing/no-longer-matching: the parent section was
@@ -501,7 +515,7 @@ export async function restoreDeletedEntry(id: string, resumeId?: string) {
     // orphaned item into nothing.
   } else {
     await ResumeModel.updateOne(resumeUpdateFilter, {
-      $push: { [tombstone.section]: tombstone.data },
+      $push: { [tombstone.section]: sanitizeHtmlFields(tombstone.data) },
     });
   }
 

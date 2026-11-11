@@ -678,6 +678,70 @@ describe("recordDeletedEntry / getRecentlyDeletedEntries / restoreDeletedEntry",
       { $push: { "customSections.$.items": { heading: "x" } } },
     );
   });
+
+  // The tombstone's payload is the one resume write that stores a whole
+  // entry under a computed key, so it never went through the per-field
+  // sanitizing the section saves do. Unsanitized, a restore put the HTML
+  // straight back into the live resume, which the preview, the shared
+  // /r/<shareId> page and the PDF export all render raw.
+  it("recordDeletedEntry sanitizes the description before storing the tombstone", async () => {
+    vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
+    vi.mocked(DeletedResumeEntryModel.create).mockResolvedValue({} as never);
+
+    await service.recordDeletedEntry({
+      section: "employment",
+      data: {
+        id: "e1",
+        company: "Acme",
+        description: '<img src=x onerror="alert(1)"><p>Did stuff.</p>',
+      },
+      resumeId: "r1",
+    });
+
+    expect(DeletedResumeEntryModel.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: { id: "e1", company: "Acme", description: "<p>Did stuff.</p>" },
+      }),
+    );
+  });
+
+  // Tombstones written before the fix above are still inside the 24h TTL
+  // window, so the restore has to sanitize on the way out as well.
+  it("restoreDeletedEntry sanitizes a tombstone that was stored unsanitized", async () => {
+    vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
+    vi.mocked(DeletedResumeEntryModel.findOneAndDelete).mockResolvedValue({
+      section: "employment",
+      data: { id: "e1", description: '<img src=x onerror="alert(1)"><p>Did stuff.</p>' },
+    } as never);
+    vi.mocked(ResumeModel.updateOne).mockResolvedValue({} as never);
+
+    await service.restoreDeletedEntry("t1", "r1");
+
+    expect(ResumeModel.updateOne).toHaveBeenCalledWith(
+      { _id: "r1", userId: "u1" },
+      { $push: { employment: { id: "e1", description: "<p>Did stuff.</p>" } } },
+    );
+  });
+
+  it("restoreDeletedEntry sanitizes an unsanitized custom-section item too", async () => {
+    vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
+    vi.mocked(DeletedResumeEntryModel.findOneAndDelete).mockResolvedValue({
+      section: "custom",
+      customSectionId: "cs1",
+      data: { id: "i1", description: "<script>alert(1)</script><p>keep</p>" },
+    } as never);
+    vi.mocked(ResumeModel.updateOne).mockResolvedValue({} as never);
+
+    await service.restoreDeletedEntry("t1", "r1");
+
+    expect(ResumeModel.updateOne).toHaveBeenCalledWith(
+      { _id: "r1", userId: "u1", "customSections.id": "cs1" },
+      { $push: { "customSections.$.items": { id: "i1", description: "<p>keep</p>" } } },
+    );
+  });
 });
 
 describe("dashboard functions (signed-in only)", () => {

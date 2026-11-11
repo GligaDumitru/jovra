@@ -57,3 +57,35 @@ export function sanitizeHtml(html: string) {
     },
   });
 }
+
+// The HTML-bearing fields on a resume entry. Kept in step with
+// `HTML_FIELDS` in sanitize-html.guard.test.ts — that guard proves every
+// write to one of these goes through this module.
+const HTML_FIELDS = ["description", "body"] as const;
+
+// Sanitizes the HTML fields of a whole entry object, for the write paths
+// that persist an entry wholesale instead of field by field — the undo
+// tombstones, where the section is a computed key and the payload is a
+// `Mixed` blob rather than a typed subdocument.
+//
+// Deliberately one level deep (plus arrays of entries): every shape that
+// reaches here is a single entry validated against one of
+// `deletedEntryDataSchemas`, so recursing arbitrarily would only add a
+// traversal of attacker-supplied structure for no extra coverage.
+export function sanitizeHtmlFields<T>(data: T): T {
+  if (Array.isArray(data)) {
+    return data.map((item) => sanitizeHtmlFields(item)) as T;
+  }
+  if (data === null || typeof data !== "object") {
+    return data;
+  }
+
+  const entry = data as Record<string, unknown>;
+  const sanitized = HTML_FIELDS.filter((field) => typeof entry[field] === "string").map(
+    (field) => [field, sanitizeHtml(entry[field] as string)] as const,
+  );
+  if (sanitized.length === 0) {
+    return data;
+  }
+  return { ...entry, ...Object.fromEntries(sanitized) } as T;
+}
