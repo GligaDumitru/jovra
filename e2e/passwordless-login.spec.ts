@@ -134,4 +134,17 @@ test.describe("GitHub account linking", () => {
     await page.goto("/link-account");
     await expect(page.getByRole("heading", { name: "Nothing to link" })).toBeVisible();
   });
+
+  // The page's email is an unauthenticated query parameter, so it must not
+  // answer whether an address is registered: a real account with no linking
+  // under way looks exactly like no account at all.
+  test("an address with no pending link reveals nothing, registered or not", async ({ page }) => {
+    await page.goto(`/link-account?email=${encodeURIComponent(E2E_TEST_USER.email)}`);
+    await expect(page.getByRole("heading", { name: "Nothing to link" })).toBeVisible();
+    await expect(page.getByLabel("Password")).toBeHidden();
+
+    await page.goto("/link-account?email=definitely-not-registered@jovra.test");
+    await expect(page.getByRole("heading", { name: "Nothing to link" })).toBeVisible();
+    await expect(page.getByLabel("Password")).toBeHidden();
+  });
 });

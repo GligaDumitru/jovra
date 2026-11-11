@@ -23,12 +23,12 @@ vi.mock("@/models/User", () => ({
 import {
   claimEmail,
   consumeOnboardingClaimToken,
+  getPendingGithubLink,
   linkGithubAccount,
   registerUser,
   requestLoginLink,
   requestPasswordReset,
   resetPassword,
-  userHasPassword,
   verifyEmailToken,
   verifyLoginLinkToken,
 } from "@/lib/auth/service";
@@ -323,20 +323,38 @@ describe("verifyLoginLinkToken", () => {
   });
 });
 
-describe("userHasPassword", () => {
-  it("returns true when the account has a password hash", async () => {
+describe("getPendingGithubLink", () => {
+  // The query itself is the control: the page's email comes from an
+  // unauthenticated query parameter, so only an account that auth.ts's
+  // signIn callback just stamped mid-OAuth gets any answer at all.
+  it("matches only an account with an unexpired pending link", async () => {
     vi.mocked(UserModel.findOne).mockReturnValue(queryMock({ passwordHash: "hashed" }) as never);
-    expect(await userHasPassword("a@b.com")).toBe(true);
+
+    await getPendingGithubLink("a@b.com");
+
+    expect(UserModel.findOne).toHaveBeenCalledWith({
+      email: "a@b.com",
+      pendingGithubId: { $ne: null },
+      pendingGithubLinkExpiresAt: { $gt: expect.any(Date) },
+    });
   });
 
-  it("returns false for a passwordless account", async () => {
+  it("reports a password account mid-link", async () => {
+    vi.mocked(UserModel.findOne).mockReturnValue(queryMock({ passwordHash: "hashed" }) as never);
+    expect(await getPendingGithubLink("a@b.com")).toEqual({ hasPassword: true });
+  });
+
+  it("reports a passwordless account mid-link, which needs the confirm-by-email form", async () => {
     vi.mocked(UserModel.findOne).mockReturnValue(queryMock({ passwordHash: null }) as never);
-    expect(await userHasPassword("a@b.com")).toBe(false);
+    expect(await getPendingGithubLink("a@b.com")).toEqual({ hasPassword: false });
   });
 
-  it("returns false when no account exists for the email", async () => {
+  // Registered-but-not-linking, expired, and no-such-account are all the
+  // same null. Telling them apart is the oracle this closes.
+  it("returns null when nothing matches, whatever the reason", async () => {
     vi.mocked(UserModel.findOne).mockReturnValue(queryMock(null) as never);
-    expect(await userHasPassword("nobody@b.com")).toBe(false);
+    expect(await getPendingGithubLink("nobody@b.com")).toBeNull();
+    expect(await getPendingGithubLink("registered-but-idle@b.com")).toBeNull();
   });
 });
 
