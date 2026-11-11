@@ -26,6 +26,8 @@ import {
   languageEntrySchema,
   layoutSettingsSchema,
   linkEntrySchema,
+  onboardingResumeParamsSchema,
+  onboardingResumeSchema,
   personalDetailsSchema,
   proficiencyLevelSchema,
   resumeNameSchema,
@@ -485,5 +487,96 @@ describe("coverLetterSchema", () => {
   it("rejects an unknown template id", () => {
     const result = coverLetterSchema.safeParse({ templateId: "fancy", body: "" });
     expect(result.success).toBe(false);
+  });
+});
+
+describe("onboardingResumeSchema", () => {
+  it("accepts the handoff the onboarding wizard produces", () => {
+    expect(
+      onboardingResumeSchema.safeParse({
+        templateId: "minimal",
+        fullName: "Ada Lovelace",
+        email: "ada@example.com",
+      }).success,
+    ).toBe(true);
+  });
+
+  it("accepts an empty email, which is what an unanswered step sends", () => {
+    expect(
+      onboardingResumeSchema.safeParse({ templateId: "minimal", fullName: "", email: "" }).success,
+    ).toBe(true);
+  });
+
+  it("rejects a name over 120 characters and a malformed email", () => {
+    expect(
+      onboardingResumeSchema.safeParse({
+        templateId: "minimal",
+        fullName: "a".repeat(121),
+        email: "",
+      }).success,
+    ).toBe(false);
+    expect(
+      onboardingResumeSchema.safeParse({
+        templateId: "minimal",
+        fullName: "",
+        email: "not-an-email",
+      }).success,
+    ).toBe(false);
+  });
+});
+
+// /builder/new/finish reads these from the query string and creates a
+// resume from them, so each field has to degrade to its empty value rather
+// than fail the parse and strand someone mid-signup — while still refusing
+// to store a value no other write path would accept.
+describe("onboardingResumeParamsSchema", () => {
+  it("passes a well-formed handoff through unchanged", () => {
+    expect(
+      onboardingResumeParamsSchema.parse({
+        templateId: "modern",
+        fullName: "Ada Lovelace",
+        email: "ada@example.com",
+      }),
+    ).toEqual({ templateId: "modern", fullName: "Ada Lovelace", email: "ada@example.com" });
+  });
+
+  it("drops a name longer than the 120 characters every other write path caps", () => {
+    expect(onboardingResumeParamsSchema.parse({ fullName: "a".repeat(121) }).fullName).toBe("");
+  });
+
+  it("keeps a name of exactly 120 characters", () => {
+    const name = "a".repeat(120);
+    expect(onboardingResumeParamsSchema.parse({ fullName: name }).fullName).toBe(name);
+  });
+
+  it("drops a malformed email", () => {
+    expect(onboardingResumeParamsSchema.parse({ email: "not-an-email" }).email).toBe("");
+  });
+
+  it("falls back to the minimal template for an unknown or missing template", () => {
+    expect(onboardingResumeParamsSchema.parse({ templateId: "../../etc/passwd" }).templateId).toBe(
+      "minimal",
+    );
+    expect(onboardingResumeParamsSchema.parse({}).templateId).toBe("minimal");
+  });
+
+  it("degrades every field at once rather than throwing", () => {
+    expect(
+      onboardingResumeParamsSchema.parse({
+        templateId: "fancy",
+        fullName: "a".repeat(500),
+        email: "also-not-an-email",
+      }),
+    ).toEqual({ templateId: "minimal", fullName: "", email: "" });
+  });
+
+  it("degrades non-string input, which query parsing can also produce", () => {
+    expect(
+      onboardingResumeParamsSchema.parse({
+        templateId: ["minimal", "modern"],
+        fullName: { $ne: null },
+        email: 7,
+      }),
+    ).toEqual({ templateId: "minimal", fullName: "", email: "" });
   });
 });
