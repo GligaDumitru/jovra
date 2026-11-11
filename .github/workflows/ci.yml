@@ -79,7 +79,7 @@ jobs:
           # real Vercel Blob token is what lets the E2E suite exercise the
           # actual upload path rather than skip or fake it.
           BLOB_READ_WRITE_TOKEN: ${{ secrets.BLOB_READ_WRITE_TOKEN }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: playwright-report
