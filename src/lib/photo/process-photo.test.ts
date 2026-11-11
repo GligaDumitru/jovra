@@ -1,7 +1,7 @@
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 
-import { processPhoto } from "@/lib/photo/process-photo";
+import { processPhoto, UnsupportedPhotoFormatError } from "@/lib/photo/process-photo";
 
 async function makePngBuffer(width: number, height: number) {
   return sharp({
@@ -43,5 +43,54 @@ describe("processPhoto", () => {
     const meta = await sharp(output).metadata();
 
     expect(meta.exif).toBeUndefined();
+  });
+});
+
+// `file.type` in the upload action is whatever the multipart part declared,
+// so the container check here is the only real format gate. Without it the
+// gate was "whatever sharp will decode", which is a much larger set of
+// decoders than the three formats this app accepts.
+describe("processPhoto format verification", () => {
+  it("accepts each format the app claims to support", async () => {
+    const square = {
+      create: { width: 300, height: 300, channels: 3 as const, background: { r: 1, g: 2, b: 3 } },
+    };
+    for (const input of [
+      await sharp(square).jpeg().toBuffer(),
+      await sharp(square).png().toBuffer(),
+      await sharp(square).webp().toBuffer(),
+    ]) {
+      const meta = await sharp(await processPhoto(input)).metadata();
+      expect(meta.format).toBe("jpeg");
+    }
+  });
+
+  it("refuses an SVG, the widest parser surface sharp would otherwise open", async () => {
+    const svg = Buffer.from(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"><rect width="300" height="300"/></svg>',
+    );
+
+    await expect(processPhoto(svg)).rejects.toThrow(UnsupportedPhotoFormatError);
+  });
+
+  it("refuses formats sharp decodes but the app never accepts", async () => {
+    const square = {
+      create: { width: 120, height: 120, channels: 3 as const, background: { r: 9, g: 9, b: 9 } },
+    };
+
+    await expect(processPhoto(await sharp(square).tiff().toBuffer())).rejects.toThrow(
+      UnsupportedPhotoFormatError,
+    );
+    await expect(processPhoto(await sharp(square).gif().toBuffer())).rejects.toThrow(
+      UnsupportedPhotoFormatError,
+    );
+  });
+
+  // A decode failure and a wrong-but-valid format are different answers
+  // for the caller: one is worth retrying, the other never will be.
+  it("does not report unrecognisable bytes as an unsupported format", async () => {
+    await expect(processPhoto(Buffer.from("not an image at all"))).rejects.not.toThrow(
+      UnsupportedPhotoFormatError,
+    );
   });
 });
