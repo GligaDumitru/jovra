@@ -172,6 +172,45 @@ describe("resetPassword", () => {
     expect(user.passwordHash).not.toBe("old-hash");
     expect(user.passwordResetTokenHash).toBeNull();
   });
+
+  // The reset link reached this inbox, which is the same proof the
+  // verification token carries. Without stamping it, an account someone
+  // else registered under this address stays unusable for its real owner:
+  // they set a password here and are still refused at sign-in.
+  it("marks an unverified account verified, since the reset link proves the inbox", async () => {
+    const user = {
+      passwordHash: null,
+      emailVerifiedAt: null,
+      emailVerificationTokenHash: "pending",
+      emailVerificationTokenExpiresAt: new Date(Date.now() + 60_000),
+      passwordResetTokenHash: "hash",
+      passwordResetTokenExpiresAt: new Date(Date.now() + 60_000),
+      save: vi.fn().mockResolvedValue(undefined),
+    };
+    vi.mocked(UserModel.findOne).mockResolvedValue(user as never);
+
+    await resetPassword({ token: "good", password: "new-long-enough" });
+
+    expect(user.emailVerifiedAt).toBeInstanceOf(Date);
+    expect(user.emailVerificationTokenHash).toBeNull();
+    expect(user.emailVerificationTokenExpiresAt).toBeNull();
+  });
+
+  it("leaves an already-set emailVerifiedAt where it is", async () => {
+    const originalDate = new Date("2020-01-01T00:00:00.000Z");
+    const user = {
+      passwordHash: "old-hash",
+      emailVerifiedAt: originalDate,
+      passwordResetTokenHash: "hash",
+      passwordResetTokenExpiresAt: new Date(Date.now() + 60_000),
+      save: vi.fn().mockResolvedValue(undefined),
+    };
+    vi.mocked(UserModel.findOne).mockResolvedValue(user as never);
+
+    await resetPassword({ token: "good", password: "new-long-enough" });
+
+    expect(user.emailVerifiedAt).toBe(originalDate);
+  });
 });
 
 describe("requestLoginLink", () => {
@@ -253,6 +292,51 @@ describe("verifyLoginLinkToken", () => {
     await verifyLoginLinkToken("good-token");
 
     expect(user.emailVerifiedAt).toBe(originalDate);
+  });
+
+  // Account pre-hijacking: anyone can register an address they don't own,
+  // which stores their password on an unverified account and occupies the
+  // address. The real owner later signs in the way the UI steers them —
+  // a magic link — and that used to verify the account while leaving the
+  // stranger's password live, giving them credentials access to everything
+  // the owner built afterwards.
+  it("drops a password set while the account was still unverified", async () => {
+    const user = {
+      loginLinkTokenHash: "hash",
+      loginLinkTokenExpiresAt: new Date(Date.now() + 60_000),
+      emailVerifiedAt: null,
+      passwordHash: "hash-of-a-password-the-owner-never-chose",
+      emailVerificationTokenHash: "pending",
+      emailVerificationTokenExpiresAt: new Date(Date.now() + 60_000),
+      save: vi.fn().mockResolvedValue(undefined),
+    };
+    vi.mocked(UserModel.findOne).mockResolvedValue(user as never);
+
+    const result = await verifyLoginLinkToken("good-token");
+
+    expect(result.success).toBe(true);
+    expect(user.emailVerifiedAt).toBeInstanceOf(Date);
+    expect(user.passwordHash).toBeNull();
+    expect(user.emailVerificationTokenHash).toBeNull();
+    expect(user.emailVerificationTokenExpiresAt).toBeNull();
+  });
+
+  // The mirror case: on a verified account the password was either chosen
+  // after that verification or set through a reset link, so it is the
+  // owner's and a magic-link sign-in must not disturb it.
+  it("keeps the password of an account that was already verified", async () => {
+    const user = {
+      loginLinkTokenHash: "hash",
+      loginLinkTokenExpiresAt: new Date(Date.now() + 60_000),
+      emailVerifiedAt: new Date("2020-01-01T00:00:00.000Z"),
+      passwordHash: "the-owner-s-own-hash",
+      save: vi.fn().mockResolvedValue(undefined),
+    };
+    vi.mocked(UserModel.findOne).mockResolvedValue(user as never);
+
+    await verifyLoginLinkToken("good-token");
+
+    expect(user.passwordHash).toBe("the-owner-s-own-hash");
   });
 
   // A passwordless account can never complete GitHub linking through

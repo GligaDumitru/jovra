@@ -120,6 +120,17 @@ export async function resetPassword(input: ResetPasswordInput) {
   user.passwordHash = await hashPassword(input.password);
   user.passwordResetTokenHash = null;
   user.passwordResetTokenExpiresAt = null;
+  // Clicking an emailed reset link proves the same inbox ownership the
+  // verification token does, so treat it as verification too. Otherwise an
+  // account someone else registered under this address is a dead end for
+  // its real owner: they can set a password here and still be refused at
+  // sign-in, with nothing in the UI explaining why. The token reached only
+  // this inbox, so there is no one else this can be acting for.
+  if (!user.emailVerifiedAt) {
+    user.emailVerifiedAt = new Date();
+    user.emailVerificationTokenHash = null;
+    user.emailVerificationTokenExpiresAt = null;
+  }
   await user.save();
 
   return { success: true as const };
@@ -255,8 +266,23 @@ export async function verifyLoginLinkToken(token: string) {
   // The link itself just proved ownership of this inbox — the same signal
   // email-verification's own token flow proves, so this is the moment to
   // set it here too, not something a separate step still needs to gate.
+  //
+  // Any password on the account was set *before* that proof existed, and
+  // registerUser lets anyone set one on any address: the verification mail
+  // goes to the real owner, who may well ignore it, while the account —
+  // and the password — persist. Promoting the account to verified without
+  // dropping that password hands whoever registered it a working
+  // credentials login (auth.ts gates only on passwordHash + emailVerifiedAt)
+  // over everything the real owner then builds. So verification by a
+  // channel other than the account's own verification token discards every
+  // credential accumulated while unverified, leaving a passwordless
+  // account: inbox ownership is proved, knowledge of that password is not.
+  // The owner can set their own via "forgot password".
   if (!user.emailVerifiedAt) {
     user.emailVerifiedAt = new Date();
+    user.passwordHash = null;
+    user.emailVerificationTokenHash = null;
+    user.emailVerificationTokenExpiresAt = null;
   }
   // A passwordless account (no passwordHash) can never complete GitHub
   // linking through linkGithubAccount below — there's no password to
