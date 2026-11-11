@@ -12,7 +12,7 @@ vi.mock("next-auth/providers/credentials", () => ({
   default: vi.fn((config: unknown) => config),
 }));
 vi.mock("next-auth/providers/github", () => ({ default: { id: "github" } }));
-vi.mock("@/lib/auth/password", () => ({ verifyPassword: vi.fn() }));
+vi.mock("@/lib/auth/password", () => ({ hashPassword: vi.fn(), verifyPassword: vi.fn() }));
 vi.mock("@/lib/auth/service", () => ({
   verifyLoginLinkToken: vi.fn(),
   consumeOnboardingClaimToken: vi.fn(),
@@ -29,7 +29,7 @@ vi.mock("@/models/User", () => ({
 
 import NextAuth from "next-auth";
 
-import { verifyPassword } from "@/lib/auth/password";
+import { hashPassword, verifyPassword } from "@/lib/auth/password";
 import { consumeOnboardingClaimToken, verifyLoginLinkToken } from "@/lib/auth/service";
 import { callerIp, consumeRateLimit, refundRateLimit } from "@/lib/rate-limit";
 import { UserModel } from "@/models/User";
@@ -59,6 +59,9 @@ beforeEach(() => {
   // Reset first: the limiter defaults to "allowed" for every spec that
   // isn't about rate limiting.
   vi.mocked(callerIp).mockResolvedValue("1.2.3.4");
+  // Stands in for the decoy hash the provider compares against on the
+  // paths that have no stored hash of their own.
+  vi.mocked(hashPassword).mockResolvedValue(`$2b$12$${"x".repeat(53)}`);
   vi.mocked(consumeRateLimit).mockResolvedValue({
     allowed: true,
     limit: 100,
@@ -405,5 +408,87 @@ describe("session callback", () => {
       token: { sub: "u1" },
     });
     expect((session as { user: { id: string } }).user.id).toBe("u1");
+  });
+});
+
+// bcrypt at cost 12 takes on the order of a quarter-second, so a rejection
+// that skipped it answered a question the caller was not entitled to ask:
+// whether the address has a usable password account at all. That is the
+// population credential stuffing and account pre-hijacking both target.
+describe("password provider rejection timing", () => {
+  it("still spends a bcrypt compare when no account exists", async () => {
+    vi.mocked(UserModel.findOne).mockResolvedValue(null as never);
+    vi.mocked(verifyPassword).mockResolvedValue(false);
+
+    const config = await loadConfig();
+    const result = await config.providers[1].authorize?.({
+      email: "nobody@b.com",
+      password: "hunter2",
+    });
+
+    expect(result).toBeNull();
+    expect(verifyPassword).toHaveBeenCalledTimes(1);
+    // Against a throwaway hash, never the submitted password itself.
+    const [password, hash] = vi.mocked(verifyPassword).mock.calls[0];
+    expect(password).toBe("hunter2");
+    expect(hash).toMatch(/^\$2[aby]\$/);
+  });
+
+  it("still spends a bcrypt compare for a passwordless account", async () => {
+    vi.mocked(UserModel.findOne).mockResolvedValue({
+      passwordHash: null,
+      emailVerifiedAt: new Date(),
+    } as never);
+    vi.mocked(verifyPassword).mockResolvedValue(false);
+
+    const config = await loadConfig();
+    await config.providers[1].authorize?.({ email: "a@b.com", password: "hunter2" });
+
+    expect(verifyPassword).toHaveBeenCalledTimes(1);
+  });
+
+  it("still spends a bcrypt compare for an unverified account", async () => {
+    vi.mocked(UserModel.findOne).mockResolvedValue({
+      passwordHash: "hash",
+      emailVerifiedAt: null,
+    } as never);
+    vi.mocked(verifyPassword).mockResolvedValue(false);
+
+    const config = await loadConfig();
+    await config.providers[1].authorize?.({ email: "a@b.com", password: "hunter2" });
+
+    expect(verifyPassword).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(verifyPassword).mock.calls[0][1]).not.toBe("hash");
+  });
+
+  // The decoy must never be a way in: a caller who somehow knew it still
+  // gets null, because the branch does not look at the comparison result.
+  it("rejects even if the decoy comparison somehow succeeds", async () => {
+    vi.mocked(UserModel.findOne).mockResolvedValue(null as never);
+    vi.mocked(verifyPassword).mockResolvedValue(true);
+
+    const config = await loadConfig();
+    const result = await config.providers[1].authorize?.({
+      email: "nobody@b.com",
+      password: "whatever",
+    });
+
+    expect(result).toBeNull();
+  });
+
+  // Over-limit callers are refused before the database is touched, so
+  // there is nothing to equalise there and no bcrypt to spend.
+  it("does not spend one when the rate limit already refused the attempt", async () => {
+    vi.mocked(consumeRateLimit).mockResolvedValue({
+      allowed: false,
+      limit: 100,
+      remaining: 0,
+      retryAfterSeconds: 900,
+    });
+
+    const config = await loadConfig();
+    await config.providers[1].authorize?.({ email: "a@b.com", password: "hunter2" });
+
+    expect(verifyPassword).not.toHaveBeenCalled();
   });
 });

@@ -1,8 +1,10 @@
+import { randomBytes } from "node:crypto";
+
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import GitHub from "next-auth/providers/github";
 
-import { verifyPassword } from "@/lib/auth/password";
+import { hashPassword, verifyPassword } from "@/lib/auth/password";
 import { consumeOnboardingClaimToken, verifyLoginLinkToken } from "@/lib/auth/service";
 import { connectToDatabase } from "@/lib/db";
 import { callerIp, consumeRateLimit, refundRateLimit } from "@/lib/rate-limit";
@@ -13,6 +15,17 @@ import { UserModel } from "@/models/User";
 // reads/validates the same field, GITHUB_LINK_TTL_MS lives here since this
 // is where it's written).
 const GITHUB_LINK_TTL_MS = 10 * 60 * 1000;
+
+// A bcrypt hash of a value nobody holds, for the sign-in paths that have
+// no stored hash to compare against (see the credentials provider below).
+// Hashed once per process on first use rather than at module load, so an
+// import never pays for it, and over a random secret rather than a
+// constant so it cannot be recognised in a heap dump or matched offline.
+let decoyHash: Promise<string> | null = null;
+function decoyPasswordHash(): Promise<string> {
+  decoyHash ??= hashPassword(randomBytes(32).toString("hex"));
+  return decoyHash;
+}
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   session: { strategy: "jwt" },
@@ -52,6 +65,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const user = await UserModel.findOne({ email: parsed.data.email });
         // Old code's face-login branch bypassed bcrypt entirely — never skip it here.
         if (!user?.passwordHash || !user.emailVerifiedAt) {
+          // Returning here without hashing would answer a different
+          // question than intended: bcrypt at cost 12 takes on the order
+          // of a quarter-second, so an immediate null tells the caller
+          // "this address has no usable password account" — the exact
+          // population credential stuffing wants to narrow to. Spend the
+          // same work on a throwaway hash so every rejection costs alike.
+          await verifyPassword(parsed.data.password, await decoyPasswordHash());
           return null;
         }
 

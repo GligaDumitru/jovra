@@ -6,7 +6,7 @@ import { Suspense } from "react";
 import { AuthFormSkeleton } from "@/components/auth/auth-form-skeleton";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { LinkAccountForm } from "@/components/auth/link-account-form";
-import { userHasPassword } from "@/lib/auth/service";
+import { getPendingGithubLink } from "@/lib/auth/service";
 
 export const metadata: Metadata = { title: "Link your account" };
 
@@ -36,7 +36,15 @@ async function LinkAccountContent({ searchParams }: { searchParams: LinkAccountS
     getTranslations("LinkAccountForm"),
   ]);
 
-  if (!email) {
+  // The pending link is the authorization for this page, not the address
+  // in the query string: anyone can put any address there. No pending
+  // link — because there is no such account, because it expired, or
+  // because it was already completed — and the page says the same thing
+  // it says with no address at all, so it never confirms whether an
+  // address is registered.
+  const pending = email ? await getPendingGithubLink(email) : null;
+
+  if (!email || !pending) {
     return (
       <>
         <h1 className="t-h2">{t("nothingToLinkTitle")}</h1>
@@ -53,7 +61,7 @@ async function LinkAccountContent({ searchParams }: { searchParams: LinkAccountS
   // A passwordless account has nothing for the password form below to
   // verify — send it down the same "click the emailed link" path
   // magic-link sign-in already uses instead.
-  const hasPassword = await userHasPassword(email);
+  const { hasPassword } = pending;
 
   return (
     <>

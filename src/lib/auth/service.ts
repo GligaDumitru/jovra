@@ -279,15 +279,37 @@ export async function verifyLoginLinkToken(token: string) {
   return { success: true as const, user };
 }
 
-// /link-account (the page, not this action) needs to know which proof
-// method to ask for before rendering: a password account gets the
-// existing password form; a passwordless account (magic-link or
-// onboarding-claim in origin) gets a "confirm by email" form instead,
-// since it has no password for linkGithubAccount below to check.
-export async function userHasPassword(email: string): Promise<boolean> {
+// /link-account (the page, not this action) needs two things before
+// rendering: whether there is a link to complete at all, and which proof
+// method to ask for — a password account gets the existing password form,
+// a passwordless one (magic-link or onboarding-claim in origin) gets a
+// "confirm by email" form, since it has no password for linkGithubAccount
+// below to check.
+//
+// Returning null for anything other than an account mid-flow is what
+// keeps this from being an email-existence oracle. The page takes its
+// address from an unauthenticated query parameter, and the previous
+// version of this answered "does this address have a password account"
+// for any address asked, with no rate limit — which is exactly the
+// population credential stuffing and account pre-hijacking target. A
+// pending link exists only because auth.ts's signIn callback just wrote
+// one, so only an address actually being linked right now gets an answer;
+// every other address, registered or not, gets the same nothing. Expiry
+// is part of that: distinguishing "expired" from "no such account" would
+// put the oracle straight back.
+export async function getPendingGithubLink(
+  email: string,
+): Promise<{ hasPassword: boolean } | null> {
   await connectToDatabase();
-  const user = await UserModel.findOne({ email }).select("passwordHash").lean();
-  return Boolean(user?.passwordHash);
+  const user = await UserModel.findOne({
+    email,
+    pendingGithubId: { $ne: null },
+    pendingGithubLinkExpiresAt: { $gt: new Date() },
+  })
+    .select("passwordHash")
+    .lean();
+
+  return user ? { hasPassword: Boolean(user.passwordHash) } : null;
 }
 
 // GitHub OAuth landed on an email that already has a password account
