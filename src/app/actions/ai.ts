@@ -7,6 +7,11 @@ import { summarizeResumeForPrompt } from "@/lib/ai/summarize-resume";
 import { consumeRateLimitForCaller } from "@/lib/rate-limit";
 import { getActiveResume, resolveLinks } from "@/lib/resume/service";
 import {
+  AI_BULLET_MAX_CHARS,
+  AI_JOB_DESCRIPTION_MAX_CHARS,
+  aiBulletSchema,
+  aiJobDescriptionSchema,
+  coverLetterToneSchema,
   keywordGapSchema,
   resumeCritiqueSchema,
   type KeywordGap,
@@ -25,6 +30,8 @@ const TONE_INSTRUCTIONS: Record<CoverLetterTone, string> = {
 };
 
 export type AiResult<T> = { data?: T; error?: string };
+
+const JOB_DESCRIPTION_TOO_LONG_ERROR = `That job description is too long — trim it to ${AI_JOB_DESCRIPTION_MAX_CHARS.toLocaleString("en-US")} characters.`;
 
 const NOT_CONFIGURED_ERROR =
   "AI features aren't configured yet (missing AI_GATEWAY_API_KEY) — see docs/REBUILD_BACKLOG.md Epic 7.";
@@ -59,7 +66,16 @@ export async function rewriteBulletAction(text: string): Promise<AiResult<string
   if (!isAiConfigured()) {
     return { error: NOT_CONFIGURED_ERROR };
   }
-  if (!text.trim()) {
+  // Parsed, not just trimmed: `text` is typed `string` for the UI's
+  // benefit, but a Server Action is a public endpoint that can be handed
+  // anything, of any length.
+  const parsed = aiBulletSchema.safeParse(text);
+  if (!parsed.success) {
+    return {
+      error: `Trim this to ${AI_BULLET_MAX_CHARS.toLocaleString("en-US")} characters first.`,
+    };
+  }
+  if (!parsed.data.trim()) {
     return { error: "Nothing to rewrite yet." };
   }
 
@@ -68,7 +84,7 @@ export async function rewriteBulletAction(text: string): Promise<AiResult<string
       model: AI_MODEL,
       system:
         "You rewrite weak resume bullet points into strong, quantified, action-verb-led bullets. Return only the rewritten bullet — no preamble, no quotes, no markdown.",
-      prompt: text,
+      prompt: parsed.data,
     });
     return { data: rewritten.trim() };
   } catch (error) {
@@ -119,7 +135,11 @@ export async function analyzeJobDescriptionAction(
   if (!isAiConfigured()) {
     return { error: NOT_CONFIGURED_ERROR };
   }
-  if (!jobDescription.trim()) {
+  const parsed = aiJobDescriptionSchema.safeParse(jobDescription);
+  if (!parsed.success) {
+    return { error: JOB_DESCRIPTION_TOO_LONG_ERROR };
+  }
+  if (!parsed.data.trim()) {
     return { error: "Paste a job description first." };
   }
 
@@ -134,7 +154,7 @@ export async function analyzeJobDescriptionAction(
       schema: keywordGapSchema,
       system:
         "Compare the job description's key skills/requirements against the resume content. Return matchedKeywords (skills/terms present in both) and missingKeywords (skills/terms the job description emphasizes that the resume doesn't mention). Keep each list to specific, concrete terms — not generic filler words.",
-      prompt: `Resume:\n${JSON.stringify(data)}\n\nJob description:\n${jobDescription}`,
+      prompt: `Resume:\n${JSON.stringify(data)}\n\nJob description:\n${parsed.data}`,
     });
     return { data: object };
   } catch (error) {
@@ -156,7 +176,11 @@ export async function generateCoverLetterAction(
   if (!isAiConfigured()) {
     return { error: NOT_CONFIGURED_ERROR };
   }
-  if (!jobDescription.trim()) {
+  const parsed = aiJobDescriptionSchema.safeParse(jobDescription);
+  if (!parsed.success) {
+    return { error: JOB_DESCRIPTION_TOO_LONG_ERROR };
+  }
+  if (!parsed.data.trim()) {
     return { error: "Paste a job description first." };
   }
 
@@ -165,14 +189,19 @@ export async function generateCoverLetterAction(
     return { error: "Fill in your resume first — the draft is built from it." };
   }
 
+  // An unrecognised tone falls back to the base prompt rather than
+  // failing the request: the tone is a refinement, and the chip that
+  // produces it is cosmetic next to the letter itself.
+  const validTone = coverLetterToneSchema.safeParse(tone).data;
+
   const baseSystem =
     "You write concise, specific cover letters (3-4 short paragraphs) grounded only in the candidate's actual resume content below — never invent experience they don't have. Return clean HTML using only <p> tags, no markdown, no preamble, no code fences.";
 
   try {
     const { text } = await generateText({
       model: AI_MODEL,
-      system: tone ? `${baseSystem}\n${TONE_INSTRUCTIONS[tone]}` : baseSystem,
-      prompt: `Resume:\n${JSON.stringify(data)}\n\nJob description:\n${jobDescription}`,
+      system: validTone ? `${baseSystem}\n${TONE_INSTRUCTIONS[validTone]}` : baseSystem,
+      prompt: `Resume:\n${JSON.stringify(data)}\n\nJob description:\n${parsed.data}`,
     });
     return { data: text.trim() };
   } catch (error) {
