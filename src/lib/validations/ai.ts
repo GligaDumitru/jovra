@@ -1,5 +1,31 @@
 import { z } from "zod";
 
+import { COVER_LETTER_TONES } from "@/lib/validations/resume";
+
+// Every AI action is a model invocation billed to this deployment, and
+// Server Actions are callable directly rather than only through the UI.
+// The per-caller rate limit (20/hour) bounds how *many* calls there are;
+// without a size bound it does not bound what they cost — 20 calls a
+// million characters each is ~5M input tokens an hour per account, and
+// a new account is free to make. These caps sit far above anything the
+// UI produces and far below a cost lever.
+//
+// The bullet rewrite is sent the whole description field as plain text,
+// whose own on-screen counter sits at SOFT_TEXT_LIMIT (2,000), so five
+// times that is generous. Job descriptions are pasted from adverts and
+// run long; this matches the cover-letter body's own 20,000 cap.
+export const AI_BULLET_MAX_CHARS = 10_000;
+export const AI_JOB_DESCRIPTION_MAX_CHARS = 20_000;
+
+export const aiBulletSchema = z.string().max(AI_BULLET_MAX_CHARS);
+export const aiJobDescriptionSchema = z.string().max(AI_JOB_DESCRIPTION_MAX_CHARS);
+
+// An unvalidated tone indexed TONE_INSTRUCTIONS directly. A miss yielded
+// undefined and an unknown key like "__proto__" an object that stringifies
+// harmlessly, so it was never exploitable — but validating costs nothing
+// and makes the prompt construction total.
+export const coverLetterToneSchema = z.enum(COVER_LETTER_TONES);
+
 export const resumeCritiqueSchema = z.object({
   clarity: z.object({ score: z.number().min(1).max(10), feedback: z.string() }),
   impact: z.object({ score: z.number().min(1).max(10), feedback: z.string() }),
