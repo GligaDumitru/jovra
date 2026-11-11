@@ -120,6 +120,14 @@ export async function resetPassword(input: ResetPasswordInput) {
   user.passwordHash = await hashPassword(input.password);
   user.passwordResetTokenHash = null;
   user.passwordResetTokenExpiresAt = null;
+  // Changing the password evicts every session that existed before it.
+  // Sessions are stateless JWTs, so this timestamp is the only revocation
+  // mechanism there is (auth.ts's jwt callback enforces it); a reset is
+  // exactly what someone does after noticing their account is compromised,
+  // and until now it left the intruder's token working for up to 30 days.
+  // This signs the resetting user out of their own other sessions too,
+  // which is the point — they continue from /login with the new password.
+  user.sessionsValidFrom = new Date();
   // Clicking an emailed reset link proves the same inbox ownership the
   // verification token does, so treat it as verification too. Otherwise an
   // account someone else registered under this address is a dead end for
@@ -278,11 +286,21 @@ export async function verifyLoginLinkToken(token: string) {
   // credential accumulated while unverified, leaving a passwordless
   // account: inbox ownership is proved, knowledge of that password is not.
   // The owner can set their own via "forgot password".
+  //
+  // Sessions established while the account was unverified go the same way,
+  // for the same reason. `claimEmail` signs its visitor straight in to a
+  // brand-new unverified account addressed to whoever they typed, so until
+  // this proof arrived any of those sessions might have belonged to someone
+  // other than the owner. Stamped inside this branch only: an ordinary
+  // magic-link sign-in to an already-verified account must not sign the
+  // owner out of their other devices. The sign-in this call is part of
+  // survives, since auth.ts stamps its `authAt` after this returns.
   if (!user.emailVerifiedAt) {
     user.emailVerifiedAt = new Date();
     user.passwordHash = null;
     user.emailVerificationTokenHash = null;
     user.emailVerificationTokenExpiresAt = null;
+    user.sessionsValidFrom = new Date();
   }
   // A passwordless account (no passwordHash) can never complete GitHub
   // linking through linkGithubAccount below — there's no password to

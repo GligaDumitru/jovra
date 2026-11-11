@@ -22,6 +22,14 @@ const userSchema = new Schema(
     emailVerificationTokenExpiresAt: { type: Date, default: null },
     passwordResetTokenHash: { type: String, default: null },
     passwordResetTokenExpiresAt: { type: Date, default: null },
+    // Revocation for stateless JWT sessions: a token whose sign-in predates
+    // this instant is refused by auth.ts's jwt callback, which already
+    // re-reads this document on every session check. Stamped by
+    // resetPassword, the one recovery lever the product offers — without it
+    // a stolen session survives the victim changing their password, for the
+    // full 30-day token lifetime. `null` means nothing has ever been
+    // revoked, so every existing session stays valid.
+    sessionsValidFrom: { type: Date, default: null },
     // Passwordless magic-link sign-in — same hash-only token pattern as the
     // two fields above. A 256-bit token needs no attempts counter (unlike
     // the old 6-digit code it replaced): the search space makes brute
