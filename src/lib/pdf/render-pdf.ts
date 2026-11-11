@@ -1,7 +1,9 @@
 import type { Browser } from "puppeteer-core";
 import "server-only";
 
-import { isAllowedRenderRequest } from "./allowed-render-request";
+import { env } from "@/lib/env";
+
+import { isAllowedRenderRequest, isSameOriginRequest } from "./allowed-render-request";
 import { PAGE_FORMAT_WIDTH_PX } from "./page-dimensions";
 
 // Every wait in this function is bounded. An export spawns a Chromium
@@ -37,7 +39,8 @@ async function launchBrowser(): Promise<Browser> {
 
 // Navigates to a real page (src/app/print/*) rather than feeding Puppeteer a
 // hand-built HTML string. cookieHeader forwards the session/anon-draft
-// cookie so the print page's getActiveResume() resolves the same resume.
+// cookie so the print page's getActiveResume() resolves the same resume —
+// to this app's own origin only, see the request handler below.
 export async function renderPdf({
   url,
   cookieHeader,
@@ -64,24 +67,36 @@ export async function renderPdf({
     // this exact number or the paginated preview's page count won't match
     // the real export — see page-dimensions.ts.
     await page.setViewport({ width: PAGE_FORMAT_WIDTH_PX[format], height: 1200 });
-    if (cookieHeader) {
-      await page.setExtraHTTPHeaders({ Cookie: cookieHeader });
-    }
 
-    // The session cookie above goes to this app's own origin, and the
-    // only other host the print page legitimately needs is the blob
-    // store the avatar comes from. Everything else is refused, so a URL
-    // that reaches the rendered markup cannot turn the export into a
-    // server-side fetch of the attacker's choosing.
+    // The print page needs this app's own origin, and the only other host
+    // it legitimately reaches is the blob store the avatar comes from.
+    // Everything else is refused, so a URL that reaches the rendered
+    // markup cannot turn the export into a server-side fetch of the
+    // attacker's choosing.
+    //
+    // The caller's cookies are attached here, per request, and only to
+    // this app's own origin. setExtraHTTPHeaders would have been simpler
+    // but applies to every request the page makes, not just the
+    // navigation — which sent the exporting user's session token to
+    // *.public.blob.vercel-storage.com on every export with a photo, for
+    // a resource that needs no authentication, and would have made any
+    // future widening of what can land in a photo URL a one-step session
+    // leak to a store of the attacker's choosing.
     const pageOrigin = new URL(url).origin;
     await page.setRequestInterception(true);
     page.on("request", (request) => {
-      if (isAllowedRenderRequest(request.url(), pageOrigin)) {
-        void request.continue();
+      const requestUrl = request.url();
+      if (!isAllowedRenderRequest(requestUrl, pageOrigin, env.BLOB_PUBLIC_HOSTNAME)) {
+        console.warn("Blocked a cross-origin request during PDF render", requestUrl);
+        void request.abort();
         return;
       }
-      console.warn("Blocked a cross-origin request during PDF render", request.url());
-      void request.abort();
+
+      if (cookieHeader && isSameOriginRequest(requestUrl, pageOrigin)) {
+        void request.continue({ headers: { ...request.headers(), cookie: cookieHeader } });
+        return;
+      }
+      void request.continue();
     });
 
     page.setDefaultNavigationTimeout(NAVIGATION_TIMEOUT_MS);
