@@ -1,14 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@vercel/blob", () => ({ put: vi.fn(), del: vi.fn() }));
-vi.mock("@/lib/photo/process-photo", () => ({ processPhoto: vi.fn() }));
+// Keeps the real UnsupportedPhotoFormatError — the action branches on
+// `instanceof`, so the class has to be the same one it imports.
+vi.mock("@/lib/photo/process-photo", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/photo/process-photo")>()),
+  processPhoto: vi.fn(),
+}));
 vi.mock("@/lib/resume/service", () => ({ canAttachPhoto: vi.fn(), setPhoto: vi.fn() }));
 vi.mock("@/lib/rate-limit", () => ({ consumeRateLimitForCaller: vi.fn() }));
 
 import { del, put } from "@vercel/blob";
 
 import { removePhotoAction, uploadPhotoAction } from "@/app/actions/photo";
-import { processPhoto } from "@/lib/photo/process-photo";
+import { processPhoto, UnsupportedPhotoFormatError } from "@/lib/photo/process-photo";
 import { consumeRateLimitForCaller } from "@/lib/rate-limit";
 import { canAttachPhoto, setPhoto } from "@/lib/resume/service";
 
@@ -271,5 +276,27 @@ describe("photo upload authorization ordering", () => {
     await uploadPhotoAction(formDataWith("photo", fakeFile()));
 
     expect(del).not.toHaveBeenCalled();
+  });
+});
+
+// The declared MIME type is the caller's claim about the bytes; the
+// container check inside processPhoto is what actually decides.
+describe("photo upload format reporting", () => {
+  it("reports a wrong container as a format problem, not a transient failure", async () => {
+    vi.mocked(processPhoto).mockRejectedValue(new UnsupportedPhotoFormatError("svg"));
+
+    const result = await uploadPhotoAction(formDataWith("photo", fakeFile({ type: "image/png" })));
+
+    expect(result).toEqual({ error: "Photos must be a JPEG, PNG, or WebP image." });
+    expect(put).not.toHaveBeenCalled();
+    expect(del).not.toHaveBeenCalled();
+  });
+
+  it("still reports an ordinary processing failure as retryable", async () => {
+    vi.mocked(processPhoto).mockRejectedValue(new Error("libvips fell over"));
+
+    const result = await uploadPhotoAction(formDataWith("photo", fakeFile()));
+
+    expect(result).toEqual({ error: "Couldn't upload that photo. Try again." });
   });
 });

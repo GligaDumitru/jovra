@@ -4,7 +4,7 @@ import { del, put } from "@vercel/blob";
 import { randomUUID } from "node:crypto";
 
 import { isTrustedPhotoPathname } from "@/lib/photo/photo-url";
-import { processPhoto } from "@/lib/photo/process-photo";
+import { processPhoto, UnsupportedPhotoFormatError } from "@/lib/photo/process-photo";
 import { consumeRateLimitForCaller } from "@/lib/rate-limit";
 import { canAttachPhoto, setPhoto } from "@/lib/resume/service";
 import type { PhotoInput } from "@/lib/validations/resume";
@@ -13,6 +13,7 @@ import type { PhotoInput } from "@/lib/validations/resume";
 // with its own file-handling concerns, not another section-save action.
 const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
 const ALLOWED_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+const WRONG_FORMAT_ERROR = "Photos must be a JPEG, PNG, or WebP image.";
 
 // Used for both the photo being replaced (whose pathname comes back out of
 // the database, so it is re-checked rather than trusted: before the schema
@@ -45,8 +46,11 @@ export async function uploadPhotoAction(
   if (!(file instanceof File)) {
     return { error: "No photo file received." };
   }
+  // A cheap first pass only: `file.type` is whatever the multipart part
+  // declared, so it is the caller's claim about the file. processPhoto
+  // checks the actual container below, and that is the real gate.
   if (!ALLOWED_MIME_TYPES.has(file.type)) {
-    return { error: "Photos must be a JPEG, PNG, or WebP image." };
+    return { error: WRONG_FORMAT_ERROR };
   }
   if (file.size > MAX_UPLOAD_BYTES) {
     return { error: "That photo is too large — try one under 8MB." };
@@ -85,11 +89,19 @@ export async function uploadPhotoAction(
     return { photo: uploaded, updatedAt };
   } catch (error) {
     console.error(error);
-    // Whatever failed, it failed after the object was stored and before
-    // anything referenced it — a race that deleted the resume between the
-    // check above and the write, a database error, a validation throw
-    // inside setPhoto. Drop it instead of leaving a permanent orphan.
+    // Whatever failed, it may have failed after the object was stored and
+    // before anything referenced it — a race that deleted the resume
+    // between the check above and the write, a database error, a
+    // validation throw inside setPhoto. Drop it instead of leaving a
+    // permanent orphan. (Nothing is stored yet when processPhoto is the
+    // one that threw, and deletePhotoBlob no-ops on null.)
     await deletePhotoBlob(uploaded);
+    // The declared MIME type passed but the bytes are some other format —
+    // say so, rather than reporting it as a transient failure the caller
+    // should retry.
+    if (error instanceof UnsupportedPhotoFormatError) {
+      return { error: WRONG_FORMAT_ERROR };
+    }
     return { error: "Couldn't upload that photo. Try again." };
   }
 }
