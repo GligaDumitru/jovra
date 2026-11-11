@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@vercel/blob", () => ({ put: vi.fn(), del: vi.fn() }));
 vi.mock("@/lib/photo/process-photo", () => ({ processPhoto: vi.fn() }));
-vi.mock("@/lib/resume/service", () => ({ setPhoto: vi.fn() }));
+vi.mock("@/lib/resume/service", () => ({ canAttachPhoto: vi.fn(), setPhoto: vi.fn() }));
 vi.mock("@/lib/rate-limit", () => ({ consumeRateLimitForCaller: vi.fn() }));
 
 import { del, put } from "@vercel/blob";
@@ -10,7 +10,7 @@ import { del, put } from "@vercel/blob";
 import { removePhotoAction, uploadPhotoAction } from "@/app/actions/photo";
 import { processPhoto } from "@/lib/photo/process-photo";
 import { consumeRateLimitForCaller } from "@/lib/rate-limit";
-import { setPhoto } from "@/lib/resume/service";
+import { canAttachPhoto, setPhoto } from "@/lib/resume/service";
 
 function fakeFile({
   type = "image/png",
@@ -43,6 +43,8 @@ beforeEach(() => {
   // give it a resolved-by-default Promise so tests that don't care about
   // the delete outcome don't crash on `undefined.catch`.
   vi.mocked(del).mockResolvedValue(undefined as never);
+  // Authorized by default; the specs about authorization set their own.
+  vi.mocked(canAttachPhoto).mockResolvedValue(true);
 });
 
 describe("uploadPhotoAction", () => {
@@ -203,5 +205,71 @@ describe("removePhotoAction", () => {
     vi.mocked(setPhoto).mockRejectedValue(new Error("db down"));
     const result = await removePhotoAction("r1");
     expect(result).toEqual({ error: "Couldn't remove that photo." });
+  });
+});
+
+// The object used to be written to public blob storage before anything
+// checked whether the caller had a resume to attach it to. setPhoto throws
+// on both failures, but by then the object is public, permanent and
+// referenced by no row, so nothing ever cleans it up.
+describe("photo upload authorization ordering", () => {
+  it("refuses a caller with nothing to attach a photo to, before storing anything", async () => {
+    vi.mocked(canAttachPhoto).mockResolvedValue(false);
+
+    const result = await uploadPhotoAction(formDataWith("photo", fakeFile()));
+
+    expect(result).toEqual({ error: "There's no resume to attach that photo to." });
+    expect(processPhoto).not.toHaveBeenCalled();
+    expect(put).not.toHaveBeenCalled();
+    expect(setPhoto).not.toHaveBeenCalled();
+  });
+
+  it("passes the resumeId through, so ownership is checked against the right resume", async () => {
+    vi.mocked(canAttachPhoto).mockResolvedValue(false);
+
+    await uploadPhotoAction(formDataWith("photo", fakeFile()), "r1");
+
+    expect(canAttachPhoto).toHaveBeenCalledWith("r1");
+  });
+
+  // The check closes the common case; a resume deleted in the window
+  // between it and the write still leaves an object with no owner.
+  it("deletes the new blob when the database write fails after it was stored", async () => {
+    vi.mocked(processPhoto).mockResolvedValue(Buffer.from("jpeg"));
+    vi.mocked(put).mockResolvedValue({
+      url: "https://store.public.blob.vercel-storage.com/resume-photos/new.jpg",
+      pathname: "resume-photos/11111111-1111-1111-1111-111111111111.jpg",
+    } as never);
+    vi.mocked(setPhoto).mockRejectedValue(new Error("No resume to attach a photo to yet"));
+
+    const result = await uploadPhotoAction(formDataWith("photo", fakeFile()), "r1");
+
+    expect(result).toEqual({ error: "Couldn't upload that photo. Try again." });
+    expect(del).toHaveBeenCalledWith("resume-photos/11111111-1111-1111-1111-111111111111.jpg");
+  });
+
+  it("has nothing to delete when the failure happens before the upload", async () => {
+    vi.mocked(processPhoto).mockRejectedValue(new Error("not an image"));
+
+    const result = await uploadPhotoAction(formDataWith("photo", fakeFile()));
+
+    expect(result).toEqual({ error: "Couldn't upload that photo. Try again." });
+    expect(put).not.toHaveBeenCalled();
+    expect(del).not.toHaveBeenCalled();
+  });
+
+  // Same guard the replace path uses: the cleanup is a del() call, and
+  // del() on an arbitrary pathname removes whatever blob it names.
+  it("refuses to clean up a blob outside the resume-photos namespace", async () => {
+    vi.mocked(processPhoto).mockResolvedValue(Buffer.from("jpeg"));
+    vi.mocked(put).mockResolvedValue({
+      url: "https://store.public.blob.vercel-storage.com/evil.jpg",
+      pathname: "../secrets/key.txt",
+    } as never);
+    vi.mocked(setPhoto).mockRejectedValue(new Error("nope"));
+
+    await uploadPhotoAction(formDataWith("photo", fakeFile()));
+
+    expect(del).not.toHaveBeenCalled();
   });
 });

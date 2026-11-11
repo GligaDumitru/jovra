@@ -337,6 +337,45 @@ describe("setSharing", () => {
   });
 });
 
+// The upload action calls this before it writes anything to blob storage,
+// because setPhoto's own throw comes after the object already exists.
+describe("canAttachPhoto", () => {
+  it("is false for a visitor with neither a session nor an anon-draft cookie", async () => {
+    vi.mocked(getSession).mockResolvedValue(null);
+    vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
+
+    expect(await service.canAttachPhoto()).toBe(false);
+    expect(ResumeModel.findOne).not.toHaveBeenCalled();
+  });
+
+  // Mirrors setPhoto's upsert rule: with no resumeId there may be no
+  // document yet, so an identity is the whole requirement.
+  it("is true for an identity with no resumeId, without looking for a document", async () => {
+    vi.mocked(getSession).mockResolvedValue(null);
+    vi.mocked(cookies).mockResolvedValue(cookieJar({ jovra_anon_draft: "anon-1" }) as never);
+
+    expect(await service.canAttachPhoto()).toBe(true);
+    expect(ResumeModel.findOne).not.toHaveBeenCalled();
+  });
+
+  it("checks an explicit resumeId against the caller's own resumes", async () => {
+    vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
+    vi.mocked(ResumeModel.findOne).mockReturnValue(queryMock({ _id: "r1" }) as never);
+
+    expect(await service.canAttachPhoto("r1")).toBe(true);
+    expect(ResumeModel.findOne).toHaveBeenCalledWith({ _id: "r1", userId: "u1" });
+  });
+
+  it("is false for a resumeId the caller does not own", async () => {
+    vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
+    vi.mocked(ResumeModel.findOne).mockReturnValue(queryMock(null) as never);
+
+    expect(await service.canAttachPhoto("someone-elses-id")).toBe(false);
+  });
+});
+
 describe("setPhoto", () => {
   // setPhoto is the only writer of the field the PDF export fetches, so it
   // re-checks even though its sole caller passes what Blob just returned.
