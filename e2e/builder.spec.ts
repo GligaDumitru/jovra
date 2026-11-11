@@ -641,10 +641,20 @@ test("employment entries can be reordered with the keyboard, independent of sect
   // See performKeyboardMove's own comment — retries the whole pick-up/move/
   // drop cycle against the real resulting order rather than trusting any
   // single attempt to have landed.
+  //
+  // The resulting order is the *only* success condition. Gating it behind
+  // performKeyboardMove's own return value as well is what made this flaky
+  // on CI: that return reports whether dnd-kit's live-region announcement
+  // was observed within its 1.5s-per-press budget, and on a loaded runner a
+  // move can land without the announcement being caught in time. The drop
+  // still happened, so the next attempt moves the entry *again* — away from
+  // the arrangement being asserted — and eight attempts can oscillate past
+  // the budget. Reading the DOM order is both the thing under test and
+  // immune to how fast the announcement arrived.
   let moved = false;
   for (let attempt = 1; attempt <= 8 && !moved; attempt++) {
-    const cycleCompleted = await performKeyboardMove(page, dragHandle);
-    moved = cycleCompleted && (await secondIsBelowThird());
+    await performKeyboardMove(page, dragHandle);
+    moved = await secondIsBelowThird();
   }
   expect(moved).toBe(true);
 });
@@ -723,13 +733,13 @@ test("section order can be reordered with the keyboard, not just drag", async ({
     return education !== -1 && experience !== -1 && education < experience;
   }
 
-  // See performKeyboardMove's own comment — retries the whole pick-up/move/
-  // drop cycle against the real resulting order rather than trusting any
-  // single attempt to have landed.
+  // Same as the employment-entries test above: the resulting order is the
+  // only success condition, because an undetected-but-successful move
+  // otherwise sends the next attempt moving the section further along.
   let moved = false;
   for (let attempt = 1; attempt <= 8 && !moved; attempt++) {
-    const cycleCompleted = await performKeyboardMove(page, dragHandle);
-    moved = cycleCompleted && (await experienceIsBelowEducation());
+    await performKeyboardMove(page, dragHandle);
+    moved = await experienceIsBelowEducation();
   }
   expect(moved).toBe(true);
 });
