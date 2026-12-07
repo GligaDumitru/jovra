@@ -1,6 +1,15 @@
 // @vitest-environment jsdom
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+// CoverLetterPreview now carries the résumé font variables on its own sheet
+// (so the three families load only on routes that render a document), which
+// pulls next/font into this file's import graph.
+vi.mock("next/font/google", () => ({
+  Inter: () => ({ variable: "--font-resume-inter" }),
+  Lora: () => ({ variable: "--font-resume-lora" }),
+  Lato: () => ({ variable: "--font-resume-lato" }),
+}));
 
 import { CoverLetterPreview } from "@/components/builder/cover-letter-preview";
 import { defaultPersonalDetails } from "@/lib/validations/resume";
