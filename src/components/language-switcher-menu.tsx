@@ -7,15 +7,18 @@ import { setLocaleAction } from "@/app/actions/locale";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { LOCALE_FLAGS, LOCALE_LABELS, SUPPORTED_LOCALES, type Locale } from "@/i18n/locales";
+import { localeDisplayName, SUPPORTED_LOCALES } from "@/i18n/locales";
 
-// router.refresh() after the cookie write, not a hard redirect — this can
-// be triggered from anywhere in the app, so a redirect would lose the
-// user's place.
+const LOCALE_ITEMS = SUPPORTED_LOCALES.map((locale) => ({
+  value: locale as string,
+  label: localeDisplayName(locale),
+}));
+
 export function LanguageSwitcherMenu({
   currentLocale,
   ariaLabel,
@@ -23,8 +26,6 @@ export function LanguageSwitcherMenu({
 }: {
   currentLocale: string;
   ariaLabel: string;
-  // Set by language-switcher-trigger.tsx, which mounts this component in
-  // response to the click that is meant to open it.
   defaultOpen?: boolean;
 }) {
   const router = useRouter();
@@ -42,25 +43,23 @@ export function LanguageSwitcherMenu({
 
   return (
     <Select
+      items={LOCALE_ITEMS}
       value={currentLocale}
       onValueChange={selectLocale}
       disabled={isPending}
       defaultOpen={defaultOpen}
     >
-      <SelectTrigger
-        className="w-auto shrink-0 gap-1 border-none px-2 shadow-none"
-        aria-label={ariaLabel}
-      >
-        <SelectValue>
-          {(value: string) => LOCALE_FLAGS[value as Locale] ?? LOCALE_FLAGS.en}
-        </SelectValue>
+      <SelectTrigger className="w-36 shrink-0" aria-label={ariaLabel}>
+        <SelectValue />
       </SelectTrigger>
-      <SelectContent align="end">
-        {SUPPORTED_LOCALES.map((locale) => (
-          <SelectItem key={locale} value={locale}>
-            {LOCALE_FLAGS[locale]} {LOCALE_LABELS[locale]}
-          </SelectItem>
-        ))}
+      <SelectContent align="center">
+        <SelectGroup>
+          {LOCALE_ITEMS.map((item) => (
+            <SelectItem key={item.value} value={item.value}>
+              {item.label}
+            </SelectItem>
+          ))}
+        </SelectGroup>
       </SelectContent>
     </Select>
   );

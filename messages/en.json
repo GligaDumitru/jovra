@@ -2,13 +2,12 @@
   "Marketing": {
     "eyebrow": "Free resume & cover letter builder",
     "headline": "Build a resume worth sharing.",
-    "description": "Jovra helps you put together a resume, cover letter, and career story you're proud of — live preview as you type, and a real PDF export, not a locked preview.",
-    "trustLine": "Free forever · No credit card · No account required to start",
+    "description": "Jovra helps you put together a resume, cover letter, and career story you're proud of - live preview as you type, and a real PDF export, not a locked preview.",
+    "trustLine": "No credit card · No account required to start",
     "previewExperience": "Experience",
     "previewSkills": "Skills"
   },
   "Header": {
-    "account": "Account",
     "accountMenu": "Account menu",
     "accountSettings": "Account settings",
     "logOut": "Log out",

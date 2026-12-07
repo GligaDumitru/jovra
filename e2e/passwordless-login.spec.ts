@@ -15,11 +15,11 @@ test.describe("login wizard", () => {
     await page.getByRole("button", { name: "Sign in" }).click();
 
     await expect(page).toHaveURL("/");
-    // The header shows a single "Account" button outside the app shell now
-    // — the name itself only appears once inside the dropdown, reachable
-    // from /dashboard (see e2e/auth.spec.ts's own log-in/log-out test for
-    // that full path).
-    await expect(page.getByRole("link", { name: "Account" })).toBeVisible();
+    // Signed in: the header shows the avatar dropdown trigger. The name
+    // itself only appears once the menu is open (see e2e/auth.spec.ts's own
+    // log-in/log-out test for that full path), so the trigger is what
+    // proves the session here.
+    await expect(page.getByRole("button", { name: "Account menu" })).toBeVisible();
   });
 
   test("the password step can go back to the start step", async ({ page }) => {
@@ -127,7 +127,7 @@ test.describe("GitHub account linking", () => {
     await page.getByRole("button", { name: "Link account and sign in" }).click();
 
     await expect(page).toHaveURL("/");
-    await expect(page.getByRole("link", { name: "Account" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Account menu" })).toBeVisible();
   });
 
   test("visiting /link-account with no email shows a fallback, not a crash", async ({ page }) => {

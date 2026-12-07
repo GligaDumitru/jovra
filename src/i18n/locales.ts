@@ -26,3 +26,20 @@ export const LOCALE_FLAGS: Record<Locale, string> = {
 export function isSupportedLocale(value: string | undefined): value is Locale {
   return !!value && (SUPPORTED_LOCALES as readonly string[]).includes(value);
 }
+
+// Flag plus language name — the single spelling shared by the language
+// switcher's closed trigger, its open options, and the lightweight
+// placeholder that stands in before the real Select is loaded. Those three
+// used to disagree (the trigger showed a bare flag while the options showed
+// flag + name), which is the drift this exists to prevent.
+//
+// Names are deliberately endonyms ("Español", not "Spanish"): someone
+// looking for their own language recognises it written their way, whatever
+// the UI language currently is.
+//
+// Falls back to DEFAULT_LOCALE rather than rendering an empty control if the
+// cookie holds something unsupported.
+export function localeDisplayName(value: string | undefined): string {
+  const locale = isSupportedLocale(value) ? value : DEFAULT_LOCALE;
+  return `${LOCALE_FLAGS[locale]} ${LOCALE_LABELS[locale]}`;
+}

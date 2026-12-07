@@ -1,19 +1,29 @@
 "use client";
 
-import { Menu } from "@base-ui/react/menu";
 import { LogOutIcon, MonitorIcon, MoonIcon, SettingsIcon, SunIcon } from "lucide-react";
 import { useTheme } from "next-themes";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { logoutAction } from "@/app/actions/auth";
 import { LanguageSwitcherMenu } from "@/components/language-switcher-menu";
+import { Avatar, AvatarBadge, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuLinkItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Field, FieldContent, FieldDescription, FieldTitle } from "@/components/ui/field";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { initialsFromNameOrEmail } from "@/lib/initials";
 
 export type AccountNavLabels = {
-  account: string;
   accountMenu: string;
   accountSettings: string;
   logOut: string;
@@ -23,24 +33,6 @@ export type AccountNavLabels = {
   themeLight: string;
   themeDark: string;
 };
-
-function initials(name: string | null, email: string): string {
-  if (name) {
-    const parts = name.trim().split(/\s+/).filter(Boolean);
-    if (parts.length > 0) {
-      return (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase();
-    }
-  }
-  return email.slice(0, 2).toUpperCase();
-}
-
-// The simple "Account" button is specifically a marketing-homepage
-// affordance — everywhere else (dashboard, account settings, the builder,
-// even though it has its own dedicated header row below this one) gets
-// the full avatar+dropdown navbar.
-function isMarketingHomepage(pathname: string): boolean {
-  return pathname === "/";
-}
 
 export function AccountNav({
   name,
@@ -55,92 +47,50 @@ export function AccountNav({
   currentLocale: string;
   labels: AccountNavLabels;
 }) {
-  const pathname = usePathname();
-
-  if (isMarketingHomepage(pathname)) {
-    return (
-      <Link href="/dashboard">
-        <Button variant="outline" size="sm">
-          {labels.account}
-        </Button>
-      </Link>
-    );
-  }
-
   return (
-    <Menu.Root>
-      <Menu.Trigger
-        render={
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={labels.accountMenu}
-            className="overflow-hidden rounded-full"
-          />
-        }
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={<Button variant="ghost" size="icon" aria-label={labels.accountMenu} />}
       >
-        {image ? (
-          // Real profile photo (e.g. GitHub OAuth) when one exists — falls
-          // back to initials otherwise. next/image isn't worth it for a
-          // 38px avatar from an arbitrary external host.
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={image} alt="" referrerPolicy="no-referrer" className="size-full object-cover" />
-        ) : (
-          <span className="t-caption font-semibold" aria-hidden="true">
-            {initials(name, email)}
-          </span>
-        )}
-      </Menu.Trigger>
-      <Menu.Portal>
-        <Menu.Positioner side="bottom" align="end" sideOffset={4} className="isolate z-50">
-          <Menu.Popup
-            className={cn(
-              "w-64 origin-(--transform-origin) rounded-lg bg-popover py-1 text-popover-foreground shadow-md ring-1 ring-foreground/10 duration-100",
-              "data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
-            )}
-          >
-            <div className="px-3 py-2.5">
-              {name && <p className="t-body truncate font-semibold">{name}</p>}
-              <p className="t-caption truncate text-muted-foreground">{email}</p>
-            </div>
-            <Menu.Separator className="-mx-1 my-1 h-px bg-border" />
-            <div className="flex items-center justify-between gap-3 px-3 py-2">
-              <span className="t-body font-medium">{labels.theme}</span>
-              <ThemeSegmentedControl labels={labels} />
-            </div>
-            <div className="flex items-center justify-between gap-3 px-3 py-2">
-              <span className="t-body font-medium">{labels.language}</span>
-              <LanguageSwitcherMenu currentLocale={currentLocale} ariaLabel={labels.language} />
-            </div>
-            <Menu.Separator className="-mx-1 my-1 h-px bg-border" />
-            <Menu.LinkItem
-              render={<Link href="/account" />}
-              closeOnClick
-              className="t-body flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 outline-none select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground"
-            >
-              <SettingsIcon aria-hidden="true" className="size-4" />
-              {labels.accountSettings}
-            </Menu.LinkItem>
-            <Menu.Item
-              onClick={() => void logoutAction()}
-              className="t-body flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 outline-none select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground"
-            >
-              <LogOutIcon aria-hidden="true" className="size-4" />
-              {labels.logOut}
-            </Menu.Item>
-          </Menu.Popup>
-        </Menu.Positioner>
-      </Menu.Portal>
-    </Menu.Root>
+        <Avatar className="size-full">
+          {image && <AvatarImage src={image} alt="" referrerPolicy="no-referrer" />}
+          <AvatarFallback>{initialsFromNameOrEmail(name, email)}</AvatarFallback>
+          <AvatarBadge className="bg-success" />
+        </Avatar>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent side="bottom" align="end" sideOffset={4} className="w-64">
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>
+            <FieldContent className="min-w-0">
+              {name && <FieldTitle className="truncate">{name}</FieldTitle>}
+              <FieldDescription className="truncate">{email}</FieldDescription>
+            </FieldContent>
+          </DropdownMenuLabel>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <Field orientation="horizontal" className="px-3 py-2">
+          <FieldTitle>{labels.theme}</FieldTitle>
+          <ThemeToggleGroup labels={labels} />
+        </Field>
+        <Field orientation="horizontal" className="px-3 py-2">
+          <FieldTitle>{labels.language}</FieldTitle>
+          <LanguageSwitcherMenu currentLocale={currentLocale} ariaLabel={labels.language} />
+        </Field>
+        <DropdownMenuSeparator />
+        <DropdownMenuLinkItem render={<Link href="/account" />} closeOnClick>
+          <SettingsIcon aria-hidden="true" />
+          {labels.accountSettings}
+        </DropdownMenuLinkItem>
+        <DropdownMenuItem onClick={() => void logoutAction()}>
+          <LogOutIcon aria-hidden="true" />
+          {labels.logOut}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
-// Explicit 3-way (system/light/dark), unlike the marketing/signed-out
-// header's own ThemeToggle (a 2-state light/dark cycle) — this one needs
-// "system" as a real selectable option, not just a silently-resolved
-// default, so it reads `theme` (the set value) rather than `resolvedTheme`
-// (the computed one) to know which option is active.
-function ThemeSegmentedControl({
+function ThemeToggleGroup({
   labels,
 }: {
   labels: Pick<AccountNavLabels, "themeSystem" | "themeLight" | "themeDark">;
@@ -157,24 +107,22 @@ function ThemeSegmentedControl({
   ] as const;
 
   return (
-    <div className="flex items-center gap-0.5 rounded-md bg-muted p-0.5">
+    <ToggleGroup
+      variant="outline"
+      size="sm"
+      spacing={0}
+      value={mounted && theme ? [theme] : []}
+      onValueChange={(next) => {
+        if (next[0]) {
+          setTheme(next[0]);
+        }
+      }}
+    >
       {options.map(({ value, label, Icon }) => (
-        <button
-          key={value}
-          type="button"
-          aria-label={label}
-          aria-pressed={mounted && theme === value}
-          onClick={() => setTheme(value)}
-          className={cn(
-            "flex size-7 cursor-pointer items-center justify-center rounded outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-            mounted && theme === value
-              ? "bg-background text-foreground shadow-sm"
-              : "text-muted-foreground hover:text-foreground",
-          )}
-        >
-          <Icon aria-hidden="true" className="size-4" />
-        </button>
+        <ToggleGroupItem key={value} value={value} aria-label={label}>
+          <Icon aria-hidden="true" />
+        </ToggleGroupItem>
       ))}
-    </div>
+    </ToggleGroup>
   );
 }
