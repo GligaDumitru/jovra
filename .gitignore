@@ -52,3 +52,7 @@ design-reference
 
 # loose screenshots at repo root
 /*.png
+
+# Quest ephemeral state
+.quest/
+.worktrees/
