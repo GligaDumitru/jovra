@@ -2,10 +2,11 @@
 
 import { type CSSProperties, useEffect, useRef } from "react";
 
+import { initialsFromName } from "@/lib/initials";
 import { getTemplateCss } from "@/lib/pdf/template-styles";
 import { useOnePageFit } from "@/lib/pdf/use-one-page-fit";
 import { usePagedPreview } from "@/lib/pdf/use-paged-preview";
-import { FONT_FAMILY_CSS } from "@/lib/resume/fonts";
+import { FONT_FAMILY_CSS, resumeFontVariables } from "@/lib/resume/fonts";
 import { TEMPLATE_METADATA } from "@/lib/resume/template-metadata";
 import type {
   CustomSectionInput,
@@ -61,16 +62,6 @@ function formatMonthYear(value: string, format: DateFormat): string {
     return index >= 0 && index < 12 ? `${monthNames[index]} ${year}` : value;
   }
   return value;
-}
-
-// Fallback avatar content until a real photo exists, so the slot looks
-// intentional rather than empty.
-function initials(fullName: string): string {
-  const parts = fullName.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) {
-    return "";
-  }
-  return (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase();
 }
 
 function dateRange(start: string, end: string, current: boolean, format: DateFormat) {
@@ -580,7 +571,7 @@ export function ResumePreview({
           // eslint-disable-next-line @next/next/no-img-element
           <img src={personalDetails.photo.url} alt="" width={480} height={480} />
         ) : (
-          initials(personalDetails.fullName)
+          initialsFromName(personalDetails.fullName)
         )}
       </div>
       <div className="name-block">
@@ -632,7 +623,7 @@ export function ResumePreview({
 
   const sheet = (
     <div
-      className="resume-sheet"
+      className={`resume-sheet ${resumeFontVariables}`}
       // Scopes getTemplateCss's injected <style> to this instance, needed
       // once more than one ResumePreview can mount at a time.
       data-template={templateId}

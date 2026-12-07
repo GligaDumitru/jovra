@@ -1,31 +1,44 @@
 "use client";
 
-import { Switch as SwitchPrimitive } from "@base-ui/react/switch";
+import { Toggle as TogglePrimitive } from "@base-ui/react/toggle";
+import { cva, type VariantProps } from "class-variance-authority";
+import { cn } from "cn";
 
-import { cn } from "@/lib/utils";
+const toggleVariants = cva(
+  "group/toggle inline-flex items-center justify-center gap-1 rounded-4xl text-sm font-medium whitespace-nowrap transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 aria-pressed:bg-muted dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  {
+    variants: {
+      variant: {
+        default: "bg-transparent",
+        outline: "border border-input bg-transparent hover:bg-muted",
+      },
+      size: {
+        default:
+          "h-9 min-w-9 px-3 has-data-[icon=inline-end]:pr-2.5 has-data-[icon=inline-start]:pl-2.5",
+        sm: "h-8 min-w-8 px-3 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
+        lg: "h-10 min-w-10 px-4 has-data-[icon=inline-end]:pr-3 has-data-[icon=inline-start]:pl-3",
+      },
+    },
+    defaultVariants: {
+      variant: "default",
+      size: "default",
+    },
+  },
+);
 
-// Brand identity rollout (Epic 4) — new primitive, no usage sites yet.
-// 38×22 pill, 18px knob. share-dialog.tsx's on/off state today uses a
-// plain text-label Button ("Sharing off"/"Sharing on") — that's real
-// screen work to migrate (a behavior decision, not just a restyle: does
-// the label move to a sibling, does the toggle alone communicate state
-// clearly enough), out of scope for this foundation PR.
-function Toggle({ className, ...props }: SwitchPrimitive.Root.Props) {
+function Toggle({
+  className,
+  variant = "default",
+  size = "default",
+  ...props
+}: TogglePrimitive.Props & VariantProps<typeof toggleVariants>) {
   return (
-    <SwitchPrimitive.Root
+    <TogglePrimitive
       data-slot="toggle"
-      className={cn(
-        "relative inline-flex h-[22px] w-[38px] shrink-0 cursor-pointer items-center rounded-full border border-input bg-muted transition-colors outline-none focus-visible:shadow-[0_0_0_2px_var(--background),0_0_0_5px_var(--ring)] disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 data-checked:border-primary data-checked:bg-primary",
-        className,
-      )}
+      className={cn(toggleVariants({ variant, size, className }))}
       {...props}
-    >
-      <SwitchPrimitive.Thumb
-        data-slot="toggle-thumb"
-        className="block size-[18px] translate-x-0.5 rounded-full bg-background transition-transform dark:bg-foreground data-checked:translate-x-[17px] dark:data-checked:bg-primary-foreground"
-      />
-    </SwitchPrimitive.Root>
+    />
   );
 }
 
-export { Toggle };
+export { Toggle, toggleVariants };

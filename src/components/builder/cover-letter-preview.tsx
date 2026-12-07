@@ -1,4 +1,5 @@
 import { getCoverLetterCss } from "@/lib/pdf/template-styles";
+import { resumeFontVariables } from "@/lib/resume/fonts";
 import type {
   CoverLetterTemplateId,
   LinkEntryInput,
@@ -36,7 +37,7 @@ export function CoverLetterPreview({
   }).format(new Date());
 
   return (
-    <div className="cover-letter-sheet">
+    <div className={`cover-letter-sheet ${resumeFontVariables}`}>
       <style>{getCoverLetterCss(templateId)}</style>
       <p className="sender" dir="auto">
         {personalDetails.fullName || "Your name"}

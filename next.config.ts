@@ -20,6 +20,29 @@ const withNextIntl = createNextIntlPlugin();
 // the same thing for anything that predates CSP level 2.
 const BLOB_HOST = "https://*.public.blob.vercel-storage.com";
 
+// Profile photos for GitHub-OAuth accounts (src/auth.ts's only OAuth
+// provider) are served from this exact host — the `image` next-auth puts on
+// the session, rendered by AccountNav's Avatar. Deliberately one fixed host
+// and not a wildcard: githubusercontent.com as a whole also serves
+// user-uploaded release assets and gists, which have no business being an
+// image source here. Credentials accounts have no remote photo at all; they
+// fall through to AvatarFallback's initials.
+const GITHUB_AVATAR_HOST = "https://avatars.githubusercontent.com";
+
+// React's development build uses eval() for debugging features (rebuilding
+// a callstack captured in another environment, among others); the
+// production build never does. Without this, `next dev` logs a CSP console
+// error on every page and those features silently degrade. Gated on
+// NODE_ENV so 'unsafe-eval' can never reach a real deployment — next build
+// sets NODE_ENV=production, and shipping it would undo much of what the
+// script-src allowlist is for.
+const SCRIPT_SRC = [
+  "script-src 'self' 'unsafe-inline'",
+  process.env.NODE_ENV === "production" ? "" : "'unsafe-eval'",
+]
+  .filter(Boolean)
+  .join(" ");
+
 const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
   "base-uri 'self'",
@@ -27,11 +50,14 @@ const CONTENT_SECURITY_POLICY = [
   "frame-ancestors 'none'",
   // Sign-in and every save post back to this origin and nowhere else.
   "form-action 'self'",
-  "script-src 'self' 'unsafe-inline'",
+  SCRIPT_SRC,
   "style-src 'self' 'unsafe-inline'",
   // Resume photos come from Vercel Blob; data:/blob: cover inlined and
-  // locally generated images (the photo cropper).
-  `img-src 'self' data: blob: ${BLOB_HOST}`,
+  // locally generated images (the photo cropper); GitHub serves OAuth
+  // account avatars. img-src is the one fetch directive a sanitization gap
+  // could still reach, so it stays an explicit allowlist — add a host only
+  // when something in the app actually renders an image from it.
+  `img-src 'self' data: blob: ${BLOB_HOST} ${GITHUB_AVATAR_HOST}`,
   "font-src 'self' data:",
   `connect-src 'self' ${BLOB_HOST}`,
   "upgrade-insecure-requests",

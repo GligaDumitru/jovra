@@ -1,10 +1,10 @@
 "use client";
 
 import { Toast as ToastPrimitive } from "@base-ui/react/toast";
+import { cn } from "cn";
 import * as React from "react";
 
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 import {
   CircleCheckIcon,
   InfoIcon,
@@ -28,7 +28,6 @@ function ToastViewport({ className, ...props }: ToastPrimitive.Viewport.Props) {
   return (
     <ToastPrimitive.Viewport
       data-slot="toast-viewport"
-      aria-live="polite"
       className={cn(
         "pointer-events-none fixed inset-x-4 bottom-4 z-50 mx-auto w-auto max-w-sm outline-none sm:right-4 sm:left-auto sm:mx-0 sm:w-full",
         className,
@@ -82,16 +81,7 @@ function ToastTitle({ className, ...props }: ToastPrimitive.Title.Props) {
   return (
     <ToastPrimitive.Title
       data-slot="toast-title"
-      // Mono per the brand spec's autosave rule ("V4 · AUTOSAVED", never a
-      // toast for copy, but this project's toast is a single consolidated
-      // indicator already shared by every builder section — see
-      // use-autosave.ts's own comment — so the compromise is keeping the
-      // toast mechanism and giving its text the spec's mono treatment
-      // rather than ripping out an already-working, deliberate prior
-      // decision). Toast currently has exactly one real consumer
-      // (autosave) — safe to restyle its title globally without touching
-      // markup elsewhere.
-      className={cn("t-label text-foreground", className)}
+      className={cn("text-sm font-medium", className)}
       {...props}
     />
   );
@@ -101,7 +91,7 @@ function ToastDescription({ className, ...props }: ToastPrimitive.Description.Pr
   return (
     <ToastPrimitive.Description
       data-slot="toast-description"
-      className={cn("t-body text-muted-foreground", className)}
+      className={cn("text-sm text-muted-foreground", className)}
       {...props}
     />
   );

@@ -31,6 +31,9 @@
   --color-canvas: var(--canvas);
   --color-document: var(--document);
   --color-document-rule: var(--document-rule);
+  --color-document-ink: var(--document-ink);
+  --color-document-ink-soft: var(--document-ink-soft);
+  --color-document-accent: var(--document-accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -66,6 +69,19 @@
   --radius-3xl: calc(var(--radius) * 2);
   --radius-4xl: calc(var(--radius) * 2.6);
   --radius-canvas: calc(var(--radius) * 1.6);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
 }
 
 :root {
@@ -115,29 +131,26 @@
   --clay-hi: color-mix(in oklab, var(--clay) 62%, #faf9f7);
   --clay-wash: color-mix(in oklab, var(--clay) 18%, #faf9f7);
   --clay-deep: color-mix(in oklab, var(--clay) 42%, #171614);
-
-  --background: #faf9f7;
-  --foreground: #171614;
-  --card: #ffffff;
-  --card-foreground: #171614;
-  --popover: #ffffff;
-  --popover-foreground: #171614;
-  --primary: var(--clay);
-  --primary-foreground: #faf9f7;
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.555 0.163 48.998);
+  --primary-foreground: oklch(0.987 0.022 95.277);
   --primary-hover: var(--clay-press);
-  --secondary: #f1efeb;
-  --secondary-foreground: #171614;
-  --muted: #f1efeb;
-  --muted-foreground: #6b6a66;
-  --accent: var(--clay-wash);
-  --accent-foreground: var(--clay-deep);
-  --destructive: #a63b3b;
+  --secondary: oklch(0.967 0.001 286.375);
+  --secondary-foreground: oklch(0.21 0.006 285.885);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
   --destructive-foreground: #faf9f7;
   --success: #3f7d53;
   --info: #5478c8;
-  --border: #dcd9d3;
-  --input: #dcd9d3;
-  --ring: color-mix(in oklab, var(--clay) 32%, transparent);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
 
   /* canvas = the surface a document sits on (builder preview, dashboard
      bg); document = the résumé/cover-letter page itself, always paper in
@@ -145,37 +158,76 @@
   --canvas: #f1efeb;
   --document: #ffffff;
   --document-rule: #eae7e2;
+  /* Type and accent *printed on* a document. Separate from --foreground /
+     --primary because those invert with the theme and this surface does
+     not: --foreground in .dark is near-white, which on permanent paper is
+     invisible. Pinned to the same values under .dark alongside --document
+     itself. */
+  --document-ink: #171614;
+  --document-ink-soft: #dcd9d3;
+  --document-accent: var(--clay);
 
   --radius: 0.625rem; /* 10px — button/base */
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.666 0.179 58.318);
+  --sidebar-primary-foreground: oklch(0.987 0.022 95.277);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
 }
 
 .dark {
-  --background: #171614;
-  --foreground: #faf9f7;
-  --card: #211f1c;
-  --card-foreground: #faf9f7;
-  --popover: #211f1c;
-  --popover-foreground: #faf9f7;
-  --primary: var(--clay-lift);
-  --primary-foreground: #14100e; /* Ink on lifted accent — never Paper (2.9:1) */
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.473 0.137 46.201);
+  --primary-foreground: oklch(0.987 0.022 95.277); /* Ink on lifted accent — never Paper (2.9:1) */
   --primary-hover: var(--clay-hi);
-  --secondary: #211f1c;
-  --secondary-foreground: #faf9f7;
-  --muted: #2a2825;
-  --muted-foreground: #9b9994;
-  --accent: var(--clay-deep);
-  --accent-foreground: var(--clay-hi);
-  --destructive: #d06a6a;
+  --secondary: oklch(0.274 0.006 286.033);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
   --destructive-foreground: #1a1211;
   --success: #7fb393;
   --info: #8ba6e0;
-  --border: #34322e;
-  --input: #34322e;
-  --ring: color-mix(in oklab, var(--clay) 45%, transparent);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.556 0 0);
 
   --canvas: #100f0e;
   --document: #ffffff;
   --document-rule: #eae7e2;
+  --document-ink: #171614;
+  --document-ink-soft: #dcd9d3;
+  --document-accent: var(--clay);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.769 0.188 70.08);
+  --sidebar-primary-foreground: oklch(0.279 0.077 45.635);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.556 0 0);
 }
 
 @layer base {

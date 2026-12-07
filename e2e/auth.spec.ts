@@ -33,12 +33,11 @@ test("the seeded verified user can log in and log out", async ({ page }) => {
   await page.getByRole("button", { name: "Sign in" }).click();
 
   await expect(page).toHaveURL("/");
-  // The header shows a single "Account" button outside the app shell
-  // (dashboard/account) — the user's name/avatar/Log out all live behind
-  // it once there, not directly on every page.
-  await page.getByRole("link", { name: "Account" }).click();
-  await expect(page).toHaveURL("/dashboard");
-
+  // The avatar dropdown is the one signed-in affordance on every page now,
+  // the marketing homepage included. It used to be a plain "Account" link
+  // out here that you followed to /dashboard before the dropdown existed;
+  // that branch is gone, so the menu opens directly from where we land.
+  // (/dashboard keeps its own coverage in dashboard.spec.ts.)
   await page.getByRole("button", { name: "Account menu" }).click();
   await expect(page.getByText(E2E_TEST_USER.name)).toBeVisible();
   await page.getByRole("menuitem", { name: "Log out" }).click();

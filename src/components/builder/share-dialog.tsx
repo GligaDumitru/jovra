@@ -11,7 +11,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Toggle } from "@/components/ui/toggle";
+import { Field, FieldDescription } from "@/components/ui/field";
+import { Switch } from "@/components/ui/switch";
 import type { BuilderLabels } from "@/lib/resume/builder-labels";
 import { useResumeId } from "@/lib/resume/resume-id-context";
 import { useResumeUpdatedAtRef } from "@/lib/resume/resume-updated-at-context";
@@ -118,15 +119,22 @@ export function ShareDialog({
           <DialogHeader>
             <DialogTitle>{labels.shareTitle}</DialogTitle>
           </DialogHeader>
-          <div className="flex items-center gap-3">
-            <Toggle
+          {/* Switch, not Toggle. Until the base-maia preset was applied,
+              ui/toggle.tsx was itself a Switch (SwitchPrimitive.Root +
+              Thumb, role="switch", checked/onCheckedChange) — the preset
+              overwrote that filename with the registry's real Toggle, a
+              pressed *button*. "Sharing on/off" is a setting, so role
+              switch is the correct semantic, and this is the component that
+              provides it. */}
+          <Field orientation="horizontal">
+            <Switch
               checked={sharingEnabled}
               onCheckedChange={toggle}
               disabled={isPending}
               aria-label={sharingLabel}
             />
-            <span className="t-body text-muted-foreground">{sharingLabel}</span>
-          </div>
+            <FieldDescription>{sharingLabel}</FieldDescription>
+          </Field>
           {shareUrl && (
             <div className="flex items-center gap-2 rounded-md border border-border bg-muted px-3 py-2">
               <p className="t-caption min-w-0 flex-1 truncate text-muted-foreground">{shareUrl}</p>

@@ -23,9 +23,8 @@ test("an anonymous visitor can complete the onboarding wizard and lands signed i
   await page.getByRole("button", { name: "Continue" }).click();
 
   await expect(page).toHaveURL(/\/builder\/[a-f0-9]+$/, { timeout: 15_000 });
-  // The builder shows the avatar navbar (not the marketing homepage's
-  // plain "Account" button) — the new name only appears inside its
-  // dropdown, not directly on the page.
+  // The avatar navbar is the signed-in header on every page — the new name
+  // only appears inside its dropdown, not directly on the page.
   await expect(page.getByRole("button", { name: "Account menu" })).toBeVisible();
 });
 
