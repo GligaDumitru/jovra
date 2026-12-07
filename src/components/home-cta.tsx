@@ -1,5 +1,4 @@
-import { HomeSignedInCta } from "@/components/marketing/home-signed-in-cta";
-import { HomeSignedOutCta } from "@/components/marketing/home-signed-out-cta";
+import { HomeCtaButtons } from "@/components/marketing/home-cta-buttons";
 import { getSession } from "@/lib/auth/dal";
 
 // Signed-in visitors get the exact same two CTAs as signed-out ones
@@ -8,7 +7,13 @@ import { getSession } from "@/lib/auth/dal";
 // skip straight to the real work (create/import) instead of routing
 // through the anonymous onboarding wizard or the upload dialog's email
 // step, since both are already satisfied by the existing session.
-export async function HomeCta() {
-  const session = await getSession();
-  return session?.user ? <HomeSignedInCta /> : <HomeSignedOutCta />;
+//
+// Because the markup is identical either way, the session is handed down
+// unawaited. Awaiting it here would hold two buttons whose text, size and
+// order never change behind a per-request cookie read, and under
+// cacheComponents that means a skeleton in the shell and a layout shift
+// when the real labels arrive. getSession is cache()-wrapped, so this
+// shares the one auth() call HeaderAuthSection already makes.
+export function HomeCta() {
+  return <HomeCtaButtons sessionPromise={getSession()} />;
 }

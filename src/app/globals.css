@@ -31,6 +31,9 @@
   --color-canvas: var(--canvas);
   --color-document: var(--document);
   --color-document-rule: var(--document-rule);
+  --color-document-ink: var(--document-ink);
+  --color-document-ink-soft: var(--document-ink-soft);
+  --color-document-accent: var(--document-accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -155,10 +158,16 @@
   --canvas: #f1efeb;
   --document: #ffffff;
   --document-rule: #eae7e2;
+  /* Type and accent *printed on* a document. Separate from --foreground /
+     --primary because those invert with the theme and this surface does
+     not: --foreground in .dark is near-white, which on permanent paper is
+     invisible. Pinned to the same values under .dark alongside --document
+     itself. */
+  --document-ink: #171614;
+  --document-ink-soft: #dcd9d3;
+  --document-accent: var(--clay);
 
   --radius: 0.625rem; /* 10px — button/base */
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -172,6 +181,8 @@
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
 }
 
 .dark {
@@ -201,6 +212,9 @@
   --canvas: #100f0e;
   --document: #ffffff;
   --document-rule: #eae7e2;
+  --document-ink: #171614;
+  --document-ink-soft: #dcd9d3;
+  --document-accent: var(--clay);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
