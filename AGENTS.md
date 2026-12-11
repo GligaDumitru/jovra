@@ -7,3 +7,41 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+## Stack
+
+- **Language / Runtime**: TypeScript, Node 24 (CI)
+- **Framework**: Next.js 16.4 App Router (`cacheComponents` on), React 19.3
+- **Key dependencies**: Mongoose 9 (MongoDB Atlas), Auth.js v5 beta, next-intl (en/es/fr/ro), Tailwind 4 + shadcn on Base UI, Zod 4, AI SDK 7 via Vercel AI Gateway, Puppeteer for PDF
+- **Package manager**: pnpm 10
+
+## Build approach
+
+<TBD, set by /scope>
+
+## Commands
+
+```bash
+pnpm install
+pnpm dev
+pnpm build
+pnpm test            # vitest (unit + component)
+pnpm test:e2e        # playwright, see e2e/AGENTS.md
+pnpm lint && pnpm format:check && pnpm knip
+```
+
+## Rules
+
+- Server only modules import "server-only"; read app config (secrets, URLs, keys) only through `src/lib/env.ts` (Zod validated), not raw `process.env`.
+- Mutations are Server Actions in `src/app/actions/`; business logic lives in `src/lib/<area>/service.ts`; Mongoose models in `src/models/`.
+- Validate input with the Zod schemas in `src/lib/validations/`; run user HTML through `src/lib/sanitize-html.ts` before storing.
+- Tests sit next to code as `*.test.ts(x)`; node env by default, add `// @vitest-environment jsdom` for components. Coverage gate 90/85.
+- Every user facing string goes in `messages/en.json` and the es/fr/ro catalogs; locale comes from the `locale` cookie, not the URL.
+- UI tokens and type follow `docs/design-system.md`; resume documents stay paper white regardless of theme.
+- Pre commit runs lint-staged (eslint --fix, prettier). CI runs lint, format check, `pnpm audit --prod`, tests, build, e2e.
+
+## Context files
+
+- [src/lib/pdf/AGENTS.md](src/lib/pdf/AGENTS.md): PDF export through headless Chromium, print pages, SSRF allowlist, deploy bundling gotchas
+- [src/lib/auth/AGENTS.md](src/lib/auth/AGENTS.md): Auth.js providers, `requireUser` as the real check, anon draft visitors, token hashing
+- [e2e/AGENTS.md](e2e/AGENTS.md): Playwright against a production build, separate e2e database, per spec test users

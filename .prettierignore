@@ -3,3 +3,7 @@ node_modules
 pnpm-lock.yaml
 next-env.d.ts
 coverage
+
+# Vendored agent skills, managed by skills-lock.json (reformatting breaks their hashes)
+.claude/skills
+.agents/skills
