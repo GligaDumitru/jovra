@@ -20,7 +20,12 @@
       "mcp__plugin_vercel_vercel__filter_project_envs",
       "mcp__plugin_vercel_vercel__create_project_env",
       "mcp__plugin_vercel_vercel__edit_project_env",
-      "mcp__plugin_vercel_vercel__get_shared_env_var"
+      "mcp__plugin_vercel_vercel__get_shared_env_var",
+      "Read(.env)",
+      "Read(.env.*)",
+      "Edit(.env)",
+      "Edit(.env.*)",
+      "Read(./secrets/**)"
     ]
   },
   "enabledPlugins": {

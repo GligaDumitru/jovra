@@ -1,0 +1,37 @@
+# End to end tests (Playwright)
+
+## Overview
+
+Playwright specs that drive a real production build of the app against a real MongoDB. They own the coverage that unit tests skip on purpose: page and route wiring, PDF export, security headers, rate limits.
+
+## Key files
+
+| File                      | Owns                                                     |
+| ------------------------- | -------------------------------------------------------- |
+| `../playwright.config.ts` | Projects, web server, env passed to the app              |
+| `env.ts`                  | Port (3100), base URL, e2e Mongo URI, seeded test users  |
+| `global-setup.ts`         | Resets and seeds the e2e database before each run        |
+| `mongo-uri.ts`            | Derives a `jovra_e2e` database URI from the main one     |
+| `run-filtered-server.mjs` | Runs `next start` and filters known, expected error logs |
+| `fixtures/`               | Shared test fixtures                                     |
+
+## Commands
+
+```bash
+pnpm test:e2e      # builds, starts on port 3100, runs all specs
+pnpm test:e2e:ui   # Playwright UI mode
+```
+
+## Conventions
+
+- `*.mobile.spec.ts` runs only in the `mobile` project (Pixel 7, Chromium); every other spec runs only on desktop Chromium.
+- Each spec file that mutates resume data uses its own seeded account from `env.ts`, so parallel runs never share a document.
+- Tests always run against `pnpm build` + `next start`, never `next dev`: past production only bugs (Chromium bundling, jsdom under Turbopack) only showed up in a real build.
+
+## Gotchas
+
+- Locally the config loads `.env.local` itself and prefers `E2E_MONGODB_URI`; it never uses the main app database. CI uses a `mongo:8` service container on `ubuntu-22.04` (newer kernels stop mongod from starting).
+- The web server runs with `EMAIL_TRANSPORT=noop` so specs do not spend real Resend quota; `src/lib/env.ts` refuses `noop` outside localhost.
+- A local server is reused when already running (`reuseExistingServer`), so rebuild after code changes.
+
+_Drafted by /audit from the repo, worth a quick human pass. Edit freely: once a line stops matching this draft, later runs treat it as curated and will flag rather than overwrite it._

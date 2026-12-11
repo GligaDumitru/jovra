@@ -1,0 +1,31 @@
+# Auth
+
+## Overview
+
+Sign in and account security, built on Auth.js (`next-auth` v5 beta) with JWT sessions. Providers: GitHub, email plus password (Credentials), and a passwordless magic link (a second Credentials provider). Config lives in `src/auth.ts`.
+
+## Key files
+
+| File                 | Owns                                                                                          |
+| -------------------- | --------------------------------------------------------------------------------------------- |
+| `src/auth.ts`        | Auth.js config: providers, JWT session, callbacks                                             |
+| `dal.ts`             | `getSession` (request cached) and `requireUser`, the authoritative check                      |
+| `service.ts`         | Register, verify email, reset password, login link flows                                      |
+| `password.ts`        | bcrypt hashing and comparison                                                                 |
+| `tokens.ts`          | Random tokens; only the SHA-256 hash is stored                                                |
+| `src/proxy.ts`       | Optimistic redirect for `/dashboard` and `/account`; sets the anon draft cookie on `/builder` |
+| `src/app/api/auth/*` | Route handlers for each flow                                                                  |
+
+## Conventions
+
+- Every Route Handler and Server Action calls `requireUser()` (or resolves the anon draft) itself. `src/proxy.ts` is a UX redirect only, never the security check.
+- Run the authorization check before any expensive work (rendering, AI calls, uploads).
+- Store only token hashes; the raw token goes only into the emailed link.
+- Auth flows are rate limited (`src/lib/rate-limit.ts`, backed by the `RateLimit` model).
+
+## Gotchas
+
+- Signed out visitors can build a resume: they are identified by the anon draft cookie (`src/lib/resume/anon-cookie.ts`), not a session. Resume access checks must handle both.
+- `next start` on a non default host needs `AUTH_TRUST_HOST=true` (the e2e server sets it).
+
+_Drafted by /audit from the repo, worth a quick human pass. Edit freely: once a line stops matching this draft, later runs treat it as curated and will flag rather than overwrite it._

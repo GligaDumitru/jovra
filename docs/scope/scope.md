@@ -1,0 +1,160 @@
+# Scope: Jovra codebase audit
+
+Jovra is a resume and cover letter builder (Next.js, MongoDB, Auth.js) that is already live. This scope plans a full audit of the existing codebase, split into sections: security first, then performance, then code quality. Each section finds problems, then fixes them, without changing what users see.
+
+**Build approach:** Tracer Bullet (each section runs end to end, find, fix, verify, test, merge, before the next one starts).
+**Workflow:** GA (after `/develop`: `/check verify`, `/test`, a fresh model `/check review`, then `/document`). The project default level of rigor. `/architect` is the recommended first stop for a section, because the findings and the fix plan live in its spec. Any section can carry its own tag to do more or less.
+
+_These are recommendations to keep the audit orderly, not requirements. Skip anything that does not fit: if you already know the fix, use `/develop` and skip `/architect`. You decide when a section is `done`._
+
+## At a glance
+
+| #   | Feature                                         | Phase       | Status   |
+| --- | ----------------------------------------------- | ----------- | -------- |
+| A   | Accounts and sign in                            | Existing    | existing |
+| B   | Resume and cover letter builder                 | Existing    | existing |
+| C   | Export (PDF, DOCX) and sharing                  | Existing    | existing |
+| D   | Import, photo upload, AI tools                  | Existing    | existing |
+| E   | Dashboard, onboarding, marketing, i18n          | Existing    | existing |
+| 1   | Audit baseline and safety net                   | Foundation  | planned  |
+| 2   | Security: auth and sessions                     | Security    | planned  |
+| 3   | Security: resume data access and server actions | Security    | planned  |
+| 4   | Security: user HTML, rich text, validation      | Security    | planned  |
+| 5   | Security: uploads, import, photo                | Security    | planned  |
+| 6   | Security: export pipeline                       | Security    | planned  |
+| 7   | Security: AI features                           | Security    | planned  |
+| 8   | Security: HTTP surface, config, dependencies    | Security    | planned  |
+| 9   | Performance: server and data                    | Performance | planned  |
+| 10  | Performance: client and bundle                  | Performance | planned  |
+| 11  | Quality: server logic                           | Quality     | planned  |
+| 12  | Quality: builder UI and preview                 | Quality     | planned  |
+| 13  | Quality: remaining UI                           | Quality     | planned  |
+
+## Already built (context)
+
+### A. Accounts and sign in · existing
+
+GitHub, email plus password, and magic link sign in; email verification, password reset, account page. code in `src/auth.ts`, `src/lib/auth/`, `src/app/api/auth/`, `src/app/account/`
+
+### B. Resume and cover letter builder · existing
+
+Section forms, rich text, drag to reorder, autosave, templates, customize panels, live paged preview; signed out visitors build on an anon draft. code in `src/components/builder/`, `src/lib/resume/`, `src/app/actions/resume.ts`
+
+### C. Export (PDF, DOCX) and sharing · existing
+
+PDF through headless Chromium rendering the print pages, DOCX export, public share links. code in `src/lib/pdf/`, `src/lib/docx/`, `src/app/api/resumes/`, `src/app/r/`
+
+### D. Import, photo upload, AI tools · existing
+
+CV import from files, photo crop and upload to blob storage, AI summary, rewrite and keyword gap tools. code in `src/app/actions/resume-import.ts`, `src/lib/photo/`, `src/lib/ai/`, `src/app/actions/ai.ts`
+
+### E. Dashboard, onboarding, marketing, i18n · existing
+
+Resume list and management, onboarding wizard, landing pages, four locales (en, es, fr, ro). code in `src/components/dashboard/`, `src/components/onboarding/`, `src/components/marketing/`, `src/i18n/`, `messages/`
+
+## Foundations
+
+### 1. Audit baseline and safety net · needs a decision
+
+Lock in a measured starting point, so every later fix can prove it changed nothing users see and made things better where it claims to.
+**Done when:** unit and e2e suites run green on `main`; coverage, `pnpm audit`, bundle size and key page speed numbers are recorded in the spec as the baseline every section compares against.
+
+- [ ] Design it (spec): `/architect audit baseline`
+
+## Security
+
+### 2. Security: auth and sessions · needs a decision
+
+Review sign in, sessions, tokens and account flows. Includes open hardening items H-1 (magic link token used up in two steps, not one), H-6 (GitHub email not checked as verified), H-7 (a deleted user keeps a working session).
+**Done when:** every finding is fixed or recorded as an accepted risk with a reason; H-1, H-6, H-7 closed; tests cover each fix.
+
+- [ ] Design it (spec): `/architect security auth and sessions`
+
+### 3. Security: resume data access and server actions · needs a decision
+
+Check that every action, route and share link only reaches data the caller owns (signed in user or anon draft), and that inputs are validated. Includes H-2 (Mongo query filter sanitizing not enabled) and H-3 (server action inputs that skip zod).
+**Done when:** each of the server actions and routes has a confirmed ownership check and schema validated input; H-2, H-3 closed.
+
+- [ ] Design it (spec): `/architect security resume data access`
+
+### 4. Security: user HTML, rich text, validation · needs a decision
+
+Stored HTML is rendered raw, so the sanitizer is the main defense against script injection. Includes H-9 (protocol relative links allowed; CSP still allows inline scripts).
+**Done when:** every raw HTML render goes through the sanitizer; H-9 closed or accepted with a reason; tests cover known bypass patterns.
+
+- [ ] Design it (spec): `/architect security user html`
+
+### 5. Security: uploads, import, photo · needs a decision
+
+File parsing and image processing run on the server with untrusted input: size and type limits, parser safety, blob storage access, SSRF through URLs.
+**Done when:** each upload path has size, type and content checks with tests; no user controlled URL is fetched by the server outside the allowlist.
+
+- [ ] Design it (spec): `/architect security uploads`
+
+### 6. Security: export pipeline · needs a decision
+
+Headless Chromium loads app pages with the user's cookies; review the request allowlist, timeouts, anonymous abuse and DOCX generation.
+**Done when:** the render allowlist, cookie scoping and time limits are confirmed by tests; anonymous export cannot be used to tie up servers.
+
+- [ ] Design it (spec): `/architect security export pipeline`
+
+### 7. Security: AI features · needs a decision
+
+Prompt injection from resume content, cost abuse, rate limits and what user data is sent to the model.
+**Done when:** AI routes are rate limited and authorized before any model call; model output is treated as untrusted when rendered.
+
+- [ ] Design it (spec): `/architect security ai features`
+
+### 8. Security: HTTP surface, config, dependencies · needs a decision
+
+Headers and CSP, env handling, rate limiting by IP, JSON route error handling, cross site requests, CI checks and dependency advisories. Includes H-4 (bad JSON gives 500, not 400), H-5 (cross site POST to JSON routes), H-8 (trusting the leftmost `x-forwarded-for`; callers without the header share one rate limit bucket).
+**Done when:** H-4, H-5, H-8 closed; `pnpm audit --prod` clean; security headers covered by the e2e spec.
+
+- [ ] Design it (spec): `/architect security http surface`
+
+## Performance
+
+### 9. Performance: server and data · needs a decision
+
+Database queries and indexes, caching with `cacheComponents`, server action and export latency.
+**Done when:** slow queries have indexes or are reshaped; export and builder load times beat the baseline from section 1.
+
+- [ ] Design it (spec): `/architect performance server and data`
+
+### 10. Performance: client and bundle · needs a decision
+
+Builder bundle size, preview re-renders while typing, rich text editor cost, Core Web Vitals on public pages.
+**Done when:** bundle and Web Vitals numbers beat the baseline; typing in the builder stays smooth on a mid range phone.
+
+- [ ] Design it (spec): `/architect performance client and bundle`
+
+## Quality
+
+### 11. Quality: server logic · needs a decision
+
+Clarity and consistency in the largest server modules (`src/lib/resume/service.ts`, `src/app/actions/resume.ts`, `src/lib/auth/service.ts`, `src/lib/validations/`), using the code simplifier, with behavior unchanged.
+**Done when:** simplified modules pass the full unit and e2e suites unchanged; coverage stays at or above the gate.
+
+- [ ] Design it (spec): `/architect quality server logic`
+
+### 12. Quality: builder UI and preview · needs a decision
+
+The builder shell, preview, forms and PDF template styles (the biggest client files), simplified for clarity with behavior unchanged.
+**Done when:** simplified components pass their tests and the builder e2e specs; preview and PDF output look the same as before.
+
+- [ ] Design it (spec): `/architect quality builder ui`
+
+### 13. Quality: remaining UI · needs a decision
+
+Dashboard, onboarding, marketing, account and shared UI. Coordinate with the planned base-maia design migration so the two don't edit the same lines twice.
+**Done when:** simplified components pass their tests and e2e specs; no visual change.
+
+- [ ] Design it (spec): `/architect quality remaining ui`
+
+## Legend
+
+- **Next step** = the first unticked box.
+- **needs a decision** = run `/architect` first; the spec holds the findings and the fix plan. The tag drops once the spec is captured.
+- **Status** `planned` → `in-progress` → `done`, plus `existing` (built before this workflow) and `dropped` (taken out of scope, kept for history).
+- **Workflow** GA: after `/develop`, run `/check verify`, `/test`, `/check review`, `/document`. `done` is suggested after `/test`.
+- **Pointer line** (`spec <n> · code in <path>`): added by `/architect` and `/develop` as they run.
