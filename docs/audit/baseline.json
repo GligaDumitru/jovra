@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "meta": {
+    "sha": "3667a552c1df8654d7ebc331ea50a69a4041d100",
+    "recordedAt": "2026-12-12T11:49:38.903Z",
+    "node": "v24.5.0",
+    "os": "darwin 25.6.0",
+    "cpu": "Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz",
+    "ciRunId": "48969910067"
+  },
+  "coverage": { "lines": 92.89, "statements": 92.73, "functions": 90.28, "branches": 86.96 },
+  "audit": {
+    "prod": { "low": 0, "moderate": 0, "high": 0, "critical": 0, "ids": [] },
+    "all": { "low": 0, "moderate": 0, "high": 0, "critical": 0 }
+  },
+  "bundle": {
+    "routes": {
+      "/": 198015,
+      "/dashboard": 215523,
+      "/builder/[resumeId]": 471090,
+      "/r/[shareId]": 194400,
+      "/print/resume": 193572
+    },
+    "totalGzipBytes": 545704
+  },
+  "lighthouse": {
+    "/": {
+      "score": 92,
+      "lcpMs": 1068,
+      "tbtMs": 348,
+      "cls": 0,
+      "fcpMs": 1068,
+      "scriptBytes": 269386
+    },
+    "/dashboard": {
+      "score": 84,
+      "lcpMs": 1217,
+      "tbtMs": 616,
+      "cls": 0,
+      "fcpMs": 1217,
+      "scriptBytes": 291593
+    },
+    "/builder/[resumeId]": {
+      "score": 73,
+      "lcpMs": 1221,
+      "tbtMs": 1600,
+      "cls": 0,
+      "fcpMs": 1221,
+      "scriptBytes": 520050
+    },
+    "/r/[shareId]": {
+      "score": 87,
+      "lcpMs": 1215,
+      "tbtMs": 498,
+      "cls": 0,
+      "fcpMs": 1215,
+      "scriptBytes": 278462
+    }
+  },
+  "tolerances": {
+    "coverageDropPoints": 0.05,
+    "bundleIncreasePercent": 2,
+    "lighthouseScoreDropPoints": 5,
+    "lcpIncreasePercent": 15
+  }
+}

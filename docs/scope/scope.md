@@ -65,7 +65,8 @@ Lock in a measured starting point, so every later fix can prove it changed nothi
   - [x] Seed data and shared server settings (visual user, 16 fixed template resumes, `e2e/server-env.ts`), AC-4, AC-5, AC-8
   - [x] Thin thread end to end: `pnpm baseline` / `baseline:compare` for `/`, and one Docker screenshot plus the `visual` CI job, AC-2, AC-3, AC-4, AC-6, AC-7, AC-8, AC-9
   - [x] Thicken: five bundle routes, signed in Lighthouse on four pages, all 16 template and key page screenshots, AC-1, AC-2, AC-3, AC-5, AC-9
-  - [ ] Prove determinism and record the baseline on `main` (commit numbers and screenshots, mark `visual` required), AC-1, AC-7, AC-10, AC-11
+  - [x] Prove determinism and record the baseline on `main` (commit numbers and screenshots), AC-1, AC-10, AC-11
+  - [ ] Mark `visual` as a required check on `main` (GitHub repository setting), AC-7
 - [ ] Verify it: `/check verify audit baseline`
 - [ ] Test it: `/test audit baseline`
 - [ ] Review it (fresh model): `/check review audit baseline`
