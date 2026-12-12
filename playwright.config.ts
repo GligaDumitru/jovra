@@ -1,6 +1,50 @@
 import { defineConfig, devices } from "@playwright/test";
 
-import { E2E_BASE_URL, E2E_MONGODB_URI, E2E_PORT } from "./e2e/env";
+import { E2E_BASE_URL, E2E_MONGODB_URI } from "./e2e/env";
+import { assertE2eMongoUri } from "./e2e/mongo-uri";
+import { serverEnv } from "./e2e/server-env";
+import { VISUAL_STORAGE_STATE } from "./e2e/visual/constants";
+
+// Set only by scripts/visual/run.sh. Screenshots depend on the operating
+// system's font rendering, so their projects don't even exist outside the
+// Docker image the reference PNGs come from: a run on a Mac can neither
+// fail on font differences nor write references CI can't match. It also
+// keeps them out of a plain `playwright test`.
+const isVisualRun = process.env.PLAYWRIGHT_VISUAL_DOCKER === "1";
+if (isVisualRun) {
+  assertE2eMongoUri(E2E_MONGODB_URI);
+}
+
+const VISUAL_SPECS = /.*\.visual\.(spec|setup)\.ts/;
+
+const visualProject = {
+  dependencies: ["visual-setup"],
+  // One at a time and no retries: a shot that needs a second try is
+  // flaky, and should be fixed rather than hidden.
+  workers: 1,
+  retries: 0,
+  snapshotPathTemplate: "{testDir}/visual/__screenshots__/{projectName}/{arg}{ext}",
+};
+const visualUse = {
+  storageState: VISUAL_STORAGE_STATE,
+  timezoneId: "UTC",
+};
+
+const visualProjects = [
+  { name: "visual-setup", testMatch: /.*\.visual\.setup\.ts/, retries: 0 },
+  {
+    ...visualProject,
+    name: "visual-desktop",
+    testMatch: /.*\.visual\.spec\.ts/,
+    use: { ...devices["Desktop Chrome"], ...visualUse },
+  },
+  {
+    ...visualProject,
+    name: "visual-mobile",
+    testMatch: /pages\.visual\.spec\.ts/,
+    use: { ...devices["Pixel 7"], ...visualUse },
+  },
+];
 
 export default defineConfig({
   testDir: "./e2e",
@@ -9,7 +53,12 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
   workers: process.env.CI ? 1 : undefined,
-  reporter: process.env.CI ? "list" : "html",
+  // Visual runs need the HTML report as well: it holds the diff images.
+  reporter: isVisualRun
+    ? [["list"], ["html", { open: "never" }]]
+    : process.env.CI
+      ? "list"
+      : "html",
   use: {
     baseURL: E2E_BASE_URL,
     trace: "on-first-retry",
@@ -20,7 +69,11 @@ export default defineConfig({
     // keeps the mobile-native redesign's own coverage from doubling every
     // existing desktop spec's CI time for surfaces that never change
     // between the two.
-    { name: "chromium", use: { ...devices["Desktop Chrome"] }, testIgnore: /.*\.mobile\.spec\.ts/ },
+    {
+      name: "chromium",
+      use: { ...devices["Desktop Chrome"] },
+      testIgnore: [/.*\.mobile\.spec\.ts/, VISUAL_SPECS],
+    },
     {
       // Pixel 7, not an iPhone preset — deliberately stays on the
       // `chromium` engine (its `defaultBrowserType`) so this project
@@ -31,6 +84,7 @@ export default defineConfig({
       use: { ...devices["Pixel 7"] },
       testMatch: /.*\.mobile\.spec\.ts/,
     },
+    ...(isVisualRun ? visualProjects : []),
   ],
   // Tests run against a production build, not `next dev` — matching Next's
   // own recommendation, and doubly important here: two of this session's
@@ -48,29 +102,7 @@ export default defineConfig({
     command: `pnpm build && node e2e/run-filtered-server.mjs`,
     url: E2E_BASE_URL,
     reuseExistingServer: !process.env.CI,
-    timeout: 180_000,
-    env: {
-      E2E_PORT: String(E2E_PORT),
-      MONGODB_URI: E2E_MONGODB_URI,
-      // next start (production mode) validates the request Host header
-      // against a trusted list; localhost:3100 isn't the app's normal
-      // origin, so Auth.js needs this to stop rejecting every request.
-      AUTH_TRUST_HOST: "true",
-      AUTH_SECRET: process.env.AUTH_SECRET ?? "e2e-test-secret-do-not-use-in-prod",
-      AUTH_GITHUB_ID: process.env.AUTH_GITHUB_ID ?? "e2e-placeholder-id",
-      AUTH_GITHUB_SECRET: process.env.AUTH_GITHUB_SECRET ?? "e2e-placeholder-secret",
-      // Never the real key, even when .env.local has one: e2e/env.ts loads
-      // that file into process.env before this runs, so forwarding it sent
-      // every suite run's mail through the production Resend account —
-      // roughly 25 messages a run, to @jovra.test addresses that only
-      // bounce. EMAIL_TRANSPORT=noop below is what actually stops the
-      // sends; the placeholder key means there is nothing to send with
-      // even if that branch were ever missed. No test reads a real inbox:
-      // global-setup.ts seeds E2E_MAGIC_LINK_TOKEN directly.
-      RESEND_API_KEY: "e2e-placeholder-key",
-      EMAIL_TRANSPORT: "noop",
-      EMAIL_FROM: process.env.EMAIL_FROM ?? "Jovra <e2e@resend.dev>",
-      APP_URL: E2E_BASE_URL,
-    },
+    timeout: isVisualRun ? 600_000 : 180_000,
+    env: serverEnv,
   },
 });

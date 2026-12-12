@@ -1,4 +1,4 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "ignore": ["e2e/run-filtered-server.mjs", "src/lib/test/server-only-stub.ts"]
+  "ignore": ["e2e/visual/auth.visual.setup.ts", "src/lib/test/server-only-stub.ts"]
 }

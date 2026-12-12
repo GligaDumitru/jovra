@@ -26,7 +26,8 @@ jobs:
       # is what keeps it there — a vulnerable transitive sat unnoticed for
       # months because nothing checked.
       - run: pnpm audit --prod --audit-level=moderate
-      - run: pnpm test
+      # With coverage, so the thresholds in vitest.config.ts are enforced.
+      - run: pnpm test:coverage
         env: &ci-env
           MONGODB_URI: mongodb://ci-placeholder:27017/jovra
           AUTH_SECRET: ci-placeholder-secret
@@ -83,5 +84,34 @@ jobs:
         if: always()
         with:
           name: playwright-report
+          path: playwright-report/
+          retention-days: 14
+
+  # Screenshots of every template and the key pages, compared with the
+  # committed references. The script brings its own browser image and
+  # MongoDB, so this is the same run as `pnpm test:visual` on a laptop.
+  # An intended change: run `pnpm test:visual:update` and commit the PNGs.
+  visual:
+    # Same pin as the e2e job, for the same reason: the script starts
+    # mongo:8 on this kernel.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      # Only needed for the installed Playwright version, which picks the
+      # image. The app's own install happens inside the container.
+      - run: pnpm install --frozen-lockfile
+        env:
+          HUSKY: 0
+      - run: pnpm test:visual
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: visual-report
           path: playwright-report/
           retention-days: 14

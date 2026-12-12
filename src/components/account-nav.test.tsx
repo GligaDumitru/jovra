@@ -1,24 +1,24 @@
 // @vitest-environment jsdom
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// Base UI's Menu popup relies on browser positioning APIs (PointerEvent,
-// hasPointerCapture, ResizeObserver) this project's jsdom setup doesn't
-// polyfill — same reason no existing test in this codebase opens Select's
-// popup either (see select.tsx's own zero interaction-test coverage).
-// These tests stick to what's safe to assert without simulating an actual
-// open: the trigger itself, and the path-based simple/full branching.
+const setTheme = vi.hoisted(() => vi.fn());
+
 let pathname = "/";
 vi.mock("next/navigation", () => ({
   usePathname: () => pathname,
+  useRouter: () => ({ refresh: vi.fn() }),
 }));
 
 vi.mock("next-themes", () => ({
-  useTheme: () => ({ theme: "system", setTheme: vi.fn() }),
+  useTheme: () => ({ theme: "system", setTheme }),
 }));
 
 vi.mock("@/app/actions/auth", () => ({ logoutAction: vi.fn() }));
+vi.mock("@/app/actions/locale", () => ({ setLocaleAction: vi.fn() }));
 
+import { logoutAction } from "@/app/actions/auth";
 import { AccountNav } from "@/components/account-nav";
 
 const labels = {
@@ -140,5 +140,47 @@ describe("AccountNav", () => {
       />,
     );
     expect(screen.getByRole("button", { name: "Account menu" })).toBeInTheDocument();
+  });
+});
+
+describe("AccountNav menu", () => {
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    pathname = "/dashboard";
+    render(
+      <AccountNav
+        name="Ana Rivera"
+        email="ana@example.com"
+        image={null}
+        currentLocale="en"
+        labels={labels}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Account menu" }));
+    await screen.findByRole("menu");
+  });
+
+  it("shows who is signed in and links to the account settings", () => {
+    expect(screen.getByText("Ana Rivera")).toBeInTheDocument();
+    expect(screen.getByText("ana@example.com")).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Account settings" })).toHaveAttribute(
+      "href",
+      "/account",
+    );
+  });
+
+  it("marks the current theme and switches to the one picked", async () => {
+    expect(screen.getByRole("button", { name: "Match system" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.getByRole("button", { name: "Dark" })).toHaveAttribute("aria-pressed", "false");
+    await userEvent.click(screen.getByRole("button", { name: "Dark" }));
+    expect(setTheme).toHaveBeenCalledExactlyOnceWith("dark");
+  });
+
+  it("logs out from the menu", async () => {
+    await userEvent.click(screen.getByRole("menuitem", { name: "Log out" }));
+    expect(logoutAction).toHaveBeenCalledOnce();
   });
 });

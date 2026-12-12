@@ -24,7 +24,11 @@ import {
   E2E_SHARE_ROTATE_USER,
   E2E_SHARE_USER,
   E2E_TEST_USER,
+  E2E_VISUAL_SHARE_ID,
+  E2E_VISUAL_USER,
+  VISUAL_RESUME_IDS,
 } from "./env";
+import { VISUAL_RESUME_CONTENT, VISUAL_RESUME_DATE } from "./fixtures/visual-resume";
 
 // Hashes inline rather than importing src/lib/auth/password.ts: that module
 // (correctly) imports "server-only", which throws when loaded outside
@@ -70,6 +74,7 @@ export default async function globalSetup() {
     ,
     shareRotateUser,
     ,
+    visualUser,
   ] = await Promise.all([
     seedUser(E2E_TEST_USER),
     seedUser(E2E_BUILDER_USER),
@@ -83,6 +88,7 @@ export default async function globalSetup() {
     seedUser(E2E_RATE_LIMIT_USER),
     seedUser(E2E_SHARE_ROTATE_USER),
     seedUser(E2E_MAGIC_LINK_USER),
+    seedUser(E2E_VISUAL_USER),
   ]);
 
   // A live magic-link token, stored the way requestLoginLink stores one
@@ -300,6 +306,34 @@ export default async function globalSetup() {
     },
     { upsert: true },
   );
+
+  // Screenshot and baseline account: one resume per template. replaceOne,
+  // not an upserting update, so no field from an earlier run survives.
+  // Anything else on the account goes too, since an extra resume would show
+  // up on the dashboard shot. Sequential, because the dashboard sorts by
+  // updatedAt, these all tie, and insertion order then decides.
+  await ResumeModel.deleteMany({
+    userId: visualUser._id,
+    _id: { $nin: Object.values(VISUAL_RESUME_IDS) },
+  });
+  for (const [templateId, _id] of Object.entries(VISUAL_RESUME_IDS)) {
+    await ResumeModel.replaceOne(
+      { _id },
+      {
+        ...VISUAL_RESUME_CONTENT,
+        userId: visualUser._id,
+        name: `Visual ${templateId}`,
+        templateId,
+        ...(templateId === "minimal"
+          ? { shareId: E2E_VISUAL_SHARE_ID, sharingEnabled: true }
+          : { sharingEnabled: false }),
+        archivedAt: null,
+        createdAt: VISUAL_RESUME_DATE,
+        updatedAt: VISUAL_RESUME_DATE,
+      },
+      { upsert: true, timestamps: false },
+    );
+  }
 
   await mongoose.disconnect();
 }
