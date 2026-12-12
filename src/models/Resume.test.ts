@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { TEMPLATE_IDS } from "@/lib/validations/resume";
 import { ResumeModel } from "@/models/Resume";
 
 // Mongoose's own in-memory validation (.validateSync()) exercises schema
@@ -52,7 +53,7 @@ describe("ResumeModel schema validation", () => {
   });
 
   it("accepts every known templateId", () => {
-    for (const templateId of ["minimal", "modern", "classic", "essential", "professional"]) {
+    for (const templateId of TEMPLATE_IDS) {
       const doc = new ResumeModel({ templateId });
       expect(doc.validateSync()).toBeUndefined();
     }

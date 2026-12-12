@@ -1,5 +1,7 @@
 import { Schema, model, models } from "mongoose";
 
+import { TEMPLATE_IDS } from "@/lib/validations/resume";
+
 const personalDetailsSchema = new Schema(
   {
     fullName: { type: String, default: "" },
@@ -167,7 +169,9 @@ const resumeSchema = new Schema(
     name: { type: String, default: "Resume" },
     templateId: {
       type: String,
-      enum: ["minimal", "modern", "classic", "essential", "professional"],
+      // The shared list, not a copy: a copy here once missed 11 templates,
+      // and create() rejects any id that isn't in it.
+      enum: TEMPLATE_IDS,
       default: "minimal",
     },
     // null means "use the selected template's own built-in default," not
