@@ -9,26 +9,26 @@ _These are recommendations to keep the audit orderly, not requirements. Skip any
 
 ## At a glance
 
-| #   | Feature                                         | Phase       | Status   |
-| --- | ----------------------------------------------- | ----------- | -------- |
-| A   | Accounts and sign in                            | Existing    | existing |
-| B   | Resume and cover letter builder                 | Existing    | existing |
-| C   | Export (PDF, DOCX) and sharing                  | Existing    | existing |
-| D   | Import, photo upload, AI tools                  | Existing    | existing |
-| E   | Dashboard, onboarding, marketing, i18n          | Existing    | existing |
-| 1   | Audit baseline and safety net                   | Foundation  | done     |
-| 2   | Security: auth and sessions                     | Security    | planned  |
-| 3   | Security: resume data access and server actions | Security    | planned  |
-| 4   | Security: user HTML, rich text, validation      | Security    | planned  |
-| 5   | Security: uploads, import, photo                | Security    | planned  |
-| 6   | Security: export pipeline                       | Security    | planned  |
-| 7   | Security: AI features                           | Security    | planned  |
-| 8   | Security: HTTP surface, config, dependencies    | Security    | planned  |
-| 9   | Performance: server and data                    | Performance | planned  |
-| 10  | Performance: client and bundle                  | Performance | planned  |
-| 11  | Quality: server logic                           | Quality     | planned  |
-| 12  | Quality: builder UI and preview                 | Quality     | planned  |
-| 13  | Quality: remaining UI                           | Quality     | planned  |
+| #   | Feature                                         | Phase       | Status      |
+| --- | ----------------------------------------------- | ----------- | ----------- |
+| A   | Accounts and sign in                            | Existing    | existing    |
+| B   | Resume and cover letter builder                 | Existing    | existing    |
+| C   | Export (PDF, DOCX) and sharing                  | Existing    | existing    |
+| D   | Import, photo upload, AI tools                  | Existing    | existing    |
+| E   | Dashboard, onboarding, marketing, i18n          | Existing    | existing    |
+| 1   | Audit baseline and safety net                   | Foundation  | done        |
+| 2   | Security: auth and sessions                     | Security    | in-progress |
+| 3   | Security: resume data access and server actions | Security    | planned     |
+| 4   | Security: user HTML, rich text, validation      | Security    | planned     |
+| 5   | Security: uploads, import, photo                | Security    | planned     |
+| 6   | Security: export pipeline                       | Security    | planned     |
+| 7   | Security: AI features                           | Security    | planned     |
+| 8   | Security: HTTP surface, config, dependencies    | Security    | planned     |
+| 9   | Performance: server and data                    | Performance | planned     |
+| 10  | Performance: client and bundle                  | Performance | planned     |
+| 11  | Quality: server logic                           | Quality     | planned     |
+| 12  | Quality: builder UI and preview                 | Quality     | planned     |
+| 13  | Quality: remaining UI                           | Quality     | planned     |
 
 ## Already built (context)
 
@@ -71,12 +71,24 @@ _Closed on 2026-12-12 by the owner's decision. The `visual` job runs on every pu
 
 ## Security
 
-### 2. Security: auth and sessions · needs a decision
+### 2. Security: auth and sessions · in-progress
 
 Review sign in, sessions, tokens and account flows. Includes open hardening items H-1 (magic link token used up in two steps, not one), H-6 (GitHub email not checked as verified), H-7 (a deleted user keeps a working session).
 **Done when:** every finding is fixed or recorded as an accepted risk with a reason; H-1, H-6, H-7 closed; tests cover each fix.
 
-- [ ] Design it (spec): `/architect security auth and sessions`
+**Spec:** [0002](../specs/0002-harden-auth-and-sessions.md)
+
+- [x] Design it (spec): `/architect security auth and sessions`
+- [ ] Build it: `/develop security auth and sessions`
+  - [ ] Limits on every auth form, one entry point per flow, AC-1, AC-2, AC-3, AC-4, AC-17, AC-18
+  - [ ] GitHub identity: verified email only, lookup by GitHub id, unverified account takeover (H-6), AC-5, AC-6, AC-7, AC-16, AC-17
+  - [ ] Sessions: deleted users, 90 day cap, database outage (H-7), AC-10, AC-11, AC-12, AC-17
+  - [ ] Single use tokens, verify email page, full recovery on reset (H-1), AC-2, AC-8, AC-9, AC-13, AC-14, AC-15, AC-16, AC-17
+  - [ ] Close out: full suites and baseline compare, AC-19
+- [ ] Verify it: `/check verify security auth and sessions`
+- [ ] Test it: `/test security auth and sessions`
+- [ ] Review it (fresh model): `/check review security auth and sessions`
+- [ ] Document it: `/document security auth and sessions`
 
 ### 3. Security: resume data access and server actions · needs a decision
 
@@ -158,6 +170,10 @@ Dashboard, onboarding, marketing, account and shared UI. Coordinate with the pla
 **Done when:** simplified components pass their tests and e2e specs; no visual change.
 
 - [ ] Design it (spec): `/architect quality remaining ui`
+
+## Deferred
+
+- **Account controls** (from spec 0002): delete my account, sign out everywhere, and change password while signed in. New features, so outside this audit.
 
 ## Legend
 
