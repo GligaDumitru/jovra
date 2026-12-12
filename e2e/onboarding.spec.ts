@@ -8,7 +8,9 @@ test("an anonymous visitor can complete the onboarding wizard and lands signed i
   const uniqueEmail = `e2e-onboarding-${Date.now()}@jovra.test`;
 
   await page.goto("/builder/new");
-  await page.getByRole("button", { name: "Minimal" }).click();
+  // Not the default template: creating a resume with a newer one used to
+  // fail at the database step.
+  await page.getByRole("button", { name: "Milan" }).click();
 
   await expect(page.getByRole("heading", { name: "Connect your social profile" })).toBeVisible();
   await page.getByRole("button", { name: "Skip" }).click();
