@@ -9,26 +9,26 @@ _These are recommendations to keep the audit orderly, not requirements. Skip any
 
 ## At a glance
 
-| #   | Feature                                         | Phase       | Status      |
-| --- | ----------------------------------------------- | ----------- | ----------- |
-| A   | Accounts and sign in                            | Existing    | existing    |
-| B   | Resume and cover letter builder                 | Existing    | existing    |
-| C   | Export (PDF, DOCX) and sharing                  | Existing    | existing    |
-| D   | Import, photo upload, AI tools                  | Existing    | existing    |
-| E   | Dashboard, onboarding, marketing, i18n          | Existing    | existing    |
-| 1   | Audit baseline and safety net                   | Foundation  | in-progress |
-| 2   | Security: auth and sessions                     | Security    | planned     |
-| 3   | Security: resume data access and server actions | Security    | planned     |
-| 4   | Security: user HTML, rich text, validation      | Security    | planned     |
-| 5   | Security: uploads, import, photo                | Security    | planned     |
-| 6   | Security: export pipeline                       | Security    | planned     |
-| 7   | Security: AI features                           | Security    | planned     |
-| 8   | Security: HTTP surface, config, dependencies    | Security    | planned     |
-| 9   | Performance: server and data                    | Performance | planned     |
-| 10  | Performance: client and bundle                  | Performance | planned     |
-| 11  | Quality: server logic                           | Quality     | planned     |
-| 12  | Quality: builder UI and preview                 | Quality     | planned     |
-| 13  | Quality: remaining UI                           | Quality     | planned     |
+| #   | Feature                                         | Phase       | Status   |
+| --- | ----------------------------------------------- | ----------- | -------- |
+| A   | Accounts and sign in                            | Existing    | existing |
+| B   | Resume and cover letter builder                 | Existing    | existing |
+| C   | Export (PDF, DOCX) and sharing                  | Existing    | existing |
+| D   | Import, photo upload, AI tools                  | Existing    | existing |
+| E   | Dashboard, onboarding, marketing, i18n          | Existing    | existing |
+| 1   | Audit baseline and safety net                   | Foundation  | done     |
+| 2   | Security: auth and sessions                     | Security    | planned  |
+| 3   | Security: resume data access and server actions | Security    | planned  |
+| 4   | Security: user HTML, rich text, validation      | Security    | planned  |
+| 5   | Security: uploads, import, photo                | Security    | planned  |
+| 6   | Security: export pipeline                       | Security    | planned  |
+| 7   | Security: AI features                           | Security    | planned  |
+| 8   | Security: HTTP surface, config, dependencies    | Security    | planned  |
+| 9   | Performance: server and data                    | Performance | planned  |
+| 10  | Performance: client and bundle                  | Performance | planned  |
+| 11  | Quality: server logic                           | Quality     | planned  |
+| 12  | Quality: builder UI and preview                 | Quality     | planned  |
+| 13  | Quality: remaining UI                           | Quality     | planned  |
 
 ## Already built (context)
 
@@ -54,23 +54,20 @@ Resume list and management, onboarding wizard, landing pages, four locales (en, 
 
 ## Foundations
 
-### 1. Audit baseline and safety net · in-progress
+### 1. Audit baseline and safety net · done
 
 Lock in a measured starting point, so every later fix can prove it changed nothing users see and made things better where it claims to.
 **Done when:** unit and e2e suites run green on `main`; coverage, `pnpm audit`, bundle size and key page speed numbers are recorded in the spec as the baseline every section compares against.
 **Spec:** [0001](../specs/0001-audit-baseline.md) · code in `scripts/baseline/`, `scripts/visual/`, `e2e/visual/`
 
 - [x] Design it (spec): `/architect audit baseline`
-- [ ] Build it: `/develop audit baseline`
+- [x] Build it: `/develop audit baseline`
   - [x] Seed data and shared server settings (visual user, 16 fixed template resumes, `e2e/server-env.ts`), AC-4, AC-5, AC-8
   - [x] Thin thread end to end: `pnpm baseline` / `baseline:compare` for `/`, and one Docker screenshot plus the `visual` CI job, AC-2, AC-3, AC-4, AC-6, AC-7, AC-8, AC-9
   - [x] Thicken: five bundle routes, signed in Lighthouse on four pages, all 16 template and key page screenshots, AC-1, AC-2, AC-3, AC-5, AC-9
   - [x] Prove determinism and record the baseline on `main` (commit numbers and screenshots), AC-1, AC-10, AC-11
-  - [ ] Mark `visual` as a required check on `main` (GitHub repository setting), AC-7
-- [ ] Verify it: `/check verify audit baseline`
-- [ ] Test it: `/test audit baseline`
-- [ ] Review it (fresh model): `/check review audit baseline`
-- [ ] Document it: `/document audit baseline`
+
+_Closed on 2026-12-12 by the owner's decision. The `visual` job runs on every pull request but is deliberately not a required check, so that part of AC-7 is dropped: a failing `visual` job does not block a merge. The separate `/check verify`, `/test`, `/check review` and `/document` steps were not run._
 
 ## Security
 
