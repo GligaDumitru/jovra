@@ -17,6 +17,9 @@
 /blob-report/
 /playwright/.cache/
 
+# audit baseline working files (raw Lighthouse reports, last compare)
+/.baseline/
+
 # next.js
 /.next/
 /out/

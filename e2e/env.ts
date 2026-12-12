@@ -1,3 +1,4 @@
+import type { TemplateId } from "../src/lib/validations/resume";
 import { deriveE2eMongoUri } from "./mongo-uri";
 
 // Unlike `next build`/`next dev`, a plain Node process (this config, and
@@ -156,6 +157,39 @@ export const E2E_MAGIC_LINK_USER = {
 };
 
 export const E2E_MAGIC_LINK_TOKEN = "e2e-magic-link-token-0123456789abcdef";
+
+// Screenshot specs and the audit baseline (e2e/visual, scripts/baseline):
+// read only by convention. Owns one resume per template, all rendering the
+// same fixture, fully replaced on every seed.
+export const E2E_VISUAL_USER = {
+  email: "e2e-visual@jovra.test",
+  password: "E2eTestPassw0rd!",
+  name: "E2E Visual User",
+};
+
+// Fixed ids keep every URL stable between runs. Typed as a full Record, so
+// adding a template without giving it an id here fails the typecheck.
+export const VISUAL_RESUME_IDS: Record<TemplateId, string> = {
+  minimal: "65a000000000000000000001",
+  modern: "65a000000000000000000002",
+  classic: "65a000000000000000000003",
+  essential: "65a000000000000000000004",
+  professional: "65a000000000000000000005",
+  signal: "65a000000000000000000006",
+  fieldnote: "65a000000000000000000007",
+  numeral: "65a000000000000000000008",
+  fullstop: "65a000000000000000000009",
+  banner: "65a00000000000000000000a",
+  foundry: "65a00000000000000000000b",
+  council: "65a00000000000000000000c",
+  confetti: "65a00000000000000000000d",
+  ledger: "65a00000000000000000000e",
+  atelier: "65a00000000000000000000f",
+  milan: "65a000000000000000000010",
+};
+
+// Sharing is on for the minimal resume only.
+export const E2E_VISUAL_SHARE_ID = "e2evisualshare";
 
 // GitHub does not pass repository secrets to workflows triggered by a
 // Dependabot pull request — those read from a separate Dependabot secrets

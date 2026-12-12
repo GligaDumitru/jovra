@@ -58,13 +58,13 @@ Resume list and management, onboarding wizard, landing pages, four locales (en, 
 
 Lock in a measured starting point, so every later fix can prove it changed nothing users see and made things better where it claims to.
 **Done when:** unit and e2e suites run green on `main`; coverage, `pnpm audit`, bundle size and key page speed numbers are recorded in the spec as the baseline every section compares against.
-**Spec:** [0001](../specs/0001-audit-baseline.md)
+**Spec:** [0001](../specs/0001-audit-baseline.md) · code in `scripts/baseline/`, `scripts/visual/`, `e2e/visual/`
 
 - [x] Design it (spec): `/architect audit baseline`
 - [ ] Build it: `/develop audit baseline`
-  - [ ] Seed data and shared server settings (visual user, 16 fixed template resumes, `e2e/server-env.ts`), AC-4, AC-5, AC-8
-  - [ ] Thin thread end to end: `pnpm baseline` / `baseline:compare` for `/`, and one Docker screenshot plus the `visual` CI job, AC-2, AC-3, AC-4, AC-6, AC-7, AC-8, AC-9
-  - [ ] Thicken: five bundle routes, signed in Lighthouse on four pages, all 16 template and key page screenshots, AC-1, AC-2, AC-3, AC-5, AC-9
+  - [x] Seed data and shared server settings (visual user, 16 fixed template resumes, `e2e/server-env.ts`), AC-4, AC-5, AC-8
+  - [x] Thin thread end to end: `pnpm baseline` / `baseline:compare` for `/`, and one Docker screenshot plus the `visual` CI job, AC-2, AC-3, AC-4, AC-6, AC-7, AC-8, AC-9
+  - [x] Thicken: five bundle routes, signed in Lighthouse on four pages, all 16 template and key page screenshots, AC-1, AC-2, AC-3, AC-5, AC-9
   - [ ] Prove determinism and record the baseline on `main` (commit numbers and screenshots, mark `visual` required), AC-1, AC-7, AC-10, AC-11
 - [ ] Verify it: `/check verify audit baseline`
 - [ ] Test it: `/test audit baseline`
