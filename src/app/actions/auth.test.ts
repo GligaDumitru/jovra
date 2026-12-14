@@ -11,6 +11,9 @@ const AuthError = vi.hoisted(() => class AuthError extends Error {});
 vi.mock("next-auth", () => ({ AuthError }));
 vi.mock("@/auth", () => ({ signIn: vi.fn(), signOut: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
+vi.mock("next-intl/server", () => ({
+  getTranslations: vi.fn(),
+}));
 vi.mock("@/lib/auth/service", () => ({
   registerUser: vi.fn(),
   requestPasswordReset: vi.fn(),
@@ -23,10 +26,12 @@ vi.mock("@/lib/auth/service", () => ({
 vi.mock("@/lib/auth/dal", () => ({ requireUser: vi.fn() }));
 vi.mock("@/lib/rate-limit", () => ({
   consumeEmailRateLimit: vi.fn(),
-  consumeRateLimitForCaller: vi.fn(),
+  consumeRateLimitForIp: vi.fn(),
   refundEmailRateLimit: vi.fn(),
+  refundRateLimitForIp: vi.fn(),
 }));
 
+import { getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
 
 import {
@@ -55,9 +60,12 @@ import {
 } from "@/lib/auth/service";
 import {
   consumeEmailRateLimit,
-  consumeRateLimitForCaller,
+  consumeRateLimitForIp,
   refundEmailRateLimit,
+  refundRateLimitForIp,
 } from "@/lib/rate-limit";
+
+const REFUSED = { allowed: false, limit: 20, remaining: 0, retryAfterSeconds: 900 };
 
 beforeEach(() => {
   // resetAllMocks, not clearAllMocks — also clears any mockResolvedValue/
@@ -67,7 +75,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   // Reset first: the limiter defaults to "allowed" for every spec that
   // isn't about rate limiting.
-  vi.mocked(consumeRateLimitForCaller).mockResolvedValue({
+  vi.mocked(consumeRateLimitForIp).mockResolvedValue({
     allowed: true,
     limit: 20,
     remaining: 19,
@@ -80,6 +88,11 @@ beforeEach(() => {
     retryAfterSeconds: 0,
   });
   vi.mocked(requestLoginLink).mockResolvedValue({ sent: true });
+  // Echoes namespace and key, so a test can tell a translated message from
+  // a hardcoded one.
+  vi.mocked(getTranslations).mockImplementation(
+    (async (namespace: string) => (key: string) => `${namespace}.${key}`) as never,
+  );
 });
 
 describe("loginAction", () => {
@@ -93,6 +106,14 @@ describe("loginAction", () => {
     vi.mocked(signIn).mockRejectedValue(new AuthError("CredentialsSignin"));
     const result = await loginAction({ email: "a@b.com", password: "wrong" });
     expect(result).toEqual({ error: "Invalid email or password, or account not yet verified." });
+  });
+
+  it("shows the limit message, translated, when the provider refused by a limit", async () => {
+    vi.mocked(signIn).mockRejectedValue(
+      Object.assign(new AuthError("CredentialsSignin"), { code: "rate_limited" }),
+    );
+    const result = await loginAction({ email: "a@b.com", password: "whatever" });
+    expect(result).toEqual({ error: "Auth.tooManyPasswordAttempts" });
   });
 
   it("re-throws a non-AuthError", async () => {
@@ -136,6 +157,18 @@ describe("registerAction", () => {
     await registerAction({ name: "Ada", email: "a@b.com", password: "long-enough" });
     expect(redirect).toHaveBeenCalledWith("/login?registered=1");
   });
+
+  it("is limited per address, before an account is created", async () => {
+    vi.mocked(consumeRateLimitForIp).mockResolvedValue(REFUSED);
+    const result = await registerAction({
+      name: "Ada",
+      email: "a@b.com",
+      password: "long-enough",
+    });
+    expect(result).toEqual({ error: "Too many requests. Try again in a little while." });
+    expect(consumeRateLimitForIp).toHaveBeenCalledWith("signup");
+    expect(registerUser).not.toHaveBeenCalled();
+  });
 });
 
 describe("forgotPasswordAction", () => {
@@ -150,6 +183,14 @@ describe("forgotPasswordAction", () => {
     expect(result).toEqual({ message: "If that email is registered, a reset link is on its way." });
     expect(requestPasswordReset).toHaveBeenCalledWith("a@b.com");
   });
+
+  it("is limited on the email budget, before the account is looked up", async () => {
+    vi.mocked(consumeEmailRateLimit).mockResolvedValue(REFUSED);
+    const result = await forgotPasswordAction({ email: "a@b.com" });
+    expect(result).toEqual({ error: "Too many requests. Try again in a little while." });
+    expect(consumeEmailRateLimit).toHaveBeenCalledWith("a@b.com");
+    expect(requestPasswordReset).not.toHaveBeenCalled();
+  });
 });
 
 describe("resetPasswordAction", () => {
@@ -157,12 +198,29 @@ describe("resetPasswordAction", () => {
     vi.mocked(resetPassword).mockResolvedValue({ error: "Invalid or expired reset link." });
     const result = await resetPasswordAction({ token: "bad", password: "long-enough" });
     expect(result).toEqual({ error: "Invalid or expired reset link." });
+    // A failed attempt keeps its charge.
+    expect(consumeRateLimitForIp).toHaveBeenCalledWith("auth-attempt");
+    expect(refundRateLimitForIp).not.toHaveBeenCalled();
+  });
+
+  it("rejects an invalid payload without spending an attempt", async () => {
+    const result = await resetPasswordAction({ token: "good", password: "short" });
+    expect(result).toEqual({ error: "Check the form for errors." });
+    expect(consumeRateLimitForIp).not.toHaveBeenCalled();
+  });
+
+  it("is limited per address, before the token is looked at", async () => {
+    vi.mocked(consumeRateLimitForIp).mockResolvedValue(REFUSED);
+    const result = await resetPasswordAction({ token: "good", password: "long-enough" });
+    expect(result).toEqual({ error: "Too many requests. Try again in a little while." });
+    expect(resetPassword).not.toHaveBeenCalled();
   });
 
   it("redirects to login with a reset flag on success", async () => {
     vi.mocked(resetPassword).mockResolvedValue({ success: true });
     await resetPasswordAction({ token: "good", password: "long-enough" });
     expect(redirect).toHaveBeenCalledWith("/login?reset=1");
+    expect(refundRateLimitForIp).toHaveBeenCalledWith("auth-attempt");
   });
 });
 
@@ -228,7 +286,7 @@ describe("rate limiting on the account and email paths", () => {
   });
 
   it("refuses an over-limit claim before creating an account", async () => {
-    vi.mocked(consumeRateLimitForCaller).mockResolvedValue({
+    vi.mocked(consumeRateLimitForIp).mockResolvedValue({
       allowed: false,
       limit: 20,
       remaining: 0,
@@ -344,7 +402,7 @@ describe("completeLoginLinkAction", () => {
     const result = await completeLoginLinkAction("");
 
     expect(result).toEqual({ error: "That link is missing its sign-in code." });
-    expect(consumeRateLimitForCaller).not.toHaveBeenCalled();
+    expect(consumeRateLimitForIp).not.toHaveBeenCalled();
     expect(signIn).not.toHaveBeenCalled();
   });
 
@@ -372,7 +430,7 @@ describe("completeLoginLinkAction", () => {
   });
 
   it("is metered, so a stolen-link guessing loop runs out of attempts", async () => {
-    vi.mocked(consumeRateLimitForCaller).mockResolvedValue({
+    vi.mocked(consumeRateLimitForIp).mockResolvedValue({
       allowed: false,
       limit: 100,
       remaining: 0,
@@ -396,9 +454,37 @@ describe("completeLoginLinkAction", () => {
 
 describe("linkGithubAccountAction", () => {
   it("surfaces the service's error (wrong password / expired link)", async () => {
-    vi.mocked(linkGithubAccount).mockResolvedValue({ error: "Incorrect password." });
+    vi.mocked(linkGithubAccount).mockResolvedValue({
+      error: "Incorrect password.",
+      code: "wrong_password",
+    });
     const result = await linkGithubAccountAction({ email: "a@b.com", password: "wrong" });
     expect(result).toEqual({ error: "Incorrect password." });
+    expect(signIn).not.toHaveBeenCalled();
+    expect(consumeRateLimitForIp).toHaveBeenCalledWith("auth-attempt");
+    expect(refundRateLimitForIp).not.toHaveBeenCalled();
+  });
+
+  it("rejects an empty password without spending an attempt", async () => {
+    const result = await linkGithubAccountAction({ email: "a@b.com", password: "" });
+    expect(result).toEqual({ error: "Enter your password." });
+    expect(consumeRateLimitForIp).not.toHaveBeenCalled();
+  });
+
+  it("is limited per address, before the account is looked up", async () => {
+    vi.mocked(consumeRateLimitForIp).mockResolvedValue(REFUSED);
+    const result = await linkGithubAccountAction({ email: "a@b.com", password: "correct" });
+    expect(result).toEqual({ error: "Auth.tooManyPasswordAttempts" });
+    expect(linkGithubAccount).not.toHaveBeenCalled();
+  });
+
+  it("shows the same message when the account's own budget refused", async () => {
+    vi.mocked(linkGithubAccount).mockResolvedValue({
+      error: "Too many attempts.",
+      code: "rate_limited",
+    });
+    const result = await linkGithubAccountAction({ email: "a@b.com", password: "correct" });
+    expect(result).toEqual({ error: "Auth.tooManyPasswordAttempts" });
     expect(signIn).not.toHaveBeenCalled();
   });
 
@@ -408,6 +494,7 @@ describe("linkGithubAccountAction", () => {
 
     await linkGithubAccountAction({ email: "a@b.com", password: "correct" });
 
+    expect(refundRateLimitForIp).toHaveBeenCalledWith("auth-attempt");
     expect(signIn).toHaveBeenCalledWith("credentials", {
       email: "a@b.com",
       password: "correct",

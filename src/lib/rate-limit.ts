@@ -2,6 +2,7 @@ import { headers } from "next/headers";
 import "server-only";
 
 import { getSession } from "@/lib/auth/dal";
+import { logSecurityEvent } from "@/lib/auth/security-log";
 import { connectToDatabase } from "@/lib/db";
 import { RateLimitModel } from "@/models/RateLimit";
 
@@ -19,12 +20,23 @@ import { RateLimitModel } from "@/models/RateLimit";
 // they sit far above what the UI generates.
 
 export type RateLimitBucket =
-  "ai" | "auth-attempt" | "email-send" | "email-source" | "export" | "signup" | "upload";
+  | "ai"
+  | "auth-attempt"
+  | "auth-attempt-account"
+  | "email-send"
+  | "email-source"
+  | "export"
+  | "signup"
+  | "upload";
 
 type BucketPolicy = { limit: number; windowMs: number };
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
+
+// Shared by both auth-attempt buckets: the message a refused password
+// attempt shows ("Try again in 15 minutes") has to be true of either one.
+const AUTH_ATTEMPT_WINDOW_MS = 15 * MINUTE;
 
 // Deliberately per-bucket rather than one global number: an export is
 // seconds of CPU, a magic-link request is an email someone else receives,
@@ -37,7 +49,12 @@ const POLICIES: Record<RateLimitBucket, BucketPolicy> = {
   // which signs in dozens of times from a single address. 100 per 15
   // minutes still turns an unbounded guessing endpoint into one worth
   // nobody's time.
-  "auth-attempt": { limit: 100, windowMs: 15 * MINUTE },
+  "auth-attempt": { limit: 100, windowMs: AUTH_ATTEMPT_WINDOW_MS },
+  // The companion ceiling, keyed on the account being guessed at: a caller
+  // with many addresses never trips the bucket above. The cost is that
+  // anyone can block password sign-in on an account for one window; magic
+  // link and GitHub sign-in are untouched by it.
+  "auth-attempt-account": { limit: 20, windowMs: AUTH_ATTEMPT_WINDOW_MS },
   // Mail that lands in someone else's inbox, keyed on the *recipient*:
   // the thing being prevented is bombing one person's inbox, and the
   // whole passwordless sign-in flow starts with this action, so keying it
@@ -54,6 +71,16 @@ const POLICIES: Record<RateLimitBucket, BucketPolicy> = {
   // Up to 10 MB apiece, and each one feeds the AI pipeline.
   upload: { limit: 20, windowMs: HOUR },
 };
+
+// Refusals on these are security events and leave a log line. The others
+// are cost ceilings.
+const SECURITY_BUCKETS: ReadonlySet<RateLimitBucket> = new Set<RateLimitBucket>([
+  "auth-attempt",
+  "auth-attempt-account",
+  "email-send",
+  "email-source",
+  "signup",
+]);
 
 export type RateLimitResult = {
   allowed: boolean;
@@ -107,9 +134,13 @@ export async function consumeRateLimit(
   ).lean();
 
   const count: number = doc?.count ?? 1;
+  const allowed = count <= limit;
+  if (!allowed && SECURITY_BUCKETS.has(bucket)) {
+    logSecurityEvent({ event: "rate_limited", bucket });
+  }
 
   return {
-    allowed: count <= limit,
+    allowed,
     limit,
     remaining: Math.max(0, limit - count),
     retryAfterSeconds: Math.max(1, Math.ceil((resetAt - now) / 1000)),
@@ -162,11 +193,30 @@ export async function refundEmailRateLimit(recipient: string): Promise<void> {
 }
 
 // Charges a bucket against the caller's address specifically, ignoring
-// any session. Pairs with consumeRateLimitForCaller where a per-account
-// limit alone is escapable — signing up again is free, so a new account
-// is a new budget.
+// any session. Every auth flow keys on this: a per-account limit alone is
+// escapable, since signing up again is free and a new account is a new
+// budget.
 export async function consumeRateLimitForIp(bucket: RateLimitBucket): Promise<RateLimitResult> {
   return consumeRateLimit(bucket, `ip:${await callerIp()}`);
+}
+
+export async function refundRateLimitForIp(bucket: RateLimitBucket): Promise<void> {
+  await refundRateLimit(bucket, `ip:${await callerIp()}`);
+}
+
+// The per-account half of a password attempt. Normalized the way the User
+// model stores addresses, so changing the case of an email does not open a
+// second budget for the same account.
+function accountKey(email: string): string {
+  return `email:${email.trim().toLowerCase()}`;
+}
+
+export async function consumeAccountAttempt(email: string): Promise<RateLimitResult> {
+  return consumeRateLimit("auth-attempt-account", accountKey(email));
+}
+
+export async function refundAccountAttempt(email: string): Promise<void> {
+  await refundRateLimit("auth-attempt-account", accountKey(email));
 }
 
 // Convenience for the common case: limit this caller on this bucket.

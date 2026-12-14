@@ -124,15 +124,25 @@ export const E2E_PHOTO_USER = {
 export const E2E_HOSTILE_PHOTO_URL = "http://127.0.0.1:9/ssrf-probe.jpg";
 export const E2E_PHOTO_SHARE_ID = "e2ephotossrf";
 
-// Rate-limit spec: its own account so the limiter keys on `user:<id>`
-// rather than this machine's address, which every other spec shares.
-// Without that isolation, exhausting a bucket here would 429 unrelated
-// specs running in parallel.
+// Rate-limit spec: its own inbox to exhaust. The mail limit is keyed on
+// the recipient, so spending this one leaves every other spec's budget
+// alone.
 export const E2E_RATE_LIMIT_USER = {
   email: "e2e-rate-limit@jovra.test",
   password: "E2eTestPassw0rd!",
   name: "E2E Rate Limit User",
 };
+
+// Password-attempt limit spec: its own account, since the test locks
+// password sign-in on it for the rest of the window. The magic link token
+// is seeded like E2E_MAGIC_LINK_TOKEN, to prove that way in stays open.
+export const E2E_LOCKOUT_USER = {
+  email: "e2e-lockout@jovra.test",
+  password: "E2eTestPassw0rd!",
+  name: "E2E Lockout User",
+};
+
+export const E2E_LOCKOUT_MAGIC_LINK_TOKEN = "e2e-lockout-magic-link-token-0123456789ab";
 
 // Share-link rotation spec: its own account, since the test turns
 // sharing on and replaces the link, and the other share accounts assert

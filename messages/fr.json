@@ -34,6 +34,7 @@
     "passwordResetMessage": "Mot de passe réinitialisé. Connectez-vous avec votre nouveau mot de passe.",
     "emailVerifiedMessage": "E-mail vérifié. Connectez-vous ci-dessous.",
     "invalidTokenError": "Ce lien de vérification est invalide ou a expiré.",
+    "tooManyPasswordAttempts": "Trop de tentatives. Réessayez dans 15 minutes ou connectez-vous avec un lien envoyé par e-mail.",
     "invalidResetLinkTitle": "Lien de réinitialisation invalide",
     "invalidResetLinkDescription": "Il manque le jeton à ce lien de réinitialisation de mot de passe.",
     "chooseNewPasswordTitle": "Choisissez un nouveau mot de passe",
