@@ -1,7 +1,7 @@
 # 0002. Harden auth and sessions in place
 
 **Date**: 2026-12-12
-**Status**: In Progress
+**Status**: Accepted
 
 ## Summary
 
