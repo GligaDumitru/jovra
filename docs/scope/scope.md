@@ -16,8 +16,8 @@ _These are recommendations to keep the audit orderly, not requirements. Skip any
 | C   | Export (PDF, DOCX) and sharing                  | Existing    | existing    |
 | D   | Import, photo upload, AI tools                  | Existing    | existing    |
 | E   | Dashboard, onboarding, marketing, i18n          | Existing    | existing    |
-| 1   | Audit baseline and safety net                   | Foundation  | in-progress |
-| 2   | Security: auth and sessions                     | Security    | planned     |
+| 1   | Audit baseline and safety net                   | Foundation  | done        |
+| 2   | Security: auth and sessions                     | Security    | in-progress |
 | 3   | Security: resume data access and server actions | Security    | planned     |
 | 4   | Security: user HTML, rich text, validation      | Security    | planned     |
 | 5   | Security: uploads, import, photo                | Security    | planned     |
@@ -54,32 +54,41 @@ Resume list and management, onboarding wizard, landing pages, four locales (en, 
 
 ## Foundations
 
-### 1. Audit baseline and safety net · in-progress
+### 1. Audit baseline and safety net · done
 
 Lock in a measured starting point, so every later fix can prove it changed nothing users see and made things better where it claims to.
 **Done when:** unit and e2e suites run green on `main`; coverage, `pnpm audit`, bundle size and key page speed numbers are recorded in the spec as the baseline every section compares against.
 **Spec:** [0001](../specs/0001-audit-baseline.md) · code in `scripts/baseline/`, `scripts/visual/`, `e2e/visual/`
 
 - [x] Design it (spec): `/architect audit baseline`
-- [ ] Build it: `/develop audit baseline`
+- [x] Build it: `/develop audit baseline`
   - [x] Seed data and shared server settings (visual user, 16 fixed template resumes, `e2e/server-env.ts`), AC-4, AC-5, AC-8
   - [x] Thin thread end to end: `pnpm baseline` / `baseline:compare` for `/`, and one Docker screenshot plus the `visual` CI job, AC-2, AC-3, AC-4, AC-6, AC-7, AC-8, AC-9
   - [x] Thicken: five bundle routes, signed in Lighthouse on four pages, all 16 template and key page screenshots, AC-1, AC-2, AC-3, AC-5, AC-9
   - [x] Prove determinism and record the baseline on `main` (commit numbers and screenshots), AC-1, AC-10, AC-11
-  - [ ] Mark `visual` as a required check on `main` (GitHub repository setting), AC-7
-- [ ] Verify it: `/check verify audit baseline`
-- [ ] Test it: `/test audit baseline`
-- [ ] Review it (fresh model): `/check review audit baseline`
-- [ ] Document it: `/document audit baseline`
+
+_Closed on 2026-12-12 by the owner's decision. The `visual` job runs on every pull request but is deliberately not a required check, so that part of AC-7 is dropped: a failing `visual` job does not block a merge. The separate `/check verify`, `/test`, `/check review` and `/document` steps were not run._
 
 ## Security
 
-### 2. Security: auth and sessions · needs a decision
+### 2. Security: auth and sessions · in-progress
 
 Review sign in, sessions, tokens and account flows. Includes open hardening items H-1 (magic link token used up in two steps, not one), H-6 (GitHub email not checked as verified), H-7 (a deleted user keeps a working session).
 **Done when:** every finding is fixed or recorded as an accepted risk with a reason; H-1, H-6, H-7 closed; tests cover each fix.
 
-- [ ] Design it (spec): `/architect security auth and sessions`
+**Spec:** [0002](../specs/0002-harden-auth-and-sessions.md)
+
+- [x] Design it (spec): `/architect security auth and sessions`
+- [ ] Build it: `/develop security auth and sessions`
+  - [ ] Limits on every auth form, one entry point per flow, AC-1, AC-2, AC-3, AC-4, AC-17, AC-18
+  - [ ] GitHub identity: verified email only, lookup by GitHub id, unverified account takeover (H-6), AC-5, AC-6, AC-7, AC-16, AC-17
+  - [ ] Sessions: deleted users, 90 day cap, database outage (H-7), AC-10, AC-11, AC-12, AC-17
+  - [ ] Single use tokens, verify email page, full recovery on reset (H-1), AC-2, AC-8, AC-9, AC-13, AC-14, AC-15, AC-16, AC-17
+  - [ ] Close out: full suites and baseline compare, AC-19
+- [ ] Verify it: `/check verify security auth and sessions`
+- [ ] Test it: `/test security auth and sessions`
+- [ ] Review it (fresh model): `/check review security auth and sessions`
+- [ ] Document it: `/document security auth and sessions`
 
 ### 3. Security: resume data access and server actions · needs a decision
 
@@ -161,6 +170,10 @@ Dashboard, onboarding, marketing, account and shared UI. Coordinate with the pla
 **Done when:** simplified components pass their tests and e2e specs; no visual change.
 
 - [ ] Design it (spec): `/architect quality remaining ui`
+
+## Deferred
+
+- **Account controls** (from spec 0002): delete my account, sign out everywhere, and change password while signed in. New features, so outside this audit.
 
 ## Legend
 
