@@ -8,6 +8,7 @@ import { assertE2eMongoUri } from "../mongo-uri";
 
 // Direct database access for specs about account state no page shows. Every
 // account is new, so specs running side by side, and retries, never share one.
+// Nothing removes them: they are few, and no other spec can run into them.
 
 export async function connectAccounts() {
   assertE2eMongoUri(E2E_MONGODB_URI);

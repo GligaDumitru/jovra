@@ -31,6 +31,7 @@ const KINDS = [
     path: "/reset-password",
     button: "Reset password",
     refused: "Invalid or expired reset link.",
+    landsOn: "/login?reset=1",
     account: {},
   },
   {
@@ -39,6 +40,7 @@ const KINDS = [
     path: "/verify-email",
     button: "Confirm my email",
     refused: "That verification link is invalid or expired.",
+    landsOn: "/login?verified=1",
     account: { emailVerifiedAt: null },
   },
   {
@@ -47,16 +49,17 @@ const KINDS = [
     path: "/login-link",
     button: "Sign in",
     refused: "That link is invalid or has expired.",
+    landsOn: "/",
     account: {},
   },
 ];
 
-for (const { kind, field, path, button, refused, account } of KINDS) {
+for (const { kind, field, path, button, refused, landsOn, account } of KINDS) {
   test(`AC-9: of two browsers using one ${kind} token at once, one succeeds`, async ({
     browser,
   }) => {
     const token = storedToken(field);
-    await createAccount("race", { ...account, ...token.fields });
+    const { id } = await createAccount("race", { ...account, ...token.fields });
     const pages = await twoBrowsers(browser, `${path}?token=${token.raw}`);
     if (field === "passwordResetToken") {
       await Promise.all(pages.map((page) => page.getByLabel("New password").fill("N3wPassw0rd!")));
@@ -73,10 +76,15 @@ for (const { kind, field, path, button, refused, account } of KINDS) {
         await expect
           .poll(async () => new URL(page.url()).pathname !== path || (await message.isVisible()))
           .toBe(true);
-        return new URL(page.url()).pathname === path ? "refused" : "succeeded";
+        const { pathname, search } = new URL(page.url());
+        return pathname === path ? "refused" : pathname + search;
       }),
     );
-    expect(outcomes.sort()).toEqual(["refused", "succeeded"]);
+    expect(outcomes.sort()).toEqual([landsOn, "refused"]);
+    expect(await accountById(id)).toMatchObject({
+      [`${field}Hash`]: null,
+      emailVerifiedAt: expect.any(Date),
+    });
 
     await Promise.all(pages.map((page) => page.context().close()));
   });

@@ -1,5 +1,6 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { randomInt } from "node:crypto";
+import { once } from "node:events";
 
 import { type APIRequestContext, expect, type PlaywrightWorkerArgs, test } from "@playwright/test";
 
@@ -25,12 +26,15 @@ const BASE_URL = `http://localhost:${PORT}`;
 let server: ChildProcess;
 let output = "";
 
+// A process killed by a signal has no exit code.
+const stopped = () => server.exitCode !== null || server.signalCode !== null;
+
 // One server and one log, so in order in one worker.
 test.describe.configure({ mode: "default" });
 
 test.beforeAll(async () => {
+  test.setTimeout(60_000);
   await connectAccounts();
-  const stub = require.resolve("./fixtures/github-stub.mjs");
   server = spawn(
     process.execPath,
     ["node_modules/next/dist/bin/next", "start", "-p", String(PORT)],
@@ -39,27 +43,38 @@ test.beforeAll(async () => {
         ...process.env,
         ...serverEnv,
         APP_URL: BASE_URL,
-        NODE_OPTIONS: `--import "${stub}"`,
+        NODE_OPTIONS: `--import "${require.resolve("./fixtures/github-stub.mjs")}"`,
       },
       stdio: ["ignore", "pipe", "pipe"],
     },
   );
   server.stdout?.on("data", (chunk) => (output += chunk));
   server.stderr?.on("data", (chunk) => (output += chunk));
+
+  // From this server's own output, not by asking the port: something else
+  // answering there would not have the stub, and would call the real GitHub.
   await expect
     .poll(
-      () =>
-        fetch(`${BASE_URL}/login`).then(
-          (response) => response.ok,
-          () => false,
-        ),
-      { timeout: 25_000 },
+      () => {
+        if (stopped()) {
+          throw new Error(`The server stopped before it was ready:\n${output}`);
+        }
+        return output.includes("[github-stub] loaded") && output.includes("Ready in");
+      },
+      { timeout: 45_000 },
     )
     .toBe(true);
 });
 
 test.afterAll(async () => {
-  server?.kill("SIGTERM");
+  // Waits for the exit, so a retry finds the port free.
+  if (server && !stopped()) {
+    const exited = once(server, "exit");
+    server.kill("SIGTERM");
+    const forced = setTimeout(() => server.kill("SIGKILL"), 5_000);
+    await exited;
+    clearTimeout(forced);
+  }
   await disconnectAccounts();
 });
 
@@ -151,6 +166,9 @@ for (const { name, emailsFail, error } of [
     expect(landed).toBe(`/login?error=${error}`);
     expect(await signedInAs(request)).toBeUndefined();
     expect(await accountById(id)).toEqual(before);
+    expect(output).toContain(
+      `{"type":"security","event":"sign_in_failed","provider":"github","reason":"${error}"}`,
+    );
   });
 }
 
@@ -238,6 +256,7 @@ for (const { name, rounds, seed } of [
   test(`AC-6: two sign ins at once with one identity both get in (${name})`, async ({
     playwright,
   }) => {
+    test.setTimeout(120_000);
     for (let round = 0; round < rounds; round++) {
       const email = await seed();
       const identity = { id: newGithubId(), emails: verified(email) };
@@ -259,6 +278,7 @@ for (const { name, rounds, seed } of [
         id,
         id,
       ]);
+      await Promise.all(visitors.map(({ request }) => request.dispose()));
     }
   });
 }

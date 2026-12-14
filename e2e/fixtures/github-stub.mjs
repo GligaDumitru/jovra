@@ -6,6 +6,9 @@
 // { id, emails, emailsFail }, so the spec and this server share no state.
 const realFetch = globalThis.fetch;
 
+// The spec waits for this line.
+console.info("[github-stub] loaded");
+
 const json = (body, status = 200) => Response.json(body, { status });
 
 globalThis.fetch = async function fetchWithoutGithub(input, init) {
