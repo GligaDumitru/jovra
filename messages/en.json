@@ -34,6 +34,7 @@
     "passwordResetMessage": "Password reset. Sign in with your new password.",
     "emailVerifiedMessage": "Email verified. Sign in below.",
     "invalidTokenError": "That verification link is invalid or expired.",
+    "tooManyPasswordAttempts": "Too many attempts. Try again in 15 minutes, or sign in with an email link.",
     "invalidResetLinkTitle": "Invalid reset link",
     "invalidResetLinkDescription": "This password reset link is missing its token.",
     "chooseNewPasswordTitle": "Choose a new password",

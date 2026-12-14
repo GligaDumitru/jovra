@@ -76,18 +76,18 @@ _Closed on 2026-12-12 by the owner's decision. The `visual` job runs on every pu
 Review sign in, sessions, tokens and account flows. Includes open hardening items H-1 (magic link token used up in two steps, not one), H-6 (GitHub email not checked as verified), H-7 (a deleted user keeps a working session).
 **Done when:** every finding is fixed or recorded as an accepted risk with a reason; H-1, H-6, H-7 closed; tests cover each fix.
 
-**Spec:** [0002](../specs/0002-harden-auth-and-sessions.md)
+**Spec:** [0002](../specs/0002-harden-auth-and-sessions.md) · code in `src/auth.ts`, `src/lib/auth/`, `src/lib/rate-limit.ts`, `src/app/actions/auth.ts`
 
 - [x] Design it (spec): `/architect security auth and sessions`
 - [ ] Build it: `/develop security auth and sessions`
-  - [ ] Limits on every auth form, one entry point per flow, AC-1, AC-2, AC-3, AC-4, AC-17, AC-18
+  - [x] Limits on every auth form, one entry point per flow, AC-1, AC-2, AC-3, AC-4, AC-17, AC-18
   - [ ] GitHub identity: verified email only, lookup by GitHub id, unverified account takeover (H-6), AC-5, AC-6, AC-7, AC-16, AC-17
   - [ ] Sessions: deleted users, 90 day cap, database outage (H-7), AC-10, AC-11, AC-12, AC-17
   - [ ] Single use tokens, verify email page, full recovery on reset (H-1), AC-2, AC-8, AC-9, AC-13, AC-14, AC-15, AC-16, AC-17
   - [ ] Close out: full suites and baseline compare, AC-19
 - [ ] Verify it: `/check verify security auth and sessions`
 - [ ] Test it: `/test security auth and sessions`
-- [ ] Review it (fresh model): `/check review security auth and sessions`
+- [x] Review it (fresh model): `/check review security auth and sessions`
 - [ ] Document it: `/document security auth and sessions`
 
 ### 3. Security: resume data access and server actions · needs a decision

@@ -10,7 +10,7 @@ type Message = { to: string; subject: string; html: string };
 // Every send goes through here so the e2e transport is one branch rather
 // than three. Under EMAIL_TRANSPORT=noop nothing reaches Resend: the e2e
 // suite exercises these endpoints heavily on purpose (rate-limit.spec.ts
-// alone posts to /api/auth/forgot-password 20 times to prove the limiter
+// alone submits the forgot password form 20 times to prove the limiter
 // trips), and those sends were spending real quota against @jovra.test
 // addresses that can only bounce. env.ts refuses the noop transport
 // unless APP_URL is localhost, so a deployment cannot land in this branch.

@@ -34,6 +34,7 @@
     "passwordResetMessage": "Contraseña restablecida. Inicia sesión con tu nueva contraseña.",
     "emailVerifiedMessage": "Correo verificado. Inicia sesión a continuación.",
     "invalidTokenError": "Ese enlace de verificación no es válido o ha caducado.",
+    "tooManyPasswordAttempts": "Demasiados intentos. Inténtalo de nuevo en 15 minutos o inicia sesión con un enlace por correo electrónico.",
     "invalidResetLinkTitle": "Enlace de restablecimiento no válido",
     "invalidResetLinkDescription": "A este enlace de restablecimiento de contraseña le falta el token.",
     "chooseNewPasswordTitle": "Elige una nueva contraseña",

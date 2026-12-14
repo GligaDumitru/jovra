@@ -9,6 +9,11 @@ vi.mock("@/lib/email", () => ({
   sendPasswordResetEmail: vi.fn().mockResolvedValue(undefined),
   sendLoginLinkEmail: vi.fn().mockResolvedValue(undefined),
 }));
+vi.mock("@/lib/rate-limit", () => ({
+  consumeAccountAttempt: vi.fn(),
+  refundAccountAttempt: vi.fn(),
+}));
+vi.mock("@/lib/auth/security-log", () => ({ logSecurityEvent: vi.fn() }));
 vi.mock("@/models/User", () => ({
   UserModel: {
     findOne: vi.fn(),
@@ -20,6 +25,7 @@ vi.mock("@/models/User", () => ({
   },
 }));
 
+import { logSecurityEvent } from "@/lib/auth/security-log";
 import {
   claimEmail,
   consumeOnboardingClaimToken,
@@ -34,6 +40,7 @@ import {
 } from "@/lib/auth/service";
 import { hashToken } from "@/lib/auth/tokens";
 import { sendLoginLinkEmail, sendPasswordResetEmail, sendVerificationEmail } from "@/lib/email";
+import { consumeAccountAttempt, refundAccountAttempt } from "@/lib/rate-limit";
 import { UserModel } from "@/models/User";
 
 function queryMock(resolvedValue: unknown) {
@@ -575,59 +582,92 @@ describe("consumeOnboardingClaimToken", () => {
 });
 
 describe("linkGithubAccount", () => {
-  it("rejects when the account has no password (GitHub-only account)", async () => {
-    vi.mocked(UserModel.findOne).mockResolvedValue({ passwordHash: null } as never);
-    expect(await linkGithubAccount({ email: "a@b.com", password: "x" })).toEqual({
-      error: "Incorrect password.",
+  const EXPIRED = {
+    error: "That linking request has expired. Try signing in with GitHub again.",
+    code: "no_pending_link",
+  };
+
+  function allowAttempt(allowed: boolean) {
+    vi.mocked(consumeAccountAttempt).mockResolvedValue({
+      allowed,
+      limit: 20,
+      remaining: 0,
+      retryAfterSeconds: 900,
     });
-  });
+  }
 
-  it("rejects an incorrect password", async () => {
+  async function pendingUser(password: string | null) {
     const { hashPassword } = await import("@/lib/auth/password");
-    const user = { passwordHash: await hashPassword("correct-password") };
-    vi.mocked(UserModel.findOne).mockResolvedValue(user as never);
-
-    expect(await linkGithubAccount({ email: "a@b.com", password: "wrong" })).toEqual({
-      error: "Incorrect password.",
-    });
-  });
-
-  it("rejects when there's no pending GitHub link to complete", async () => {
-    const { hashPassword } = await import("@/lib/auth/password");
-    const user = {
-      passwordHash: await hashPassword("correct-password"),
-      pendingGithubId: null,
-    };
-    vi.mocked(UserModel.findOne).mockResolvedValue(user as never);
-
-    const result = await linkGithubAccount({ email: "a@b.com", password: "correct-password" });
-    expect(result.error).toContain("expired");
-  });
-
-  it("rejects an expired pending link", async () => {
-    const { hashPassword } = await import("@/lib/auth/password");
-    const user = {
-      passwordHash: await hashPassword("correct-password"),
-      pendingGithubId: "gh-1",
-      pendingGithubLinkExpiresAt: new Date(Date.now() - 1000),
-    };
-    vi.mocked(UserModel.findOne).mockResolvedValue(user as never);
-
-    const result = await linkGithubAccount({ email: "a@b.com", password: "correct-password" });
-    expect(result.error).toContain("expired");
-  });
-
-  it("links the account and clears pending fields on success", async () => {
-    const { hashPassword } = await import("@/lib/auth/password");
-    const user = {
-      passwordHash: await hashPassword("correct-password"),
-      pendingGithubId: "gh-1",
+    return {
+      _id: { toString: () => "u1" },
+      passwordHash: password ? await hashPassword(password) : null,
+      pendingGithubId: "gh-1" as string | null,
       pendingGithubImage: "https://gh.com/avatar.png",
       pendingGithubLinkExpiresAt: new Date(Date.now() + 60_000),
       githubId: null,
       image: null,
       save: vi.fn().mockResolvedValue(undefined),
     };
+  }
+
+  beforeEach(() => {
+    allowAttempt(true);
+  });
+
+  // The query is the control: an account with no unexpired link under way
+  // is never loaded, so there is no password to compare and no difference
+  // between a right one, a wrong one and an unregistered address.
+  it("answers every address with no pending link the same, without spending its budget", async () => {
+    vi.mocked(UserModel.findOne).mockResolvedValue(null as never);
+
+    expect(await linkGithubAccount({ email: "a@b.com", password: "correct-password" })).toEqual(
+      EXPIRED,
+    );
+
+    expect(UserModel.findOne).toHaveBeenCalledExactlyOnceWith({
+      email: "a@b.com",
+      pendingGithubId: { $ne: null },
+      pendingGithubLinkExpiresAt: { $gt: expect.any(Date) },
+    });
+    expect(consumeAccountAttempt).not.toHaveBeenCalled();
+    expect(logSecurityEvent).not.toHaveBeenCalled();
+  });
+
+  it("refuses the right password once the account's budget is spent", async () => {
+    allowAttempt(false);
+    const user = await pendingUser("correct-password");
+    vi.mocked(UserModel.findOne).mockResolvedValue(user as never);
+
+    const result = await linkGithubAccount({ email: "a@b.com", password: "correct-password" });
+
+    expect(result).toMatchObject({ code: "rate_limited" });
+    expect(user.save).not.toHaveBeenCalled();
+    expect(refundAccountAttempt).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["an incorrect password", "correct-password", "wrong_password"],
+    ["an account with no password", null, "unusable_account"],
+  ])("rejects %s, keeps the charge and logs it", async (_case, stored, reason) => {
+    const user = await pendingUser(stored);
+    vi.mocked(UserModel.findOne).mockResolvedValue(user as never);
+
+    expect(await linkGithubAccount({ email: "a@b.com", password: "wrong" })).toMatchObject({
+      error: "Incorrect password.",
+    });
+
+    expect(user.save).not.toHaveBeenCalled();
+    expect(refundAccountAttempt).not.toHaveBeenCalled();
+    expect(logSecurityEvent).toHaveBeenCalledExactlyOnceWith({
+      event: "sign_in_failed",
+      provider: "credentials",
+      reason,
+      userId: "u1",
+    });
+  });
+
+  it("links the account, clears pending fields and refunds the attempt on success", async () => {
+    const user = await pendingUser("correct-password");
     vi.mocked(UserModel.findOne).mockResolvedValue(user as never);
 
     const result = await linkGithubAccount({ email: "a@b.com", password: "correct-password" });
@@ -636,5 +676,7 @@ describe("linkGithubAccount", () => {
     expect(user.githubId).toBe("gh-1");
     expect(user.image).toBe("https://gh.com/avatar.png");
     expect(user.pendingGithubId).toBeNull();
+    expect(user.save).toHaveBeenCalled();
+    expect(refundAccountAttempt).toHaveBeenCalledWith("a@b.com");
   });
 });

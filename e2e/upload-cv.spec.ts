@@ -72,8 +72,9 @@ test("uploading a real resume claims a new email and lands signed in on the new 
     await expect(page.getByLabel("Full name")).toHaveValue(/Jordan/);
   }
 
-  // A separate visit, so the new-email happy path above (which may have
-  // navigated away) doesn't interfere with this one.
+  // A separate, signed-out visit: the happy path above leaves the visitor
+  // signed in, and the homepage then offers the dashboard's import instead.
+  await page.context().clearCookies();
   await page.goto("/");
   await page.getByRole("button", { name: "Upload my CV" }).click();
   await page.getByLabel("Choose resume file").setInputFiles(SAMPLE_RESUME_PDF);

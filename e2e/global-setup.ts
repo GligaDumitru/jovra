@@ -12,6 +12,8 @@ import {
   E2E_EXPIRED_SHARE_ID,
   E2E_HOSTILE_PHOTO_URL,
   E2E_LINK_USER,
+  E2E_LOCKOUT_MAGIC_LINK_TOKEN,
+  E2E_LOCKOUT_USER,
   E2E_MAGIC_LINK_TOKEN,
   E2E_MAGIC_LINK_USER,
   E2E_MOBILE_USER,
@@ -89,21 +91,30 @@ export default async function globalSetup() {
     seedUser(E2E_SHARE_ROTATE_USER),
     seedUser(E2E_MAGIC_LINK_USER),
     seedUser(E2E_VISUAL_USER),
+    seedUser(E2E_LOCKOUT_USER),
   ]);
 
-  // A live magic-link token, stored the way requestLoginLink stores one
+  // Live magic-link tokens, stored the way requestLoginLink stores one
   // (hash only, with a future expiry). Seeded rather than mailed: there
   // is no inbox in CI, and the happy path — a real token actually
   // signing someone in through the confirmation page — is the half of
   // this flow worth proving.
-  await UserModel.findOneAndUpdate(
-    { email: E2E_MAGIC_LINK_USER.email },
-    {
-      loginLinkTokenHash: createHash("sha256").update(E2E_MAGIC_LINK_TOKEN).digest("hex"),
-      loginLinkTokenExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
-      loginLinkLastSentAt: new Date(),
-    },
-  );
+  for (const [user, token] of [
+    [E2E_MAGIC_LINK_USER, E2E_MAGIC_LINK_TOKEN],
+    [E2E_LOCKOUT_USER, E2E_LOCKOUT_MAGIC_LINK_TOKEN],
+  ] as const) {
+    await UserModel.findOneAndUpdate(
+      { email: user.email },
+      {
+        loginLinkTokenHash: createHash("sha256").update(token).digest("hex"),
+        loginLinkTokenExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
+        // Hours ahead, so the resend cooldown never lapses during a run: the
+        // lockout spec passes through the login form's email step, which
+        // would otherwise mail a new link and replace this token.
+        loginLinkLastSentAt: new Date(Date.now() + 4 * 60 * 60 * 1000),
+      },
+    );
+  }
 
   // Attaches a pending GitHub identity exactly like src/auth.ts's signIn
   // callback does mid-OAuth-flow — see E2E_LINK_USER's own comment for why

@@ -144,7 +144,8 @@ const uploadCvEmailSchema = z.email();
 // the email first (a new one signs in and continues; an existing one gets
 // the collision message + a real magic link, never touching the file).
 // signIn uses `redirect: false` so this action can keep running afterward
-// and create the resume under the now-real session.
+// and create the resume. The new session can't be read until the next
+// request, so the resume's owner is passed along explicitly.
 export async function uploadCvAction(
   formData: FormData,
 ): Promise<{ id: string } | { error: string }> {
@@ -236,7 +237,7 @@ export async function uploadCvAction(
     const object = isPdf
       ? await extractResumeFromPdf(buffer, file.name)
       : await extractResumeFromDocx(buffer);
-    const id = await createResumeFromImport(object);
+    const id = await createResumeFromImport(object, claimResult.user._id.toString());
     revalidatePath("/dashboard");
     return { id };
   } catch (error) {

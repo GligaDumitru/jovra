@@ -3,6 +3,7 @@ import "server-only";
 import { connectToDatabase } from "@/lib/db";
 import { sendLoginLinkEmail, sendPasswordResetEmail, sendVerificationEmail } from "@/lib/email";
 import { env } from "@/lib/env";
+import { consumeAccountAttempt, refundAccountAttempt } from "@/lib/rate-limit";
 import type {
   LinkGithubAccountInput,
   RegisterInput,
@@ -12,6 +13,7 @@ import type {
 import { UserModel } from "@/models/User";
 
 import { hashPassword, verifyPassword } from "./password";
+import { logSecurityEvent } from "./security-log";
 import { generateToken, hashToken } from "./tokens";
 
 const VERIFICATION_TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
@@ -359,22 +361,43 @@ export async function getPendingGithubLink(
 // GitHub OAuth landed on an email that already has a password account
 // not yet linked to this GitHub identity — proves the existing
 // account's password before actually linking.
+//
+// The pending link is part of the query, so the password is not looked at
+// unless there is a link to complete. This form takes any email, and
+// checking the password first made it a guessing endpoint that told a right
+// password from a wrong one on every account. Every other address,
+// registered or not, gets the same "expired" answer. Nor does it spend the
+// account's budget, or this would be a way to block someone's password
+// sign-in from a form that cannot sign them in.
+//
+// The caller has already spent the per-address budget.
 export async function linkGithubAccount(input: LinkGithubAccountInput) {
   await connectToDatabase();
 
-  const user = await UserModel.findOne({ email: input.email });
-  if (!user?.passwordHash || !(await verifyPassword(input.password, user.passwordHash))) {
-    return { error: "Incorrect password." as const };
-  }
-
-  if (
-    !user.pendingGithubId ||
-    !user.pendingGithubLinkExpiresAt ||
-    user.pendingGithubLinkExpiresAt < new Date()
-  ) {
+  const user = await UserModel.findOne({
+    email: input.email,
+    pendingGithubId: { $ne: null },
+    pendingGithubLinkExpiresAt: { $gt: new Date() },
+  });
+  if (!user) {
     return {
       error: "That linking request has expired. Try signing in with GitHub again." as const,
+      code: "no_pending_link" as const,
     };
+  }
+
+  if (!(await consumeAccountAttempt(input.email)).allowed) {
+    return { error: "Too many attempts." as const, code: "rate_limited" as const };
+  }
+
+  if (!user.passwordHash || !(await verifyPassword(input.password, user.passwordHash))) {
+    logSecurityEvent({
+      event: "sign_in_failed",
+      provider: "credentials",
+      reason: user.passwordHash ? "wrong_password" : "unusable_account",
+      userId: user._id.toString(),
+    });
+    return { error: "Incorrect password." as const, code: "wrong_password" as const };
   }
 
   user.githubId = user.pendingGithubId;
@@ -383,6 +406,7 @@ export async function linkGithubAccount(input: LinkGithubAccountInput) {
   user.pendingGithubImage = null;
   user.pendingGithubLinkExpiresAt = null;
   await user.save();
+  await refundAccountAttempt(input.email);
 
   return { success: true as const };
 }

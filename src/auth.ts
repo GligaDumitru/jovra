@@ -1,13 +1,19 @@
 import { randomBytes } from "node:crypto";
 
-import NextAuth from "next-auth";
+import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import GitHub from "next-auth/providers/github";
 
 import { hashPassword, verifyPassword } from "@/lib/auth/password";
+import { logSecurityEvent, type SignInProvider } from "@/lib/auth/security-log";
 import { consumeOnboardingClaimToken, verifyLoginLinkToken } from "@/lib/auth/service";
 import { connectToDatabase } from "@/lib/db";
-import { callerIp, consumeRateLimit, refundRateLimit } from "@/lib/rate-limit";
+import {
+  consumeAccountAttempt,
+  consumeRateLimitForIp,
+  refundAccountAttempt,
+  refundRateLimitForIp,
+} from "@/lib/rate-limit";
 import { loginSchema } from "@/lib/validations/auth";
 import { UserModel } from "@/models/User";
 
@@ -27,6 +33,13 @@ let decoyHash: Promise<string> | null = null;
 function decoyPasswordHash(): Promise<string> {
   decoyHash ??= hashPassword(randomBytes(32).toString("hex"));
   return decoyHash;
+}
+
+// Tells loginAction that an attempt was refused by a limit rather than by a
+// wrong password. Auth.js puts `code` in a URL on its own error path, so it
+// says nothing about whether the account exists.
+class RateLimitedSignin extends CredentialsSignin {
+  code = "rate_limited";
 }
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
@@ -56,18 +69,20 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         // first and charged later: concurrent attempts would all pass a
         // check while the count was still low.
         //
-        // Keyed on the address, so trying a thousand accounts once each
-        // costs the same as trying one account a thousand times. callerIp
-        // rather than callerKey because callerKey reads the session, and
-        // this runs *inside* the sign-in that would be establishing it.
-        const key = `ip:${await callerIp()}`;
-        const budget = await consumeRateLimit("auth-attempt", key);
-        if (!budget.allowed) {
-          return null;
+        // Two budgets, because either one alone has a hole: per address
+        // misses a guesser with many addresses, per account misses one
+        // trying a thousand accounts once each. The address is charged
+        // first and stays charged when the account refuses.
+        const { email } = parsed.data;
+        if (
+          !(await consumeRateLimitForIp("auth-attempt")).allowed ||
+          !(await consumeAccountAttempt(email)).allowed
+        ) {
+          throw new RateLimitedSignin();
         }
 
         await connectToDatabase();
-        const user = await UserModel.findOne({ email: parsed.data.email });
+        const user = await UserModel.findOne({ email });
         // Old code's face-login branch bypassed bcrypt entirely — never skip it here.
         if (!user?.passwordHash || !user.emailVerifiedAt) {
           // Returning here without hashing would answer a different
@@ -77,15 +92,28 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           // population credential stuffing wants to narrow to. Spend the
           // same work on a throwaway hash so every rejection costs alike.
           await verifyPassword(parsed.data.password, await decoyPasswordHash());
+          logSecurityEvent({
+            event: "sign_in_failed",
+            provider: "credentials",
+            reason: "unusable_account",
+            userId: user?._id.toString(),
+          });
           return null;
         }
 
         const valid = await verifyPassword(parsed.data.password, user.passwordHash);
         if (!valid) {
+          logSecurityEvent({
+            event: "sign_in_failed",
+            provider: "credentials",
+            reason: "wrong_password",
+            userId: user._id.toString(),
+          });
           return null;
         }
 
-        await refundRateLimit("auth-attempt", key);
+        await refundRateLimitForIp("auth-attempt");
+        await refundAccountAttempt(email);
 
         return { id: user._id.toString(), email: user.email, name: user.name };
       },
@@ -104,6 +132,11 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
         const result = await verifyLoginLinkToken(token);
         if ("error" in result) {
+          logSecurityEvent({
+            event: "sign_in_failed",
+            provider: "login-link",
+            reason: "invalid_token",
+          });
           return null;
         }
 
@@ -126,6 +159,11 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
         const result = await consumeOnboardingClaimToken(token);
         if ("error" in result) {
+          logSecurityEvent({
+            event: "sign_in_failed",
+            provider: "onboarding-claim",
+            reason: "invalid_token",
+          });
           return null;
         }
 
@@ -190,7 +228,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     // for a resume builder's traffic scale, and matches the DB-is-the-
     // source-of-truth assumption every other server-rendered page here
     // already makes.
-    async jwt({ token, user }) {
+    async jwt({ token, user, account }) {
       await connectToDatabase();
       const dbUser = user?.email
         ? await UserModel.findOne({ email: user.email }).lean()
@@ -222,6 +260,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         token.name = dbUser.name;
         token.email = dbUser.email;
         token.picture = dbUser.image ?? null;
+
+        if (user && account) {
+          logSecurityEvent({
+            event: "sign_in",
+            provider: account.provider as SignInProvider,
+            userId: dbUser._id.toString(),
+          });
+        }
       }
       return token;
     },

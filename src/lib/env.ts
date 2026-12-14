@@ -11,8 +11,8 @@ const envSchema = z.object({
   EMAIL_FROM: z.string().min(1, "EMAIL_FROM is required"),
   APP_URL: z.string().min(1, "APP_URL is required"),
   // "noop" drops outgoing mail instead of handing it to Resend. The e2e
-  // suite needs it: rate-limit.spec.ts posts to /api/auth/forgot-password
-  // 20 times in a row on purpose, and auth/passwordless specs each
+  // suite needs it: rate-limit.spec.ts submits the forgot password
+  // form 20 times in a row on purpose, and auth/passwordless specs each
   // trigger sends of their own, so a full run spent ~25 messages of real
   // quota — against @jovra.test addresses that can only bounce, which
   // costs sending reputation on top of the quota. See the guard below:

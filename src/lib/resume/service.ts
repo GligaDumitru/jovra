@@ -634,8 +634,11 @@ export async function duplicateResume(resumeId: string) {
 // crypto.randomUUID() here. personalDetails is spread over
 // defaultPersonalDetails since the AI schema only asks for a subset of
 // fields; the rest keep their real defaults, as if left blank.
-export async function createResumeFromImport(data: ImportedResume) {
-  const userId = await requireSignedInUserId();
+// `ownerId` is for a caller that signed the user in during this same request:
+// auth() reads the request's own headers, which don't hold the new session
+// cookie until the next one. Only pass an id the server itself established.
+export async function createResumeFromImport(data: ImportedResume, ownerId?: string) {
+  const userId = ownerId ?? (await requireSignedInUserId());
   await connectToDatabase();
 
   // Every description renders via dangerouslySetInnerHTML, so the

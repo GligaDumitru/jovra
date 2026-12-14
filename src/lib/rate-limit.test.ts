@@ -3,20 +3,26 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 vi.mock("next/headers", () => ({ headers: vi.fn() }));
 vi.mock("@/lib/auth/dal", () => ({ getSession: vi.fn() }));
+vi.mock("@/lib/auth/security-log", () => ({ logSecurityEvent: vi.fn() }));
 vi.mock("@/lib/db", () => ({ connectToDatabase: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("@/models/RateLimit", () => ({
   RateLimitModel: { findOneAndUpdate: vi.fn(), updateOne: vi.fn() },
 }));
 
 import { getSession } from "@/lib/auth/dal";
+import { logSecurityEvent } from "@/lib/auth/security-log";
 import {
   callerIp,
   callerKey,
+  consumeAccountAttempt,
   consumeEmailRateLimit,
   consumeRateLimit,
+  consumeRateLimitForIp,
   rateLimitResponse,
+  refundAccountAttempt,
   refundEmailRateLimit,
   refundRateLimit,
+  refundRateLimitForIp,
 } from "@/lib/rate-limit";
 import { RateLimitModel } from "@/models/RateLimit";
 import { headers } from "next/headers";
@@ -167,6 +173,13 @@ describe("consumeEmailRateLimit", () => {
     expect(ids[1]).toMatch(/^email-source:ip:198\.51\.100\.4:\d+$/);
   });
 
+  it("keeps password reset mail out of the sign-in link budget", async () => {
+    countReturns(1);
+    await consumeEmailRateLimit("ada@example.com", "email-reset");
+    expect(chargedIds()[0]).toMatch(/^email-reset:email:ada@example\.com:\d+$/);
+    expect(chargedIds()[1]).toMatch(/^email-source:/);
+  });
+
   it("refuses once the recipient's own budget is spent", async () => {
     countReturns(21);
     await expect(consumeEmailRateLimit("ada@example.com")).resolves.toMatchObject({
@@ -228,6 +241,70 @@ describe("refundRateLimit", () => {
       .mock.calls.map(([filter]) => String((filter as unknown as { _id: string })._id));
     expect(ids[0]).toMatch(/^email-send:email:ada@example\.com:\d+$/);
     expect(ids[1]).toMatch(/^email-source:ip:198\.51\.100\.4:\d+$/);
+  });
+});
+
+function chargedIds() {
+  return vi
+    .mocked(RateLimitModel.findOneAndUpdate)
+    .mock.calls.map(([filter]) => String((filter as unknown as { _id: string })._id));
+}
+
+function refundedIds() {
+  return vi
+    .mocked(RateLimitModel.updateOne)
+    .mock.calls.map(([filter]) => String((filter as unknown as { _id: string })._id));
+}
+
+describe("limits on auth flows", () => {
+  // Onboarding signs its visitor in as a new user every time, so a budget
+  // keyed on the session would be a new budget every time.
+  it("keys on the address even when the caller is signed in", async () => {
+    countReturns(1);
+    vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(headers).mockResolvedValue(headerJar({ "x-real-ip": "198.51.100.4" }) as never);
+
+    await consumeRateLimitForIp("signup");
+    await refundRateLimitForIp("signup");
+
+    expect(chargedIds()[0]).toMatch(/^signup:ip:198\.51\.100\.4:\d+$/);
+    expect(refundedIds()).toEqual(chargedIds());
+  });
+
+  it("counts every spelling of one address as one account", async () => {
+    countReturns(1);
+
+    await consumeAccountAttempt(" Ada@Example.com ");
+    await refundAccountAttempt("ada@example.com");
+
+    expect(chargedIds()[0]).toMatch(/^auth-attempt-account:email:ada@example\.com:\d+$/);
+    expect(refundedIds()).toEqual(chargedIds());
+  });
+
+  it("allows 20 attempts on an account and refuses the 21st", async () => {
+    countReturns(20);
+    await expect(consumeAccountAttempt("a@b.com")).resolves.toMatchObject({ allowed: true });
+    countReturns(21);
+    await expect(consumeAccountAttempt("a@b.com")).resolves.toMatchObject({ allowed: false });
+  });
+
+  it("logs a refusal with the bucket and nothing that identifies the caller", async () => {
+    countReturns(21);
+    await consumeAccountAttempt("a@b.com");
+
+    expect(logSecurityEvent).toHaveBeenCalledExactlyOnceWith({
+      event: "rate_limited",
+      bucket: "auth-attempt-account",
+    });
+  });
+
+  it("does not log an allowed attempt, or a refusal on a bucket that only caps cost", async () => {
+    countReturns(1);
+    await consumeAccountAttempt("a@b.com");
+    countReturns(1000);
+    await consumeRateLimit("export", "user:u1");
+
+    expect(logSecurityEvent).not.toHaveBeenCalled();
   });
 });
 

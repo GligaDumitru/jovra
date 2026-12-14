@@ -1,6 +1,7 @@
 "use server";
 
 import { AuthError } from "next-auth";
+import { getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
 
 import { signIn, signOut } from "@/auth";
@@ -16,8 +17,9 @@ import {
 } from "@/lib/auth/service";
 import {
   consumeEmailRateLimit,
-  consumeRateLimitForCaller,
+  consumeRateLimitForIp,
   refundEmailRateLimit,
+  refundRateLimitForIp,
 } from "@/lib/rate-limit";
 import type {
   ClaimEmailInput,
@@ -42,6 +44,21 @@ import {
 
 export type ActionResult = { error?: string; message?: string } | undefined;
 
+const TOO_MANY_REQUESTS = "Too many requests. Try again in a little while.";
+
+// What a password attempt refused by a limit shows. The same for every
+// address, so it never says whether an account exists.
+async function tooManyPasswordAttempts(): Promise<ActionResult> {
+  const t = await getTranslations("Auth");
+  return { error: t("tooManyPasswordAttempts") };
+}
+
+// Matched on the code the credentials provider throws (src/auth.ts), since
+// every refused sign-in arrives here as some AuthError.
+function isRateLimited(error: AuthError): boolean {
+  return "code" in error && error.code === "rate_limited";
+}
+
 export async function loginAction(input: LoginInput): Promise<ActionResult> {
   const parsed = loginSchema.safeParse(input);
   if (!parsed.success) {
@@ -56,6 +73,9 @@ export async function loginAction(input: LoginInput): Promise<ActionResult> {
     });
   } catch (error) {
     if (error instanceof AuthError) {
+      if (isRateLimited(error)) {
+        return tooManyPasswordAttempts();
+      }
       return {
         error: "Invalid email or password, or account not yet verified.",
       };
@@ -68,6 +88,14 @@ export async function registerAction(input: RegisterInput): Promise<ActionResult
   const parsed = registerSchema.safeParse(input);
   if (!parsed.success) {
     return { error: "Check the form for errors." };
+  }
+
+  // Keyed on the address, like every limit in this file that is not on a
+  // recipient: an account is free to create, so a budget per account is no
+  // budget at all.
+  const limit = await consumeRateLimitForIp("signup");
+  if (!limit.allowed) {
+    return { error: TOO_MANY_REQUESTS };
   }
 
   const result = await registerUser(parsed.data);
@@ -84,6 +112,13 @@ export async function forgotPasswordAction(input: ForgotPasswordInput): Promise<
     return { error: "Enter a valid email." };
   }
 
+  // Metered per recipient, with a per-source ceiling alongside it. Checked
+  // before the lookup, so a refusal says nothing about the account.
+  const budget = await consumeEmailRateLimit(parsed.data.email, "email-reset");
+  if (!budget.allowed) {
+    return { error: TOO_MANY_REQUESTS };
+  }
+
   await requestPasswordReset(parsed.data.email);
 
   return {
@@ -97,10 +132,19 @@ export async function resetPasswordAction(input: ResetPasswordInput): Promise<Ac
     return { error: "Check the form for errors." };
   }
 
+  // Reserved up front and refunded on success, so only failed attempts
+  // cost budget without a check-then-charge race (see src/auth.ts).
+  const budget = await consumeRateLimitForIp("auth-attempt");
+  if (!budget.allowed) {
+    return { error: TOO_MANY_REQUESTS };
+  }
+
   const result = await resetPassword(parsed.data);
   if ("error" in result) {
     return { error: result.error };
   }
+
+  await refundRateLimitForIp("auth-attempt");
 
   redirect("/login?reset=1");
 }
@@ -123,7 +167,7 @@ export async function requestLoginLinkAction(input: RequestLoginLinkInput): Prom
   // under concurrency.
   const budget = await consumeEmailRateLimit(parsed.data.email);
   if (!budget.allowed) {
-    return { error: "Too many requests. Try again in a little while." };
+    return { error: TOO_MANY_REQUESTS };
   }
 
   // A throw after the reservation would otherwise leave the budget
@@ -153,9 +197,9 @@ export async function claimEmailAction(
 ): Promise<ActionResult> {
   // Creates an account, and on a collision sends a magic link to the
   // submitted address — both reasons to meter it.
-  const limit = await consumeRateLimitForCaller("signup");
+  const limit = await consumeRateLimitForIp("signup");
   if (!limit.allowed) {
-    return { error: "Too many requests. Try again in a little while." };
+    return { error: TOO_MANY_REQUESTS };
   }
 
   const parsed = claimEmailSchema.safeParse(input);
@@ -170,7 +214,7 @@ export async function claimEmailAction(
   // permits.
   const emailBudget = await consumeEmailRateLimit(parsed.data.email);
   if (!emailBudget.allowed) {
-    return { error: "Too many requests. Try again in a little while." };
+    return { error: TOO_MANY_REQUESTS };
   }
 
   let result: Awaited<ReturnType<typeof claimEmail>>;
@@ -216,9 +260,9 @@ export async function completeLoginLinkAction(token: string): Promise<ActionResu
   // caught, so no code after it runs. A magic link is single-use and
   // arrives by mail, so nobody reaches this often enough for the
   // unrefunded attempt to matter.
-  const budget = await consumeRateLimitForCaller("auth-attempt");
+  const budget = await consumeRateLimitForIp("auth-attempt");
   if (!budget.allowed) {
-    return { error: "Too many requests. Try again in a little while." };
+    return { error: TOO_MANY_REQUESTS };
   }
 
   // redirect: false, unlike the other signIn call sites here. Those run
@@ -246,10 +290,20 @@ export async function linkGithubAccountAction(
     return { error: "Enter your password." };
   }
 
+  // The per-account half is spent inside linkGithubAccount, once it knows
+  // there is a link to complete.
+  const budget = await consumeRateLimitForIp("auth-attempt");
+  if (!budget.allowed) {
+    return tooManyPasswordAttempts();
+  }
+
   const result = await linkGithubAccount(parsed.data);
   if ("error" in result) {
-    return { error: result.error };
+    return result.code === "rate_limited" ? tooManyPasswordAttempts() : { error: result.error };
   }
+
+  // Before signing in, which reserves and refunds an attempt of its own.
+  await refundRateLimitForIp("auth-attempt");
 
   try {
     await signIn("credentials", {
