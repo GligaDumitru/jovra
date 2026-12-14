@@ -20,7 +20,10 @@ describe("LanguageSwitcherTrigger", () => {
 
     // The placeholder is gone and the real control took its place — opened
     // by that same click, so nobody has to click twice.
-    expect(await screen.findByRole("combobox", { name: "Language" })).toBeInTheDocument();
+    // Loaded on demand, which can take over the default second on a busy machine.
+    expect(
+      await screen.findByRole("combobox", { name: "Language" }, { timeout: 4000 }),
+    ).toBeInTheDocument();
     expect(await screen.findByRole("option", { name: /Română/ })).toBeInTheDocument();
   });
 });

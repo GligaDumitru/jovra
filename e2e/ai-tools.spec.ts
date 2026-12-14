@@ -88,7 +88,10 @@ test("switching to the keyword gap tab shows its own form and analyze action", a
     return;
   }
 
-  await expect(activePanel.getByText("Analyzing…")).toBeHidden({ timeout: 30_000 });
+  // The button, because a screen reader status holds the same text.
+  await expect(activePanel.getByRole("button", { name: "Analyzing…" })).toBeHidden({
+    timeout: 30_000,
+  });
   await expect(
     activePanel
       .getByText("Already on your resume")

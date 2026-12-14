@@ -85,7 +85,9 @@ describe("PersonalDetailsForm", () => {
   it("shows a validation error for a full name over 120 characters", async () => {
     renderForm();
     const input = screen.getByLabelText("Full name");
-    await userEvent.type(input, "a".repeat(121));
+    // Pasted, not typed: 121 key presses can outlast the test on a busy machine.
+    await userEvent.click(input);
+    await userEvent.paste("a".repeat(121));
     await userEvent.tab();
     expect(await screen.findByText("Keep it under 120 characters")).toBeInTheDocument();
   });

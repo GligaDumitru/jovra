@@ -201,6 +201,36 @@ describe("password credentials provider", () => {
       expect(refundAccountAttempt).not.toHaveBeenCalled();
     });
 
+    // A database failure during the recheck must not count as a pass.
+    it("signs nobody in when the second look at the account fails", async () => {
+      vi.mocked(UserModel.findOne).mockResolvedValue(account as never);
+      vi.mocked(verifyPassword).mockResolvedValue(true);
+      vi.mocked(UserModel.exists).mockRejectedValue(new Error("database down"));
+      const config = await loadConfig();
+
+      await expect(
+        config.providers[1].authorize?.({ email: "a@b.com", password: "old-password" }),
+      ).rejects.toThrow("database down");
+
+      expect(refundRateLimitForIp).not.toHaveBeenCalled();
+      expect(refundAccountAttempt).not.toHaveBeenCalled();
+    });
+
+    it("dates the session from before the check, and keeps that date out of the token", async () => {
+      const provedAt = Date.now() - 250;
+      vi.mocked(UserModel.findOne).mockReturnValue(queryMock(account) as never);
+      const config = await loadConfig();
+
+      const token = await config.callbacks.jwt({
+        token: {},
+        user: { id: USER_ID, email: "a@b.com", name: "Ana", provedAt } as never,
+        account: { provider: "credentials" },
+      });
+
+      expect(token).toMatchObject({ authAt: provedAt });
+      expect(token).not.toHaveProperty("provedAt");
+    });
+
     it("issues no session when only the date of the reset gives it away", async () => {
       vi.useFakeTimers();
       try {
