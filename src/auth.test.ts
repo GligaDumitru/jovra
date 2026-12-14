@@ -14,7 +14,13 @@ vi.mock("next-auth", () => ({
 vi.mock("next-auth/providers/credentials", () => ({
   default: vi.fn((config: unknown) => config),
 }));
-vi.mock("next-auth/providers/github", () => ({ default: { id: "github" } }));
+vi.mock("next-auth/providers/github", () => ({
+  default: vi.fn((options: object) => ({ id: "github", ...options })),
+}));
+vi.mock("@/lib/auth/github", () => ({
+  fetchGithubProfile: vi.fn(),
+  resolveGithubSignIn: vi.fn(),
+}));
 vi.mock("@/lib/auth/password", () => ({ hashPassword: vi.fn(), verifyPassword: vi.fn() }));
 vi.mock("@/lib/auth/service", () => ({
   verifyLoginLinkToken: vi.fn(),
@@ -29,11 +35,13 @@ vi.mock("@/lib/rate-limit", () => ({
 }));
 vi.mock("@/lib/auth/security-log", () => ({ logSecurityEvent: vi.fn() }));
 vi.mock("@/models/User", () => ({
-  UserModel: { findOne: vi.fn(), create: vi.fn() },
+  UserModel: { findOne: vi.fn() },
 }));
 
 import NextAuth from "next-auth";
+import GitHub from "next-auth/providers/github";
 
+import { fetchGithubProfile, resolveGithubSignIn } from "@/lib/auth/github";
 import { hashPassword, verifyPassword } from "@/lib/auth/password";
 import { logSecurityEvent } from "@/lib/auth/security-log";
 import { consumeOnboardingClaimToken, verifyLoginLinkToken } from "@/lib/auth/service";
@@ -55,11 +63,11 @@ async function loadConfig() {
     session: { strategy: string; maxAge: number };
     providers: Array<{ id?: string; authorize?: (raw: unknown) => Promise<unknown> }>;
     callbacks: {
-      signIn: (args: { user: never; account: never }) => Promise<unknown>;
+      signIn: (args: { user: never; account: never; profile?: unknown }) => Promise<unknown>;
       jwt: (args: {
         token: Record<string, unknown>;
         user: never;
-        account?: { provider: string };
+        account?: { provider: string; providerAccountId?: string };
       }) => Promise<unknown>;
       session: (args: {
         session: Record<string, unknown>;
@@ -307,7 +315,7 @@ describe("security events", () => {
 
     await config.callbacks.jwt({
       token: {},
-      user: { email: "a@b.com" } as never,
+      user: { id: "u1", email: "a@b.com" } as never,
       account: { provider: "credentials" },
     });
     await config.callbacks.jwt({ token: { sub: "u1" }, user: undefined as never });
@@ -392,59 +400,33 @@ describe("signIn callback", () => {
     expect(result).toBe(true);
   });
 
-  it("rejects a GitHub sign-in with no email", async () => {
+  it("asks GitHub for the profile through the verified email lookup", async () => {
+    vi.mocked(GitHub).mockImplementation(((options: object) => options) as never);
     const config = await loadConfig();
-    const result = await config.callbacks.signIn({
-      user: { email: null } as never,
-      account: { provider: "github" } as never,
-    });
-    expect(result).toBe(false);
+    expect(config.providers[0]).toEqual({ userinfo: { request: fetchGithubProfile } });
   });
 
-  it("creates a new user on first-time GitHub sign-in", async () => {
-    vi.mocked(UserModel.findOne).mockResolvedValue(null as never);
+  it.each([
+    [{ emailLookupFailed: true }, true],
+    [{}, false],
+  ])("leaves the GitHub decision to resolveGithubSignIn (%o)", async (profile, failed) => {
+    vi.mocked(resolveGithubSignIn).mockResolvedValue("/login?error=x");
     const config = await loadConfig();
+
     const result = await config.callbacks.signIn({
-      user: { email: "new@b.com", name: "New", image: "img.png" } as never,
+      user: { name: "Ana" } as never,
       account: { provider: "github", providerAccountId: "gh1" } as never,
+      profile,
     });
-    expect(UserModel.create).toHaveBeenCalledWith(
-      expect.objectContaining({ email: "new@b.com", githubId: "gh1" }),
-    );
-    expect(result).toBe(true);
-  });
 
-  it("signs in and refreshes the image for an already-linked GitHub account", async () => {
-    const existing = {
+    expect(result).toBe("/login?error=x");
+    expect(resolveGithubSignIn).toHaveBeenCalledExactlyOnceWith({
       githubId: "gh1",
-      image: "old.png",
-      save: vi.fn().mockResolvedValue(undefined),
-    };
-    vi.mocked(UserModel.findOne).mockResolvedValue(existing as never);
-    const config = await loadConfig();
-    const result = await config.callbacks.signIn({
-      user: { email: "a@b.com", name: "Ana", image: "new.png" } as never,
-      account: { provider: "github", providerAccountId: "gh1" } as never,
+      email: null,
+      name: "Ana",
+      image: null,
+      emailLookupFailed: failed,
     });
-    expect(existing.image).toBe("new.png");
-    expect(existing.save).toHaveBeenCalled();
-    expect(result).toBe(true);
-  });
-
-  it("redirects to link-account instead of silently linking a different GitHub identity", async () => {
-    const existing = {
-      githubId: "gh-other",
-      save: vi.fn().mockResolvedValue(undefined),
-    };
-    vi.mocked(UserModel.findOne).mockResolvedValue(existing as never);
-    const config = await loadConfig();
-    const result = await config.callbacks.signIn({
-      user: { email: "a@b.com", image: "img.png" } as never,
-      account: { provider: "github", providerAccountId: "gh1" } as never,
-    });
-    expect(existing.save).toHaveBeenCalled();
-    expect((existing as Record<string, unknown>).pendingGithubId).toBe("gh1");
-    expect(result).toBe("/link-account?email=a%40b.com");
   });
 });
 
@@ -461,7 +443,7 @@ describe("jwt callback", () => {
     const config = await loadConfig();
     const token = await config.callbacks.jwt({
       token: { sub: "old" },
-      user: { email: "a@b.com" } as never,
+      user: { id: "u1", email: "a@b.com" } as never,
     });
     expect(token).toEqual({
       sub: "db-id",
@@ -499,6 +481,39 @@ describe("jwt callback", () => {
       email: "a@b.com",
       picture: null,
     });
+  });
+
+  // GitHub can report an address that belongs to another Jovra account, so
+  // looking a sign-in up by email would open the wrong one.
+  it("finds a GitHub sign-in by its GitHub id, never by email", async () => {
+    vi.mocked(UserModel.findOne).mockReturnValue(
+      queryMock({ _id: { toString: () => "u1" }, name: "Ana", email: "ana@b.com" }) as never,
+    );
+    const config = await loadConfig();
+
+    const token = await config.callbacks.jwt({
+      token: { sub: "random-uuid" },
+      user: { id: "random-uuid", email: "someone-else@b.com" } as never,
+      account: { provider: "github", providerAccountId: "gh1" },
+    });
+
+    expect(UserModel.findOne).toHaveBeenCalledExactlyOnceWith({ githubId: "gh1" });
+    expect(token).toMatchObject({ sub: "u1", email: "ana@b.com" });
+  });
+
+  it("finds every other sign-in by the id its provider returned", async () => {
+    vi.mocked(UserModel.findOne).mockReturnValue(
+      queryMock({ _id: { toString: () => "u1" }, name: "Ana", email: "a@b.com" }) as never,
+    );
+    const config = await loadConfig();
+
+    await config.callbacks.jwt({
+      token: {},
+      user: { id: "u1", email: "a@b.com" } as never,
+      account: { provider: "login-link", providerAccountId: "u1" },
+    });
+
+    expect(UserModel.findOne).toHaveBeenCalledExactlyOnceWith({ _id: "u1" });
   });
 
   it("leaves the token untouched when there's no sub and no user to look up", async () => {
@@ -596,7 +611,7 @@ describe("jwt callback session revocation", () => {
 
     const token = await config.callbacks.jwt({
       token: {},
-      user: { email: "a@b.com" } as never,
+      user: { id: "u1", email: "a@b.com" } as never,
     });
 
     expect(token).toMatchObject({ sub: "u1" });

@@ -4,6 +4,7 @@ import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import GitHub from "next-auth/providers/github";
 
+import { fetchGithubProfile, resolveGithubSignIn } from "@/lib/auth/github";
 import { hashPassword, verifyPassword } from "@/lib/auth/password";
 import { logSecurityEvent, type SignInProvider } from "@/lib/auth/security-log";
 import { consumeOnboardingClaimToken, verifyLoginLinkToken } from "@/lib/auth/service";
@@ -16,11 +17,6 @@ import {
 } from "@/lib/rate-limit";
 import { loginSchema } from "@/lib/validations/auth";
 import { UserModel } from "@/models/User";
-
-// Pending-link handoff window (src/lib/auth/service.ts's linkGithubAccount
-// reads/validates the same field, GITHUB_LINK_TTL_MS lives here since this
-// is where it's written).
-const GITHUB_LINK_TTL_MS = 10 * 60 * 1000;
 
 const SESSION_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
 
@@ -51,7 +47,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     signIn: "/login",
   },
   providers: [
-    GitHub,
+    GitHub({ userinfo: { request: fetchGithubProfile } }),
     Credentials({
       credentials: { email: {}, password: {} },
       authorize: async (raw) => {
@@ -176,46 +172,18 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     }),
   ],
   callbacks: {
-    async signIn({ user, account }) {
+    async signIn({ user, account, profile }) {
       if (account?.provider !== "github") {
         return true;
       }
 
-      if (!user.email) {
-        return false;
-      }
-
-      await connectToDatabase();
-      const existing = await UserModel.findOne({ email: user.email });
-
-      if (!existing) {
-        await UserModel.create({
-          email: user.email,
-          name: user.name ?? user.email,
-          emailVerifiedAt: new Date(),
-          githubId: account.providerAccountId,
-          image: user.image ?? null,
-        });
-        return true;
-      }
-
-      if (existing.githubId === account.providerAccountId) {
-        existing.image = user.image ?? existing.image;
-        await existing.save();
-        return true;
-      }
-
-      // Email matches an existing account not linked to this GitHub
-      // identity — never link silently. Stash the pending identity and
-      // send them to prove the existing account's password first
-      // (/link-account). signIn accepts a redirect URL in place of a bool
-      // for exactly this interstitial case.
-      existing.pendingGithubId = account.providerAccountId;
-      existing.pendingGithubImage = user.image ?? null;
-      existing.pendingGithubLinkExpiresAt = new Date(Date.now() + GITHUB_LINK_TTL_MS);
-      await existing.save();
-
-      return `/link-account?email=${encodeURIComponent(user.email)}`;
+      return resolveGithubSignIn({
+        githubId: account.providerAccountId,
+        email: user.email ?? null,
+        name: user.name ?? null,
+        image: user.image ?? null,
+        emailLookupFailed: profile?.emailLookupFailed === true,
+      });
     },
     // Re-reads name/email/image from the DB on every check, not just at
     // sign-in — this app has no client-side SessionProvider/useSession(),
@@ -230,11 +198,17 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     // already makes.
     async jwt({ token, user, account }) {
       await connectToDatabase();
-      const dbUser = user?.email
-        ? await UserModel.findOne({ email: user.email }).lean()
-        : token.sub
-          ? await UserModel.findOne({ _id: token.sub }).lean()
-          : null;
+      // By identity, never by email: a linked GitHub account can report an
+      // address that belongs to someone else here. For GitHub, `user.id` is
+      // a random value Auth.js made up, so the GitHub id is the only key.
+      const userId = user ? user.id : token.sub;
+      const filter =
+        user && account?.provider === "github"
+          ? { githubId: account.providerAccountId }
+          : userId
+            ? { _id: userId }
+            : null;
+      const dbUser = filter ? await UserModel.findOne(filter).lean() : null;
       if (dbUser) {
         // `user` is only present on the sign-in call, so this records when
         // the credentials behind this session were actually proved. The

@@ -22,6 +22,21 @@ test.describe("login wizard", () => {
     await expect(page.getByRole("link", { name: "Account" })).toBeVisible();
   });
 
+  test("explains a refused GitHub sign in, in the visitor's language", async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await page.goto("/login?error=github_email_unverified");
+    await expect(page.getByText("GitHub has no verified email for you.")).toBeVisible();
+    await page.goto("/login?error=github_unavailable");
+    await expect(page.getByText("GitHub did not respond.")).toBeVisible();
+
+    await context.addCookies([{ name: "locale", value: "es", url: baseURL }]);
+    await page.reload();
+    await expect(page.getByText("GitHub no ha respondido.")).toBeVisible();
+  });
+
   test("the password step can go back to the start step", async ({ page }) => {
     await page.goto("/login");
     await page.getByLabel("Email").fill(E2E_TEST_USER.email);

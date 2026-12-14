@@ -34,6 +34,8 @@
     "passwordResetMessage": "Contraseña restablecida. Inicia sesión con tu nueva contraseña.",
     "emailVerifiedMessage": "Correo verificado. Inicia sesión a continuación.",
     "invalidTokenError": "Ese enlace de verificación no es válido o ha caducado.",
+    "githubEmailUnverifiedError": "GitHub no tiene ningún correo electrónico verificado para ti. Verifica tu correo en los ajustes de GitHub e inténtalo de nuevo, o inicia sesión con tu correo electrónico aquí abajo.",
+    "githubUnavailableError": "GitHub no ha respondido. Inténtalo de nuevo en un momento o inicia sesión con tu correo electrónico aquí abajo.",
     "tooManyPasswordAttempts": "Demasiados intentos. Inténtalo de nuevo en 15 minutos o inicia sesión con un enlace por correo electrónico.",
     "invalidResetLinkTitle": "Enlace de restablecimiento no válido",
     "invalidResetLinkDescription": "A este enlace de restablecimiento de contraseña le falta el token.",

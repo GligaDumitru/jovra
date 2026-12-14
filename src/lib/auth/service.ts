@@ -12,6 +12,7 @@ import type {
 } from "@/lib/validations/auth";
 import { UserModel } from "@/models/User";
 
+import { completePendingGithubLink } from "./github";
 import { hashPassword, verifyPassword } from "./password";
 import { logSecurityEvent } from "./security-log";
 import { generateToken, hashToken } from "./tokens";
@@ -304,25 +305,39 @@ export async function verifyLoginLinkToken(token: string) {
     user.emailVerificationTokenExpiresAt = null;
     user.sessionsValidFrom = new Date();
   }
+  await user.save();
+
   // A passwordless account (no passwordHash) can never complete GitHub
   // linking through linkGithubAccount below — there's no password to
   // verify. Clicking this magic link proves the same inbox ownership a
   // password would, so if a link attempt is still pending and unexpired,
-  // complete it here instead of leaving it to silently time out.
-  if (
-    user.pendingGithubId &&
-    user.pendingGithubLinkExpiresAt &&
-    user.pendingGithubLinkExpiresAt > new Date()
-  ) {
-    user.githubId = user.pendingGithubId;
-    user.image = user.pendingGithubImage ?? user.image;
-    user.pendingGithubId = null;
-    user.pendingGithubImage = null;
-    user.pendingGithubLinkExpiresAt = null;
+  // complete it here instead of leaving it to silently time out. After the
+  // save, and with its outcome ignored, even an error: the token is already
+  // spent, so failing here would cost the visitor a sign-in they proved.
+  try {
+    await completePendingGithubLink(user, "magic_link");
+  } catch (error) {
+    // The name only: a database error can quote the values it was given.
+    console.error(
+      "Failed to complete a pending GitHub link",
+      error instanceof Error ? error.name : "unknown",
+    );
   }
-  await user.save();
 
   return { success: true as const, user };
+}
+
+// An account with a GitHub link to complete. Only a verified one: a password
+// set before the address was proved may belong to a stranger, so it must not
+// be able to attach a GitHub identity. A GitHub sign-in takes such an account
+// over instead (lib/auth/github.ts).
+function pendingGithubLinkFilter(email: string) {
+  return {
+    email,
+    emailVerifiedAt: { $ne: null },
+    pendingGithubId: { $ne: null },
+    pendingGithubLinkExpiresAt: { $gt: new Date() },
+  };
 }
 
 // /link-account (the page, not this action) needs two things before
@@ -338,7 +353,7 @@ export async function verifyLoginLinkToken(token: string) {
 // version of this answered "does this address have a password account"
 // for any address asked, with no rate limit — which is exactly the
 // population credential stuffing and account pre-hijacking target. A
-// pending link exists only because auth.ts's signIn callback just wrote
+// pending link exists only because a GitHub sign-in (github.ts) just wrote
 // one, so only an address actually being linked right now gets an answer;
 // every other address, registered or not, gets the same nothing. Expiry
 // is part of that: distinguishing "expired" from "no such account" would
@@ -347,16 +362,17 @@ export async function getPendingGithubLink(
   email: string,
 ): Promise<{ hasPassword: boolean } | null> {
   await connectToDatabase();
-  const user = await UserModel.findOne({
-    email,
-    pendingGithubId: { $ne: null },
-    pendingGithubLinkExpiresAt: { $gt: new Date() },
-  })
+  const user = await UserModel.findOne(pendingGithubLinkFilter(email))
     .select("passwordHash")
     .lean();
 
   return user ? { hasPassword: Boolean(user.passwordHash) } : null;
 }
+
+const LINK_EXPIRED = {
+  error: "That linking request has expired. Try signing in with GitHub again.",
+  code: "no_pending_link",
+} as const;
 
 // GitHub OAuth landed on an email that already has a password account
 // not yet linked to this GitHub identity — proves the existing
@@ -374,16 +390,9 @@ export async function getPendingGithubLink(
 export async function linkGithubAccount(input: LinkGithubAccountInput) {
   await connectToDatabase();
 
-  const user = await UserModel.findOne({
-    email: input.email,
-    pendingGithubId: { $ne: null },
-    pendingGithubLinkExpiresAt: { $gt: new Date() },
-  });
+  const user = await UserModel.findOne(pendingGithubLinkFilter(input.email));
   if (!user) {
-    return {
-      error: "That linking request has expired. Try signing in with GitHub again." as const,
-      code: "no_pending_link" as const,
-    };
+    return LINK_EXPIRED;
   }
 
   if (!(await consumeAccountAttempt(input.email)).allowed) {
@@ -400,13 +409,12 @@ export async function linkGithubAccount(input: LinkGithubAccountInput) {
     return { error: "Incorrect password." as const, code: "wrong_password" as const };
   }
 
-  user.githubId = user.pendingGithubId;
-  user.image = user.pendingGithubImage ?? user.image;
-  user.pendingGithubId = null;
-  user.pendingGithubImage = null;
-  user.pendingGithubLinkExpiresAt = null;
-  await user.save();
+  // Before the link, which can still fail: only wrong passwords count.
   await refundAccountAttempt(input.email);
+
+  if (!(await completePendingGithubLink(user, "password"))) {
+    return LINK_EXPIRED;
+  }
 
   return { success: true as const };
 }

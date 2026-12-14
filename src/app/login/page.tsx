@@ -82,6 +82,12 @@ function LoginMessages({
       {params.error === "invalid_token" && (
         <p className="t-body text-destructive">{t("invalidTokenError")}</p>
       )}
+      {params.error === "github_email_unverified" && (
+        <p className="t-body text-destructive">{t("githubEmailUnverifiedError")}</p>
+      )}
+      {params.error === "github_unavailable" && (
+        <p className="t-body text-destructive">{t("githubUnavailableError")}</p>
+      )}
     </>
   );
 }
