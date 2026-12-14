@@ -116,7 +116,7 @@ export async function importResumeAction(
     return { error: "That file is too large — try one under 10MB." };
   }
 
-  if (!isAiConfigured()) {
+  if (!(await isAiConfigured())) {
     return {
       error:
         "AI features aren't configured yet (missing AI_GATEWAY_API_KEY) — can't read your resume.",
@@ -190,7 +190,7 @@ export async function uploadCvAction(
   if (file.size > MAX_UPLOAD_BYTES) {
     return { error: "That file is too large — try one under 10MB." };
   }
-  if (!isAiConfigured()) {
+  if (!(await isAiConfigured())) {
     return {
       error:
         "AI features aren't configured yet (missing AI_GATEWAY_API_KEY) — can't read your resume.",

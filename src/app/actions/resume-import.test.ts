@@ -112,14 +112,14 @@ describe("importResumeAction", () => {
   });
 
   it("reports when AI features aren't configured", async () => {
-    vi.mocked(isAiConfigured).mockReturnValue(false);
+    vi.mocked(isAiConfigured).mockResolvedValue(false);
     const result = await importResumeAction(formDataWith("resume", fakePdf()));
     if (!("error" in result)) throw new Error("expected an error result");
     expect(result.error).toContain("AI_GATEWAY_API_KEY");
   });
 
   it("creates a resume from an extracted PDF and revalidates the dashboard", async () => {
-    vi.mocked(isAiConfigured).mockReturnValue(true);
+    vi.mocked(isAiConfigured).mockResolvedValue(true);
     vi.mocked(generateObject).mockResolvedValue({ object: { personalDetails: {} } } as never);
     vi.mocked(createResumeFromImport).mockResolvedValue("new-id");
 
@@ -131,7 +131,7 @@ describe("importResumeAction", () => {
   });
 
   it("extracts a DOCX via mammoth before sending it to the model", async () => {
-    vi.mocked(isAiConfigured).mockReturnValue(true);
+    vi.mocked(isAiConfigured).mockResolvedValue(true);
     vi.mocked(mammoth.extractRawText).mockResolvedValue({
       value: "Ada Lovelace\nEngineer",
     } as never);
@@ -145,7 +145,7 @@ describe("importResumeAction", () => {
   });
 
   it("returns a friendly error when the AI call fails", async () => {
-    vi.mocked(isAiConfigured).mockReturnValue(true);
+    vi.mocked(isAiConfigured).mockResolvedValue(true);
     vi.mocked(generateObject).mockRejectedValue(new Error("model unavailable"));
 
     const result = await importResumeAction(formDataWith("resume", fakePdf()));
@@ -173,7 +173,7 @@ describe("upload rate limiting", () => {
   // Email ownership is never proven, so that loop is free — the address
   // is the one identifier the caller cannot mint.
   it("also charges the upload against the caller's address", async () => {
-    vi.mocked(isAiConfigured).mockReturnValue(true);
+    vi.mocked(isAiConfigured).mockResolvedValue(true);
     vi.mocked(claimEmail).mockResolvedValue({ claimed: false, sent: true });
 
     await uploadCvAction(formDataWithEmail(fakePdf(), "new@b.com"));
@@ -253,7 +253,7 @@ describe("uploadCvAction", () => {
   });
 
   it("reports when AI features aren't configured", async () => {
-    vi.mocked(isAiConfigured).mockReturnValue(false);
+    vi.mocked(isAiConfigured).mockResolvedValue(false);
     const result = await uploadCvAction(formDataWithEmail(fakePdf(), "a@b.com"));
     if (!("error" in result)) throw new Error("expected an error result");
     expect(result.error).toContain("AI_GATEWAY_API_KEY");
@@ -261,7 +261,7 @@ describe("uploadCvAction", () => {
   });
 
   it("returns the collision message and never signs in when the email is already claimed", async () => {
-    vi.mocked(isAiConfigured).mockReturnValue(true);
+    vi.mocked(isAiConfigured).mockResolvedValue(true);
     vi.mocked(claimEmail).mockResolvedValue({ claimed: false, sent: true });
 
     const result = await uploadCvAction(formDataWithEmail(fakePdf(), "taken@b.com"));
@@ -274,7 +274,7 @@ describe("uploadCvAction", () => {
   });
 
   it("signs in with the claim token and creates a resume from a PDF on a newly claimed email", async () => {
-    vi.mocked(isAiConfigured).mockReturnValue(true);
+    vi.mocked(isAiConfigured).mockResolvedValue(true);
     vi.mocked(claimEmail).mockResolvedValue({
       claimed: true,
       user: { _id: "u1" },
@@ -298,7 +298,7 @@ describe("uploadCvAction", () => {
   });
 
   it("extracts a DOCX via mammoth before sending it to the model", async () => {
-    vi.mocked(isAiConfigured).mockReturnValue(true);
+    vi.mocked(isAiConfigured).mockResolvedValue(true);
     vi.mocked(claimEmail).mockResolvedValue({ claimed: true, user: { _id: "u1" } } as never);
     vi.mocked(signIn).mockResolvedValue(undefined as never);
     vi.mocked(mammoth.extractRawText).mockResolvedValue({
@@ -316,7 +316,7 @@ describe("uploadCvAction", () => {
   });
 
   it("returns a friendly error when signIn fails after a successful claim", async () => {
-    vi.mocked(isAiConfigured).mockReturnValue(true);
+    vi.mocked(isAiConfigured).mockResolvedValue(true);
     vi.mocked(claimEmail).mockResolvedValue({ claimed: true, user: { _id: "u1" } } as never);
     vi.mocked(signIn).mockRejectedValue(new AuthError("CredentialsSignin"));
 
@@ -326,7 +326,7 @@ describe("uploadCvAction", () => {
   });
 
   it("returns a friendly error when extraction fails after signing in", async () => {
-    vi.mocked(isAiConfigured).mockReturnValue(true);
+    vi.mocked(isAiConfigured).mockResolvedValue(true);
     vi.mocked(claimEmail).mockResolvedValue({ claimed: true, user: { _id: "u1" } } as never);
     vi.mocked(signIn).mockResolvedValue(undefined as never);
     vi.mocked(generateObject).mockRejectedValue(new Error("model unavailable"));

@@ -69,6 +69,7 @@
     "@tiptap/starter-kit": "^3.35.1",
     "@vercel/analytics": "^2.0.1",
     "@vercel/blob": "^2.9.0",
+    "@vercel/oidc": "^3.8.10",
     "@vercel/speed-insights": "^2.1.1",
     "ai": "^7.1.0",
     "bcryptjs": "^3.0.3",

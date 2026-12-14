@@ -55,20 +55,20 @@ describe("AI rate limiting", () => {
 
 describe("rewriteBulletAction", () => {
   it("reports when AI isn't configured", async () => {
-    vi.mocked(isAiConfigured).mockReturnValue(false);
+    vi.mocked(isAiConfigured).mockResolvedValue(false);
     const result = await rewriteBulletAction("Did stuff");
     expect(result.error).toContain("AI_GATEWAY_API_KEY");
   });
 
   it("rejects blank input without calling the model", async () => {
-    vi.mocked(isAiConfigured).mockReturnValue(true);
+    vi.mocked(isAiConfigured).mockResolvedValue(true);
     const result = await rewriteBulletAction("   ");
     expect(result).toEqual({ error: "Nothing to rewrite yet." });
     expect(generateText).not.toHaveBeenCalled();
   });
 
   it("returns the trimmed rewritten text on success", async () => {
-    vi.mocked(isAiConfigured).mockReturnValue(true);
+    vi.mocked(isAiConfigured).mockResolvedValue(true);
     vi.mocked(generateText).mockResolvedValue({ text: "  Shipped a feature.  " } as never);
 
     const result = await rewriteBulletAction("did a thing");
@@ -77,7 +77,7 @@ describe("rewriteBulletAction", () => {
   });
 
   it("returns a friendly error when the provider call throws", async () => {
-    vi.mocked(isAiConfigured).mockReturnValue(true);
+    vi.mocked(isAiConfigured).mockResolvedValue(true);
     vi.mocked(generateText).mockRejectedValue(new Error("provider down"));
 
     const result = await rewriteBulletAction("did a thing");
@@ -88,12 +88,12 @@ describe("rewriteBulletAction", () => {
 
 describe("critiqueResumeAction", () => {
   it("reports when AI isn't configured", async () => {
-    vi.mocked(isAiConfigured).mockReturnValue(false);
+    vi.mocked(isAiConfigured).mockResolvedValue(false);
     expect((await critiqueResumeAction()).error).toContain("AI_GATEWAY_API_KEY");
   });
 
   it("reports nothing to critique when there's no active resume", async () => {
-    vi.mocked(isAiConfigured).mockReturnValue(true);
+    vi.mocked(isAiConfigured).mockResolvedValue(true);
     vi.mocked(getActiveResume).mockResolvedValue(null);
 
     const result = await critiqueResumeAction();
@@ -102,7 +102,7 @@ describe("critiqueResumeAction", () => {
   });
 
   it("returns the critique object on success", async () => {
-    vi.mocked(isAiConfigured).mockReturnValue(true);
+    vi.mocked(isAiConfigured).mockResolvedValue(true);
     vi.mocked(getActiveResume).mockResolvedValue({ personalDetails: {} } as never);
     const critique = {
       clarity: { score: 8, feedback: "x" },
@@ -120,13 +120,13 @@ describe("critiqueResumeAction", () => {
 
 describe("analyzeJobDescriptionAction", () => {
   it("rejects a blank job description", async () => {
-    vi.mocked(isAiConfigured).mockReturnValue(true);
+    vi.mocked(isAiConfigured).mockResolvedValue(true);
     const result = await analyzeJobDescriptionAction("   ");
     expect(result).toEqual({ error: "Paste a job description first." });
   });
 
   it("requires an active resume", async () => {
-    vi.mocked(isAiConfigured).mockReturnValue(true);
+    vi.mocked(isAiConfigured).mockResolvedValue(true);
     vi.mocked(getActiveResume).mockResolvedValue(null);
 
     const result = await analyzeJobDescriptionAction("We need a React expert");
@@ -135,7 +135,7 @@ describe("analyzeJobDescriptionAction", () => {
   });
 
   it("returns the keyword gap on success", async () => {
-    vi.mocked(isAiConfigured).mockReturnValue(true);
+    vi.mocked(isAiConfigured).mockResolvedValue(true);
     vi.mocked(getActiveResume).mockResolvedValue({ personalDetails: {} } as never);
     const gap = { matchedKeywords: ["React"], missingKeywords: ["Kubernetes"] };
     vi.mocked(generateObject).mockResolvedValue({ object: gap } as never);
@@ -148,13 +148,13 @@ describe("analyzeJobDescriptionAction", () => {
 
 describe("generateCoverLetterAction", () => {
   it("rejects a blank job description", async () => {
-    vi.mocked(isAiConfigured).mockReturnValue(true);
+    vi.mocked(isAiConfigured).mockResolvedValue(true);
     const result = await generateCoverLetterAction("");
     expect(result).toEqual({ error: "Paste a job description first." });
   });
 
   it("requires an active resume", async () => {
-    vi.mocked(isAiConfigured).mockReturnValue(true);
+    vi.mocked(isAiConfigured).mockResolvedValue(true);
     vi.mocked(getActiveResume).mockResolvedValue(null);
 
     const result = await generateCoverLetterAction("job description");
@@ -163,7 +163,7 @@ describe("generateCoverLetterAction", () => {
   });
 
   it("threads the tone into the system prompt when given", async () => {
-    vi.mocked(isAiConfigured).mockReturnValue(true);
+    vi.mocked(isAiConfigured).mockResolvedValue(true);
     vi.mocked(getActiveResume).mockResolvedValue({ personalDetails: {} } as never);
     vi.mocked(generateText).mockResolvedValue({ text: "<p>Dear...</p>" } as never);
 
@@ -174,7 +174,7 @@ describe("generateCoverLetterAction", () => {
   });
 
   it("returns the trimmed cover letter HTML on success", async () => {
-    vi.mocked(isAiConfigured).mockReturnValue(true);
+    vi.mocked(isAiConfigured).mockResolvedValue(true);
     vi.mocked(getActiveResume).mockResolvedValue({ personalDetails: {} } as never);
     vi.mocked(generateText).mockResolvedValue({ text: "  <p>Dear...</p>  " } as never);
 
@@ -190,7 +190,7 @@ describe("generateCoverLetterAction", () => {
 // hands out for any address, is a fresh budget.
 describe("AI input size limits", () => {
   beforeEach(() => {
-    vi.mocked(isAiConfigured).mockReturnValue(true);
+    vi.mocked(isAiConfigured).mockResolvedValue(true);
     vi.mocked(getActiveResume).mockResolvedValue({ personalDetails: {} } as never);
     vi.mocked(generateText).mockResolvedValue({ text: "out" } as never);
     vi.mocked(generateObject).mockResolvedValue({ object: {} } as never);
@@ -240,7 +240,7 @@ describe("AI input size limits", () => {
 
 describe("generateCoverLetterAction tone validation", () => {
   beforeEach(() => {
-    vi.mocked(isAiConfigured).mockReturnValue(true);
+    vi.mocked(isAiConfigured).mockResolvedValue(true);
     vi.mocked(getActiveResume).mockResolvedValue({ personalDetails: {} } as never);
     vi.mocked(generateText).mockResolvedValue({ text: "out" } as never);
   });
