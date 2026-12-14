@@ -63,7 +63,7 @@ export async function rewriteBulletAction(text: string): Promise<AiResult<string
     return { error: "Too many requests. Try again in a little while." };
   }
 
-  if (!isAiConfigured()) {
+  if (!(await isAiConfigured())) {
     return { error: NOT_CONFIGURED_ERROR };
   }
   // Parsed, not just trimmed: `text` is typed `string` for the UI's
@@ -99,7 +99,7 @@ export async function critiqueResumeAction(resumeId?: string): Promise<AiResult<
     return { error: "Too many requests. Try again in a little while." };
   }
 
-  if (!isAiConfigured()) {
+  if (!(await isAiConfigured())) {
     return { error: NOT_CONFIGURED_ERROR };
   }
 
@@ -132,7 +132,7 @@ export async function analyzeJobDescriptionAction(
     return { error: "Too many requests. Try again in a little while." };
   }
 
-  if (!isAiConfigured()) {
+  if (!(await isAiConfigured())) {
     return { error: NOT_CONFIGURED_ERROR };
   }
   const parsed = aiJobDescriptionSchema.safeParse(jobDescription);
@@ -173,7 +173,7 @@ export async function generateCoverLetterAction(
     return { error: "Too many requests. Try again in a little while." };
   }
 
-  if (!isAiConfigured()) {
+  if (!(await isAiConfigured())) {
     return { error: NOT_CONFIGURED_ERROR };
   }
   const parsed = aiJobDescriptionSchema.safeParse(jobDescription);
