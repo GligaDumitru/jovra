@@ -196,6 +196,20 @@ describe("resolveGithubSignIn", () => {
     expect(UserModel.create).toHaveBeenCalledOnce();
   });
 
+  // Two sign-ins at once with one identity: the account was read by email just
+  // before the other one linked it, so the copy in hand is out of date and
+  // only the write can tell.
+  it.each([
+    ["created", new Date()],
+    ["took over", null],
+  ])("signs in when another sign in %s the account meanwhile", async (_case, emailVerifiedAt) => {
+    stubAccounts({ byEmail: { _id: "u1", emailVerifiedAt } });
+    vi.mocked(UserModel.findOneAndUpdate).mockResolvedValue(null);
+    vi.mocked(UserModel.updateOne).mockResolvedValue({ matchedCount: 0 } as never);
+
+    expect(await resolveGithubSignIn(identity)).toBe(true);
+  });
+
   describe("on an account whose email was never verified", () => {
     const account = { _id: "u1", email: "ana@b.com", emailVerifiedAt: null };
 
@@ -242,6 +256,7 @@ describe("resolveGithubSignIn", () => {
     it("asks for proof instead when the account was verified in the meantime", async () => {
       stubAccounts({ byEmail: account });
       vi.mocked(UserModel.findOneAndUpdate).mockResolvedValue(null);
+      vi.mocked(UserModel.updateOne).mockResolvedValue({ matchedCount: 1 } as never);
 
       expect(await resolveGithubSignIn(identity)).toBe("/link-account?email=ana%40b.com");
       expect(sendGithubLinkedEmail).not.toHaveBeenCalled();
@@ -250,13 +265,14 @@ describe("resolveGithubSignIn", () => {
 
   it("never links a verified account silently", async () => {
     stubAccounts({ byEmail: { _id: "u1", emailVerifiedAt: new Date() } });
+    vi.mocked(UserModel.updateOne).mockResolvedValue({ matchedCount: 1 } as never);
     const before = Date.now();
 
     expect(await resolveGithubSignIn(identity)).toBe("/link-account?email=ana%40b.com");
 
     expect(UserModel.findOneAndUpdate).not.toHaveBeenCalled();
     expect(UserModel.updateOne).toHaveBeenCalledExactlyOnceWith(
-      { _id: "u1" },
+      { _id: "u1", githubId: { $ne: "gh1" } },
       {
         $set: {
           pendingGithubId: "gh1",

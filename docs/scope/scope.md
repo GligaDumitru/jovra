@@ -85,7 +85,7 @@ Review sign in, sessions, tokens and account flows. Includes open hardening item
   - [x] Sessions: deleted users, 90 day cap, database outage (H-7), AC-10, AC-11, AC-12, AC-17
   - [x] Single use tokens, verify email page, full recovery on reset (H-1), AC-2, AC-8, AC-9, AC-13, AC-14, AC-15, AC-16, AC-17
   - [x] Close out: full suites and baseline compare, AC-19
-- [ ] Verify it: `/check verify security auth and sessions`
+- [x] Verify it: `/check verify security auth and sessions`
 - [ ] Test it: `/test security auth and sessions`
 - [x] Review it (fresh model): `/check review security auth and sessions`
 - [ ] Document it: `/document security auth and sessions`
