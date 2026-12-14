@@ -3,6 +3,8 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
+const unstable_rethrow = vi.hoisted(() => vi.fn());
+vi.mock("next/navigation", () => ({ unstable_rethrow }));
 vi.mock("@/app/actions/auth", () => ({ resetPasswordAction: vi.fn() }));
 
 import { resetPasswordAction } from "@/app/actions/auth";
@@ -12,6 +14,7 @@ const labels = {
   newPasswordLabel: "New password",
   resetting: "Resetting…",
   resetPassword: "Reset password",
+  failed: "Something went wrong. Ask for a new link.",
 };
 
 describe("ResetPasswordForm", () => {
@@ -57,5 +60,17 @@ describe("ResetPasswordForm", () => {
     await userEvent.type(screen.getByLabelText("New password"), "long-enough-pw");
     await userEvent.click(screen.getByRole("button", { name: "Reset password" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Invalid or expired reset link.");
+  });
+
+  // The link may already be spent, so silence would leave no way forward.
+  it("says so when the action itself throws, after letting Next's redirect through", async () => {
+    const error = new Error("database down");
+    vi.mocked(resetPasswordAction).mockRejectedValue(error);
+    render(<ResetPasswordForm token="tok" labels={labels} />);
+    await userEvent.type(screen.getByLabelText("New password"), "long-enough-pw");
+    await userEvent.click(screen.getByRole("button", { name: "Reset password" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(labels.failed);
+    expect(unstable_rethrow).toHaveBeenCalledWith(error);
+    expect(screen.getByRole("button", { name: "Reset password" })).toBeEnabled();
   });
 });

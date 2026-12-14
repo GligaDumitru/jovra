@@ -76,7 +76,8 @@
   "ResetPasswordForm": {
     "newPasswordLabel": "Nouveau mot de passe",
     "resetting": "Réinitialisation…",
-    "resetPassword": "Réinitialiser le mot de passe"
+    "resetPassword": "Réinitialiser le mot de passe",
+    "failed": "Une erreur s'est produite. Réessayez, ou demandez un nouveau lien de réinitialisation si celui-ci ne fonctionne plus."
   },
   "LinkAccountForm": {
     "passwordLabel": "Mot de passe",

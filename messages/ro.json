@@ -76,7 +76,8 @@
   "ResetPasswordForm": {
     "newPasswordLabel": "Parolă nouă",
     "resetting": "Se resetează…",
-    "resetPassword": "Resetează parola"
+    "resetPassword": "Resetează parola",
+    "failed": "Ceva nu a mers bine. Încearcă din nou sau cere un nou link de resetare dacă acesta nu mai funcționează."
   },
   "LinkAccountForm": {
     "passwordLabel": "Parolă",

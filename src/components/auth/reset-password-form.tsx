@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { unstable_rethrow } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 
@@ -19,6 +20,7 @@ export type ResetPasswordFormLabels = {
   newPasswordLabel: string;
   resetting: string;
   resetPassword: string;
+  failed: string;
 };
 
 export function ResetPasswordForm({
@@ -41,9 +43,16 @@ export function ResetPasswordForm({
 
   async function onSubmit(data: ResetPasswordFormInput) {
     setServerError(null);
-    const result = await resetPasswordAction({ token, password: data.password });
-    if (result?.error) {
-      setServerError(result.error);
+    try {
+      const result = await resetPasswordAction({ token, password: data.password });
+      if (result?.error) {
+        setServerError(result.error);
+      }
+    } catch (error) {
+      // A successful reset redirects, which also arrives here as an error.
+      unstable_rethrow(error);
+      // The link may be spent by now, so the message offers a new one.
+      setServerError(labels.failed);
     }
   }
 

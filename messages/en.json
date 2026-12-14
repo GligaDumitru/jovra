@@ -76,7 +76,8 @@
   "ResetPasswordForm": {
     "newPasswordLabel": "New password",
     "resetting": "Resetting…",
-    "resetPassword": "Reset password"
+    "resetPassword": "Reset password",
+    "failed": "Something went wrong. Try again, or ask for a new reset link if this one no longer works."
   },
   "LinkAccountForm": {
     "passwordLabel": "Password",

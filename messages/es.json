@@ -76,7 +76,8 @@
   "ResetPasswordForm": {
     "newPasswordLabel": "Nueva contraseña",
     "resetting": "Restableciendo…",
-    "resetPassword": "Restablecer contraseña"
+    "resetPassword": "Restablecer contraseña",
+    "failed": "Algo ha ido mal. Inténtalo de nuevo o pide un nuevo enlace de restablecimiento si este ya no funciona."
   },
   "LinkAccountForm": {
     "passwordLabel": "Contraseña",

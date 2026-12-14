@@ -125,7 +125,18 @@ export async function forgotPasswordAction(input: ForgotPasswordInput): Promise<
 
   // After the response: looking the account up and mailing it take longer for
   // a registered address, and that difference would say which ones are.
-  after(() => requestPasswordReset(parsed.data.email));
+  after(async () => {
+    try {
+      await requestPasswordReset(parsed.data.email);
+    } catch (error) {
+      // Nobody is waiting for this any more, so the log is the only trace.
+      // The name only: a database error can quote the values it was given.
+      console.error(
+        "Failed to process a password reset request",
+        error instanceof Error ? error.name : "unknown",
+      );
+    }
+  });
 
   return {
     message: "If that email is registered, a reset link is on its way.",

@@ -51,6 +51,7 @@ async function ResetPasswordContent({ searchParams }: { searchParams: ResetPassw
           newPasswordLabel: f("newPasswordLabel"),
           resetting: f("resetting"),
           resetPassword: f("resetPassword"),
+          failed: f("failed"),
         }}
       />
     </>

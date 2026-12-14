@@ -199,6 +199,21 @@ describe("forgotPasswordAction", () => {
     expect(requestPasswordReset).toHaveBeenCalledExactlyOnceWith("a@b.com");
   });
 
+  it("logs a failure after the response by name only, never the address", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(requestPasswordReset).mockRejectedValue(new Error("failed for a@b.com"));
+    await forgotPasswordAction({ email: "a@b.com" });
+
+    const afterResponse = vi.mocked(after).mock.calls[0][0] as () => unknown;
+    await afterResponse();
+
+    expect(consoleError).toHaveBeenCalledExactlyOnceWith(
+      "Failed to process a password reset request",
+      "Error",
+    );
+    consoleError.mockRestore();
+  });
+
   it("is limited on the email budget, before the account is looked up", async () => {
     vi.mocked(consumeEmailRateLimit).mockResolvedValue(REFUSED);
     const result = await forgotPasswordAction({ email: "a@b.com" });
