@@ -79,9 +79,6 @@ function LoginMessages({
       {params.verified && (
         <p className="t-body text-muted-foreground">{t("emailVerifiedMessage")}</p>
       )}
-      {params.error === "invalid_token" && (
-        <p className="t-body text-destructive">{t("invalidTokenError")}</p>
-      )}
       {params.error === "github_email_unverified" && (
         <p className="t-body text-destructive">{t("githubEmailUnverifiedError")}</p>
       )}

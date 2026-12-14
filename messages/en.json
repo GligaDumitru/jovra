@@ -157,5 +157,14 @@
     "missingToken": "That link is missing its sign-in code. Request a new one from the login page.",
     "invalidToken": "That link is invalid or has expired. Request a new one from the login page.",
     "backToLogin": "Back to login"
+  },
+  "VerifyEmailPage": {
+    "title": "Confirm your email",
+    "description": "Press the button to activate your Jovra account. If you did not create an account, close this page.",
+    "confirm": "Confirm my email",
+    "confirming": "Confirming…",
+    "missingToken": "That link is missing its verification code. Open the link in your email again.",
+    "failed": "Something went wrong. Try again in a moment.",
+    "backToLogin": "Back to login"
   }
 }

@@ -157,5 +157,14 @@
     "missingToken": "Acestui link îi lipsește codul de autentificare. Cere unul nou din pagina de autentificare.",
     "invalidToken": "Linkul este invalid sau a expirat. Cere unul nou din pagina de autentificare.",
     "backToLogin": "Înapoi la autentificare"
+  },
+  "VerifyEmailPage": {
+    "title": "Confirmă-ți e-mailul",
+    "description": "Apasă butonul pentru a-ți activa contul Jovra. Dacă nu ai creat un cont, închide această pagină.",
+    "confirm": "Confirmă e-mailul",
+    "confirming": "Se confirmă…",
+    "missingToken": "Acestui link îi lipsește codul de confirmare. Deschide din nou linkul din e-mail.",
+    "failed": "Ceva nu a mers bine. Încearcă din nou peste puțin timp.",
+    "backToLogin": "Înapoi la autentificare"
   }
 }

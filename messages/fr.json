@@ -157,5 +157,14 @@
     "missingToken": "Il manque le code de connexion à ce lien. Demandez-en un nouveau depuis la page de connexion.",
     "invalidToken": "Ce lien est invalide ou a expiré. Demandez-en un nouveau depuis la page de connexion.",
     "backToLogin": "Retour à la connexion"
+  },
+  "VerifyEmailPage": {
+    "title": "Confirmez votre e-mail",
+    "description": "Appuyez sur le bouton pour activer votre compte Jovra. Si vous n'avez pas créé de compte, fermez cette page.",
+    "confirm": "Confirmer mon e-mail",
+    "confirming": "Confirmation…",
+    "missingToken": "Il manque le code de vérification à ce lien. Ouvrez à nouveau le lien reçu par e-mail.",
+    "failed": "Une erreur s'est produite. Réessayez dans un instant.",
+    "backToLogin": "Retour à la connexion"
   }
 }

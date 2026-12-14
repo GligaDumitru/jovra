@@ -236,10 +236,6 @@ export async function consumeRateLimitForCaller(bucket: RateLimitBucket): Promis
 // A rate-limited response for Route Handlers. Retry-After is a real
 // header clients and crawlers already understand, so it is worth setting
 // rather than returning a bare 429.
-export async function refundRateLimitForCaller(bucket: RateLimitBucket): Promise<void> {
-  await refundRateLimit(bucket, await callerKey());
-}
-
 export function rateLimitResponse(result: RateLimitResult): Response {
   return Response.json(
     { error: "Too many requests. Try again shortly." },

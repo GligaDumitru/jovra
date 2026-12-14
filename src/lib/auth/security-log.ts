@@ -16,7 +16,12 @@ type SecurityEvent =
       userId?: string;
     }
   | { event: "rate_limited"; bucket: string }
-  | { event: "email_verified"; method: "github"; userId: string }
+  | { event: "password_reset"; userId: string }
+  | {
+      event: "email_verified";
+      method: "verification_link" | "login_link" | "password_reset" | "github";
+      userId: string;
+    }
   | {
       event: "github_linked";
       method: "password" | "magic_link" | "github_verified_email";

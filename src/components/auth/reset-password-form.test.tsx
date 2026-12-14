@@ -34,6 +34,23 @@ describe("ResetPasswordForm", () => {
     });
   });
 
+  it("takes the token out of the address bar, and still has it for a retry", async () => {
+    window.history.replaceState(null, "", "/reset-password?token=tok");
+    vi.mocked(resetPasswordAction).mockClear().mockResolvedValue({ error: "Try again." });
+    render(<ResetPasswordForm token="tok" labels={labels} />);
+    expect(window.location.pathname + window.location.search).toBe("/reset-password");
+
+    await userEvent.type(screen.getByLabelText("New password"), "long-enough-pw");
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      await userEvent.click(screen.getByRole("button", { name: "Reset password" }));
+      expect(resetPasswordAction).toHaveBeenCalledTimes(attempt);
+      expect(resetPasswordAction).toHaveBeenLastCalledWith({
+        token: "tok",
+        password: "long-enough-pw",
+      });
+    }
+  });
+
   it("shows the server error on failure", async () => {
     vi.mocked(resetPasswordAction).mockResolvedValue({ error: "Invalid or expired reset link." });
     render(<ResetPasswordForm token="tok" labels={labels} />);

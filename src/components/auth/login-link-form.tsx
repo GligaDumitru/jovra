@@ -1,10 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 
 import { completeLoginLinkAction } from "@/app/actions/auth";
 import { Button } from "@/components/ui/button";
+
+import { useUrlToken } from "./use-url-token";
 
 export type LoginLinkLabels = {
   confirm: string;
@@ -21,21 +23,19 @@ export type LoginLinkLabels = {
 // press cannot be forged the same way.
 //
 // And the token is in the address bar. The POST this button makes keeps
-// it out of the next request's Referer, and the replaceState below takes
-// it out of the visible URL and the history entry as soon as the page
-// has it in hand — so a shared screenshot, or someone scrolling back
-// through history on a shared machine, does not hand over a live
-// sign-in token.
-export function LoginLinkForm({ token, labels }: { token: string; labels: LoginLinkLabels }) {
+// it out of the next request's Referer, and useUrlToken takes it out of
+// the visible URL as soon as the page has it in hand.
+export function LoginLinkForm({
+  token: tokenFromUrl,
+  labels,
+}: {
+  token: string;
+  labels: LoginLinkLabels;
+}) {
+  const token = useUrlToken(tokenFromUrl);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
-
-  useEffect(() => {
-    if (window.location.search) {
-      window.history.replaceState(null, "", window.location.pathname);
-    }
-  }, []);
 
   function signIn() {
     startTransition(async () => {

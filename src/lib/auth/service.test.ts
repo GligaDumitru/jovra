@@ -7,6 +7,7 @@ vi.mock("@/lib/env", () => ({
 vi.mock("@/lib/email", () => ({
   sendVerificationEmail: vi.fn().mockResolvedValue(undefined),
   sendPasswordResetEmail: vi.fn().mockResolvedValue(undefined),
+  sendPasswordChangedEmail: vi.fn().mockResolvedValue(undefined),
   sendLoginLinkEmail: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("@/lib/rate-limit", () => ({
@@ -21,6 +22,7 @@ vi.mock("@/models/User", () => ({
     findById: vi.fn(),
     findByIdAndUpdate: vi.fn(),
     findOneAndUpdate: vi.fn(),
+    updateOne: vi.fn(),
     create: vi.fn(),
     deleteOne: vi.fn(),
   },
@@ -41,7 +43,12 @@ import {
   verifyLoginLinkToken,
 } from "@/lib/auth/service";
 import { hashToken } from "@/lib/auth/tokens";
-import { sendLoginLinkEmail, sendPasswordResetEmail, sendVerificationEmail } from "@/lib/email";
+import {
+  sendLoginLinkEmail,
+  sendPasswordChangedEmail,
+  sendPasswordResetEmail,
+  sendVerificationEmail,
+} from "@/lib/email";
 import { consumeAccountAttempt, refundAccountAttempt } from "@/lib/rate-limit";
 import { UserModel } from "@/models/User";
 
@@ -87,7 +94,7 @@ describe("registerUser", () => {
     expect(createArg.passwordHash.length).toBeGreaterThan(20);
     expect(sendVerificationEmail).toHaveBeenCalledWith(
       "a@b.com",
-      expect.stringContaining("https://jovra.test/api/auth/verify-email?token="),
+      expect.stringContaining("https://jovra.test/verify-email?token="),
     );
   });
 
@@ -107,25 +114,36 @@ describe("registerUser", () => {
 
 describe("verifyEmailToken", () => {
   it("fails for an unknown or expired token", async () => {
-    vi.mocked(UserModel.findOne).mockResolvedValue(null as never);
+    vi.mocked(UserModel.findOneAndUpdate).mockResolvedValue(null as never);
     expect(await verifyEmailToken("bad-token")).toEqual({ success: false });
+    expect(logSecurityEvent).not.toHaveBeenCalled();
   });
 
-  it("marks the user verified and clears the token on success", async () => {
-    const user = {
-      emailVerifiedAt: null,
-      emailVerificationTokenHash: "hash",
-      emailVerificationTokenExpiresAt: new Date(),
-      save: vi.fn().mockResolvedValue(undefined),
-    };
-    vi.mocked(UserModel.findOne).mockResolvedValue(user as never);
+  // One query matches the token and clears it, which is what stops two
+  // requests at once from both using it.
+  it("verifies the account and clears the token in the query that matches it", async () => {
+    vi.mocked(UserModel.findOneAndUpdate).mockResolvedValue({ _id: "u1" } as never);
 
-    const result = await verifyEmailToken("good-token");
+    expect(await verifyEmailToken("raw-token")).toEqual({ success: true });
 
-    expect(result).toEqual({ success: true });
-    expect(user.emailVerifiedAt).toBeInstanceOf(Date);
-    expect(user.emailVerificationTokenHash).toBeNull();
-    expect(user.save).toHaveBeenCalled();
+    expect(UserModel.findOneAndUpdate).toHaveBeenCalledExactlyOnceWith(
+      {
+        emailVerificationTokenHash: hashToken("raw-token"),
+        emailVerificationTokenExpiresAt: { $gt: expect.any(Date) },
+      },
+      {
+        $set: {
+          emailVerifiedAt: expect.any(Date),
+          emailVerificationTokenHash: null,
+          emailVerificationTokenExpiresAt: null,
+        },
+      },
+    );
+    expect(logSecurityEvent).toHaveBeenCalledExactlyOnceWith({
+      event: "email_verified",
+      method: "verification_link",
+      userId: "u1",
+    });
   });
 });
 
@@ -159,89 +177,117 @@ describe("requestPasswordReset", () => {
 });
 
 describe("resetPassword", () => {
-  it("rejects an invalid or expired token", async () => {
-    vi.mocked(UserModel.findOne).mockResolvedValue(null as never);
+  const VERIFIED_AT = new Date("2020-01-01T00:00:00.000Z");
+
+  // Resets the given account and returns the change made after the claim.
+  async function reset(account: Record<string, unknown>) {
+    vi.mocked(UserModel.findOneAndUpdate).mockResolvedValue({
+      _id: "u1",
+      email: "a@b.com",
+      ...account,
+    } as never);
+    const result = await resetPassword({ token: "raw-token", password: "new-long-enough" });
+    expect(result).toEqual({ success: true });
+    const [filter, update] = vi.mocked(UserModel.updateOne).mock.calls[0] as unknown as [
+      object,
+      { $set: Record<string, unknown>; $unset: object },
+    ];
+    expect(filter).toEqual({ _id: "u1" });
+    return update;
+  }
+
+  it("changes nothing for an invalid or expired token", async () => {
+    vi.mocked(UserModel.findOneAndUpdate).mockResolvedValue(null as never);
     expect(await resetPassword({ token: "bad", password: "long-enough" })).toEqual({
       error: "Invalid or expired reset link.",
     });
+    expect(UserModel.updateOne).not.toHaveBeenCalled();
+    expect(sendPasswordChangedEmail).not.toHaveBeenCalled();
+    expect(logSecurityEvent).not.toHaveBeenCalled();
   });
 
-  it("hashes the new password and clears the reset token", async () => {
-    const user = {
-      passwordHash: "old-hash",
-      passwordResetTokenHash: "hash",
-      passwordResetTokenExpiresAt: new Date(),
-      save: vi.fn().mockResolvedValue(undefined),
-    };
-    vi.mocked(UserModel.findOne).mockResolvedValue(user as never);
-
-    const result = await resetPassword({ token: "good", password: "new-long-enough" });
-
-    expect(result).toEqual({ success: true });
-    expect(user.passwordHash).not.toBe("old-hash");
-    expect(user.passwordResetTokenHash).toBeNull();
+  it("claims the token in the query that matches it", async () => {
+    await reset({ emailVerifiedAt: VERIFIED_AT });
+    expect(UserModel.findOneAndUpdate).toHaveBeenCalledExactlyOnceWith(
+      {
+        passwordResetTokenHash: hashToken("raw-token"),
+        passwordResetTokenExpiresAt: { $gt: expect.any(Date) },
+      },
+      { $set: { passwordResetTokenHash: null, passwordResetTokenExpiresAt: null } },
+    );
   });
 
-  // The reset link reached this inbox, which is the same proof the
-  // verification token carries. Without stamping it, an account someone
-  // else registered under this address stays unusable for its real owner:
-  // they set a password here and are still refused at sign-in.
-  it("marks an unverified account verified, since the reset link proves the inbox", async () => {
-    const user = {
-      passwordHash: null,
-      emailVerifiedAt: null,
-      emailVerificationTokenHash: "pending",
-      emailVerificationTokenExpiresAt: new Date(Date.now() + 60_000),
-      passwordResetTokenHash: "hash",
-      passwordResetTokenExpiresAt: new Date(Date.now() + 60_000),
-      save: vi.fn().mockResolvedValue(undefined),
-    };
-    vi.mocked(UserModel.findOne).mockResolvedValue(user as never);
-
-    await resetPassword({ token: "good", password: "new-long-enough" });
-
-    expect(user.emailVerifiedAt).toBeInstanceOf(Date);
-    expect(user.emailVerificationTokenHash).toBeNull();
-    expect(user.emailVerificationTokenExpiresAt).toBeNull();
-  });
-
-  // Sessions are stateless JWTs, so this stamp is the whole revocation
-  // mechanism (auth.ts's jwt callback enforces it). A reset is what someone
-  // does after noticing their account is compromised; without this the
-  // intruder's token kept working for the rest of its 30-day life.
-  it("stamps sessionsValidFrom so sessions older than the reset are evicted", async () => {
+  it("replaces the password, ends sessions, drops every link and unlinks GitHub", async () => {
     const before = Date.now();
-    const user = {
-      passwordHash: "old-hash",
-      emailVerifiedAt: new Date("2020-01-01T00:00:00.000Z"),
-      passwordResetTokenHash: "hash",
-      passwordResetTokenExpiresAt: new Date(Date.now() + 60_000),
-      sessionsValidFrom: null as Date | null,
-      save: vi.fn().mockResolvedValue(undefined),
-    };
-    vi.mocked(UserModel.findOne).mockResolvedValue(user as never);
+    const update = await reset({
+      emailVerifiedAt: VERIFIED_AT,
+      githubId: "gh-1",
+      image: "https://avatars.test/1",
+    });
 
-    await resetPassword({ token: "good", password: "new-long-enough" });
-
-    expect(user.sessionsValidFrom).toBeInstanceOf(Date);
-    expect(user.sessionsValidFrom!.getTime()).toBeGreaterThanOrEqual(before);
-    expect(user.save).toHaveBeenCalled();
+    expect(update).toEqual({
+      $set: {
+        passwordHash: expect.any(String),
+        sessionsValidFrom: expect.any(Date),
+        emailVerificationTokenHash: null,
+        emailVerificationTokenExpiresAt: null,
+        passwordResetTokenHash: null,
+        passwordResetTokenExpiresAt: null,
+        loginLinkTokenHash: null,
+        loginLinkTokenExpiresAt: null,
+        onboardingClaimTokenHash: null,
+        onboardingClaimTokenExpiresAt: null,
+        pendingGithubId: null,
+        pendingGithubImage: null,
+        pendingGithubLinkExpiresAt: null,
+        image: null,
+      },
+      // Removed, not null: null would collide on the unique index.
+      $unset: { githubId: 1 },
+    });
+    expect((update.$set.sessionsValidFrom as Date).getTime()).toBeGreaterThanOrEqual(before);
+    const { verifyPassword } = await import("@/lib/auth/password");
+    expect(await verifyPassword("new-long-enough", update.$set.passwordHash as string)).toBe(true);
+    expect(logSecurityEvent).toHaveBeenCalledExactlyOnceWith({
+      event: "password_reset",
+      userId: "u1",
+    });
   });
 
-  it("leaves an already-set emailVerifiedAt where it is", async () => {
-    const originalDate = new Date("2020-01-01T00:00:00.000Z");
-    const user = {
-      passwordHash: "old-hash",
-      emailVerifiedAt: originalDate,
-      passwordResetTokenHash: "hash",
-      passwordResetTokenExpiresAt: new Date(Date.now() + 60_000),
-      save: vi.fn().mockResolvedValue(undefined),
-    };
-    vi.mocked(UserModel.findOne).mockResolvedValue(user as never);
+  // The reset link reached this inbox, the same proof the verification token
+  // carries. Otherwise an account a stranger registered under this address
+  // stays unusable for its real owner.
+  it("marks an unverified account verified", async () => {
+    const update = await reset({ emailVerifiedAt: null });
+    expect(update.$set.emailVerifiedAt).toBeInstanceOf(Date);
+    expect(update.$set).not.toHaveProperty("image");
+    expect(logSecurityEvent).toHaveBeenCalledWith({
+      event: "email_verified",
+      method: "password_reset",
+      userId: "u1",
+    });
+  });
 
-    await resetPassword({ token: "good", password: "new-long-enough" });
+  it("tells the owner, with the time and a way to recover", async () => {
+    const update = await reset({ emailVerifiedAt: VERIFIED_AT });
+    expect(sendPasswordChangedEmail).toHaveBeenCalledExactlyOnceWith(
+      "a@b.com",
+      update.$set.sessionsValidFrom,
+      "https://jovra.test/forgot-password",
+    );
+  });
 
-    expect(user.emailVerifiedAt).toBe(originalDate);
+  it("still succeeds when that email fails, logging neither the address nor the token", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(sendPasswordChangedEmail).mockRejectedValue(new Error("bounced: a@b.com"));
+
+    await reset({ emailVerifiedAt: VERIFIED_AT });
+
+    expect(consoleError).toHaveBeenCalledExactlyOnceWith(
+      "Failed to send the password changed email",
+      "u1",
+    );
+    consoleError.mockRestore();
   });
 });
 
@@ -288,122 +334,79 @@ describe("requestLoginLink", () => {
 });
 
 describe("verifyLoginLinkToken", () => {
+  function claims(account: Record<string, unknown> | null) {
+    const user = account && { _id: "u1", email: "a@b.com", ...account };
+    vi.mocked(UserModel.findOneAndUpdate).mockResolvedValue(user as never);
+    vi.mocked(UserModel.updateOne).mockResolvedValue({ modifiedCount: 1 } as never);
+    return user;
+  }
+
   it("rejects when the token doesn't match any pending link (unknown or expired)", async () => {
-    vi.mocked(UserModel.findOne).mockResolvedValue(null as never);
+    claims(null);
     expect(await verifyLoginLinkToken("bad-token")).toEqual({
       error: "Invalid or expired link.",
     });
+    expect(completePendingGithubLink).not.toHaveBeenCalled();
   });
 
-  it("succeeds, clears the token, and marks the email verified on first success", async () => {
-    const user = {
-      loginLinkTokenHash: "hash",
-      loginLinkTokenExpiresAt: new Date(Date.now() + 60_000),
-      emailVerifiedAt: null,
-      save: vi.fn().mockResolvedValue(undefined),
-    };
-    vi.mocked(UserModel.findOne).mockResolvedValue(user as never);
+  it("claims the token in the query that matches it", async () => {
+    const user = claims({ emailVerifiedAt: new Date() });
 
-    const result = await verifyLoginLinkToken("good-token");
+    expect(await verifyLoginLinkToken("raw-token")).toEqual({ success: true, user });
 
-    expect(result.success).toBe(true);
-    expect(user.loginLinkTokenHash).toBeNull();
-    expect(user.emailVerifiedAt).toBeInstanceOf(Date);
-  });
-
-  it("doesn't overwrite an already-set emailVerifiedAt", async () => {
-    const originalDate = new Date("2020-01-01T00:00:00.000Z");
-    const user = {
-      loginLinkTokenHash: "hash",
-      loginLinkTokenExpiresAt: new Date(Date.now() + 60_000),
-      emailVerifiedAt: originalDate,
-      save: vi.fn().mockResolvedValue(undefined),
-    };
-    vi.mocked(UserModel.findOne).mockResolvedValue(user as never);
-
-    await verifyLoginLinkToken("good-token");
-
-    expect(user.emailVerifiedAt).toBe(originalDate);
+    expect(UserModel.findOneAndUpdate).toHaveBeenCalledExactlyOnceWith(
+      {
+        loginLinkTokenHash: hashToken("raw-token"),
+        loginLinkTokenExpiresAt: { $gt: expect.any(Date) },
+      },
+      { $set: { loginLinkTokenHash: null, loginLinkTokenExpiresAt: null } },
+    );
   });
 
   // Account pre-hijacking: anyone can register an address they don't own,
-  // which stores their password on an unverified account and occupies the
-  // address. The real owner later signs in the way the UI steers them —
-  // a magic link — and that used to verify the account while leaving the
-  // stranger's password live, giving them credentials access to everything
-  // the owner built afterwards.
-  it("drops a password set while the account was still unverified", async () => {
-    const user = {
-      loginLinkTokenHash: "hash",
-      loginLinkTokenExpiresAt: new Date(Date.now() + 60_000),
-      emailVerifiedAt: null,
-      passwordHash: "hash-of-a-password-the-owner-never-chose",
-      emailVerificationTokenHash: "pending",
-      emailVerificationTokenExpiresAt: new Date(Date.now() + 60_000),
-      save: vi.fn().mockResolvedValue(undefined),
-    };
-    vi.mocked(UserModel.findOne).mockResolvedValue(user as never);
-
-    const result = await verifyLoginLinkToken("good-token");
-
-    expect(result.success).toBe(true);
-    expect(user.emailVerifiedAt).toBeInstanceOf(Date);
-    expect(user.passwordHash).toBeNull();
-    expect(user.emailVerificationTokenHash).toBeNull();
-    expect(user.emailVerificationTokenExpiresAt).toBeNull();
-  });
-
-  // claimEmail signs its visitor straight in to a brand-new unverified
-  // account under whatever address they typed, so a session on an
-  // unverified account is not evidence of ownership either.
-  it("revokes sessions established while the account was unverified", async () => {
-    const before = Date.now();
-    const user = {
-      loginLinkTokenHash: "hash",
-      loginLinkTokenExpiresAt: new Date(Date.now() + 60_000),
-      emailVerifiedAt: null,
-      sessionsValidFrom: null as Date | null,
-      save: vi.fn().mockResolvedValue(undefined),
-    };
-    vi.mocked(UserModel.findOne).mockResolvedValue(user as never);
+  // which stores their password on an unverified account, and claimEmail
+  // signs its visitor straight in to one. When the real owner later proves
+  // the inbox with a magic link, neither the stranger's password nor their
+  // session may survive it.
+  it("verifies an unverified account, dropping its password and sessions", async () => {
+    claims({ emailVerifiedAt: null, passwordHash: "never-chosen-by-the-owner" });
 
     await verifyLoginLinkToken("good-token");
 
-    expect(user.sessionsValidFrom).toBeInstanceOf(Date);
-    expect(user.sessionsValidFrom!.getTime()).toBeGreaterThanOrEqual(before);
+    // Filtered, so an account its own link verified meanwhile is left alone.
+    expect(UserModel.updateOne).toHaveBeenCalledExactlyOnceWith(
+      { _id: "u1", emailVerifiedAt: null },
+      {
+        $set: {
+          emailVerifiedAt: expect.any(Date),
+          passwordHash: null,
+          emailVerificationTokenHash: null,
+          emailVerificationTokenExpiresAt: null,
+          sessionsValidFrom: expect.any(Date),
+        },
+      },
+    );
+    expect(logSecurityEvent).toHaveBeenCalledExactlyOnceWith({
+      event: "email_verified",
+      method: "login_link",
+      userId: "u1",
+    });
   });
 
-  it("does not revoke sessions on a magic-link sign-in to an already-verified account", async () => {
-    const user = {
-      loginLinkTokenHash: "hash",
-      loginLinkTokenExpiresAt: new Date(Date.now() + 60_000),
-      emailVerifiedAt: new Date("2020-01-01T00:00:00.000Z"),
-      sessionsValidFrom: null as Date | null,
-      save: vi.fn().mockResolvedValue(undefined),
-    };
-    vi.mocked(UserModel.findOne).mockResolvedValue(user as never);
-
-    await verifyLoginLinkToken("good-token");
-
-    expect(user.sessionsValidFrom).toBeNull();
+  it("logs no verification when the account was verified in the meantime", async () => {
+    claims({ emailVerifiedAt: null });
+    vi.mocked(UserModel.updateOne).mockResolvedValue({ modifiedCount: 0 } as never);
+    expect(await verifyLoginLinkToken("good-token")).toMatchObject({ success: true });
+    expect(logSecurityEvent).not.toHaveBeenCalled();
   });
 
-  // The mirror case: on a verified account the password was either chosen
-  // after that verification or set through a reset link, so it is the
-  // owner's and a magic-link sign-in must not disturb it.
-  it("keeps the password of an account that was already verified", async () => {
-    const user = {
-      loginLinkTokenHash: "hash",
-      loginLinkTokenExpiresAt: new Date(Date.now() + 60_000),
-      emailVerifiedAt: new Date("2020-01-01T00:00:00.000Z"),
-      passwordHash: "the-owner-s-own-hash",
-      save: vi.fn().mockResolvedValue(undefined),
-    };
-    vi.mocked(UserModel.findOne).mockResolvedValue(user as never);
-
+  // The mirror case: on a verified account the password is the owner's, and
+  // an ordinary sign-in must not end their other sessions.
+  it("leaves the password and sessions of a verified account alone", async () => {
+    claims({ emailVerifiedAt: new Date("2020-01-01T00:00:00.000Z"), passwordHash: "owners" });
     await verifyLoginLinkToken("good-token");
-
-    expect(user.passwordHash).toBe("the-owner-s-own-hash");
+    expect(UserModel.updateOne).not.toHaveBeenCalled();
+    expect(logSecurityEvent).not.toHaveBeenCalled();
   });
 
   // A passwordless account can never complete GitHub linking through
@@ -414,19 +417,14 @@ describe("verifyLoginLinkToken", () => {
   it.each([true, false])(
     "signs in after trying to complete a pending GitHub link (linked: %s)",
     async (linked) => {
-      const user = {
-        emailVerifiedAt: null as Date | null,
-        pendingGithubId: "gh-123",
-        save: vi.fn().mockResolvedValue(undefined),
-      };
-      vi.mocked(UserModel.findOne).mockResolvedValue(user as never);
+      const user = claims({ emailVerifiedAt: null, pendingGithubId: "gh-123" });
       vi.mocked(completePendingGithubLink).mockResolvedValue(linked);
 
       expect(await verifyLoginLinkToken("good-token")).toEqual({ success: true, user });
 
       expect(completePendingGithubLink).toHaveBeenCalledExactlyOnceWith(user, "magic_link");
       // It only links an account already saved as verified.
-      expect(user.save.mock.invocationCallOrder[0]).toBeLessThan(
+      expect(vi.mocked(UserModel.updateOne).mock.invocationCallOrder[0]).toBeLessThan(
         vi.mocked(completePendingGithubLink).mock.invocationCallOrder[0],
       );
     },
@@ -434,12 +432,7 @@ describe("verifyLoginLinkToken", () => {
 
   it("still signs in when completing the GitHub link throws, logging only the error name", async () => {
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
-    const user = {
-      emailVerifiedAt: new Date(),
-      pendingGithubId: "gh-123",
-      save: vi.fn().mockResolvedValue(undefined),
-    };
-    vi.mocked(UserModel.findOne).mockResolvedValue(user as never);
+    const user = claims({ emailVerifiedAt: new Date(), pendingGithubId: "gh-123" });
     vi.mocked(completePendingGithubLink).mockRejectedValue(new Error("failed for a@b.com"));
 
     expect(await verifyLoginLinkToken("good-token")).toEqual({ success: true, user });

@@ -10,6 +10,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { resetPasswordSchema } from "@/lib/validations/auth";
 
+import { useUrlToken } from "./use-url-token";
+
 const resetPasswordFormSchema = resetPasswordSchema.omit({ token: true });
 type ResetPasswordFormInput = { password: string };
 
@@ -20,12 +22,13 @@ export type ResetPasswordFormLabels = {
 };
 
 export function ResetPasswordForm({
-  token,
+  token: tokenFromUrl,
   labels,
 }: {
   token: string;
   labels: ResetPasswordFormLabels;
 }) {
+  const token = useUrlToken(tokenFromUrl);
   const [serverError, setServerError] = useState<string | null>(null);
   const {
     register,

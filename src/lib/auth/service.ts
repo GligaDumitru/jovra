@@ -1,7 +1,12 @@
 import "server-only";
 
 import { connectToDatabase } from "@/lib/db";
-import { sendLoginLinkEmail, sendPasswordResetEmail, sendVerificationEmail } from "@/lib/email";
+import {
+  sendLoginLinkEmail,
+  sendPasswordChangedEmail,
+  sendPasswordResetEmail,
+  sendVerificationEmail,
+} from "@/lib/email";
 import { env } from "@/lib/env";
 import { consumeAccountAttempt, refundAccountAttempt } from "@/lib/rate-limit";
 import type {
@@ -47,7 +52,9 @@ export async function registerUser(input: RegisterInput) {
     emailVerificationTokenExpiresAt: new Date(Date.now() + VERIFICATION_TOKEN_TTL_MS),
   });
 
-  const verifyUrl = `${env.APP_URL}/api/auth/verify-email?token=${raw}`;
+  // A page with a button, so opening the link changes nothing by itself: see
+  // components/auth/verify-email-form.tsx.
+  const verifyUrl = `${env.APP_URL}/verify-email?token=${raw}`;
   try {
     await sendVerificationEmail(input.email, verifyUrl);
   } catch (error) {
@@ -64,22 +71,35 @@ export async function registerUser(input: RegisterInput) {
   return { success: true as const };
 }
 
+// Every token below is claimed by the same query that matches it, so of two
+// requests arriving at once with one token, only one gets the account. The
+// cost is that a failure right after the claim means asking for a new link.
 export async function verifyEmailToken(token: string) {
   await connectToDatabase();
 
-  const user = await UserModel.findOne({
-    emailVerificationTokenHash: hashToken(token),
-    emailVerificationTokenExpiresAt: { $gt: new Date() },
-  });
+  const user = await UserModel.findOneAndUpdate(
+    {
+      emailVerificationTokenHash: hashToken(token),
+      emailVerificationTokenExpiresAt: { $gt: new Date() },
+    },
+    {
+      $set: {
+        emailVerifiedAt: new Date(),
+        emailVerificationTokenHash: null,
+        emailVerificationTokenExpiresAt: null,
+      },
+    },
+  );
 
   if (!user) {
     return { success: false as const };
   }
 
-  user.emailVerifiedAt = new Date();
-  user.emailVerificationTokenHash = null;
-  user.emailVerificationTokenExpiresAt = null;
-  await user.save();
+  logSecurityEvent({
+    event: "email_verified",
+    method: "verification_link",
+    userId: user._id.toString(),
+  });
 
   return { success: true as const };
 }
@@ -108,41 +128,75 @@ export async function requestPasswordReset(email: string) {
   }
 }
 
+// A reset is what someone does after noticing their account is compromised,
+// so it shuts everyone else out completely: every session, every other
+// outstanding link, and a GitHub identity an intruder may have attached.
 export async function resetPassword(input: ResetPasswordInput) {
   await connectToDatabase();
 
-  const user = await UserModel.findOne({
-    passwordResetTokenHash: hashToken(input.token),
-    passwordResetTokenExpiresAt: { $gt: new Date() },
-  });
+  // The account as it was before the claim.
+  const user = await UserModel.findOneAndUpdate(
+    {
+      passwordResetTokenHash: hashToken(input.token),
+      passwordResetTokenExpiresAt: { $gt: new Date() },
+    },
+    { $set: { passwordResetTokenHash: null, passwordResetTokenExpiresAt: null } },
+  );
 
   if (!user) {
     return { error: "Invalid or expired reset link." as const };
   }
 
-  user.passwordHash = await hashPassword(input.password);
-  user.passwordResetTokenHash = null;
-  user.passwordResetTokenExpiresAt = null;
-  // Changing the password evicts every session that existed before it.
-  // Sessions are stateless JWTs, so this timestamp is the only revocation
-  // mechanism there is (auth.ts's jwt callback enforces it); a reset is
-  // exactly what someone does after noticing their account is compromised,
-  // and until now it left the intruder's token working for up to 30 days.
-  // This signs the resetting user out of their own other sessions too,
-  // which is the point — they continue from /login with the new password.
-  user.sessionsValidFrom = new Date();
-  // Clicking an emailed reset link proves the same inbox ownership the
-  // verification token does, so treat it as verification too. Otherwise an
-  // account someone else registered under this address is a dead end for
-  // its real owner: they can set a password here and still be refused at
-  // sign-in, with nothing in the UI explaining why. The token reached only
-  // this inbox, so there is no one else this can be acting for.
+  const passwordHash = await hashPassword(input.password);
+  const now = new Date();
+
+  await UserModel.updateOne(
+    { _id: user._id },
+    {
+      $set: {
+        passwordHash,
+        // Sessions are stateless JWTs, so this timestamp is the only
+        // revocation mechanism there is (auth.ts's jwt callback enforces
+        // it). It signs the resetting user out of their own other sessions
+        // too, which is the point.
+        sessionsValidFrom: now,
+        emailVerificationTokenHash: null,
+        emailVerificationTokenExpiresAt: null,
+        passwordResetTokenHash: null,
+        passwordResetTokenExpiresAt: null,
+        loginLinkTokenHash: null,
+        loginLinkTokenExpiresAt: null,
+        onboardingClaimTokenHash: null,
+        onboardingClaimTokenExpiresAt: null,
+        pendingGithubId: null,
+        pendingGithubImage: null,
+        pendingGithubLinkExpiresAt: null,
+        // GitHub is the only source of a picture.
+        ...(user.githubId ? { image: null } : {}),
+        // The reset link reached this inbox, the same proof the verification
+        // token carries. Without this, an account someone else registered
+        // under this address is a dead end for its real owner: they set a
+        // password here and are still refused at sign-in.
+        ...(user.emailVerifiedAt ? {} : { emailVerifiedAt: now }),
+      },
+      // Removed, never set to null: the unique index on githubId skips only
+      // records without the field, so a second null would collide.
+      $unset: { githubId: 1 },
+    },
+  );
+
+  const userId = user._id.toString();
+  logSecurityEvent({ event: "password_reset", userId });
   if (!user.emailVerifiedAt) {
-    user.emailVerifiedAt = new Date();
-    user.emailVerificationTokenHash = null;
-    user.emailVerificationTokenExpiresAt = null;
+    logSecurityEvent({ event: "email_verified", method: "password_reset", userId });
   }
-  await user.save();
+
+  try {
+    await sendPasswordChangedEmail(user.email, now, `${env.APP_URL}/forgot-password`);
+  } catch {
+    // Without the error itself: Resend's messages can quote an address.
+    console.error("Failed to send the password changed email", userId);
+  }
 
   return { success: true as const };
 }
@@ -263,17 +317,18 @@ export async function consumeOnboardingClaimToken(token: string) {
 export async function verifyLoginLinkToken(token: string) {
   await connectToDatabase();
 
-  const user = await UserModel.findOne({
-    loginLinkTokenHash: hashToken(token),
-    loginLinkTokenExpiresAt: { $gt: new Date() },
-  });
+  const user = await UserModel.findOneAndUpdate(
+    {
+      loginLinkTokenHash: hashToken(token),
+      loginLinkTokenExpiresAt: { $gt: new Date() },
+    },
+    { $set: { loginLinkTokenHash: null, loginLinkTokenExpiresAt: null } },
+  );
 
   if (!user) {
     return { error: "Invalid or expired link." as const };
   }
 
-  user.loginLinkTokenHash = null;
-  user.loginLinkTokenExpiresAt = null;
   // The link itself just proved ownership of this inbox — the same signal
   // email-verification's own token flow proves, so this is the moment to
   // set it here too, not something a separate step still needs to gate.
@@ -298,21 +353,38 @@ export async function verifyLoginLinkToken(token: string) {
   // magic-link sign-in to an already-verified account must not sign the
   // owner out of their other devices. The sign-in this call is part of
   // survives, since auth.ts stamps its `authAt` after this returns.
+  //
+  // Filtered on still being unverified: an account verified through its own
+  // link in the meantime keeps the password that link confirmed.
   if (!user.emailVerifiedAt) {
-    user.emailVerifiedAt = new Date();
-    user.passwordHash = null;
-    user.emailVerificationTokenHash = null;
-    user.emailVerificationTokenExpiresAt = null;
-    user.sessionsValidFrom = new Date();
+    const now = new Date();
+    const { modifiedCount } = await UserModel.updateOne(
+      { _id: user._id, emailVerifiedAt: null },
+      {
+        $set: {
+          emailVerifiedAt: now,
+          passwordHash: null,
+          emailVerificationTokenHash: null,
+          emailVerificationTokenExpiresAt: null,
+          sessionsValidFrom: now,
+        },
+      },
+    );
+    if (modifiedCount > 0) {
+      logSecurityEvent({
+        event: "email_verified",
+        method: "login_link",
+        userId: user._id.toString(),
+      });
+    }
   }
-  await user.save();
 
   // A passwordless account (no passwordHash) can never complete GitHub
   // linking through linkGithubAccount below — there's no password to
   // verify. Clicking this magic link proves the same inbox ownership a
   // password would, so if a link attempt is still pending and unexpired,
   // complete it here instead of leaving it to silently time out. After the
-  // save, and with its outcome ignored, even an error: the token is already
+  // update, and with its outcome ignored, even an error: the token is already
   // spent, so failing here would cost the visitor a sign-in they proved.
   try {
     await completePendingGithubLink(user, "magic_link");
