@@ -57,7 +57,7 @@ The audit scope promises fixes without visible change. Where a fix cannot be inv
 - **AC-9**: Magic link, password reset and email verification tokens each work once. Of two requests sent at the same time with one token, exactly one succeeds.
 - **AC-10**: A session whose user no longer exists is refused on the next request, and its cookie is cleared.
 - **AC-11**: A session ends 90 days after the actual sign in, however often it is used. A session with no recorded sign in time is ended on its next request.
-- **AC-12**: When the database cannot be reached during a session check, the request waits at most 5 seconds for a connection, then is treated as signed out and the session cookie is kept. Once the database is back, the same cookie works again with no new sign in, including on a server instance whose first connection failed.
+- **AC-12**: When the database cannot be reached during a session check, that check waits at most 5 seconds for a connection, then the request is treated as signed out and the session cookie is kept. Once the database is back, the same cookie works again with no new sign in, including on a server instance whose first connection failed.
 - **AC-13**: A password reset ends all earlier sessions, unlinks GitHub, and clears every field in the **Cleared fields** table.
 - **AC-14**: Register and reset refuse a password longer than 72 bytes with a clear message. Login accepts passwords exactly as before.
 - **AC-15**: Forgot password answers without waiting for the account lookup or the email. The reset and verify pages remove the token from the address bar once loaded, and send no `Referer` header.
@@ -311,7 +311,7 @@ Page text, the login messages and the limit message go into all four catalogs in
 **Neutral**:
 
 - The session check still runs a database query on every page request. Section 9 (server performance) owns that cost.
-- During a database outage, protected pages send people to the login page until it recovers.
+- During a database outage, protected pages send people to the login page until it recovers. The proxy and the page each check the session, so one page load can wait about 10 seconds.
 
 ## Follow-up
 
