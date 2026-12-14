@@ -99,6 +99,20 @@ for (const path of ["/login-link", "/reset-password", "/verify-email"]) {
   });
 }
 
+// No token here, but an email address, and on the second a name too.
+for (const path of [
+  "/link-account?email=a%40b.test",
+  "/builder/new/finish?name=A&email=a%40b.test",
+]) {
+  test(`${path.split("?")[0]} sends no referrer at all`, async ({ request }) => {
+    // The finish page only ever redirects, so look at its own response.
+    const response = await request.get(path, { maxRedirects: 0 });
+
+    expect(response.status()).toBeLessThan(400);
+    expect(response.headers()["referrer-policy"]).toBe("no-referrer");
+  });
+}
+
 test("every other page keeps the site-wide referrer policy", async ({ request }) => {
   const response = await request.get("/login");
 
