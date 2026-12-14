@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("mongoose", () => ({ default: { connect: vi.fn() } }));
+vi.mock("mongoose", async (importOriginal) => {
+  const { default: mongoose } = await importOriginal<typeof import("mongoose")>();
+  return { default: { connect: vi.fn(), Error: mongoose.Error, mongo: mongoose.mongo } };
+});
 vi.mock("@/lib/env", () => ({ env: { MONGODB_URI: "mongodb://localhost/test" } }));
 
 beforeEach(() => {
@@ -23,7 +26,9 @@ describe("connectToDatabase", () => {
     expect(first).toBe(conn);
     expect(second).toBe(conn);
     expect(mongoose.connect).toHaveBeenCalledTimes(1);
-    expect(mongoose.connect).toHaveBeenCalledWith("mongodb://localhost/test");
+    expect(mongoose.connect).toHaveBeenCalledWith("mongodb://localhost/test", {
+      serverSelectionTimeoutMS: 5000,
+    });
   });
 
   it("reuses an in-flight connection promise for concurrent callers", async () => {
@@ -37,5 +42,52 @@ describe("connectToDatabase", () => {
     expect(first).toBe(conn);
     expect(second).toBe(conn);
     expect(mongoose.connect).toHaveBeenCalledTimes(1);
+  });
+
+  it("tries again after a failed connection instead of remembering it", async () => {
+    const mongoose = (await import("mongoose")).default;
+    const conn = { readyState: 1 };
+    vi.mocked(mongoose.connect)
+      .mockRejectedValueOnce(new Error("down"))
+      .mockResolvedValue(conn as never);
+
+    const { connectToDatabase } = await import("@/lib/db");
+    const failed = await Promise.allSettled([connectToDatabase(), connectToDatabase()]);
+    expect(failed.map(({ status }) => status)).toEqual(["rejected", "rejected"]);
+    expect(mongoose.connect).toHaveBeenCalledTimes(1);
+
+    expect(await connectToDatabase()).toBe(conn);
+    expect(mongoose.connect).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("isDatabaseUnreachable", () => {
+  it("recognises server selection, network and DNS lookup failures", async () => {
+    const mongoose = (await import("mongoose")).default;
+    const { isDatabaseUnreachable } = await import("@/lib/db");
+
+    const outages = [
+      new mongoose.Error.MongooseServerSelectionError("down"),
+      new mongoose.mongo.MongoServerSelectionError("down", {} as never),
+      new mongoose.mongo.MongoNetworkError("reset"),
+      new mongoose.mongo.MongoNetworkTimeoutError("timed out"),
+      Object.assign(new Error("querySrv ETIMEOUT"), { code: "ETIMEOUT", syscall: "querySrv" }),
+    ];
+    expect(outages.map(isDatabaseUnreachable)).toEqual(outages.map(() => true));
+  });
+
+  it("does not recognise anything else", async () => {
+    const mongoose = (await import("mongoose")).default;
+    const { isDatabaseUnreachable } = await import("@/lib/db");
+
+    const others = [
+      new TypeError("bug"),
+      new mongoose.Error.CastError("ObjectId", "x", "_id"),
+      new mongoose.mongo.MongoServerError({ message: "bad auth", code: 18 }),
+      Object.assign(new Error("ENOENT"), { code: "ENOENT", syscall: "open" }),
+      "down",
+      undefined,
+    ];
+    expect(others.map(isDatabaseUnreachable)).toEqual(others.map(() => false));
   });
 });
