@@ -1,6 +1,12 @@
 import type { DefaultSession } from "next-auth";
 
 declare module "next-auth" {
+  interface User {
+    // When a password sign-in started checking the password. Only passed
+    // from its authorize() to the jwt callback; never stored or sent.
+    provedAt?: number;
+  }
+
   interface Session {
     // Absent while the database cannot be reached: `auth()` then returns a
     // session object with no user, so check `session?.user`, not `session`.

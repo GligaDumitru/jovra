@@ -168,6 +168,24 @@ export const E2E_MAGIC_LINK_USER = {
 
 export const E2E_MAGIC_LINK_TOKEN = "e2e-magic-link-token-0123456789abcdef";
 
+// Emailed link specs (email-links.spec.ts): an unverified account and an
+// account with a reset under way, their tokens seeded like the one above.
+export const E2E_VERIFY_USER = {
+  email: "e2e-verify@jovra.test",
+  password: "E2eTestPassw0rd!",
+  name: "E2E Verify User",
+};
+
+export const E2E_VERIFY_TOKEN = "e2e-verify-token-0123456789abcdef";
+
+export const E2E_RESET_USER = {
+  email: "e2e-reset@jovra.test",
+  password: "E2eTestPassw0rd!",
+  name: "E2E Reset User",
+};
+
+export const E2E_RESET_TOKEN = "e2e-reset-token-0123456789abcdef";
+
 // Screenshot specs and the audit baseline (e2e/visual, scripts/baseline):
 // read only by convention. Owns one resume per template, all rendering the
 // same fixture, fully replaced on every seed.

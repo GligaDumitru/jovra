@@ -22,10 +22,14 @@ import {
   E2E_PHOTO_USER,
   E2E_RATE_LIMIT_USER,
   E2E_REORDER_USER,
+  E2E_RESET_TOKEN,
+  E2E_RESET_USER,
   E2E_SHARE_PAGINATED_USER,
   E2E_SHARE_ROTATE_USER,
   E2E_SHARE_USER,
   E2E_TEST_USER,
+  E2E_VERIFY_TOKEN,
+  E2E_VERIFY_USER,
   E2E_VISUAL_SHARE_ID,
   E2E_VISUAL_USER,
   VISUAL_RESUME_IDS,
@@ -92,6 +96,8 @@ export default async function globalSetup() {
     seedUser(E2E_MAGIC_LINK_USER),
     seedUser(E2E_VISUAL_USER),
     seedUser(E2E_LOCKOUT_USER),
+    seedUser(E2E_VERIFY_USER),
+    seedUser(E2E_RESET_USER),
   ]);
 
   // Live magic-link tokens, stored the way requestLoginLink stores one
@@ -115,6 +121,26 @@ export default async function globalSetup() {
       },
     );
   }
+
+  // Hours ahead, like the pending GitHub link below.
+  const linkExpiry = new Date(Date.now() + 4 * 60 * 60 * 1000);
+  await UserModel.updateOne(
+    { email: E2E_VERIFY_USER.email },
+    {
+      emailVerifiedAt: null,
+      emailVerificationTokenHash: createHash("sha256").update(E2E_VERIFY_TOKEN).digest("hex"),
+      emailVerificationTokenExpiresAt: linkExpiry,
+    },
+  );
+  // Linked to GitHub, which the reset has to undo.
+  await UserModel.updateOne(
+    { email: E2E_RESET_USER.email },
+    {
+      githubId: "e2e-reset-github-id",
+      passwordResetTokenHash: createHash("sha256").update(E2E_RESET_TOKEN).digest("hex"),
+      passwordResetTokenExpiresAt: linkExpiry,
+    },
+  );
 
   // Attaches a pending GitHub identity exactly like src/auth.ts's signIn
   // callback does mid-OAuth-flow — see E2E_LINK_USER's own comment for why

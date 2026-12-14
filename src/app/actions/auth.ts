@@ -3,6 +3,7 @@
 import { AuthError } from "next-auth";
 import { getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 
 import { signIn, signOut } from "@/auth";
 import { requireUser } from "@/lib/auth/dal";
@@ -14,6 +15,7 @@ import {
   requestPasswordReset,
   resetPassword,
   updateProfile,
+  verifyEmailToken,
 } from "@/lib/auth/service";
 import {
   consumeEmailRateLimit,
@@ -30,6 +32,7 @@ import type {
   RequestLoginLinkInput,
   ResetPasswordInput,
   UpdateUserInput,
+  VerifyEmailInput,
 } from "@/lib/validations/auth";
 import {
   claimEmailSchema,
@@ -40,6 +43,7 @@ import {
   requestLoginLinkSchema,
   resetPasswordSchema,
   updateUserSchema,
+  verifyEmailSchema,
 } from "@/lib/validations/auth";
 
 export type ActionResult = { error?: string; message?: string } | undefined;
@@ -119,7 +123,20 @@ export async function forgotPasswordAction(input: ForgotPasswordInput): Promise<
     return { error: TOO_MANY_REQUESTS };
   }
 
-  await requestPasswordReset(parsed.data.email);
+  // After the response: looking the account up and mailing it take longer for
+  // a registered address, and that difference would say which ones are.
+  after(async () => {
+    try {
+      await requestPasswordReset(parsed.data.email);
+    } catch (error) {
+      // Nobody is waiting for this any more, so the log is the only trace.
+      // The name only: a database error can quote the values it was given.
+      console.error(
+        "Failed to process a password reset request",
+        error instanceof Error ? error.name : "unknown",
+      );
+    }
+  });
 
   return {
     message: "If that email is registered, a reset link is on its way.",
@@ -147,6 +164,30 @@ export async function resetPasswordAction(input: ResetPasswordInput): Promise<Ac
   await refundRateLimitForIp("auth-attempt");
 
   redirect("/login?reset=1");
+}
+
+// The emailed verification link lands on /verify-email, whose button calls
+// this. Returns instead of redirecting, like completeLoginLinkAction below.
+export async function verifyEmailAction(input: VerifyEmailInput): Promise<ActionResult> {
+  const t = await getTranslations("Auth");
+  const parsed = verifyEmailSchema.safeParse(input);
+  if (!parsed.success) {
+    return { error: t("invalidTokenError") };
+  }
+
+  const budget = await consumeRateLimitForIp("auth-attempt");
+  if (!budget.allowed) {
+    return { error: TOO_MANY_REQUESTS };
+  }
+
+  const result = await verifyEmailToken(parsed.data.token);
+  if (!result.success) {
+    return { error: t("invalidTokenError") };
+  }
+
+  await refundRateLimitForIp("auth-attempt");
+
+  return { message: t("emailVerifiedMessage") };
 }
 
 export async function requestLoginLinkAction(input: RequestLoginLinkInput): Promise<ActionResult> {

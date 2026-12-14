@@ -76,7 +76,8 @@
   "ResetPasswordForm": {
     "newPasswordLabel": "Nueva contraseña",
     "resetting": "Restableciendo…",
-    "resetPassword": "Restablecer contraseña"
+    "resetPassword": "Restablecer contraseña",
+    "failed": "Algo ha ido mal. Inténtalo de nuevo o pide un nuevo enlace de restablecimiento si este ya no funciona."
   },
   "LinkAccountForm": {
     "passwordLabel": "Contraseña",
@@ -156,6 +157,15 @@
     "signingIn": "Iniciando sesión…",
     "missingToken": "A ese enlace le falta su código de acceso. Pide uno nuevo desde la página de inicio de sesión.",
     "invalidToken": "Ese enlace no es válido o ha caducado. Pide uno nuevo desde la página de inicio de sesión.",
+    "backToLogin": "Volver al inicio de sesión"
+  },
+  "VerifyEmailPage": {
+    "title": "Confirma tu correo",
+    "description": "Pulsa el botón para activar tu cuenta de Jovra. Si no creaste ninguna cuenta, cierra esta página.",
+    "confirm": "Confirmar mi correo",
+    "confirming": "Confirmando…",
+    "missingToken": "A ese enlace le falta su código de verificación. Vuelve a abrir el enlace de tu correo.",
+    "failed": "Algo ha ido mal. Inténtalo de nuevo en un momento.",
     "backToLogin": "Volver al inicio de sesión"
   }
 }

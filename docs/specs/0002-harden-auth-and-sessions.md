@@ -159,7 +159,7 @@ The takeover is one `findOneAndUpdate` filtered on `emailVerifiedAt: null`. If i
 3. Load the user: by `githubId` from `account.providerAccountId` for a GitHub sign in, by `user.id` for the other providers, by `token.sub` otherwise.
 4. If the load fails on a normal request because MongoDB cannot be reached (a server selection or network error), log it and return the token with `unavailable: true`. Return `null` for a `token.sub` that is not a valid id. Let any other error throw, as today, so a bug never looks like an outage. During a sign in, let every error throw, so no session is issued.
 5. If no user is found, return `null`.
-6. On a sign in, set `authAt` to now.
+6. On a sign in, set `authAt` to now. A password sign in uses the time just before it read the account instead, and is refused if the password changed while it was being checked, so a reset that lands during the check still ends it.
 7. Apply the existing `sessionsValidFrom` check, then copy the user's fields onto the token.
 
 The `session` callback sets `session.user = undefined` when the token is `unavailable`. Set the key explicitly and do not delete it: next-auth puts the raw token in `user` when the key is missing, which would look signed in to `src/proxy.ts`.
@@ -200,7 +200,7 @@ How a limit reaches the form: the credentials provider throws a `CredentialsSign
 
 | Action           | Value produced or displayed    | Source                                                                          |
 | ---------------- | ------------------------------ | ------------------------------------------------------------------------------- |
-| Session check    | age of the session             | `token.authAt`, set at sign in by the `jwt` callback                            |
+| Session check    | age of the session             | `token.authAt`, set at sign in by the `jwt` callback (step 6)                   |
 | Session check    | whether the session is revoked | `User.sessionsValidFrom`                                                        |
 | GitHub sign in   | verified email                 | GitHub `/user/emails`, entries with `verified: true`                            |
 | GitHub sign in   | GitHub id                      | `account.providerAccountId`                                                     |
@@ -249,17 +249,19 @@ The rules about log content cover this helper. Auth.js and existing `console.err
 
 **Accepted risks**:
 
-| Risk                                                                                                                                | Why it is accepted                                                                                             |
-| ----------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Register and onboarding say when an email is taken                                                                                  | Clear for real users; now limited to 50 per hour per IP address                                                |
-| Anyone can block password login on an account for 15 minutes with 20 wrong guesses                                                  | Magic link and GitHub still work                                                                               |
-| A single device cannot be signed out on its own                                                                                     | Needs database sessions; a reset ends all sessions                                                             |
-| Content a stranger added to an unverified account stays when the real owner takes it over                                           | Their access ends; the owner can delete the content                                                            |
-| Signing out clears the cookie but does not cancel a stolen copy                                                                     | The 90 day cap and a reset bound it                                                                            |
-| A person whose GitHub email differs from their Jovra email gets a new account if they sign in with GitHub after a reset unlinked it | Rare; they can still use password or magic link                                                                |
-| An owner could confirm a signup a stranger made with their email, which makes the stranger's password work                          | The confirm page says to close it if they did not sign up; asking for the password was considered and declined |
-| Auth.js's own endpoints for magic link and onboarding tokens skip the per IP limit                                                  | The tokens are 256 bit random values that work once, so guessing is not possible                               |
-| Timing on the link account form can show that an email has a pending link                                                           | The `/link-account` page already shows the same thing, for at most 10 minutes                                  |
+| Risk                                                                                                                                                              | Why it is accepted                                                                                                       |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Register and onboarding say when an email is taken                                                                                                                | Clear for real users; now limited to 50 per hour per IP address                                                          |
+| Anyone can block password login on an account for 15 minutes with 20 wrong guesses                                                                                | Magic link and GitHub still work                                                                                         |
+| A single device cannot be signed out on its own                                                                                                                   | Needs database sessions; a reset ends all sessions                                                                       |
+| Content a stranger added to an unverified account stays when the real owner takes it over                                                                         | Their access ends; the owner can delete the content                                                                      |
+| Signing out clears the cookie but does not cancel a stolen copy                                                                                                   | The 90 day cap and a reset bound it                                                                                      |
+| A person whose GitHub email differs from their Jovra email gets a new account if they sign in with GitHub after a reset unlinked it                               | Rare; they can still use password or magic link                                                                          |
+| An owner could confirm a signup a stranger made with their email, which makes the stranger's password work                                                        | The confirm page says to close it if they did not sign up; asking for the password was considered and declined           |
+| Auth.js's own endpoints for magic link and onboarding tokens skip the per IP limit                                                                                | The tokens are 256 bit random values that work once, so guessing is not possible                                         |
+| Timing on the link account form can show that an email has a pending link                                                                                         | The `/link-account` page already shows the same thing, for at most 10 minutes                                            |
+| An old password sign in can survive a reset if saving the reset stalls for about as long as a password check (250 ms), or two servers' clocks differ by that much | Never reproduced, in 60 timed rounds and a nonstop sign in loop; closing it fully needs the database's own clock         |
+| A magic link or onboarding sign in finishing within the same few milliseconds as a reset can survive it                                                           | It takes a live single use token; for a magic link that means access to the inbox, which could reset the password anyway |
 
 **Critical test scenarios**:
 

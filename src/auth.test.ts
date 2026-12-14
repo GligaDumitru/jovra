@@ -35,7 +35,7 @@ vi.mock("@/lib/rate-limit", () => ({
 }));
 vi.mock("@/lib/auth/security-log", () => ({ logSecurityEvent: vi.fn() }));
 vi.mock("@/models/User", () => ({
-  UserModel: { findOne: vi.fn() },
+  UserModel: { exists: vi.fn(), findOne: vi.fn() },
 }));
 
 import NextAuth from "next-auth";
@@ -93,6 +93,8 @@ beforeEach(() => {
   const allowed = { allowed: true, limit: 100, remaining: 99, retryAfterSeconds: 0 };
   vi.mocked(consumeRateLimitForIp).mockResolvedValue(allowed);
   vi.mocked(consumeAccountAttempt).mockResolvedValue(allowed);
+  // The password did not change while it was being checked.
+  vi.mocked(UserModel.exists).mockResolvedValue({ _id: USER_ID } as never);
   vi.resetModules();
 });
 
@@ -167,7 +169,69 @@ describe("password credentials provider", () => {
       email: "a@b.com",
       password: "correct-password",
     });
-    expect(result).toEqual({ id: "u1", email: "a@b.com", name: "Ana" });
+    expect(result).toEqual({
+      id: "u1",
+      email: "a@b.com",
+      name: "Ana",
+      provedAt: expect.any(Number),
+    });
+  });
+
+  // A reset can land while bcrypt is still comparing the old password.
+  describe("when the password is reset during the check", () => {
+    const account = {
+      _id: { toString: () => USER_ID },
+      email: "a@b.com",
+      name: "Ana",
+      passwordHash: "old-hash",
+      emailVerifiedAt: new Date(),
+    };
+
+    it("refuses the old password, keeping the charge", async () => {
+      vi.mocked(UserModel.findOne).mockResolvedValue(account as never);
+      vi.mocked(verifyPassword).mockResolvedValue(true);
+      vi.mocked(UserModel.exists).mockResolvedValue(null as never);
+      const config = await loadConfig();
+
+      expect(
+        await config.providers[1].authorize?.({ email: "a@b.com", password: "old-password" }),
+      ).toBeNull();
+
+      expect(UserModel.exists).toHaveBeenCalledWith({ _id: account._id, passwordHash: "old-hash" });
+      expect(refundAccountAttempt).not.toHaveBeenCalled();
+    });
+
+    it("issues no session when only the date of the reset gives it away", async () => {
+      vi.useFakeTimers();
+      try {
+        vi.mocked(UserModel.findOne).mockResolvedValueOnce(account as never);
+        vi.mocked(verifyPassword).mockImplementation(async () => {
+          vi.advanceTimersByTime(250);
+          return true;
+        });
+        const config = await loadConfig();
+        const user = await config.providers[1].authorize?.({
+          email: "a@b.com",
+          password: "old-password",
+        });
+
+        expect(user).not.toBeNull();
+
+        // The reset's date falls inside those 250 ms.
+        vi.mocked(UserModel.findOne).mockReturnValue(
+          queryMock({ ...account, sessionsValidFrom: new Date(Date.now() - 100) }) as never,
+        );
+        expect(
+          await config.callbacks.jwt({
+            token: {},
+            user: user as never,
+            account: { provider: "credentials" },
+          }),
+        ).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 });
 
@@ -253,7 +317,12 @@ describe("password provider rate limiting", () => {
       password: "correct",
     });
 
-    expect(result).toEqual({ id: "u1", email: "a@b.com", name: "Ana" });
+    expect(result).toEqual({
+      id: "u1",
+      email: "a@b.com",
+      name: "Ana",
+      provedAt: expect.any(Number),
+    });
     expect(refundRateLimitForIp).toHaveBeenCalledWith("auth-attempt");
     expect(refundAccountAttempt).toHaveBeenCalledWith("a@b.com");
   });

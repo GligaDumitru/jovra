@@ -80,3 +80,14 @@ export async function sendGithubLinkedEmail(to: string, at: Date, recoveryUrl: s
     "Failed to send GitHub linked email",
   );
 }
+
+export async function sendPasswordChangedEmail(to: string, at: Date, recoveryUrl: string) {
+  await deliver(
+    {
+      to,
+      subject: "Your Jovra password was changed",
+      html: `<p>The password of your Jovra account was changed on ${formatUtc(at)}. Every device was signed out, and any linked GitHub account was removed.</p><p>If this wasn't you, reset your password to secure your account:</p><p><a href="${recoveryUrl}">${recoveryUrl}</a></p>`,
+    },
+    "Failed to send password changed email",
+  );
+}

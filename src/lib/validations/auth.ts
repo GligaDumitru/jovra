@@ -1,11 +1,24 @@
 import { z } from "zod";
 
+// bcrypt reads only the first 72 bytes and ignores the rest without saying
+// so. Counted in bytes, not characters: an accented letter takes two or more.
+// Only where a password is chosen; signing in accepts what it always did.
+const MAX_PASSWORD_BYTES = 72;
+
+const newPassword = z
+  .string()
+  .min(8, "Password must be at least 8 characters")
+  .refine(
+    (value) => new TextEncoder().encode(value).length <= MAX_PASSWORD_BYTES,
+    "Password is too long. Use at most 72 characters, fewer with accents or emoji",
+  );
+
 // Shared between the signup form (client) and its Route Handler (server) —
 // one schema, one source of truth. Full auth flow lands in Epic 2.
 export const registerSchema = z.object({
   name: z.string().trim().min(1, "Name is required"),
   email: z.email("Enter a valid email"),
-  password: z.string().min(8, "Password must be at least 8 characters"),
+  password: newPassword,
 });
 
 export type RegisterInput = z.infer<typeof registerSchema>;
@@ -25,10 +38,16 @@ export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
 
 export const resetPasswordSchema = z.object({
   token: z.string().min(1, "Reset token is required"),
-  password: z.string().min(8, "Password must be at least 8 characters"),
+  password: newPassword,
 });
 
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
+
+export const verifyEmailSchema = z.object({
+  token: z.string().min(1, "Verification token is required"),
+});
+
+export type VerifyEmailInput = z.infer<typeof verifyEmailSchema>;
 
 // Passwordless magic-link sign-in (login-wizard.tsx) — same shared
 // client+server pattern as every other form here.

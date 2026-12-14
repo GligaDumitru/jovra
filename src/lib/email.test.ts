@@ -13,6 +13,7 @@ vi.mock("@/lib/env", () => ({
 import {
   sendGithubLinkedEmail,
   sendLoginLinkEmail,
+  sendPasswordChangedEmail,
   sendPasswordResetEmail,
   sendVerificationEmail,
 } from "@/lib/email";
@@ -86,6 +87,22 @@ describe("sendGithubLinkedEmail", () => {
     expect(message.to).toBe("a@b.com");
     expect(message.subject).toBe("GitHub was linked to your Jovra account");
     expect(message.html).toContain("12 December 2026, 14:05 UTC");
+    expect(message.html).toContain('href="https://jovra.test/forgot-password"');
+  });
+});
+
+describe("sendPasswordChangedEmail", () => {
+  it("says what happened, when in UTC, and how to recover", async () => {
+    send.mockResolvedValue({ error: null });
+    await sendPasswordChangedEmail(
+      "a@b.com",
+      new Date("2026-12-13T01:05:00+02:00"),
+      "https://jovra.test/forgot-password",
+    );
+    const message = send.mock.calls[0][0];
+    expect(message.to).toBe("a@b.com");
+    expect(message.subject).toBe("Your Jovra password was changed");
+    expect(message.html).toContain("12 December 2026, 23:05 UTC");
     expect(message.html).toContain('href="https://jovra.test/forgot-password"');
   });
 });
