@@ -2,7 +2,9 @@ import type { DefaultSession } from "next-auth";
 
 declare module "next-auth" {
   interface Session {
-    user: {
+    // Absent while the database cannot be reached: `auth()` then returns a
+    // session object with no user, so check `session?.user`, not `session`.
+    user?: {
       id: string;
     } & DefaultSession["user"];
   }
