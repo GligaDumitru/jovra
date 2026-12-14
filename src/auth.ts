@@ -84,6 +84,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         }
 
         await connectToDatabase();
+        // Before the account is read: the password check below takes long
+        // enough for a reset to land in the middle of it. See the jwt
+        // callback, which dates the session from here.
+        const provedAt = Date.now();
         const user = await UserModel.findOne({ email });
         // Old code's face-login branch bypassed bcrypt entirely — never skip it here.
         if (!user?.passwordHash || !user.emailVerifiedAt) {
@@ -103,7 +107,11 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           return null;
         }
 
-        const valid = await verifyPassword(parsed.data.password, user.passwordHash);
+        // Still the account's password once the check is done, too: a reset
+        // being saved right now carries a date slightly before `provedAt`.
+        const valid =
+          (await verifyPassword(parsed.data.password, user.passwordHash)) &&
+          (await UserModel.exists({ _id: user._id, passwordHash: user.passwordHash }));
         if (!valid) {
           logSecurityEvent({
             event: "sign_in_failed",
@@ -117,7 +125,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         await refundRateLimitForIp("auth-attempt");
         await refundAccountAttempt(email);
 
-        return { id: user._id.toString(), email: user.email, name: user.name };
+        return { id: user._id.toString(), email: user.email, name: user.name, provedAt };
       },
     }),
     // Passwordless sign-in — a separate provider since "prove a password"
@@ -267,8 +275,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       // Records when the credentials behind this session were actually
       // proved. The JWT's own `iat` can't serve: Auth.js re-signs the token
       // on every session check, so it always looks freshly issued.
+      // A password sign-in brings its own, earlier time, so a reset saved
+      // while the old password was being checked still ends it. The others
+      // must not: a magic link can itself end every earlier session, and its
+      // own sign-in has to come after that.
       if (user) {
-        token.authAt = Date.now();
+        token.authAt = user.provedAt ?? Date.now();
       }
 
       // The revocation check: a token predating the account's

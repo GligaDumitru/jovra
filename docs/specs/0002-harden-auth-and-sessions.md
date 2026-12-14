@@ -159,7 +159,7 @@ The takeover is one `findOneAndUpdate` filtered on `emailVerifiedAt: null`. If i
 3. Load the user: by `githubId` from `account.providerAccountId` for a GitHub sign in, by `user.id` for the other providers, by `token.sub` otherwise.
 4. If the load fails on a normal request because MongoDB cannot be reached (a server selection or network error), log it and return the token with `unavailable: true`. Return `null` for a `token.sub` that is not a valid id. Let any other error throw, as today, so a bug never looks like an outage. During a sign in, let every error throw, so no session is issued.
 5. If no user is found, return `null`.
-6. On a sign in, set `authAt` to now.
+6. On a sign in, set `authAt` to now. A password sign in uses the time just before it read the account instead, and is refused if the password changed while it was being checked, so a reset that lands during the check still ends it.
 7. Apply the existing `sessionsValidFrom` check, then copy the user's fields onto the token.
 
 The `session` callback sets `session.user = undefined` when the token is `unavailable`. Set the key explicitly and do not delete it: next-auth puts the raw token in `user` when the key is missing, which would look signed in to `src/proxy.ts`.
@@ -200,7 +200,7 @@ How a limit reaches the form: the credentials provider throws a `CredentialsSign
 
 | Action           | Value produced or displayed    | Source                                                                          |
 | ---------------- | ------------------------------ | ------------------------------------------------------------------------------- |
-| Session check    | age of the session             | `token.authAt`, set at sign in by the `jwt` callback                            |
+| Session check    | age of the session             | `token.authAt`, set at sign in by the `jwt` callback (step 6)                   |
 | Session check    | whether the session is revoked | `User.sessionsValidFrom`                                                        |
 | GitHub sign in   | verified email                 | GitHub `/user/emails`, entries with `verified: true`                            |
 | GitHub sign in   | GitHub id                      | `account.providerAccountId`                                                     |
