@@ -10,7 +10,12 @@ vi.mock("@/lib/env", () => ({
   env: { RESEND_API_KEY: "key", EMAIL_FROM: "noreply@jovra.test", EMAIL_TRANSPORT: "resend" },
 }));
 
-import { sendLoginLinkEmail, sendPasswordResetEmail, sendVerificationEmail } from "@/lib/email";
+import {
+  sendGithubLinkedEmail,
+  sendLoginLinkEmail,
+  sendPasswordResetEmail,
+  sendVerificationEmail,
+} from "@/lib/email";
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -66,6 +71,22 @@ describe("sendLoginLinkEmail", () => {
   it("throws when Resend reports an error", async () => {
     send.mockResolvedValue({ error: { message: "bounced" } });
     await expect(sendLoginLinkEmail("a@b.com", "url")).rejects.toThrow(/bounced/);
+  });
+});
+
+describe("sendGithubLinkedEmail", () => {
+  it("says what happened, when in UTC, and how to recover", async () => {
+    send.mockResolvedValue({ error: null });
+    await sendGithubLinkedEmail(
+      "a@b.com",
+      new Date("2026-12-12T16:05:00+02:00"),
+      "https://jovra.test/forgot-password",
+    );
+    const message = send.mock.calls[0][0];
+    expect(message.to).toBe("a@b.com");
+    expect(message.subject).toBe("GitHub was linked to your Jovra account");
+    expect(message.html).toContain("12 December 2026, 14:05 UTC");
+    expect(message.html).toContain('href="https://jovra.test/forgot-password"');
   });
 });
 

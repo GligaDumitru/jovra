@@ -81,7 +81,7 @@ Review sign in, sessions, tokens and account flows. Includes open hardening item
 - [x] Design it (spec): `/architect security auth and sessions`
 - [ ] Build it: `/develop security auth and sessions`
   - [x] Limits on every auth form, one entry point per flow, AC-1, AC-2, AC-3, AC-4, AC-17, AC-18
-  - [ ] GitHub identity: verified email only, lookup by GitHub id, unverified account takeover (H-6), AC-5, AC-6, AC-7, AC-16, AC-17
+  - [x] GitHub identity: verified email only, lookup by GitHub id, unverified account takeover (H-6), AC-5, AC-6, AC-7, AC-16, AC-17
   - [ ] Sessions: deleted users, 90 day cap, database outage (H-7), AC-10, AC-11, AC-12, AC-17
   - [ ] Single use tokens, verify email page, full recovery on reset (H-1), AC-2, AC-8, AC-9, AC-13, AC-14, AC-15, AC-16, AC-17
   - [ ] Close out: full suites and baseline compare, AC-19

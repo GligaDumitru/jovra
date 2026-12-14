@@ -34,6 +34,8 @@
     "passwordResetMessage": "Password reset. Sign in with your new password.",
     "emailVerifiedMessage": "Email verified. Sign in below.",
     "invalidTokenError": "That verification link is invalid or expired.",
+    "githubEmailUnverifiedError": "GitHub has no verified email for you. Verify your email in your GitHub settings and try again, or sign in with your email below.",
+    "githubUnavailableError": "GitHub did not respond. Try again in a moment, or sign in with your email below.",
     "tooManyPasswordAttempts": "Too many attempts. Try again in 15 minutes, or sign in with an email link.",
     "invalidResetLinkTitle": "Invalid reset link",
     "invalidResetLinkDescription": "This password reset link is missing its token.",

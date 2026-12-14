@@ -13,6 +13,7 @@ vi.mock("@/lib/rate-limit", () => ({
   consumeAccountAttempt: vi.fn(),
   refundAccountAttempt: vi.fn(),
 }));
+vi.mock("@/lib/auth/github", () => ({ completePendingGithubLink: vi.fn() }));
 vi.mock("@/lib/auth/security-log", () => ({ logSecurityEvent: vi.fn() }));
 vi.mock("@/models/User", () => ({
   UserModel: {
@@ -25,6 +26,7 @@ vi.mock("@/models/User", () => ({
   },
 }));
 
+import { completePendingGithubLink } from "@/lib/auth/github";
 import { logSecurityEvent } from "@/lib/auth/security-log";
 import {
   claimEmail,
@@ -408,68 +410,27 @@ describe("verifyLoginLinkToken", () => {
   // linkGithubAccount (no password to verify) — clicking this magic link
   // is its own proof of the same inbox ownership, so it completes any
   // still-pending link as a side effect instead of leaving it to expire.
-  it("completes a pending GitHub link when one is still unexpired", async () => {
-    const user = {
-      loginLinkTokenHash: "hash",
-      loginLinkTokenExpiresAt: new Date(Date.now() + 60_000),
-      emailVerifiedAt: new Date(),
-      pendingGithubId: "gh-123",
-      pendingGithubImage: "https://example.com/avatar.png",
-      pendingGithubLinkExpiresAt: new Date(Date.now() + 60_000),
-      githubId: null,
-      image: null,
-      save: vi.fn().mockResolvedValue(undefined),
-    };
-    vi.mocked(UserModel.findOne).mockResolvedValue(user as never);
+  // Whether there is one to complete is completePendingGithubLink's call.
+  it.each([true, false])(
+    "signs in after trying to complete a pending GitHub link (linked: %s)",
+    async (linked) => {
+      const user = {
+        emailVerifiedAt: null as Date | null,
+        pendingGithubId: "gh-123",
+        save: vi.fn().mockResolvedValue(undefined),
+      };
+      vi.mocked(UserModel.findOne).mockResolvedValue(user as never);
+      vi.mocked(completePendingGithubLink).mockResolvedValue(linked);
 
-    await verifyLoginLinkToken("good-token");
+      expect(await verifyLoginLinkToken("good-token")).toEqual({ success: true, user });
 
-    expect(user.githubId).toBe("gh-123");
-    expect(user.image).toBe("https://example.com/avatar.png");
-    expect(user.pendingGithubId).toBeNull();
-    expect(user.pendingGithubImage).toBeNull();
-    expect(user.pendingGithubLinkExpiresAt).toBeNull();
-  });
-
-  it("leaves an expired pending GitHub link untouched", async () => {
-    const user = {
-      loginLinkTokenHash: "hash",
-      loginLinkTokenExpiresAt: new Date(Date.now() + 60_000),
-      emailVerifiedAt: new Date(),
-      pendingGithubId: "gh-123",
-      pendingGithubImage: null,
-      pendingGithubLinkExpiresAt: new Date(Date.now() - 1_000),
-      githubId: null,
-      image: null,
-      save: vi.fn().mockResolvedValue(undefined),
-    };
-    vi.mocked(UserModel.findOne).mockResolvedValue(user as never);
-
-    await verifyLoginLinkToken("good-token");
-
-    expect(user.githubId).toBeNull();
-    expect(user.pendingGithubId).toBe("gh-123");
-  });
-
-  it("is a no-op for an account with no pending GitHub link", async () => {
-    const user = {
-      loginLinkTokenHash: "hash",
-      loginLinkTokenExpiresAt: new Date(Date.now() + 60_000),
-      emailVerifiedAt: new Date(),
-      pendingGithubId: null,
-      pendingGithubImage: null,
-      pendingGithubLinkExpiresAt: null,
-      githubId: null,
-      image: null,
-      save: vi.fn().mockResolvedValue(undefined),
-    };
-    vi.mocked(UserModel.findOne).mockResolvedValue(user as never);
-
-    const result = await verifyLoginLinkToken("good-token");
-
-    expect(result.success).toBe(true);
-    expect(user.githubId).toBeNull();
-  });
+      expect(completePendingGithubLink).toHaveBeenCalledExactlyOnceWith(user, "magic_link");
+      // It only links an account already saved as verified.
+      expect(user.save.mock.invocationCallOrder[0]).toBeLessThan(
+        vi.mocked(completePendingGithubLink).mock.invocationCallOrder[0],
+      );
+    },
+  );
 });
 
 describe("getPendingGithubLink", () => {
@@ -483,6 +444,7 @@ describe("getPendingGithubLink", () => {
 
     expect(UserModel.findOne).toHaveBeenCalledWith({
       email: "a@b.com",
+      emailVerifiedAt: { $ne: null },
       pendingGithubId: { $ne: null },
       pendingGithubLinkExpiresAt: { $gt: expect.any(Date) },
     });
@@ -601,12 +563,7 @@ describe("linkGithubAccount", () => {
     return {
       _id: { toString: () => "u1" },
       passwordHash: password ? await hashPassword(password) : null,
-      pendingGithubId: "gh-1" as string | null,
-      pendingGithubImage: "https://gh.com/avatar.png",
-      pendingGithubLinkExpiresAt: new Date(Date.now() + 60_000),
-      githubId: null,
-      image: null,
-      save: vi.fn().mockResolvedValue(undefined),
+      pendingGithubId: "gh-1",
     };
   }
 
@@ -626,6 +583,7 @@ describe("linkGithubAccount", () => {
 
     expect(UserModel.findOne).toHaveBeenCalledExactlyOnceWith({
       email: "a@b.com",
+      emailVerifiedAt: { $ne: null },
       pendingGithubId: { $ne: null },
       pendingGithubLinkExpiresAt: { $gt: expect.any(Date) },
     });
@@ -641,7 +599,7 @@ describe("linkGithubAccount", () => {
     const result = await linkGithubAccount({ email: "a@b.com", password: "correct-password" });
 
     expect(result).toMatchObject({ code: "rate_limited" });
-    expect(user.save).not.toHaveBeenCalled();
+    expect(completePendingGithubLink).not.toHaveBeenCalled();
     expect(refundAccountAttempt).not.toHaveBeenCalled();
   });
 
@@ -656,7 +614,7 @@ describe("linkGithubAccount", () => {
       error: "Incorrect password.",
     });
 
-    expect(user.save).not.toHaveBeenCalled();
+    expect(completePendingGithubLink).not.toHaveBeenCalled();
     expect(refundAccountAttempt).not.toHaveBeenCalled();
     expect(logSecurityEvent).toHaveBeenCalledExactlyOnceWith({
       event: "sign_in_failed",
@@ -666,17 +624,26 @@ describe("linkGithubAccount", () => {
     });
   });
 
-  it("links the account, clears pending fields and refunds the attempt on success", async () => {
+  it("links the account and refunds the attempt on success", async () => {
     const user = await pendingUser("correct-password");
     vi.mocked(UserModel.findOne).mockResolvedValue(user as never);
+    vi.mocked(completePendingGithubLink).mockResolvedValue(true);
 
     const result = await linkGithubAccount({ email: "a@b.com", password: "correct-password" });
 
     expect(result).toEqual({ success: true });
-    expect(user.githubId).toBe("gh-1");
-    expect(user.image).toBe("https://gh.com/avatar.png");
-    expect(user.pendingGithubId).toBeNull();
-    expect(user.save).toHaveBeenCalled();
+    expect(completePendingGithubLink).toHaveBeenCalledExactlyOnceWith(user, "password");
     expect(refundAccountAttempt).toHaveBeenCalledWith("a@b.com");
+  });
+
+  it("answers as expired when the link went away while the password was checked", async () => {
+    vi.mocked(UserModel.findOne).mockResolvedValue(
+      (await pendingUser("correct-password")) as never,
+    );
+    vi.mocked(completePendingGithubLink).mockResolvedValue(false);
+
+    expect(await linkGithubAccount({ email: "a@b.com", password: "correct-password" })).toEqual(
+      EXPIRED,
+    );
   });
 });

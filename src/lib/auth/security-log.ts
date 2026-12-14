@@ -7,10 +7,21 @@ type SecurityEvent =
   | {
       event: "sign_in_failed";
       provider: SignInProvider;
-      reason: "wrong_password" | "unusable_account" | "invalid_token";
+      reason:
+        | "wrong_password"
+        | "unusable_account"
+        | "invalid_token"
+        | "github_email_unverified"
+        | "github_unavailable";
       userId?: string;
     }
-  | { event: "rate_limited"; bucket: string };
+  | { event: "rate_limited"; bucket: string }
+  | { event: "email_verified"; method: "github"; userId: string }
+  | {
+      event: "github_linked";
+      method: "password" | "magic_link" | "github_verified_email";
+      userId: string;
+    };
 
 // One JSON line per security event, so a report can be investigated by
 // searching the logs. The fields are a closed set on purpose: none of them

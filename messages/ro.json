@@ -34,6 +34,8 @@
     "passwordResetMessage": "Parolă resetată. Autentifică-te cu noua parolă.",
     "emailVerifiedMessage": "E-mail confirmat. Autentifică-te mai jos.",
     "invalidTokenError": "Acel link de confirmare este invalid sau a expirat.",
+    "githubEmailUnverifiedError": "GitHub nu are nicio adresă de email confirmată pentru tine. Confirmă-ți adresa în setările GitHub și încearcă din nou sau autentifică-te mai jos cu emailul tău.",
+    "githubUnavailableError": "GitHub nu a răspuns. Încearcă din nou peste câteva momente sau autentifică-te mai jos cu emailul tău.",
     "tooManyPasswordAttempts": "Prea multe încercări. Încearcă din nou peste 15 minute sau autentifică-te cu un link primit pe email.",
     "invalidResetLinkTitle": "Link de resetare invalid",
     "invalidResetLinkDescription": "Acestui link de resetare a parolei îi lipsește tokenul.",

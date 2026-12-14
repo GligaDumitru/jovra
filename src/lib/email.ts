@@ -61,3 +61,22 @@ export async function sendLoginLinkEmail(to: string, loginUrl: string) {
     "Failed to send login link email",
   );
 }
+
+// "12 December 2026, 14:05 UTC". Always UTC: the server does not know the
+// reader's timezone, so the email has to name the one it used.
+function formatUtc(at: Date): string {
+  const date = at.toLocaleDateString("en-GB", { dateStyle: "long", timeZone: "UTC" });
+  const time = at.toLocaleTimeString("en-GB", { timeStyle: "short", timeZone: "UTC" });
+  return `${date}, ${time} UTC`;
+}
+
+export async function sendGithubLinkedEmail(to: string, at: Date, recoveryUrl: string) {
+  await deliver(
+    {
+      to,
+      subject: "GitHub was linked to your Jovra account",
+      html: `<p>A GitHub account was linked to your Jovra account on ${formatUtc(at)}. It can now be used to sign in.</p><p>If this wasn't you, reset your password to secure your account:</p><p><a href="${recoveryUrl}">${recoveryUrl}</a></p>`,
+    },
+    "Failed to send GitHub linked email",
+  );
+}

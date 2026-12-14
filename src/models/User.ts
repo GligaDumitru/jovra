@@ -48,8 +48,8 @@ const userSchema = new Schema(
     onboardingClaimTokenExpiresAt: { type: Date, default: null },
     // Set on a GitHub sign-in whose email matches an existing account that
     // isn't linked to this GitHub identity yet — holds the pending identity
-    // until /link-account's password check confirms the link (auth.ts's
-    // signIn callback never links silently). Cleared on link or expiry.
+    // until /link-account's password check confirms the link
+    // (lib/auth/github.ts never links a verified account silently).
     pendingGithubId: { type: String, default: null },
     pendingGithubImage: { type: String, default: null },
     pendingGithubLinkExpiresAt: { type: Date, default: null },
