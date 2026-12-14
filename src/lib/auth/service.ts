@@ -312,8 +312,17 @@ export async function verifyLoginLinkToken(token: string) {
   // verify. Clicking this magic link proves the same inbox ownership a
   // password would, so if a link attempt is still pending and unexpired,
   // complete it here instead of leaving it to silently time out. After the
-  // save, and with its result ignored: the sign-in stands on its own.
-  await completePendingGithubLink(user, "magic_link");
+  // save, and with its outcome ignored, even an error: the token is already
+  // spent, so failing here would cost the visitor a sign-in they proved.
+  try {
+    await completePendingGithubLink(user, "magic_link");
+  } catch (error) {
+    // The name only: a database error can quote the values it was given.
+    console.error(
+      "Failed to complete a pending GitHub link",
+      error instanceof Error ? error.name : "unknown",
+    );
+  }
 
   return { success: true as const, user };
 }
@@ -400,10 +409,12 @@ export async function linkGithubAccount(input: LinkGithubAccountInput) {
     return { error: "Incorrect password." as const, code: "wrong_password" as const };
   }
 
+  // Before the link, which can still fail: only wrong passwords count.
+  await refundAccountAttempt(input.email);
+
   if (!(await completePendingGithubLink(user, "password"))) {
     return LINK_EXPIRED;
   }
-  await refundAccountAttempt(input.email);
 
   return { success: true as const };
 }

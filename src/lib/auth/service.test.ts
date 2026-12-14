@@ -431,6 +431,25 @@ describe("verifyLoginLinkToken", () => {
       );
     },
   );
+
+  it("still signs in when completing the GitHub link throws, logging only the error name", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    const user = {
+      emailVerifiedAt: new Date(),
+      pendingGithubId: "gh-123",
+      save: vi.fn().mockResolvedValue(undefined),
+    };
+    vi.mocked(UserModel.findOne).mockResolvedValue(user as never);
+    vi.mocked(completePendingGithubLink).mockRejectedValue(new Error("failed for a@b.com"));
+
+    expect(await verifyLoginLinkToken("good-token")).toEqual({ success: true, user });
+
+    expect(consoleError).toHaveBeenCalledExactlyOnceWith(
+      "Failed to complete a pending GitHub link",
+      "Error",
+    );
+    consoleError.mockRestore();
+  });
 });
 
 describe("getPendingGithubLink", () => {
@@ -636,7 +655,7 @@ describe("linkGithubAccount", () => {
     expect(refundAccountAttempt).toHaveBeenCalledWith("a@b.com");
   });
 
-  it("answers as expired when the link went away while the password was checked", async () => {
+  it("answers as expired, and refunds, when the link went away while the password was checked", async () => {
     vi.mocked(UserModel.findOne).mockResolvedValue(
       (await pendingUser("correct-password")) as never,
     );
@@ -645,5 +664,6 @@ describe("linkGithubAccount", () => {
     expect(await linkGithubAccount({ email: "a@b.com", password: "correct-password" })).toEqual(
       EXPIRED,
     );
+    expect(refundAccountAttempt).toHaveBeenCalledWith("a@b.com");
   });
 });
