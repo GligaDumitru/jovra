@@ -291,6 +291,9 @@ describe("uploadCvAction", () => {
       token: "claim-token",
       redirect: false,
     });
+    // The new session isn't readable until the next request, so the owner
+    // has to be handed over rather than looked up.
+    expect(createResumeFromImport).toHaveBeenCalledWith(expect.anything(), "u1");
     expect(result).toEqual({ id: "new-id" });
   });
 

@@ -987,6 +987,36 @@ describe("createResumeFromImport", () => {
     ).rejects.toThrow("Sign in required");
   });
 
+  // "Upload my CV" signs the visitor in and saves the resume in one
+  // request, where the new session cannot be read yet.
+  it("creates the resume for a given user without reading the session", async () => {
+    vi.mocked(getSession).mockResolvedValue(null);
+    vi.mocked(ResumeModel.create).mockResolvedValue({ _id: "new-id" } as never);
+
+    await service.createResumeFromImport(
+      {
+        personalDetails: {
+          fullName: "Ada Lovelace",
+          headline: "",
+          email: "",
+          phone: "",
+          location: "",
+          summary: "",
+          nationality: "",
+        },
+        links: [],
+        employment: [],
+        education: [],
+        skills: [],
+        languages: [],
+        customSections: [],
+      },
+      "u1",
+    );
+
+    expect(ResumeModel.create).toHaveBeenCalledWith(expect.objectContaining({ userId: "u1" }));
+  });
+
   it("assigns a fresh id to every entry and sanitizes description HTML", async () => {
     vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
     vi.mocked(ResumeModel.create).mockResolvedValue({ _id: "new-id" } as never);
