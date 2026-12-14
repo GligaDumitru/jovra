@@ -55,6 +55,10 @@ export function LoginWizard({ labels }: { labels: LoginWizardLabels }) {
           setEmail(nextEmail);
           setStep("link-sent");
         }}
+        onUsePassword={(nextEmail) => {
+          setEmail(nextEmail);
+          setStep("password");
+        }}
       />
     );
   }
@@ -69,9 +73,11 @@ export function LoginWizard({ labels }: { labels: LoginWizardLabels }) {
 function StartStep({
   labels,
   onLinkSent,
+  onUsePassword,
 }: {
   labels: LoginWizardLabels;
   onLinkSent: (email: string) => void;
+  onUsePassword: (email: string) => void;
 }) {
   const [error, setError] = useState<string | null>(null);
   const {
@@ -117,6 +123,17 @@ function StartStep({
           <p role="alert" aria-live="polite" className="t-body text-destructive">
             {error}
           </p>
+        )}
+        {/* A refused link must not block password sign-in: anyone can use up
+            the mail budget of an address they know. */}
+        {error && (
+          <button
+            type="button"
+            onClick={handleSubmit((data) => onUsePassword(data.email))}
+            className="t-body cursor-pointer self-start rounded text-muted-foreground underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            {labels.usePasswordInstead}
+          </button>
         )}
         <Button type="submit" disabled={isSubmitting}>
           {isSubmitting ? labels.sendingLink : labels.next}

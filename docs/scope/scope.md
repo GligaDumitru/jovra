@@ -87,7 +87,7 @@ Review sign in, sessions, tokens and account flows. Includes open hardening item
   - [ ] Close out: full suites and baseline compare, AC-19
 - [ ] Verify it: `/check verify security auth and sessions`
 - [ ] Test it: `/test security auth and sessions`
-- [ ] Review it (fresh model): `/check review security auth and sessions`
+- [x] Review it (fresh model): `/check review security auth and sessions`
 - [ ] Document it: `/document security auth and sessions`
 
 ### 3. Security: resume data access and server actions · needs a decision

@@ -114,7 +114,7 @@ export async function forgotPasswordAction(input: ForgotPasswordInput): Promise<
 
   // Metered per recipient, with a per-source ceiling alongside it. Checked
   // before the lookup, so a refusal says nothing about the account.
-  const budget = await consumeEmailRateLimit(parsed.data.email);
+  const budget = await consumeEmailRateLimit(parsed.data.email, "email-reset");
   if (!budget.allowed) {
     return { error: TOO_MANY_REQUESTS };
   }

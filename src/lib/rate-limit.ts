@@ -23,6 +23,7 @@ export type RateLimitBucket =
   | "ai"
   | "auth-attempt"
   | "auth-attempt-account"
+  | "email-reset"
   | "email-send"
   | "email-source"
   | "export"
@@ -60,6 +61,10 @@ const POLICIES: Record<RateLimitBucket, BucketPolicy> = {
   // whole passwordless sign-in flow starts with this action, so keying it
   // on the sender's address would lock out everyone behind a shared one.
   "email-send": { limit: 20, windowMs: HOUR },
+  // Password reset mail, apart from email-send: anyone can spend this one
+  // by typing an address into the forgot password form, and that must not
+  // use up the sign-in links of the person who owns it.
+  "email-reset": { limit: 20, windowMs: HOUR },
   // The companion ceiling, keyed on the source: spraying one message each
   // at thousands of addresses never trips the per-recipient bucket. Set
   // far above any human's use of a sign-in form.
@@ -77,6 +82,7 @@ const POLICIES: Record<RateLimitBucket, BucketPolicy> = {
 const SECURITY_BUCKETS: ReadonlySet<RateLimitBucket> = new Set<RateLimitBucket>([
   "auth-attempt",
   "auth-attempt-account",
+  "email-reset",
   "email-send",
   "email-source",
   "signup",
@@ -171,8 +177,11 @@ export async function refundRateLimit(bucket: RateLimitBucket, key: string): Pro
 // inbox be bombed) and per source (don't let one caller spray thousands
 // of addresses). Both are consumed, so neither axis can be sidestepped
 // by varying the other.
-export async function consumeEmailRateLimit(recipient: string): Promise<RateLimitResult> {
-  const perRecipient = await consumeRateLimit("email-send", `email:${recipient.toLowerCase()}`);
+export async function consumeEmailRateLimit(
+  recipient: string,
+  bucket: "email-send" | "email-reset" = "email-send",
+): Promise<RateLimitResult> {
+  const perRecipient = await consumeRateLimit(bucket, `email:${recipient.toLowerCase()}`);
   // Short-circuit rather than charge both: a caller hammering one
   // recipient would otherwise keep spending the source budget on
   // requests that were already refused, and that budget is shared by

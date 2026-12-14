@@ -173,6 +173,13 @@ describe("consumeEmailRateLimit", () => {
     expect(ids[1]).toMatch(/^email-source:ip:198\.51\.100\.4:\d+$/);
   });
 
+  it("keeps password reset mail out of the sign-in link budget", async () => {
+    countReturns(1);
+    await consumeEmailRateLimit("ada@example.com", "email-reset");
+    expect(chargedIds()[0]).toMatch(/^email-reset:email:ada@example\.com:\d+$/);
+    expect(chargedIds()[1]).toMatch(/^email-source:/);
+  });
+
   it("refuses once the recipient's own budget is spent", async () => {
     countReturns(21);
     await expect(consumeEmailRateLimit("ada@example.com")).resolves.toMatchObject({

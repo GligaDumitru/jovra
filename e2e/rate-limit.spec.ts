@@ -30,7 +30,7 @@ test("mail to one address stops at the limit, without affecting other addresses"
   await page.goto("/forgot-password");
   await page.getByLabel("Email").fill(E2E_RATE_LIMIT_USER.email);
 
-  // The email-send bucket allows 20 per hour per recipient. Sequential,
+  // The email-reset bucket allows 20 per hour per recipient. Sequential,
   // not parallel: the point is the count, and concurrent requests would
   // only prove the upsert is atomic (covered in the unit tests).
   for (let attempt = 0; attempt < 20; attempt++) {
@@ -46,6 +46,14 @@ test("mail to one address stops at the limit, without affecting other addresses"
   await page.getByLabel("Email").fill("someone-else@jovra.test");
   await submit(page, "Send reset link");
   await expect(page.getByText("a reset link is on its way")).toBeVisible();
+
+  // Nor may it stop the owner of that inbox from signing in.
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(E2E_RATE_LIMIT_USER.email);
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "Use password instead" }).click();
+  await expect(page.getByLabel("Password")).toBeVisible();
+  await expect(page.getByText("Too many requests")).toBeHidden();
 });
 
 test("20 wrong passwords block password sign-in on an account, but not its magic link", async ({

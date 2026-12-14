@@ -188,7 +188,7 @@ describe("forgotPasswordAction", () => {
     vi.mocked(consumeEmailRateLimit).mockResolvedValue(REFUSED);
     const result = await forgotPasswordAction({ email: "a@b.com" });
     expect(result).toEqual({ error: "Too many requests. Try again in a little while." });
-    expect(consumeEmailRateLimit).toHaveBeenCalledWith("a@b.com");
+    expect(consumeEmailRateLimit).toHaveBeenCalledWith("a@b.com", "email-reset");
     expect(requestPasswordReset).not.toHaveBeenCalled();
   });
 });

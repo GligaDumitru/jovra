@@ -73,6 +73,21 @@ describe("LoginWizard — start step", () => {
     expect(await screen.findByText("Too many requests.")).toBeInTheDocument();
     expect(screen.queryByText("Check your inbox")).not.toBeInTheDocument();
   });
+
+  // Anyone can use up the mail budget of an address they know, so a refused
+  // link must leave password sign-in reachable.
+  it("still lets the user sign in with a password when the link is refused", async () => {
+    vi.mocked(requestLoginLinkAction).mockResolvedValue({ error: "Too many requests." });
+    vi.mocked(loginAction).mockResolvedValue(undefined);
+    render(<LoginWizard labels={labels} />);
+    expect(screen.queryByRole("button", { name: "Use password instead" })).not.toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Email"), "a@b.com");
+    await userEvent.click(screen.getByRole("button", { name: "Next" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Use password instead" }));
+    await userEvent.type(await screen.findByLabelText("Password"), "correct-password");
+    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(loginAction).toHaveBeenCalledWith({ email: "a@b.com", password: "correct-password" });
+  });
 });
 
 describe("LoginWizard — link-sent step", () => {
