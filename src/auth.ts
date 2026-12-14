@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 
+import { isValidObjectId } from "mongoose";
 import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import GitHub from "next-auth/providers/github";
@@ -8,7 +9,7 @@ import { fetchGithubProfile, resolveGithubSignIn } from "@/lib/auth/github";
 import { hashPassword, verifyPassword } from "@/lib/auth/password";
 import { logSecurityEvent, type SignInProvider } from "@/lib/auth/security-log";
 import { consumeOnboardingClaimToken, verifyLoginLinkToken } from "@/lib/auth/service";
-import { connectToDatabase } from "@/lib/db";
+import { connectToDatabase, isDatabaseUnreachable } from "@/lib/db";
 import {
   consumeAccountAttempt,
   consumeRateLimitForIp,
@@ -18,7 +19,12 @@ import {
 import { loginSchema } from "@/lib/validations/auth";
 import { UserModel } from "@/models/User";
 
+// How long an unused session lasts. Every visit renews it.
 const SESSION_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
+
+// How long a session lasts after the actual sign in, however often it is
+// used. Without it, a stolen cookie that is used now and then never expires.
+const SIGN_IN_MAX_AGE_MS = 90 * 24 * 60 * 60 * 1000;
 
 // A bcrypt hash of a value nobody holds, for the sign-in paths that have
 // no stored hash to compare against (see the credentials provider below).
@@ -41,7 +47,7 @@ class RateLimitedSignin extends CredentialsSignin {
 export const { handlers, auth, signIn, signOut } = NextAuth({
   // 30 days is Auth.js's own default; stated here so it is a decision
   // rather than something inherited, and so the number sits next to the
-  // revocation check in the jwt callback that bounds its blast radius.
+  // checks in the jwt callback that bound its blast radius.
   session: { strategy: "jwt", maxAge: SESSION_MAX_AGE_SECONDS },
   pages: {
     signIn: "/login",
@@ -196,56 +202,105 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     // for a resume builder's traffic scale, and matches the DB-is-the-
     // source-of-truth assumption every other server-rendered page here
     // already makes.
+    //
+    // It is also the only place a session can end early, since sessions are
+    // signed cookies with no server-side record. Returning null makes
+    // Auth.js clear the cookie. So does throwing, which is why an unreachable
+    // database is caught below: it must not sign everyone out.
+    //
+    // `user` is only present on the sign-in call.
     async jwt({ token, user, account }) {
-      await connectToDatabase();
+      delete token.unavailable;
+
+      if (!user) {
+        if (typeof token.authAt !== "number" || Date.now() - token.authAt > SIGN_IN_MAX_AGE_MS) {
+          logSecurityEvent({ event: "session_ended", reason: "expired", userId: token.sub });
+          return null;
+        }
+        // Mongoose would throw on an id it cannot cast.
+        if (!token.sub || !isValidObjectId(token.sub)) {
+          logSecurityEvent({ event: "session_ended", reason: "user_missing" });
+          return null;
+        }
+      }
+
       // By identity, never by email: a linked GitHub account can report an
       // address that belongs to someone else here. For GitHub, `user.id` is
       // a random value Auth.js made up, so the GitHub id is the only key.
-      const userId = user ? user.id : token.sub;
+      const lookupId = user ? user.id : token.sub;
       const filter =
         user && account?.provider === "github"
           ? { githubId: account.providerAccountId }
-          : userId
-            ? { _id: userId }
+          : lookupId
+            ? { _id: lookupId }
             : null;
-      const dbUser = filter ? await UserModel.findOne(filter).lean() : null;
-      if (dbUser) {
-        // `user` is only present on the sign-in call, so this records when
-        // the credentials behind this session were actually proved. The
-        // JWT's own `iat` can't serve: Auth.js re-signs the token on every
-        // session check, so it always looks freshly issued.
-        if (user) {
-          token.authAt = Date.now();
-        }
 
-        // The revocation check. Returning null from this callback makes
-        // Auth.js clear the session cookie and treat the request as signed
-        // out — the only way to kill a stateless JWT before it expires. A
-        // token predating the account's sessionsValidFrom (set by
-        // resetPassword) is one of those the reset was meant to evict, and
-        // so is a token from before this field existed, which carries no
-        // authAt at all.
-        const validFrom = dbUser.sessionsValidFrom?.getTime();
-        if (validFrom && !(typeof token.authAt === "number" && token.authAt >= validFrom)) {
-          return null;
+      let dbUser;
+      try {
+        await connectToDatabase();
+        dbUser = filter ? await UserModel.findOne(filter).lean() : null;
+      } catch (error) {
+        // A sign-in always fails here, so no session is issued unchecked.
+        // So does any error that is not an outage.
+        if (user || !isDatabaseUnreachable(error)) {
+          throw error;
         }
+        logSecurityEvent({
+          event: "session_check_unavailable",
+          error: error.name,
+          userId: token.sub,
+        });
+        token.unavailable = true;
+        return token;
+      }
 
-        token.sub = dbUser._id.toString();
-        token.name = dbUser.name;
-        token.email = dbUser.email;
-        token.picture = dbUser.image ?? null;
+      if (!dbUser) {
+        logSecurityEvent({
+          event: "session_ended",
+          reason: "user_missing",
+          // On a GitHub sign-in `user.id` is made up, so it names nobody.
+          userId: user ? undefined : token.sub,
+        });
+        return null;
+      }
 
-        if (user && account) {
-          logSecurityEvent({
-            event: "sign_in",
-            provider: account.provider as SignInProvider,
-            userId: dbUser._id.toString(),
-          });
-        }
+      // Records when the credentials behind this session were actually
+      // proved. The JWT's own `iat` can't serve: Auth.js re-signs the token
+      // on every session check, so it always looks freshly issued.
+      if (user) {
+        token.authAt = Date.now();
+      }
+
+      // The revocation check: a token predating the account's
+      // sessionsValidFrom (set by resetPassword) is one of those the reset
+      // was meant to evict.
+      const userId = dbUser._id.toString();
+      const validFrom = dbUser.sessionsValidFrom?.getTime();
+      if (validFrom && !(typeof token.authAt === "number" && token.authAt >= validFrom)) {
+        logSecurityEvent({ event: "session_ended", reason: "revoked", userId });
+        return null;
+      }
+
+      token.sub = userId;
+      token.name = dbUser.name;
+      token.email = dbUser.email;
+      token.picture = dbUser.image ?? null;
+
+      if (user && account) {
+        logSecurityEvent({
+          event: "sign_in",
+          provider: account.provider as SignInProvider,
+          userId,
+        });
       }
       return token;
     },
     async session({ session, token }) {
+      if (token.unavailable) {
+        // Set to undefined, not deleted: next-auth fills a missing `user`
+        // with the raw token, which src/proxy.ts would read as signed in.
+        return Object.assign(session, { user: undefined });
+      }
       if (session.user && token.sub) {
         session.user.id = token.sub;
       }

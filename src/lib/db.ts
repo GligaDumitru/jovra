@@ -18,15 +18,55 @@ const cache: MongooseCache = global.mongooseCache ?? {
 };
 global.mongooseCache = cache;
 
+// How long a query waits for a reachable server before it fails, for every
+// query in the app. The driver's default is 30 seconds, which leaves a
+// visitor staring at a blank page for the length of an outage.
+const SERVER_SELECTION_TIMEOUT_MS = 5000;
+
 export async function connectToDatabase() {
   if (cache.conn) {
     return cache.conn;
   }
 
-  if (!cache.promise) {
-    cache.promise = mongoose.connect(env.MONGODB_URI);
+  cache.promise ??= mongoose.connect(env.MONGODB_URI, {
+    serverSelectionTimeoutMS: SERVER_SELECTION_TIMEOUT_MS,
+  });
+
+  const attempt = cache.promise;
+  try {
+    cache.conn = await attempt;
+  } catch (error) {
+    // Forget the failed attempt, or this instance would keep answering with
+    // it long after the database is back. Only this one: another caller may
+    // have started a new attempt already.
+    if (cache.promise === attempt) {
+      cache.promise = null;
+    }
+    throw error;
+  }
+  return cache.conn;
+}
+
+// Whether an error means MongoDB could not be reached, as opposed to a query
+// or a setting that is wrong. Kept narrow, so a bug never looks like an
+// outage.
+export function isDatabaseUnreachable(error: unknown): error is Error {
+  if (
+    // Mongoose replaces the driver's error with its own on the first
+    // connection; later queries throw the driver's.
+    error instanceof mongoose.Error.MongooseServerSelectionError ||
+    error instanceof mongoose.mongo.MongoServerSelectionError ||
+    error instanceof mongoose.mongo.MongoNetworkError
+  ) {
+    return true;
   }
 
-  cache.conn = await cache.promise;
-  return cache.conn;
+  // A mongodb+srv address is looked up in DNS first, and the driver passes
+  // a failed lookup on as Node's own error (syscall "querySrv" or "queryTxt").
+  return (
+    error instanceof Error &&
+    "syscall" in error &&
+    typeof error.syscall === "string" &&
+    error.syscall.startsWith("query")
+  );
 }

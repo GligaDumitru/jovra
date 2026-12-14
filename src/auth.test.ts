@@ -26,7 +26,7 @@ vi.mock("@/lib/auth/service", () => ({
   verifyLoginLinkToken: vi.fn(),
   consumeOnboardingClaimToken: vi.fn(),
 }));
-vi.mock("@/lib/db", () => ({ connectToDatabase: vi.fn().mockResolvedValue(undefined) }));
+vi.mock("@/lib/db", () => ({ connectToDatabase: vi.fn(), isDatabaseUnreachable: vi.fn() }));
 vi.mock("@/lib/rate-limit", () => ({
   consumeAccountAttempt: vi.fn(),
   consumeRateLimitForIp: vi.fn(),
@@ -45,6 +45,7 @@ import { fetchGithubProfile, resolveGithubSignIn } from "@/lib/auth/github";
 import { hashPassword, verifyPassword } from "@/lib/auth/password";
 import { logSecurityEvent } from "@/lib/auth/security-log";
 import { consumeOnboardingClaimToken, verifyLoginLinkToken } from "@/lib/auth/service";
+import { connectToDatabase, isDatabaseUnreachable } from "@/lib/db";
 import {
   consumeAccountAttempt,
   consumeRateLimitForIp,
@@ -52,6 +53,10 @@ import {
   refundRateLimitForIp,
 } from "@/lib/rate-limit";
 import { UserModel } from "@/models/User";
+
+// Session checks refuse an id that is not a MongoDB one, so these are real.
+const USER_ID = "65f000000000000000000001";
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 function queryMock(resolvedValue: unknown) {
   return { lean: vi.fn().mockResolvedValue(resolvedValue) };
@@ -318,7 +323,10 @@ describe("security events", () => {
       user: { id: "u1", email: "a@b.com" } as never,
       account: { provider: "credentials" },
     });
-    await config.callbacks.jwt({ token: { sub: "u1" }, user: undefined as never });
+    await config.callbacks.jwt({
+      token: { sub: USER_ID, authAt: Date.now() },
+      user: undefined as never,
+    });
 
     expect(logSecurityEvent).toHaveBeenCalledExactlyOnceWith({
       event: "sign_in",
@@ -463,23 +471,26 @@ describe("jwt callback", () => {
   it("re-reads current name/email/picture from the DB by token.sub on subsequent requests (no user present)", async () => {
     vi.mocked(UserModel.findOne).mockReturnValue(
       queryMock({
-        _id: { toString: () => "existing" },
+        _id: { toString: () => USER_ID },
         name: "Renamed Later",
         email: "a@b.com",
         image: null,
       }) as never,
     );
     const config = await loadConfig();
+    const authAt = Date.now() - DAY_MS;
     const token = await config.callbacks.jwt({
-      token: { sub: "existing", name: "Stale Name", email: "a@b.com" },
+      token: { sub: USER_ID, authAt, name: "Stale Name", email: "a@b.com" },
       user: undefined as never,
     });
-    expect(UserModel.findOne).toHaveBeenCalledWith({ _id: "existing" });
+    expect(UserModel.findOne).toHaveBeenCalledWith({ _id: USER_ID });
     expect(token).toEqual({
-      sub: "existing",
+      sub: USER_ID,
       name: "Renamed Later",
       email: "a@b.com",
       picture: null,
+      // Never moved forward by a visit, or the 90 day cap would mean nothing.
+      authAt,
     });
   });
 
@@ -515,15 +526,6 @@ describe("jwt callback", () => {
 
     expect(UserModel.findOne).toHaveBeenCalledExactlyOnceWith({ _id: "u1" });
   });
-
-  it("leaves the token untouched when there's no sub and no user to look up", async () => {
-    const config = await loadConfig();
-    const token = await config.callbacks.jwt({
-      token: {},
-      user: undefined as never,
-    });
-    expect(token).toEqual({});
-  });
 });
 
 // Sessions are stateless JWTs with no server-side record, so a password
@@ -532,10 +534,10 @@ describe("jwt callback", () => {
 // their account is compromised. resetPassword stamps sessionsValidFrom and
 // this callback, which already re-reads the user on every session check,
 // turns that into revocation.
-describe("jwt callback session revocation", () => {
-  function dbUser(fields: Record<string, unknown>) {
+describe("jwt callback session checks", () => {
+  function dbUser(fields: Record<string, unknown> = {}) {
     return queryMock({
-      _id: { toString: () => "u1" },
+      _id: { toString: () => USER_ID },
       name: "Ana",
       email: "a@b.com",
       image: null,
@@ -543,61 +545,37 @@ describe("jwt callback session revocation", () => {
     });
   }
 
-  it("revokes a token whose sign-in predates sessionsValidFrom", async () => {
-    vi.mocked(UserModel.findOne).mockReturnValue(
-      dbUser({ sessionsValidFrom: new Date(2_000) }) as never,
-    );
+  async function check(token: Record<string, unknown>) {
     const config = await loadConfig();
+    return config.callbacks.jwt({ token, user: undefined as never });
+  }
 
-    const token = await config.callbacks.jwt({
-      token: { sub: "u1", authAt: 1_000 },
-      user: undefined as never,
-    });
+  it("revokes a token whose sign-in predates sessionsValidFrom", async () => {
+    const now = Date.now();
+    vi.mocked(UserModel.findOne).mockReturnValue(
+      dbUser({ sessionsValidFrom: new Date(now - 1_000) }) as never,
+    );
 
     // Null is what makes Auth.js clear the session cookie.
-    expect(token).toBeNull();
+    expect(await check({ sub: USER_ID, authAt: now - 2_000 })).toBeNull();
+    expect(logSecurityEvent).toHaveBeenCalledExactlyOnceWith({
+      event: "session_ended",
+      reason: "revoked",
+      userId: USER_ID,
+    });
   });
 
   it("keeps a token whose sign-in came after sessionsValidFrom", async () => {
+    const now = Date.now();
     vi.mocked(UserModel.findOne).mockReturnValue(
-      dbUser({ sessionsValidFrom: new Date(2_000) }) as never,
+      dbUser({ sessionsValidFrom: new Date(now - 2_000) }) as never,
     );
-    const config = await loadConfig();
 
-    const token = await config.callbacks.jwt({
-      token: { sub: "u1", authAt: 3_000 },
-      user: undefined as never,
+    expect(await check({ sub: USER_ID, authAt: now - 1_000 })).toMatchObject({
+      sub: USER_ID,
+      authAt: now - 1_000,
     });
-
-    expect(token).toMatchObject({ sub: "u1", authAt: 3_000 });
-  });
-
-  // Tokens minted before sessionsValidFrom existed carry no authAt. They
-  // are by definition older than any revocation, so they have to go.
-  it("revokes a token with no authAt once the account has a revocation stamp", async () => {
-    vi.mocked(UserModel.findOne).mockReturnValue(
-      dbUser({ sessionsValidFrom: new Date(2_000) }) as never,
-    );
-    const config = await loadConfig();
-
-    const token = await config.callbacks.jwt({
-      token: { sub: "u1" },
-      user: undefined as never,
-    });
-
-    expect(token).toBeNull();
-  });
-
-  it("leaves sessions alone on an account that has never revoked", async () => {
-    vi.mocked(UserModel.findOne).mockReturnValue(dbUser({ sessionsValidFrom: null }) as never);
-    const config = await loadConfig();
-
-    const token = await config.callbacks.jwt({
-      token: { sub: "u1" },
-      user: undefined as never,
-    });
-
-    expect(token).toMatchObject({ sub: "u1" });
+    expect(logSecurityEvent).not.toHaveBeenCalled();
   });
 
   // The signing-in-again case: the stamp is in the past by the time the
@@ -611,10 +589,115 @@ describe("jwt callback session revocation", () => {
 
     const token = await config.callbacks.jwt({
       token: {},
-      user: { id: "u1", email: "a@b.com" } as never,
+      user: { id: USER_ID, email: "a@b.com" } as never,
     });
 
-    expect(token).toMatchObject({ sub: "u1" });
+    expect(token).toMatchObject({ sub: USER_ID });
+  });
+
+  it("keeps a session 89 days after its sign-in", async () => {
+    vi.mocked(UserModel.findOne).mockReturnValue(dbUser() as never);
+    expect(await check({ sub: USER_ID, authAt: Date.now() - 89 * DAY_MS })).toMatchObject({
+      sub: USER_ID,
+    });
+  });
+
+  it.each([
+    ["91 days after its sign-in", { authAt: Date.now() - 91 * DAY_MS }],
+    ["with no recorded sign-in time", {}],
+  ])("ends a session %s, without asking the database", async (_, fields) => {
+    expect(await check({ sub: USER_ID, ...fields })).toBeNull();
+    expect(connectToDatabase).not.toHaveBeenCalled();
+    expect(logSecurityEvent).toHaveBeenCalledExactlyOnceWith({
+      event: "session_ended",
+      reason: "expired",
+      userId: USER_ID,
+    });
+  });
+
+  it("ends the session of a user who no longer exists", async () => {
+    vi.mocked(UserModel.findOne).mockReturnValue(queryMock(null) as never);
+
+    expect(await check({ sub: USER_ID, authAt: Date.now() })).toBeNull();
+    expect(logSecurityEvent).toHaveBeenCalledExactlyOnceWith({
+      event: "session_ended",
+      reason: "user_missing",
+      userId: USER_ID,
+    });
+  });
+
+  it.each([[undefined], ["not-an-id"]])("ends a session with the user id %s", async (sub) => {
+    expect(await check({ sub, authAt: Date.now() })).toBeNull();
+    expect(UserModel.findOne).not.toHaveBeenCalled();
+  });
+
+  it("issues no session when the user is gone by the time of the sign-in", async () => {
+    vi.mocked(UserModel.findOne).mockReturnValue(queryMock(null) as never);
+    const config = await loadConfig();
+
+    const token = await config.callbacks.jwt({
+      token: { sub: "random-uuid" },
+      user: { id: "random-uuid" } as never,
+      account: { provider: "github", providerAccountId: "gh1" },
+    });
+
+    expect(token).toBeNull();
+    expect(logSecurityEvent).toHaveBeenCalledExactlyOnceWith({
+      event: "session_ended",
+      reason: "user_missing",
+      userId: undefined,
+    });
+  });
+
+  describe("when the database fails", () => {
+    const outage = Object.assign(new Error("no server at 10.0.0.1"), { name: "OutageError" });
+
+    it("keeps the token but marks it unavailable, then recovers", async () => {
+      vi.mocked(connectToDatabase).mockRejectedValueOnce(outage);
+      vi.mocked(isDatabaseUnreachable).mockReturnValue(true);
+      vi.mocked(UserModel.findOne).mockReturnValue(dbUser() as never);
+      const authAt = Date.now() - DAY_MS;
+
+      const during = await check({ sub: USER_ID, authAt });
+      expect(during).toEqual({ sub: USER_ID, authAt, unavailable: true });
+      expect(logSecurityEvent).toHaveBeenCalledExactlyOnceWith({
+        event: "session_check_unavailable",
+        error: "OutageError",
+        userId: USER_ID,
+      });
+
+      const after = await check(during as Record<string, unknown>);
+      expect(after).toMatchObject({ sub: USER_ID, authAt });
+      expect(after).not.toHaveProperty("unavailable");
+    });
+
+    it("does the same when the query fails on an open connection", async () => {
+      vi.mocked(isDatabaseUnreachable).mockReturnValue(true);
+      vi.mocked(UserModel.findOne).mockReturnValue({
+        lean: vi.fn().mockRejectedValue(outage),
+      } as never);
+
+      expect(await check({ sub: USER_ID, authAt: Date.now() })).toMatchObject({
+        unavailable: true,
+      });
+    });
+
+    it("throws an error that is not an outage, so a bug never looks like one", async () => {
+      vi.mocked(connectToDatabase).mockRejectedValue(new TypeError("bug"));
+      vi.mocked(isDatabaseUnreachable).mockReturnValue(false);
+
+      await expect(check({ sub: USER_ID, authAt: Date.now() })).rejects.toThrow("bug");
+    });
+
+    it("fails a sign-in instead of issuing an unchecked session", async () => {
+      vi.mocked(connectToDatabase).mockRejectedValue(outage);
+      vi.mocked(isDatabaseUnreachable).mockReturnValue(true);
+      const config = await loadConfig();
+
+      await expect(
+        config.callbacks.jwt({ token: {}, user: { id: USER_ID } as never }),
+      ).rejects.toBe(outage);
+    });
   });
 });
 
@@ -633,6 +716,17 @@ describe("session callback", () => {
       token: { sub: "u1" },
     });
     expect((session as { user: { id: string } }).user.id).toBe("u1");
+  });
+
+  // The key has to be there: next-auth fills a missing one with the raw
+  // token, which would look signed in.
+  it("gives an unavailable session an explicit undefined user", async () => {
+    const config = await loadConfig();
+    const session = await config.callbacks.session({
+      session: { user: { email: "a@b.com" }, expires: "later" },
+      token: { sub: USER_ID, unavailable: true },
+    });
+    expect(session).toStrictEqual({ user: undefined, expires: "later" });
   });
 });
 

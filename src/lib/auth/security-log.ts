@@ -21,7 +21,10 @@ type SecurityEvent =
       event: "github_linked";
       method: "password" | "magic_link" | "github_verified_email";
       userId: string;
-    };
+    }
+  | { event: "session_ended"; reason: "revoked" | "expired" | "user_missing"; userId?: string }
+  // `error` is the error's name, never its message, which can quote values.
+  | { event: "session_check_unavailable"; error: string; userId?: string };
 
 // One JSON line per security event, so a report can be investigated by
 // searching the logs. The fields are a closed set on purpose: none of them

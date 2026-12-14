@@ -13,8 +13,12 @@ declare module "next-auth/jwt" {
     // When this session's credentials were proved, stamped at sign-in by
     // auth.ts's jwt callback. Compared against the user's
     // `sessionsValidFrom` on every session check to revoke tokens that a
-    // password reset was meant to evict. Absent on tokens issued before
-    // this existed, which the same check treats as revoked.
+    // password reset was meant to evict, and against the maximum session
+    // age. Absent on tokens issued before this existed, which are ended.
     authAt?: number;
+    // Set when the database could not be reached to check this session, so
+    // the request counts as signed out while the cookie survives. Removed
+    // again at the start of the next check.
+    unavailable?: true;
   }
 }
