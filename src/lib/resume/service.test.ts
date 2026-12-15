@@ -918,18 +918,39 @@ describe("recordDeletedEntry / getRecentlyDeletedEntries / restoreDeletedEntry",
     log.mockRestore();
   });
 
-  it("restoreDeletedEntry restoring a custom-section item is a no-op if the section is gone", async () => {
+  it("restoreDeletedEntry keeps a custom-section item with no section id listed, restoring nothing", async () => {
     vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
     vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
+    const stored = { section: "custom", customSectionId: null, data: { heading: "x" } };
     vi.mocked(DeletedResumeEntryModel.findOneAndDelete).mockResolvedValue({
-      section: "custom",
-      customSectionId: null,
-      data: { heading: "x" },
+      ...stored,
+      toObject: () => stored,
     } as never);
 
-    await service.restoreDeletedEntry("6740000000000000000000b1", "6740000000000000000000a1");
-
+    expect(
+      await service.restoreDeletedEntry("6740000000000000000000b1", "6740000000000000000000a1"),
+    ).toBeNull();
     expect(ResumeModel.updateOne).not.toHaveBeenCalled();
+    expect(DeletedResumeEntryModel.create).toHaveBeenCalledWith(stored);
+  });
+
+  it("restoreDeletedEntry puts the tombstone back when the push throws", async () => {
+    vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
+    const stored = { section: "skills", data: { name: "Go" } };
+    vi.mocked(DeletedResumeEntryModel.findOneAndDelete).mockResolvedValue({
+      ...stored,
+      toObject: () => stored,
+    } as never);
+    vi.mocked(ResumeModel.updateOne).mockRejectedValue(new Error("connection reset"));
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    expect(
+      await service.restoreDeletedEntry("6740000000000000000000b1", "6740000000000000000000a1"),
+    ).toBeNull();
+    expect(DeletedResumeEntryModel.create).toHaveBeenCalledWith(stored);
+    expect(log).toHaveBeenCalledWith("Failed to restore a deleted entry", "Error");
+    log.mockRestore();
   });
 
   it("restoreDeletedEntry restoring a custom-section item pushes into the matching section", async () => {

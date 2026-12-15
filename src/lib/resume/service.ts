@@ -551,9 +551,11 @@ export async function getRecentlyDeletedEntries(resumeId?: string) {
 // data going nowhere.
 //
 // The tombstone is claimed (deleted) before the push, so two restores at
-// once cannot both add the entry. If the push then matches nothing (the
-// resume was archived in between, or the custom section was removed), the
-// tombstone is put back, so the entry is never lost.
+// once cannot both add the entry. If the push then lands nowhere (the
+// resume was archived in between, the custom section was removed or never
+// had an id, or the write itself failed), the tombstone is put back and the
+// restore is refused. The entry is lost only if putting it back fails too,
+// which is logged.
 export async function restoreDeletedEntry(id: string, resumeId?: string) {
   const { userId, anonId } = await resolveIdentity();
   const resumeUpdateFilter = resumeFilter(userId, anonId, resumeId);
@@ -583,24 +585,37 @@ export async function restoreDeletedEntry(id: string, resumeId?: string) {
   // already-clean value. Called inline at each `$push` rather than hoisted
   // into a variable so the sanitizer sits in the same expression as the
   // write, which is what the guard in sanitize-html.guard.test.ts reads.
-  if (tombstone.section === "custom") {
-    // customSectionId missing: an item from before sections had ids, with
-    // no section to return to. A documented no-op (spec 0003, accepted
-    // risks) rather than reviving an orphaned item into nothing.
-    if (!tombstone.customSectionId) {
-      return tombstone;
+  const pushBack = async () => {
+    if (tombstone.section === "custom") {
+      // customSectionId missing: an item from before sections had ids, with
+      // no section to return to. Nothing is revived into nowhere; the entry
+      // stays listed and its restore does nothing (spec 0003, accepted risks).
+      if (!tombstone.customSectionId) {
+        return false;
+      }
+      const pushed = await ResumeModel.updateOne(
+        { ...resumeUpdateFilter, "customSections.id": tombstone.customSectionId },
+        { $push: { "customSections.$.items": sanitizeHtmlFields(tombstone.data) } },
+      );
+      return pushed.matchedCount > 0;
     }
-    const pushed = await ResumeModel.updateOne(
-      { ...resumeUpdateFilter, "customSections.id": tombstone.customSectionId },
-      { $push: { "customSections.$.items": sanitizeHtmlFields(tombstone.data) } },
-    );
-    return pushed.matchedCount ? tombstone : putTombstoneBack(tombstone);
-  }
+    const pushed = await ResumeModel.updateOne(resumeUpdateFilter, {
+      $push: { [tombstone.section]: sanitizeHtmlFields(tombstone.data) },
+    });
+    return pushed.matchedCount > 0;
+  };
 
-  const pushed = await ResumeModel.updateOne(resumeUpdateFilter, {
-    $push: { [tombstone.section]: sanitizeHtmlFields(tombstone.data) },
-  });
-  return pushed.matchedCount ? tombstone : putTombstoneBack(tombstone);
+  let restored = false;
+  try {
+    restored = await pushBack();
+  } catch (error) {
+    // The name only: a database error can quote the values it was given.
+    console.error(
+      "Failed to restore a deleted entry",
+      error instanceof Error ? error.name : "unknown",
+    );
+  }
+  return restored ? tombstone : putTombstoneBack(tombstone);
 }
 
 // Undoes a claim whose restore landed nowhere. Same _id and deletedAt, so
