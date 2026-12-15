@@ -192,6 +192,7 @@
     "invalidEmail": "Saisissez une adresse e-mail valide.",
     "emailExists": "Un utilisateur avec cette adresse e-mail existe déjà. Consultez vos e-mails : vous y trouverez un lien magique pour vous connecter.",
     "signInFailed": "Un problème est survenu lors de la connexion. Réessayez.",
-    "sizeHint": "Fichiers jusqu'à {max} Mo."
+    "sizeHint": "Fichiers jusqu'à {max} Mo.",
+    "fileKindsHint": "DOCX ou PDF. Fichiers jusqu'à {max} Mo."
   }
 }

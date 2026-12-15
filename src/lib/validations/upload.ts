@@ -17,6 +17,7 @@ export function formatUploadMax(locale: string): string {
 // use a client side translation provider, see src/lib/i18n/format.ts).
 export type UploadLabels = {
   sizeHint: string;
+  fileKindsHint: string;
   fileTooLarge: string;
   uploadFailed: string;
   removeFailed: string;

@@ -192,6 +192,7 @@
     "invalidEmail": "Introdu o adresă de e-mail validă.",
     "emailExists": "Există deja un utilizator cu această adresă de e-mail. Verifică-ți e-mailul: are un link magic pentru conectare.",
     "signInFailed": "A apărut o problemă la conectare. Încearcă din nou.",
-    "sizeHint": "Fișiere de până la {max} MB."
+    "sizeHint": "Fișiere de până la {max} MB.",
+    "fileKindsHint": "DOCX sau PDF. Fișiere de până la {max} MB."
   }
 }

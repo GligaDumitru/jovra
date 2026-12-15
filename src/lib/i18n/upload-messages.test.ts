@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 const translations = vi.hoisted(() => ({
   fileTooLarge: "Too big, under {max} MB.",
   sizeHint: "Up to {max} MB.",
+  fileKindsHint: "DOCX or PDF, up to {max} MB.",
   uploadFailed: "Upload failed.",
   removeFailed: "Remove failed.",
   noFile: "No file.",
@@ -29,6 +30,7 @@ describe("upload messages", () => {
   it("resolves the dialog labels with the same number", async () => {
     expect(await getUploadLabels()).toEqual({
       sizeHint: "Up to 4 MB.",
+      fileKindsHint: "DOCX or PDF, up to 4 MB.",
       fileTooLarge: "Too big, under 4 MB.",
       uploadFailed: "Upload failed.",
       removeFailed: "Remove failed.",

@@ -3,8 +3,20 @@ name: Photo orphan sweep
 # Deletes resume photo blobs that no resume uses any more (spec 0005,
 # AC-11, AC-12): photos of deleted resumes and expired drafts would
 # otherwise stay public forever. The script refuses any database but
-# jovra_preprod, refuses an empty one, and never touches a blob younger
-# than 24 hours. Its log holds counts only.
+# jovra_preprod, refuses an empty one, refuses a run where no listed photo
+# is referenced or where over half of the photos (and more than 50) would
+# go, and never touches a blob younger than 24 hours. Its log holds counts
+# only. A refused run fails this job on purpose: check the counts with a
+# local dry run, then run `pnpm blob:orphans --apply --allow-many` by hand
+# if they are right.
+#
+# The production Blob store is shared: e2e runs, preview deployments and
+# local dev upload photos to it too, but record them in other databases
+# (jovra_e2e and others). Read against jovra_preprod only, those photos
+# look unused, so this sweep deletes them a day after upload. That is fine
+# for e2e (its photo test removes its own photo anyway), but a preview
+# with its own database loses its photos after 24 hours. A separate Blob
+# store for tests and previews would end this.
 #
 # Off until both secrets exist. Add them only after a local dry run
 # (`pnpm blob:orphans`) shows counts that look right.

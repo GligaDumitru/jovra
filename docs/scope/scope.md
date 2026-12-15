@@ -134,16 +134,16 @@ File parsing and image processing run on the server with untrusted input: size a
 **Spec:** [0005](../specs/0005-harden-uploads-import-photo/index.md) · code in `src/app/actions/photo.ts`, `src/app/actions/resume-import.ts`, `src/lib/photo/`, `src/lib/import/`, `src/lib/resume/`, `src/lib/sanitize-html.ts`, `scripts/blob/`, `.github/workflows/`
 
 - [x] Design it (spec): `/architect security uploads`
-- [ ] Build it: `/develop security uploads`
+- [x] Build it: `/develop security uploads`
   - [x] Real 4MB limit and translated upload messages, AC-1, AC-13
   - [x] Byte checks, bounded DOCX reader, file checks before the homepage account claim, AC-2, AC-3, AC-4, AC-5, AC-9, AC-14
   - [x] One link rule on import, read and scan; import clamp; summary cap, AC-6, AC-7, AC-8
   - [x] Photo blob ownership and the daily orphan sweep, AC-10, AC-11, AC-12
-  - [ ] Close out: owner runs (index, stored HTML scan, sweep dry run), full suites, network call review, AC-15, AC-16
-- [ ] Verify it: `/check verify security uploads`
-- [ ] Test it: `/test security uploads`
-- [ ] Review it (fresh model): `/check review security uploads`
-- [ ] Document it: `/document security uploads`
+  - [x] Close out: owner runs (index, stored HTML scan, sweep dry run), full suites, network call review, AC-15, AC-16
+- [x] Verify it: `/check verify security uploads` (AC-12, the sweep workflow, is checked by hand after merge)
+- [x] Test it: `/test security uploads`
+- [x] Review it (fresh model): `/check review security uploads`
+- [x] Document it: `/document security uploads`
 
 ### 6. Security: export pipeline · needs a decision
 

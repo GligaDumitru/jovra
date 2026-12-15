@@ -45,6 +45,7 @@ import {
   consumeEmailRateLimit,
   consumeRateLimitForCaller,
   consumeRateLimitForIp,
+  refundEmailRateLimit,
 } from "@/lib/rate-limit";
 import { createResumeFromImport } from "@/lib/resume/service";
 import { UPLOAD_MAX_BYTES } from "@/lib/validations/upload";
@@ -349,6 +350,46 @@ describe("uploadCvAction", () => {
 
     expect(result).toEqual({ error: "importFailedSignedIn" });
   });
+
+  // covers: AC-5, AC-13 (a good file still meets the email budget before any claim)
+  it("refuses with the translated message when the email budget is used up, before the claim", async () => {
+    vi.mocked(isAiConfigured).mockResolvedValue(true);
+    vi.mocked(consumeEmailRateLimit).mockResolvedValue({
+      allowed: false,
+      limit: 5,
+      remaining: 0,
+      retryAfterSeconds: 60,
+    });
+
+    const result = await uploadCvAction(formDataWithEmail(fakePdf(), "new@b.com"));
+
+    expect(result).toEqual({ error: "tooManyRequests" });
+    expect(claimEmail).not.toHaveBeenCalled();
+    expect(generateObject).not.toHaveBeenCalled();
+  });
+
+  it("gives the email budget back and rethrows when the claim itself throws", async () => {
+    vi.mocked(isAiConfigured).mockResolvedValue(true);
+    vi.mocked(claimEmail).mockRejectedValue(new Error("database down"));
+
+    await expect(uploadCvAction(formDataWithEmail(fakePdf(), "new@b.com"))).rejects.toThrow(
+      "database down",
+    );
+
+    expect(refundEmailRateLimit).toHaveBeenCalledWith("new@b.com");
+    expect(generateObject).not.toHaveBeenCalled();
+  });
+
+  it("rethrows a sign in error that is not an AuthError", async () => {
+    vi.mocked(isAiConfigured).mockResolvedValue(true);
+    vi.mocked(claimEmail).mockResolvedValue({ claimed: true, user: { _id: "u1" } } as never);
+    vi.mocked(signIn).mockRejectedValue(new Error("redirect"));
+
+    await expect(uploadCvAction(formDataWithEmail(fakePdf(), "new@b.com"))).rejects.toThrow(
+      "redirect",
+    );
+    expect(generateObject).not.toHaveBeenCalled();
+  });
 });
 
 // A server action's argument is whatever the caller sent: something that
@@ -500,6 +541,50 @@ describe("import file checks", () => {
       expect(options).toMatchObject({ maxOutputTokens: 16_000 });
     }
     expect(generateObject).toHaveBeenCalledTimes(2);
+  });
+
+  // covers: AC-1 (the bytes actually read count, not the size the caller claims)
+  it("refuses a file whose real bytes are over the cap even when it claims to be small", async () => {
+    class LyingFile extends File {
+      override get size() {
+        return 1_000;
+      }
+    }
+    const file = new LyingFile([bytesStartingWith("%PDF-1.7", UPLOAD_MAX_BYTES + 1)], "r.pdf", {
+      type: "application/pdf",
+    });
+
+    const result = await importResumeAction(formDataWith("resume", file));
+
+    expect(result).toEqual({ error: "fileTooLarge" });
+    expect(generateObject).not.toHaveBeenCalled();
+  });
+
+  // covers: AC-2, AC-3, AC-14 (a DOCX whose zip is sound but whose content
+  // mammoth cannot read is a wrong file, not a crash)
+  it("refuses a DOCX that mammoth cannot read, logged as a zip structure refusal", async () => {
+    vi.mocked(mammoth.extractRawText).mockRejectedValue(new Error("Could not find body"));
+
+    const result = await importResumeAction(formDataWith("resume", fakeDocx()));
+
+    expect(result).toEqual({ error: "wrongFileType" });
+    expect(logSecurityEvent).toHaveBeenCalledWith({
+      event: "upload_rejected",
+      kind: "docx",
+      reason: "zip_structure",
+      action: "importResumeAction",
+    });
+    expect(generateObject).not.toHaveBeenCalled();
+  });
+
+  it("on the homepage, a DOCX mammoth cannot read creates no account", async () => {
+    vi.mocked(mammoth.extractRawText).mockRejectedValue(new Error("Could not find body"));
+
+    const result = await uploadCvAction(formDataWithEmail(fakeDocx(), "new@b.com"));
+
+    expect(result).toEqual({ error: "wrongFileType" });
+    expect(consumeEmailRateLimit).not.toHaveBeenCalled();
+    expect(claimEmail).not.toHaveBeenCalled();
   });
 
   it("checks the file before the AI configuration", async () => {

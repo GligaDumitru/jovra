@@ -130,6 +130,65 @@ describe("clampImportedResume", () => {
     expect(changed).toEqual(["personalDetails.fullName", "links.0.label", "employment.0.company"]);
   });
 
+  // covers: AC-7 (education, skills and languages use the same maximums)
+  it("cuts education, skill and language fields to the manual save maximums", () => {
+    const { data, changed } = clampImportedResume(
+      imported({
+        education: [
+          {
+            school: "s".repeat(FIELD_MAX.school + 1),
+            degree: "d".repeat(FIELD_MAX.degree + 1),
+            field: "f".repeat(FIELD_MAX.field + 1),
+            startDate: "1".repeat(FIELD_MAX.date + 1),
+            endDate: "",
+            current: false,
+            description: "",
+          },
+        ],
+        skills: [{ name: "k".repeat(FIELD_MAX.skillName + 1) }],
+        languages: [{ name: "n".repeat(FIELD_MAX.languageName + 1) }],
+      }),
+    );
+
+    expect(data.education[0].school).toHaveLength(FIELD_MAX.school);
+    expect(data.education[0].degree).toHaveLength(FIELD_MAX.degree);
+    expect(data.education[0].field).toHaveLength(FIELD_MAX.field);
+    expect(data.education[0].startDate).toHaveLength(FIELD_MAX.date);
+    expect(data.skills[0].name).toHaveLength(FIELD_MAX.skillName);
+    expect(data.languages[0].name).toHaveLength(FIELD_MAX.languageName);
+    expect(changed).toEqual([
+      "education.0.school",
+      "education.0.degree",
+      "education.0.field",
+      "education.0.startDate",
+      "skills.0.name",
+      "languages.0.name",
+    ]);
+  });
+
+  // covers: AC-7 (a value exactly at its maximum is kept and not reported)
+  it("keeps an education field of exactly its maximum without reporting it", () => {
+    const school = "s".repeat(FIELD_MAX.school);
+    const { data, changed } = clampImportedResume(
+      imported({
+        education: [
+          {
+            school,
+            degree: "",
+            field: "",
+            startDate: "",
+            endDate: "",
+            current: false,
+            description: "",
+          },
+        ],
+      }),
+    );
+
+    expect(data.education[0].school).toBe(school);
+    expect(changed).toEqual([]);
+  });
+
   it.each([
     ["not an email", ""],
     [`${"a".repeat(250)}@b.co`, ""],

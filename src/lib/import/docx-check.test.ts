@@ -1,7 +1,13 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { deflateRawSync } from "node:zlib";
+
+import mammoth from "mammoth";
 import { describe, expect, it } from "vitest";
 
+import { renderResumeDocx } from "@/lib/docx/render-docx";
 import { DOCX_INFLATE_BUDGET, DOCX_MAX_ENTRIES, inspectDocx } from "@/lib/import/docx-check";
+import { defaultPersonalDetails } from "@/lib/validations/resume";
 
 // Builds a zip in memory, with knobs to make each part of it lie.
 type TestEntry = {
@@ -229,6 +235,84 @@ describe("inspectDocx", () => {
     expect(inspectDocx(zip)).toEqual({ ok: false, reason: "zip_structure" });
   });
 
+  // covers: AC-3 (bounds checked reads: a lying offset is a refusal, never a crash)
+  it("refuses an entry offset far past the end of the file", () => {
+    const zip = minimalDocx([
+      { name: "a.xml", data: Buffer.from("x"), localOffsetOverride: 0x7fff_fff0 },
+    ]);
+    expect(inspectDocx(zip)).toEqual({ ok: false, reason: "zip_structure" });
+  });
+
+  // covers: AC-3 (a local header signature at the very end leaves no room for
+  // its fields; the read refuses rather than going out of range)
+  it("refuses an entry pointing at a local header signature in the last four bytes", () => {
+    const comment = "PK\x03\x04";
+    const length = minimalDocx([{ name: "a.xml", data: Buffer.from("x") }], { comment }).length;
+    const zip = minimalDocx(
+      [{ name: "a.xml", data: Buffer.from("x"), localOffsetOverride: length - 4 }],
+      { comment },
+    );
+    expect(zip.readUInt32LE(length - 4)).toBe(0x04034b50);
+    expect(inspectDocx(zip)).toEqual({ ok: false, reason: "zip_structure" });
+  });
+
+  // covers: AC-3 (the local header at each entry's offset must be PK\x03\x04)
+  it("refuses an entry offset that does not point at a local header", () => {
+    const zip = minimalDocx([{ name: "a.xml", data: Buffer.from("x"), localOffsetOverride: 1 }]);
+    expect(inspectDocx(zip)).toEqual({ ok: false, reason: "zip_structure" });
+  });
+
+  // covers: AC-3 (no ZIP64, even without its locator)
+  it("refuses ZIP64 size markers in a central record", () => {
+    const zip = minimalDocx([{ name: "a.xml", data: Buffer.from("x"), declaredSize: 0xffff_ffff }]);
+    expect(inspectDocx(zip)).toEqual({ ok: false, reason: "zip_structure" });
+  });
+
+  it("refuses an entry count of 0xffff, the ZIP64 marker", () => {
+    const zip = minimalDocx([], { entriesOnDiskDelta: 0xffff - 2, totalEntriesDelta: 0xffff - 2 });
+    expect(inspectDocx(zip)).toEqual({ ok: false, reason: "zip_structure" });
+  });
+
+  it("refuses a file that starts like a zip but has no end record", () => {
+    const zip = Buffer.concat([Buffer.from("PK\x03\x04", "latin1"), Buffer.alloc(100, 0x20)]);
+    expect(inspectDocx(zip)).toEqual({ ok: false, reason: "zip_structure" });
+  });
+
+  // covers: AC-3 (at most 1,000 entries, counted while reading, not taken from the record)
+  it(`refuses a directory holding more records than the ${DOCX_MAX_ENTRIES} its end record claims`, () => {
+    const extra = Array.from({ length: DOCX_MAX_ENTRIES - 1 }, (_, i) => ({
+      name: `e${i}.xml`,
+      data: Buffer.from("x"),
+    }));
+    // 1,001 records in the directory, but the end record says 1,000.
+    const zip = minimalDocx(extra, { entriesOnDiskDelta: -1, totalEntriesDelta: -1 });
+    expect(inspectDocx(zip)).toEqual({ ok: false, reason: "zip_entries" });
+  });
+
+  it("refuses a central record with a broken signature", () => {
+    const zip = minimalDocx();
+    const centralStart = zip.readUInt32LE(zip.length - 22 + 16);
+    zip.writeUInt32LE(0x1234_5678, centralStart);
+    expect(inspectDocx(zip)).toEqual({ ok: false, reason: "zip_structure" });
+  });
+
+  it("refuses a central record whose name runs past the end record", () => {
+    const zip = minimalDocx();
+    const centralStart = zip.readUInt32LE(zip.length - 22 + 16);
+    zip.writeUInt16LE(0xffff, centralStart + 28);
+    expect(inspectDocx(zip)).toEqual({ ok: false, reason: "zip_structure" });
+  });
+
+  // covers: AC-3 (the budget is measured: with nothing left, even one byte is refused)
+  it("refuses an entry that inflates to one byte once the budget is used up", () => {
+    const used = CONTENT_TYPES.data.length + DOCUMENT.data.length;
+    const zip = minimalDocx([
+      { name: "big.bin", data: Buffer.alloc(DOCX_INFLATE_BUDGET - used) },
+      { name: "liar.xml", data: Buffer.from("x"), declaredSize: 0 },
+    ]);
+    expect(inspectDocx(zip)).toEqual({ ok: false, reason: "zip_size" });
+  });
+
   it("refuses an entry whose data runs into the central directory", () => {
     const zip = minimalDocx([{ name: "a.xml", data: Buffer.from("x"), compressedSizeDelta: 40 }]);
     expect(inspectDocx(zip)).toEqual({ ok: false, reason: "zip_structure" });
@@ -263,5 +347,48 @@ describe("inspectDocx", () => {
       { name: "a.xml", data: Buffer.from("xxxx"), raw: Buffer.from([0xff, 0xff, 0xff, 0xff]) },
     ]);
     expect(inspectDocx(zip)).toEqual({ ok: false, reason: "zip_structure" });
+  });
+});
+
+// Files written by real producers, not by the test's own zip writer: the
+// reader is strict, so a false refusal of a common producer would block
+// real people. covers: AC-3 (a real DOCX passes, and mammoth still reads it)
+describe("inspectDocx on real DOCX files", () => {
+  it("accepts a DOCX written by macOS textutil", async () => {
+    // Made with `textutil -convert docx` from a short HTML resume.
+    const buffer = readFileSync(path.join(__dirname, "fixtures", "textutil-resume.docx"));
+
+    expect(inspectDocx(buffer)).toEqual({ ok: true });
+    const { value } = await mammoth.extractRawText({ buffer });
+    expect(value).toContain("Ada Fixture");
+  });
+
+  it("accepts a resume exported by Jovra's own DOCX export", async () => {
+    const buffer = await renderResumeDocx({
+      personalDetails: { ...defaultPersonalDetails, fullName: "Ada Roundtrip", email: "a@b.com" },
+      links: [{ id: "1", label: "Site", url: "https://example.com", type: "portfolio" }],
+      employment: [
+        {
+          id: "1",
+          company: "Acme",
+          title: "Engineer",
+          location: "Remote",
+          startDate: "2020-01",
+          endDate: "",
+          current: true,
+          description: "<ul><li>Shipped things</li></ul>",
+        },
+      ],
+      education: [],
+      skills: [{ id: "1", name: "TypeScript", level: null }],
+      languages: [],
+      customSections: [],
+      sectionOrder: [],
+      dateFormat: "iso",
+    });
+
+    expect(inspectDocx(buffer)).toEqual({ ok: true });
+    const { value } = await mammoth.extractRawText({ buffer });
+    expect(value).toContain("Ada Roundtrip");
   });
 });

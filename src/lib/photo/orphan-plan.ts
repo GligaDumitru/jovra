@@ -47,6 +47,43 @@ export function planOrphans(
   return plan;
 }
 
+// Below this many orphans the share rule below does not apply, so a small
+// store (a handful of photos) can still be swept.
+export const ORPHAN_SHARE_FLOOR = 50;
+
+export type ApplyRefusal = "empty_resumes" | "no_references" | "too_many";
+
+// Deleting a photo cannot be undone, so --apply refuses a plan that looks
+// like a wrong or broken reference read rather than real clean up:
+// - no resumes at all;
+// - orphans while not one listed photo is referenced (a wrong database or
+//   a renamed field makes every photo look unused);
+// - more than half of the photo blobs are orphans, past a floor of
+//   ORPHAN_SHARE_FLOOR.
+// `allowMany` (the --allow-many flag) overrides the last two, for an owner
+// who has checked the counts by hand. An empty collection is never
+// overridden.
+export function applyRefusal(
+  plan: OrphanPlan,
+  resumeCount: number,
+  allowMany = false,
+): ApplyRefusal | null {
+  if (resumeCount === 0) {
+    return "empty_resumes";
+  }
+  if (allowMany || plan.orphans.length === 0) {
+    return null;
+  }
+  if (plan.referenced === 0) {
+    return "no_references";
+  }
+  const photos = plan.referenced + plan.tooNew + plan.orphans.length;
+  if (plan.orphans.length > ORPHAN_SHARE_FLOOR && plan.orphans.length * 2 > photos) {
+    return "too_many";
+  }
+  return null;
+}
+
 export function inBatches<T>(items: readonly T[], size = ORPHAN_DELETE_BATCH): T[][] {
   const batches: T[][] = [];
   for (let start = 0; start < items.length; start += size) {

@@ -192,6 +192,7 @@
     "invalidEmail": "Enter a valid email.",
     "emailExists": "A user with the email address provided already exists! Go check your email! It has a magic link to sign you in.",
     "signInFailed": "Something went wrong signing you in. Try again.",
-    "sizeHint": "Files up to {max} MB."
+    "sizeHint": "Files up to {max} MB.",
+    "fileKindsHint": "DOCX or PDF. Files up to {max} MB."
   }
 }

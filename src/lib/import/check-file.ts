@@ -39,8 +39,14 @@ async function extractDocxText(
   if (!inspected.ok) {
     return inspected;
   }
-  const { value } = await mammoth.extractRawText({ buffer });
-  return { ok: true, text: value };
+  // A sound zip can still hold a document mammoth cannot read. That is a
+  // broken file, not a server failure, so it is refused like one.
+  try {
+    const { value } = await mammoth.extractRawText({ buffer });
+    return { ok: true, text: value };
+  } catch {
+    return { ok: false, reason: "zip_structure" };
+  }
 }
 
 // Every check an imported file must pass before anything costly runs (the

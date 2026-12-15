@@ -192,6 +192,7 @@
     "invalidEmail": "Introduce un correo electrónico válido.",
     "emailExists": "Ya existe un usuario con ese correo electrónico. Revisa tu correo: tiene un enlace mágico para iniciar sesión.",
     "signInFailed": "Algo salió mal al iniciar sesión. Inténtalo de nuevo.",
-    "sizeHint": "Archivos de hasta {max} MB."
+    "sizeHint": "Archivos de hasta {max} MB.",
+    "fileKindsHint": "DOCX o PDF. Archivos de hasta {max} MB."
   }
 }

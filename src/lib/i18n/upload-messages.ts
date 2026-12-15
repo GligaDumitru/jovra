@@ -45,6 +45,7 @@ export async function getUploadLabels(): Promise<UploadLabels> {
   const max = formatUploadMax(locale);
   return {
     sizeHint: t("sizeHint", { max }),
+    fileKindsHint: t("fileKindsHint", { max }),
     fileTooLarge: t("fileTooLarge", { max }),
     uploadFailed: t("uploadFailed"),
     removeFailed: t("removeFailed"),

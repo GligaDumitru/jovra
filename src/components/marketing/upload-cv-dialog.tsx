@@ -103,7 +103,7 @@ export function UploadCvDialog({
         <DialogHeader>
           <DialogTitle>Upload resume</DialogTitle>
         </DialogHeader>
-        <p className="t-body text-muted-foreground">DOCX or PDF. {uploadLabels.sizeHint}</p>
+        <p className="t-body text-muted-foreground">{uploadLabels.fileKindsHint}</p>
         <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-border px-6 py-8 text-center">
           <Button
             type="button"

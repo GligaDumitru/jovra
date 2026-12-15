@@ -81,9 +81,10 @@ describe("UploadCvDialog", () => {
     expect(uploadCvAction).not.toHaveBeenCalled();
   });
 
-  it("shows the size hint from the shared cap", () => {
+  // covers: AC-13 (the whole hint, file kinds included, is one translated string)
+  it("shows the translated file kinds and size hint as one sentence", () => {
     render(<UploadCvDialog uploadLabels={TEST_UPLOAD_LABELS} open onOpenChange={vi.fn()} />);
-    expect(screen.getByText(/Files up to 4 MB\./)).toBeInTheDocument();
+    expect(screen.getByText(TEST_UPLOAD_LABELS.fileKindsHint)).toBeInTheDocument();
   });
 
   it("refuses a file over the cap in the browser and sends no request", async () => {

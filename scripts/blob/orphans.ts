@@ -5,6 +5,8 @@
 //   pnpm blob:orphans            counts only, changes nothing
 //   pnpm blob:orphans --list     also prints the orphan pathnames
 //   pnpm blob:orphans --apply    deletes the orphans, in batches of 100
+//   --allow-many                 with --apply, overrides the reference and
+//                                share guards below, after a manual check
 //
 // Reads MONGODB_URI and BLOB_READ_WRITE_TOKEN from the shell or .env.local
 // through its own small check below, and not through src/lib/env.ts: the
@@ -14,8 +16,11 @@
 //
 // Safety:
 // - It refuses to run unless the connected database is SWEEP_EXPECTED_DB
-//   (default jovra_preprod), and refuses --apply when `resumes` is empty,
-//   so a wrong or empty database cannot make every photo look unused.
+//   (default jovra_preprod). --apply also refuses when `resumes` is empty,
+//   when there are orphans but not one listed photo is referenced, or when
+//   orphans are over half of the photos and more than 50 (applyRefusal in
+//   orphan-plan.ts), so a wrong or broken reference read cannot make every
+//   photo look unused. --allow-many overrides the last two.
 // - The whole store is listed first and the references read second, so a
 //   photo uploaded in between is either too new or already referenced.
 // - A blob is only an orphan after 24 hours, and only when its pathname is
@@ -28,11 +33,26 @@ import { del, list } from "@vercel/blob";
 import mongoose from "mongoose";
 import { z } from "zod";
 
-import { inBatches, type ListedBlob, planOrphans } from "../../src/lib/photo/orphan-plan";
+import {
+  applyRefusal,
+  type ApplyRefusal,
+  inBatches,
+  type ListedBlob,
+  planOrphans,
+} from "../../src/lib/photo/orphan-plan";
 
 const PHOTO_PREFIX = "resume-photos/";
 const apply = process.argv.includes("--apply");
 const listOrphans = process.argv.includes("--list");
+const allowMany = process.argv.includes("--allow-many");
+
+const REFUSAL_MESSAGES: Record<ApplyRefusal, string> = {
+  empty_resumes: "The resumes collection is empty; refusing to delete anything.",
+  no_references:
+    "There are orphans but no listed photo is referenced by any resume. That looks like a wrong database or a renamed field; refusing to delete anything. Check the counts, then rerun with --allow-many if they are right.",
+  too_many:
+    "More than half of the photos would be deleted. Refusing; check the counts, then rerun with --allow-many if they are right.",
+};
 
 try {
   process.loadEnvFile(".env.local");
@@ -117,14 +137,17 @@ async function main(): Promise<number> {
       console.log(`\nOrphans:\n${plan.orphans.map((pathname) => `  ${pathname}`).join("\n")}`);
     }
 
+    const refusal = applyRefusal(plan, resumeCount, allowMany);
     if (!apply) {
-      if (plan.orphans.length > 0) {
+      if (refusal) {
+        console.log(`\n--apply would refuse: ${REFUSAL_MESSAGES[refusal]}`);
+      } else if (plan.orphans.length > 0) {
         console.log("\n--apply would delete the orphans above, and nothing else.");
       }
       return 0;
     }
-    if (resumeCount === 0) {
-      console.error("\nThe resumes collection is empty; refusing to delete anything.");
+    if (refusal) {
+      console.error(`\n${REFUSAL_MESSAGES[refusal]}`);
       return 1;
     }
 
