@@ -626,11 +626,27 @@ describe("updateNameAction", () => {
 // Every argument is parsed before a limit or a database read: a server
 // action is a public endpoint, whatever its TypeScript signature says.
 describe("auth action argument parsing", () => {
-  it.each(["//evil.example", "/\\evil.example", "https://evil.example", { $ne: null }, 42])(
-    "githubSignInAction sends redirect %j home instead",
+  it.each([
+    "//evil.example",
+    "/\\evil.example",
+    "https://evil.example",
+    "/\t/evil.example",
+    "/\n/evil.example",
+    "/\r\n/evil.example",
+    "/ /evil.example",
+    "/\u0000/evil.example",
+    { $ne: null },
+    42,
+  ])("githubSignInAction sends redirect %j home instead", async (redirectTo) => {
+    await githubSignInAction(redirectTo as string);
+    expect(signIn).toHaveBeenCalledWith("github", { redirectTo: "/" });
+  });
+
+  it.each(["/builder", "/builder?resumeId=6740000000000000000000a1", "/r/abc#top", "/"])(
+    "githubSignInAction keeps the on site redirect %j",
     async (redirectTo) => {
-      await githubSignInAction(redirectTo as string);
-      expect(signIn).toHaveBeenCalledWith("github", { redirectTo: "/" });
+      await githubSignInAction(redirectTo);
+      expect(signIn).toHaveBeenCalledWith("github", { redirectTo });
     },
   );
 

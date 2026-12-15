@@ -295,7 +295,7 @@ export async function claimEmailAction(
 // pressed, not on a GET their browser was told to make — see
 // components/auth/login-link-form.tsx.
 export async function completeLoginLinkAction(token: string): Promise<ActionResult> {
-  if (token === "" || token === undefined || token === null) {
+  if (!token) {
     return { error: "That link is missing its sign-in code." };
   }
   const parsed = loginLinkTokenSchema.safeParse(token);
