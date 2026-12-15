@@ -30,9 +30,11 @@ vi.mock("@/lib/rate-limit", () => ({
 vi.mock("@/models/DeletedResumeEntry", () => ({
   DeletedResumeEntryModel: {
     create: vi.fn(),
+    countDocuments: vi.fn(),
     find: vi.fn(),
     findOneAndDelete: vi.fn(),
   },
+  MAX_DELETED_ENTRIES_PER_RESUME: 100,
 }));
 
 import mongoose from "mongoose";
@@ -878,6 +880,39 @@ describe("recordDeletedEntry / getRecentlyDeletedEntries / restoreDeletedEntry",
     vi.mocked(ResumeModel.findOne).mockReturnValue(
       queryMock({ _id: "6740000000000000000000a1" }) as never,
     );
+    vi.mocked(DeletedResumeEntryModel.countDocuments).mockResolvedValue(0 as never);
+  });
+
+  it("recordDeletedEntry stores nothing once the resume holds the most entries it may keep", async () => {
+    vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
+    vi.mocked(DeletedResumeEntryModel.countDocuments).mockResolvedValue(100 as never);
+
+    await service.recordDeletedEntry({
+      section: "skills",
+      data: { name: "Go" },
+      resumeId: "6740000000000000000000a1",
+    });
+
+    expect(DeletedResumeEntryModel.countDocuments).toHaveBeenCalledWith({
+      resumeId: "6740000000000000000000a1",
+    });
+    expect(DeletedResumeEntryModel.create).not.toHaveBeenCalled();
+  });
+
+  it("recordDeletedEntry still stores one below the limit", async () => {
+    vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
+    vi.mocked(DeletedResumeEntryModel.countDocuments).mockResolvedValue(99 as never);
+    vi.mocked(DeletedResumeEntryModel.create).mockResolvedValue({} as never);
+
+    await service.recordDeletedEntry({
+      section: "skills",
+      data: { name: "Go" },
+      resumeId: "6740000000000000000000a1",
+    });
+
+    expect(DeletedResumeEntryModel.create).toHaveBeenCalled();
   });
 
   it("recordDeletedEntry is a silent no-op with no identity", async () => {
@@ -1014,9 +1049,37 @@ describe("recordDeletedEntry / getRecentlyDeletedEntries / restoreDeletedEntry",
     await service.restoreDeletedEntry("6740000000000000000000b1", "6740000000000000000000a1");
 
     expect(ResumeModel.updateOne).toHaveBeenCalledWith(
-      { _id: "6740000000000000000000a1", userId: "u1", archivedAt: null },
+      {
+        _id: "6740000000000000000000a1",
+        userId: "u1",
+        archivedAt: null,
+        "skills.99": mongoose.trusted({ $exists: false }),
+      },
       { $push: { skills: { name: "Go" } } },
     );
+  });
+
+  // A restore obeys the AC-10 caps like a save: the push only matches a
+  // list with no entry at the last allowed index. A full list matches
+  // nothing, so the tombstone goes back and the restore is refused.
+  it("restoreDeletedEntry refuses a restore into a full section and keeps the tombstone", async () => {
+    vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
+    const stored = { section: "employment", data: { company: "Acme" } };
+    vi.mocked(DeletedResumeEntryModel.findOneAndDelete).mockResolvedValue({
+      ...stored,
+      toObject: () => stored,
+    } as never);
+    vi.mocked(ResumeModel.updateOne).mockResolvedValue({ matchedCount: 0 } as never);
+
+    expect(
+      await service.restoreDeletedEntry("6740000000000000000000b1", "6740000000000000000000a1"),
+    ).toBeNull();
+    expect(ResumeModel.updateOne).toHaveBeenCalledWith(
+      expect.objectContaining({ "employment.49": mongoose.trusted({ $exists: false }) }),
+      { $push: { employment: { company: "Acme" } } },
+    );
+    expect(DeletedResumeEntryModel.create).toHaveBeenCalledWith(stored);
   });
 
   // The tombstone is claimed before the push. If the resume was archived
@@ -1132,7 +1195,9 @@ describe("recordDeletedEntry / getRecentlyDeletedEntries / restoreDeletedEntry",
         _id: "6740000000000000000000a1",
         userId: "u1",
         archivedAt: null,
-        "customSections.id": "cs1",
+        customSections: mongoose.trusted({
+          $elemMatch: { id: "cs1", "items.49": { $exists: false } },
+        }),
       },
       { $push: { "customSections.$.items": { heading: "x" } } },
     );
@@ -1178,10 +1243,9 @@ describe("recordDeletedEntry / getRecentlyDeletedEntries / restoreDeletedEntry",
 
     await service.restoreDeletedEntry("6740000000000000000000b1", "6740000000000000000000a1");
 
-    expect(ResumeModel.updateOne).toHaveBeenCalledWith(
-      { _id: "6740000000000000000000a1", userId: "u1", archivedAt: null },
-      { $push: { employment: { id: "e1", description: "<p>Did stuff.</p>" } } },
-    );
+    expect(ResumeModel.updateOne).toHaveBeenCalledWith(expect.anything(), {
+      $push: { employment: { id: "e1", description: "<p>Did stuff.</p>" } },
+    });
   });
 
   it("restoreDeletedEntry sanitizes an unsanitized custom-section item too", async () => {
@@ -1196,15 +1260,9 @@ describe("recordDeletedEntry / getRecentlyDeletedEntries / restoreDeletedEntry",
 
     await service.restoreDeletedEntry("6740000000000000000000b1", "6740000000000000000000a1");
 
-    expect(ResumeModel.updateOne).toHaveBeenCalledWith(
-      {
-        _id: "6740000000000000000000a1",
-        userId: "u1",
-        archivedAt: null,
-        "customSections.id": "cs1",
-      },
-      { $push: { "customSections.$.items": { id: "i1", description: "<p>keep</p>" } } },
-    );
+    expect(ResumeModel.updateOne).toHaveBeenCalledWith(expect.anything(), {
+      $push: { "customSections.$.items": { id: "i1", description: "<p>keep</p>" } },
+    });
   });
 });
 

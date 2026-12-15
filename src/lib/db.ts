@@ -46,7 +46,8 @@ export async function connectToDatabase() {
     // looking. A failed build (two definitions under one name, as archivedAt
     // once had) would also surface on whatever request connected first.
     // Index changes go through scripts/db/resume-indexes.ts, run by hand;
-    // the e2e database gets its indexes from e2e/global-setup.ts.
+    // the e2e database gets its indexes from e2e/global-setup.ts, which
+    // runs syncIndexes on the models before the suite starts.
     autoIndex: false,
   });
 

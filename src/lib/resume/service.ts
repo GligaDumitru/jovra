@@ -17,6 +17,7 @@ import type { ImportedResume } from "@/lib/validations/ai";
 import { objectIdSchema } from "@/lib/validations/ids";
 import {
   defaultPersonalDetails,
+  SECTION_CAPS,
   type CoverLetterInput,
   type CustomSectionInput,
   type DeletedEntrySection,
@@ -31,7 +32,10 @@ import {
   type TemplateId,
   type TextSettingsInput,
 } from "@/lib/validations/resume";
-import { DeletedResumeEntryModel } from "@/models/DeletedResumeEntry";
+import {
+  DeletedResumeEntryModel,
+  MAX_DELETED_ENTRIES_PER_RESUME,
+} from "@/models/DeletedResumeEntry";
 import { ResumeModel } from "@/models/Resume";
 
 import { ANON_DRAFT_COOKIE } from "./anon-cookie";
@@ -559,6 +563,15 @@ export async function recordDeletedEntry(params: {
   if (!owned) {
     return;
   }
+  // A full undo list stores nothing more: the deletion itself still
+  // happens, it just cannot be undone. Without this, one account could
+  // fill the collection (and, through restore, keep feeding entries back).
+  // Two deletions at once can both pass the count, so the limit is soft by
+  // a request or two, which is enough to keep the collection bounded.
+  const stored = await DeletedResumeEntryModel.countDocuments({ resumeId: owned._id });
+  if (stored >= MAX_DELETED_ENTRIES_PER_RESUME) {
+    return;
+  }
   // Sanitized here rather than in the calling action, even though the
   // sibling section saves sanitize in theirs: the tombstone's payload is
   // a `Mixed` blob that later gets `$push`ed back into the live resume
@@ -609,8 +622,8 @@ export async function getRecentlyDeletedEntries(resumeId?: string) {
 //
 // The tombstone is claimed (deleted) before the push, so two restores at
 // once cannot both add the entry. If the push then lands nowhere (the
-// resume was archived in between, the custom section was removed or never
-// had an id, or the write itself failed), the tombstone is put back and the
+// resume was archived in between, the section is full, the custom section
+// was removed or never had an id, or the write itself failed), the tombstone is put back and the
 // restore is refused. The entry is lost only if putting it back fails too,
 // which is logged.
 export async function restoreDeletedEntry(id: string, resumeId?: string) {
@@ -650,15 +663,32 @@ export async function restoreDeletedEntry(id: string, resumeId?: string) {
       if (!tombstone.customSectionId) {
         return false;
       }
+      // The section must exist and still have room: a restore obeys the
+      // same caps as a save (AC-10), so a full section refuses it and the
+      // tombstone goes back.
       const pushed = await ResumeModel.updateOne(
-        { ...resumeUpdateFilter, "customSections.id": tombstone.customSectionId },
+        {
+          ...resumeUpdateFilter,
+          customSections: mongoose.trusted({
+            $elemMatch: {
+              id: tombstone.customSectionId,
+              [`items.${SECTION_CAPS.customSectionItems - 1}`]: { $exists: false },
+            },
+          }),
+        },
         { $push: { "customSections.$.items": sanitizeHtmlFields(tombstone.data) } },
       );
       return pushed.matchedCount > 0;
     }
-    const pushed = await ResumeModel.updateOne(resumeUpdateFilter, {
-      $push: { [tombstone.section]: sanitizeHtmlFields(tombstone.data) },
-    });
+    // No element at the last allowed index means the list has room.
+    const section = tombstone.section as Exclude<DeletedEntrySection, "custom">;
+    const pushed = await ResumeModel.updateOne(
+      {
+        ...resumeUpdateFilter,
+        [`${section}.${SECTION_CAPS[section] - 1}`]: mongoose.trusted({ $exists: false }),
+      },
+      { $push: { [section]: sanitizeHtmlFields(tombstone.data) } },
+    );
     return pushed.matchedCount > 0;
   };
 
