@@ -79,3 +79,8 @@ The ownership model is already right; what is missing is consistency at the edge
 Option 2 is the better long term shape, but it is a refactor of the builder's busiest code with an extra read on every autosave, and section 11 (quality: server logic) is where that belongs. Doing it now mixes a security fix with a rewrite and makes "no visible change" harder to prove. Option 3 is heavy machinery for a problem the owner chose to fix narrowly (strip the three hidden fields), and its sync logic would be a new source of bugs on every keystroke.
 
 Both injection layers are kept on purpose. Zod alone depends on every future action remembering to parse; `sanitizeFilter` alone leaves malformed input throwing 500 errors and does not close H-3. Together a missed parse is still harmless, and a missed `trusted()` shows up as a broken flow in tests rather than a hole.
+
+## Amendment, 2026-12-15 (after review 3)
+
+- `autoIndex` is off in every environment, not only production. Local development connects to `jovra_preprod`, the same database production uses, so a dev server with `autoIndex` on would build the TTL indexes there (deleting old drafts) with nobody watching. The e2e suite still needs the real indexes, so `e2e/global-setup.ts` runs `syncIndexes` on the dedicated `jovra_e2e` database (the Playwright config refuses any other database first).
+- A restore of a "recently deleted" entry now obeys the AC-10 caps, and one resume keeps at most 100 tombstones. Review 3 found that record then restore could grow a section past its cap, and that one account could fill the tombstone collection. The owner chose a fixed count over a rate limit: it is simpler, and tombstones expire after 24 hours anyway.

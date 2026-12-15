@@ -106,7 +106,7 @@ Check that every action, route and share link only reaches data the caller owns 
   - [x] Anon draft limit, TTL indexes, index script, close out, AC-7, AC-8, AC-9, AC-13, AC-14 (caps confirmed and indexes applied on `jovra_preprod` on 2026-12-15)
 - [x] Verify it: `/check verify security resume data access`
 - [x] Test it: `/test security resume data access`
-- [ ] Review it (fresh model): `/check review security resume data access`
+- [x] Review it (fresh model): `/check review security resume data access`
 - [ ] Document it: `/document security resume data access`
 
 ### 4. Security: user HTML, rich text, validation · needs a decision

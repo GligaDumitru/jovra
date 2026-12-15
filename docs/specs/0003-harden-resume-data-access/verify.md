@@ -73,6 +73,15 @@ _Steps derived from spec 0003 acceptance criteria, for slices 1 to 7. `/check ve
 - [x] The spec's "Accepted risks" list holds the four risks AC-13 names → AC-13
 - [x] `pnpm test` (1781 passed), `pnpm test:e2e` (131 passed) and `pnpm baseline:compare` (0 fail, 0 warn, 19 pass) on 2026-12-15 → AC-14
 
+## Review 3 fixes (2026-12-15)
+
+- [x] Restore into a full section: give a resume 50 employment entries, delete one (tombstone recorded), add a new one so the list is back at 50, then restore the deleted one → refused ("That item can no longer be restored."), the list stays at 50 and the entry is still under "Recently deleted" → AC-10
+- [x] Same for a custom section with 50 items → refused, tombstone kept → AC-10
+- [x] Undo limit: with 100 "recently deleted" entries on one resume, delete one more → the deletion happens, no 101st tombstone is stored → AC-8
+- [x] `pnpm test:e2e` (any spec) runs global setup; then list the `jovra_e2e` indexes → `resumes` has `shareId_1` (unique), `anon_draft_ttl` (partial, 90 days) and `archived_ttl` (30 days); `deletedresumeentries` has its 24 hour TTL. Checked once on 2026-12-15 → AC-8, AC-9
+
+_Checked 2026-12-15: the restore filters were run against a temporary resume on `jovra_e2e` with `sanitizeFilter` on (49 entries: restore matched 1; 50 entries: matched 0; custom section with 50 items: matched 0; counts stayed at 50). The undo limit is proven by the service unit tests at 99 and 100 tombstones._
+
 ## Acceptance criteria coverage
 
 - AC-1: share page steps 1 and 2, value sourcing 1
@@ -82,9 +91,9 @@ _Steps derived from spec 0003 acceptance criteria, for slices 1 to 7. `/check ve
 - AC-5: bad id pages and the export curl
 - AC-6: archived steps, restore into archived, value sourcing 3
 - AC-7: slice 6 steps 1 to 5, value sourcing (slice 6) 1 and 2
-- AC-8: claim step, tombstone owner, slice 6 step 8, value sourcing (slice 6) 3, slice 7 step 4
-- AC-9: slice 6 steps 6, 7, 9 and 10, slice 7 steps 2 and 3
-- AC-10: over cap steps, entry id step, value sourcing 4, slice 7 step 1
+- AC-8: claim step, tombstone owner, slice 6 step 8, value sourcing (slice 6) 3, slice 7 step 4, review 3 steps 3 and 4
+- AC-9: slice 6 steps 6, 7, 9 and 10, slice 7 steps 2 and 3, review 3 step 4
+- AC-10: over cap steps, entry id step, value sourcing 4, slice 7 step 1, review 3 steps 1 and 2
 - AC-11: export stamp steps
 - AC-12: guard test step
 - AC-13: slice 7 step 5
