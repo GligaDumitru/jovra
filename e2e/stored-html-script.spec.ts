@@ -9,6 +9,7 @@ import { ResumeModel } from "../src/models/Resume";
 import { E2E_MONGODB_URI } from "./env";
 import { connectAccounts, createAccount, disconnectAccounts } from "./fixtures/accounts";
 import { assertE2eMongoUri } from "./mongo-uri";
+import { serverEnv } from "./server-env";
 
 // `pnpm db:stored-html` in report mode against the e2e database (spec 0004,
 // AC-5). Only the dry run runs here: it never writes, so it cannot disturb
@@ -36,8 +37,9 @@ async function runDryRun() {
       "./scripts/baseline/register.mjs",
       "scripts/db/stored-html.ts",
     ],
-    // A MONGODB_URI already in the environment wins over .env.local.
-    { env: { ...process.env, MONGODB_URI: E2E_MONGODB_URI }, timeout: 120_000 },
+    // The same variables the e2e server gets (CI has no .env.local), with
+    // MONGODB_URI on the e2e database. A value already set wins over .env.local.
+    { env: { ...process.env, ...serverEnv, MONGODB_URI: E2E_MONGODB_URI }, timeout: 120_000 },
   );
 }
 
