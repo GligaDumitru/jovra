@@ -32,6 +32,7 @@ import type {
   TemplateId,
   TextSettingsInput,
 } from "@/lib/validations/resume";
+import type { UploadLabels } from "@/lib/validations/upload";
 
 export type DashboardResumeItem = {
   id: string;
@@ -69,6 +70,7 @@ function formatDate(date: Date) {
 }
 
 export type DashboardLabels = {
+  upload: UploadLabels;
   title: string;
   importFromPdf: string;
   newResume: string;
@@ -423,6 +425,7 @@ export function DashboardShell({
         open={importOpen}
         onOpenChange={setImportOpen}
         onImported={handleImported}
+        uploadLabels={labels.upload}
       />
     </main>
   );

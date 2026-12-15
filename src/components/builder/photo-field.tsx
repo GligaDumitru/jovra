@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { useResumeId } from "@/lib/resume/resume-id-context";
 import { useResumeUpdatedAtRef } from "@/lib/resume/resume-updated-at-context";
 import type { PhotoInput } from "@/lib/validations/resume";
+import { UPLOAD_MAX_BYTES, type UploadLabels } from "@/lib/validations/upload";
 
 // Not part of the debounced-autosave flow: upload/remove persist
 // immediately via their own Server Actions, so a slow debounce can never
@@ -17,9 +18,11 @@ import type { PhotoInput } from "@/lib/validations/resume";
 export function PhotoField({
   value,
   onChange,
+  uploadLabels,
 }: {
   value: PhotoInput;
   onChange: (photo: PhotoInput) => void;
+  uploadLabels: UploadLabels;
 }) {
   const resumeId = useResumeId();
   // Bypasses useAutosave, so it updates the shared stale-write ref itself.
@@ -44,9 +47,20 @@ export function PhotoField({
   // failure and stays put. `error` below is still this component's own,
   // for the remove path, which has no dialog of its own.
   async function handleCropped(blob: Blob): Promise<string | void> {
+    // The cropped blob is what gets sent, so that is what is checked; the
+    // server repeats the check.
+    if (blob.size > UPLOAD_MAX_BYTES) {
+      return uploadLabels.fileTooLarge;
+    }
     const formData = new FormData();
     formData.set("photo", blob, "photo.jpg");
-    const result = await uploadPhotoAction(formData, resumeId);
+    let result: Awaited<ReturnType<typeof uploadPhotoAction>>;
+    try {
+      result = await uploadPhotoAction(formData, resumeId);
+    } catch {
+      // A body over the server's limit, or a network failure.
+      return uploadLabels.uploadFailed;
+    }
     if ("error" in result) {
       return result.error;
     }
@@ -59,7 +73,14 @@ export function PhotoField({
   async function handleRemove() {
     setRemoving(true);
     setError(null);
-    const result = await removePhotoAction(resumeId);
+    let result: Awaited<ReturnType<typeof removePhotoAction>>;
+    try {
+      result = await removePhotoAction(resumeId);
+    } catch {
+      setRemoving(false);
+      setError(uploadLabels.removeFailed);
+      return;
+    }
     setRemoving(false);
     if ("error" in result) {
       setError(result.error);
@@ -138,6 +159,7 @@ export function PhotoField({
             }
           }}
           onCropped={handleCropped}
+          sizeHint={uploadLabels.sizeHint}
         />
       )}
     </div>

@@ -8,6 +8,7 @@ vi.mock("@/app/actions/resume", () => ({ setSharingAction: vi.fn() }));
 import { setSharingAction } from "@/app/actions/resume";
 import { ShareDialog } from "@/components/builder/share-dialog";
 import type { BuilderLabels } from "@/lib/resume/builder-labels";
+import { TEST_UPLOAD_LABELS } from "@/lib/test/upload-labels";
 
 const labels: BuilderLabels = {
   myResumes: "My resumes",
@@ -51,6 +52,7 @@ const labels: BuilderLabels = {
   shareNewLink: "Get a new link",
   shareNewLinkCreated: "New link created",
   shareExpiresHint: "Links expire 90 days after sharing is turned on.",
+  upload: TEST_UPLOAD_LABELS,
 };
 
 beforeEach(() => {

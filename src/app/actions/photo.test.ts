@@ -1,13 +1,24 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@vercel/blob", () => ({ put: vi.fn(), del: vi.fn() }));
+// Messages come back as their Uploads key, so a spec names the message it
+// expects without depending on the English wording.
+vi.mock("next-intl/server", () => ({
+  getTranslations: vi.fn(async () => (key: string) => key),
+  getLocale: vi.fn(async () => "en"),
+}));
+vi.mock("@/lib/auth/security-log", () => ({ logSecurityEvent: vi.fn() }));
 // Keeps the real UnsupportedPhotoFormatError — the action branches on
 // `instanceof`, so the class has to be the same one it imports.
 vi.mock("@/lib/photo/process-photo", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/photo/process-photo")>()),
   processPhoto: vi.fn(),
 }));
-vi.mock("@/lib/resume/service", () => ({ canAttachPhoto: vi.fn(), setPhoto: vi.fn() }));
+vi.mock("@/lib/resume/service", () => ({
+  canAttachPhoto: vi.fn(),
+  isPhotoPathnameInUse: vi.fn(),
+  setPhoto: vi.fn(),
+}));
 vi.mock("@/lib/rate-limit", () => ({
   consumeRateLimitForCaller: vi.fn(),
   RateLimitedError: class RateLimitedError extends Error {},
@@ -16,9 +27,11 @@ vi.mock("@/lib/rate-limit", () => ({
 import { del, put } from "@vercel/blob";
 
 import { removePhotoAction, uploadPhotoAction } from "@/app/actions/photo";
+import { logSecurityEvent } from "@/lib/auth/security-log";
 import { processPhoto, UnsupportedPhotoFormatError } from "@/lib/photo/process-photo";
 import { consumeRateLimitForCaller, RateLimitedError } from "@/lib/rate-limit";
-import { canAttachPhoto, setPhoto } from "@/lib/resume/service";
+import { canAttachPhoto, isPhotoPathnameInUse, setPhoto } from "@/lib/resume/service";
+import { UPLOAD_MAX_BYTES } from "@/lib/validations/upload";
 
 function fakeFile({
   type = "image/png",
@@ -53,24 +66,41 @@ beforeEach(() => {
   vi.mocked(del).mockResolvedValue(undefined as never);
   // Authorized by default; the specs about authorization set their own.
   vi.mocked(canAttachPhoto).mockResolvedValue(true);
+  // No other row holds the photo unless a spec says so.
+  vi.mocked(isPhotoPathnameInUse).mockResolvedValue(false);
 });
 
 describe("uploadPhotoAction", () => {
   it("rejects when no file is provided", async () => {
     const result = await uploadPhotoAction(formDataWith("photo", undefined));
-    expect(result).toEqual({ error: "No photo file received." });
+    expect(result).toEqual({ error: "noPhotoFile" });
   });
 
   it("rejects an unsupported mime type", async () => {
     const result = await uploadPhotoAction(formDataWith("photo", fakeFile({ type: "image/gif" })));
-    expect(result).toEqual({ error: "Photos must be a JPEG, PNG, or WebP image." });
+    expect(result).toEqual({ error: "wrongPhotoType" });
   });
 
   it("rejects a file over the size limit", async () => {
     const result = await uploadPhotoAction(
-      formDataWith("photo", fakeFile({ size: 9 * 1024 * 1024 })),
+      formDataWith("photo", fakeFile({ size: UPLOAD_MAX_BYTES + 1 })),
     );
-    expect(result).toEqual({ error: "That photo is too large — try one under 8MB." });
+    expect(result).toEqual({ error: "fileTooLarge" });
+  });
+
+  it("accepts a photo of exactly the cap", async () => {
+    vi.mocked(processPhoto).mockResolvedValue(Buffer.from("x"));
+    vi.mocked(put).mockResolvedValue({
+      url: "https://x.public.blob.vercel-storage.com/resume-photos/a.jpg",
+      pathname: "resume-photos/a.jpg",
+    } as never);
+    vi.mocked(setPhoto).mockResolvedValue({ previousPhoto: null, updatedAt: null });
+
+    const result = await uploadPhotoAction(
+      formDataWith("photo", fakeFile({ size: UPLOAD_MAX_BYTES })),
+    );
+
+    expect(result).not.toHaveProperty("error");
   });
 
   it("accepts jpeg, png, and webp", async () => {
@@ -131,7 +161,7 @@ describe("uploadPhotoAction", () => {
 
     const result = await uploadPhotoAction(formDataWith("photo", fakeFile()));
 
-    expect(result).toEqual({ error: "Couldn't upload that photo. Try again." });
+    expect(result).toEqual({ error: "uploadFailed" });
   });
 
   it("still succeeds even if deleting the old blob fails (best-effort cleanup)", async () => {
@@ -167,7 +197,7 @@ describe("photo upload rate limiting", () => {
     const result = await uploadPhotoAction(formDataWith("photo", fakeFile()));
 
     expect(result).toEqual({
-      error: "Too many uploads for now. Try again in a little while.",
+      error: "tooManyUploads",
     });
     expect(processPhoto).not.toHaveBeenCalled();
     expect(put).not.toHaveBeenCalled();
@@ -212,7 +242,7 @@ describe("removePhotoAction", () => {
   it("returns a friendly error if the service throws", async () => {
     vi.mocked(setPhoto).mockRejectedValue(new Error("db down"));
     const result = await removePhotoAction("6740000000000000000000a1");
-    expect(result).toEqual({ error: "Couldn't remove that photo." });
+    expect(result).toEqual({ error: "removeFailed" });
   });
 });
 
@@ -226,7 +256,7 @@ describe("photo upload authorization ordering", () => {
 
     const result = await uploadPhotoAction(formDataWith("photo", fakeFile()));
 
-    expect(result).toEqual({ error: "There's no resume to attach that photo to." });
+    expect(result).toEqual({ error: "noResume" });
     expect(processPhoto).not.toHaveBeenCalled();
     expect(put).not.toHaveBeenCalled();
     expect(setPhoto).not.toHaveBeenCalled();
@@ -255,7 +285,7 @@ describe("photo upload authorization ordering", () => {
       "6740000000000000000000a1",
     );
 
-    expect(result).toEqual({ error: "Couldn't upload that photo. Try again." });
+    expect(result).toEqual({ error: "uploadFailed" });
     expect(del).toHaveBeenCalledWith("resume-photos/11111111-1111-1111-1111-111111111111.jpg");
   });
 
@@ -264,7 +294,7 @@ describe("photo upload authorization ordering", () => {
 
     const result = await uploadPhotoAction(formDataWith("photo", fakeFile()));
 
-    expect(result).toEqual({ error: "Couldn't upload that photo. Try again." });
+    expect(result).toEqual({ error: "uploadFailed" });
     expect(put).not.toHaveBeenCalled();
     expect(del).not.toHaveBeenCalled();
   });
@@ -295,7 +325,7 @@ describe("anon draft limit", () => {
 
     const result = await uploadPhotoAction(formDataWith("photo", fakeFile()));
 
-    expect(result).toEqual({ error: "Too many requests. Try again in a little while." });
+    expect(result).toEqual({ error: "tooManyRequests" });
     expect(processPhoto).not.toHaveBeenCalled();
     expect(put).not.toHaveBeenCalled();
   });
@@ -310,7 +340,7 @@ describe("anon draft limit", () => {
 
     const result = await uploadPhotoAction(formDataWith("photo", fakeFile()));
 
-    expect(result).toEqual({ error: "Too many requests. Try again in a little while." });
+    expect(result).toEqual({ error: "tooManyRequests" });
     expect(del).toHaveBeenCalledWith("resume-photos/11111111-1111-1111-1111-111111111111.jpg");
   });
 
@@ -328,9 +358,15 @@ describe("photo upload format reporting", () => {
 
     const result = await uploadPhotoAction(formDataWith("photo", fakeFile({ type: "image/png" })));
 
-    expect(result).toEqual({ error: "Photos must be a JPEG, PNG, or WebP image." });
+    expect(result).toEqual({ error: "wrongPhotoType" });
     expect(put).not.toHaveBeenCalled();
     expect(del).not.toHaveBeenCalled();
+    expect(logSecurityEvent).toHaveBeenCalledWith({
+      event: "upload_rejected",
+      kind: "photo",
+      reason: "signature",
+      action: "uploadPhotoAction",
+    });
   });
 
   it("still reports an ordinary processing failure as retryable", async () => {
@@ -338,7 +374,7 @@ describe("photo upload format reporting", () => {
 
     const result = await uploadPhotoAction(formDataWith("photo", fakeFile()));
 
-    expect(result).toEqual({ error: "Couldn't upload that photo. Try again." });
+    expect(result).toEqual({ error: "uploadFailed" });
   });
 });
 
@@ -348,7 +384,7 @@ describe("hostile arguments", () => {
       $ne: null,
     } as never);
 
-    expect(result).toEqual({ error: "There's no resume to attach that photo to." });
+    expect(result).toEqual({ error: "noResume" });
     expect(consumeRateLimitForCaller).not.toHaveBeenCalled();
     expect(put).not.toHaveBeenCalled();
   });
@@ -356,14 +392,56 @@ describe("hostile arguments", () => {
   it("refuses something that is not FormData", async () => {
     const result = await uploadPhotoAction({ get: () => fakeFile() } as never);
 
-    expect(result).toEqual({ error: "There's no resume to attach that photo to." });
+    expect(result).toEqual({ error: "noResume" });
     expect(consumeRateLimitForCaller).not.toHaveBeenCalled();
   });
 
   it("refuses a hostile resumeId on removal without touching the resume", async () => {
     expect(await removePhotoAction({ $ne: null } as never)).toEqual({
-      error: "Couldn't remove that photo.",
+      error: "removeFailed",
     });
     expect(setPhoto).not.toHaveBeenCalled();
+  });
+});
+
+// Spec 0005, AC-10: a duplicated resume shares its source's blob, so the
+// blob goes only when no row holds its pathname any more.
+describe("photo blob ownership", () => {
+  const OLD = {
+    url: "https://x.public.blob.vercel-storage.com/resume-photos/11111111-1111-4111-8111-111111111111.jpg",
+    pathname: "resume-photos/11111111-1111-4111-8111-111111111111.jpg",
+  };
+
+  it("keeps the old blob when another row still uses it", async () => {
+    vi.mocked(setPhoto).mockResolvedValue({ previousPhoto: OLD, updatedAt: null });
+    vi.mocked(isPhotoPathnameInUse).mockResolvedValue(true);
+
+    const result = await removePhotoAction("6740000000000000000000a1");
+
+    expect(result).toEqual({ updatedAt: null });
+    expect(isPhotoPathnameInUse).toHaveBeenCalledWith(OLD.pathname);
+    expect(del).not.toHaveBeenCalled();
+  });
+
+  it("checks after setPhoto has written", async () => {
+    vi.mocked(setPhoto).mockResolvedValue({ previousPhoto: OLD, updatedAt: null });
+
+    await removePhotoAction("6740000000000000000000a1");
+
+    const writeOrder = vi.mocked(setPhoto).mock.invocationCallOrder[0];
+    const checkOrder = vi.mocked(isPhotoPathnameInUse).mock.invocationCallOrder[0];
+    expect(writeOrder).toBeLessThan(checkOrder);
+    expect(del).toHaveBeenCalledWith(OLD.pathname);
+  });
+
+  it("keeps the blob, and still succeeds, when the check itself fails", async () => {
+    vi.mocked(setPhoto).mockResolvedValue({ previousPhoto: OLD, updatedAt: null });
+    vi.mocked(isPhotoPathnameInUse).mockRejectedValue(new Error("db down"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const result = await removePhotoAction("6740000000000000000000a1");
+
+    expect(result).toEqual({ updatedAt: null });
+    expect(del).not.toHaveBeenCalled();
   });
 });

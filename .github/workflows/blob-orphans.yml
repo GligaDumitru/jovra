@@ -1,0 +1,62 @@
+name: Photo orphan sweep
+
+# Deletes resume photo blobs that no resume uses any more (spec 0005,
+# AC-11, AC-12): photos of deleted resumes and expired drafts would
+# otherwise stay public forever. The script refuses any database but
+# jovra_preprod, refuses an empty one, and never touches a blob younger
+# than 24 hours. Its log holds counts only.
+#
+# Off until both secrets exist. Add them only after a local dry run
+# (`pnpm blob:orphans`) shows counts that look right.
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: blob-orphans
+  cancel-in-progress: false
+
+jobs:
+  # A job's `if` cannot read secrets, so this job reports whether both are
+  # set, and the sweep is skipped when they are not.
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.secrets.outputs.ready }}
+    steps:
+      - id: secrets
+        env:
+          MONGODB_URI: ${{ secrets.ORPHAN_SWEEP_MONGODB_URI }}
+          BLOB_TOKEN: ${{ secrets.ORPHAN_SWEEP_BLOB_TOKEN }}
+        run: |
+          if [ -n "$MONGODB_URI" ] && [ -n "$BLOB_TOKEN" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Sweep secrets are not set; skipping."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  sweep:
+    needs: check
+    if: needs.check.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        env:
+          HUSKY: 0
+      - run: pnpm blob:orphans --apply
+        env:
+          MONGODB_URI: ${{ secrets.ORPHAN_SWEEP_MONGODB_URI }}
+          BLOB_READ_WRITE_TOKEN: ${{ secrets.ORPHAN_SWEEP_BLOB_TOKEN }}

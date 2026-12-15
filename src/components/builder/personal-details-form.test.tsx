@@ -38,11 +38,16 @@ vi.mock("@/components/builder/phone-input", () => ({
 
 import { savePersonalDetailsAction } from "@/app/actions/resume";
 import { PersonalDetailsForm } from "@/components/builder/personal-details-form";
+import { TEST_UPLOAD_LABELS } from "@/lib/test/upload-labels";
 import { defaultPersonalDetails } from "@/lib/validations/resume";
 
 function renderForm(onValuesChange = vi.fn()) {
   return render(
-    <PersonalDetailsForm defaultValues={defaultPersonalDetails} onValuesChange={onValuesChange} />,
+    <PersonalDetailsForm
+      uploadLabels={TEST_UPLOAD_LABELS}
+      defaultValues={defaultPersonalDetails}
+      onValuesChange={onValuesChange}
+    />,
   );
 }
 

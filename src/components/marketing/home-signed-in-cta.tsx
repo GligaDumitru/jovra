@@ -6,6 +6,7 @@ import { useState } from "react";
 import { createResumeAction } from "@/app/actions/resume";
 import { ImportResumeDialog } from "@/components/dashboard/import-resume-dialog";
 import { Button } from "@/components/ui/button";
+import type { UploadLabels } from "@/lib/validations/upload";
 
 // Same visual pair as HomeSignedOutCta ("show those 2 buttons as the
 // same") — the difference is entirely behind the click: a signed-in
@@ -16,7 +17,7 @@ import { Button } from "@/components/ui/button";
 // ImportResumeDialog (already signed-in-only) instead of the anonymous
 // UploadCvDialog, which exists specifically to collect an email this
 // visitor doesn't need to give again.
-export function HomeSignedInCta() {
+export function HomeSignedInCta({ uploadLabels }: { uploadLabels: UploadLabels }) {
   const router = useRouter();
   const [creating, setCreating] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
@@ -58,6 +59,7 @@ export function HomeSignedInCta() {
         open={importOpen}
         onOpenChange={setImportOpen}
         onImported={handleImported}
+        uploadLabels={uploadLabels}
       />
     </div>
   );

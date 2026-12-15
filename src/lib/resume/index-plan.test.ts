@@ -49,14 +49,18 @@ describe("toIndexDefinitions", () => {
 });
 
 describe("planIndexChanges", () => {
-  it("replaces the plain archivedAt index and adds the anon draft TTL on production as it is", () => {
+  it("replaces the plain archivedAt index and adds the missing ones on production as it is", () => {
     const { changes, notes } = planIndexChanges(PRODUCTION_TODAY, declared);
 
-    expect(changes).toEqual([
-      { kind: "drop", name: "archivedAt_1", reason: expect.any(String) },
-      { kind: "create", index: byName("archived_ttl"), reason: "replaces archivedAt_1" },
-      { kind: "create", index: byName("anon_draft_ttl"), reason: "missing" },
-    ]);
+    expect(changes).toEqual(
+      expect.arrayContaining([
+        { kind: "drop", name: "archivedAt_1", reason: expect.any(String) },
+        { kind: "create", index: byName("archived_ttl"), reason: "replaces archivedAt_1" },
+        { kind: "create", index: byName("anon_draft_ttl"), reason: "missing" },
+        { kind: "create", index: byName("photo_pathname_1"), reason: "missing" },
+      ]),
+    );
+    expect(changes).toHaveLength(4);
     expect(notes).toEqual([]);
   });
 

@@ -1,10 +1,16 @@
 import { getTranslations } from "next-intl/server";
 
+import { getUploadLabels } from "@/lib/i18n/upload-messages";
+
 // Resolved once per request and prop-drilled down through BuilderShell —
 // this app prop-drills translated chrome strings rather than using a
 // context provider (see src/lib/i18n/format.ts).
 export async function getBuilderLabels() {
-  const [b, s] = await Promise.all([getTranslations("Builder"), getTranslations("ShareDialog")]);
+  const [b, s, upload] = await Promise.all([
+    getTranslations("Builder"),
+    getTranslations("ShareDialog"),
+    getUploadLabels(),
+  ]);
   return {
     myResumes: b("myResumes"),
     untitled: b("untitled"),
@@ -49,6 +55,7 @@ export async function getBuilderLabels() {
     shareNewLink: s("newLink"),
     shareNewLinkCreated: s("newLinkCreated"),
     shareExpiresHint: s("expiresHint"),
+    upload,
   };
 }
 

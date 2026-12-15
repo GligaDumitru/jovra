@@ -19,7 +19,7 @@ describe("planStoredHtmlRow", () => {
         employment: [{ description: "<p>ok</p>" }],
         coverLetter: { body: "" },
       }),
-    ).toEqual({ resumeId: "r1", changes: [], overCap: [] });
+    ).toEqual({ resumeId: "r1", changedPaths: [], changes: [], overCap: [] });
   });
 
   it("lists each changed field with its cleaned value", () => {
@@ -31,6 +31,11 @@ describe("planStoredHtmlRow", () => {
     });
     expect(plan).toEqual({
       resumeId: "6740000000000000000000a1",
+      changedPaths: [
+        "employment.1.description",
+        "customSections.0.items.0.description",
+        "coverLetter.body",
+      ],
       changes: [
         { path: "employment.1.description", value: "<p>ok</p>" },
         {
@@ -59,10 +64,46 @@ describe("planStoredHtmlRow", () => {
     expect(plan.changes).toEqual([]);
   });
 
+  // Spec 0005, AC-6: a dropped link shifts every index after it, so the
+  // whole array is written back, while the report names each path.
+  it("writes links back as one whole array and reports each changed or dropped path", () => {
+    const keep = { id: "a", label: "Site", url: "https://ok.com", type: "other" };
+    const plan = planStoredHtmlRow({
+      _id: "r4",
+      links: [
+        { id: "b", label: "x", url: "javascript:alert(1)", type: "other" },
+        keep,
+        { id: "c", label: "y", url: "example.com", type: "portfolio" },
+        { id: "d", label: "z", url: "mailto:a@b.co", type: "other" },
+      ],
+    });
+    expect(plan.changedPaths).toEqual(["links.0.url", "links.2.url", "links.3.url"]);
+    expect(plan.changes).toEqual([
+      {
+        path: "links",
+        value: [keep, { id: "c", label: "y", url: "https://example.com", type: "portfolio" }],
+      },
+    ]);
+  });
+
+  it("leaves clean links out of the plan", () => {
+    const plan = planStoredHtmlRow({ _id: "r5", links: [{ url: "https://ok.com" }, { url: "" }] });
+    expect(plan.changes).toEqual([]);
+  });
+
+  it("reports an over cap summary and never plans a change for it", () => {
+    const plan = planStoredHtmlRow({
+      _id: "r6",
+      personalDetails: { summary: "s".repeat(HTML_FIELD_MAX + 1) },
+    });
+    expect(plan.overCap).toEqual([{ path: "personalDetails.summary", length: HTML_FIELD_MAX + 1 }]);
+    expect(plan.changes).toEqual([]);
+  });
+
   it("skips fields that are not strings", () => {
     expect(
       planStoredHtmlRow({ _id: "r3", employment: [{ description: 5 }], coverLetter: null }),
-    ).toEqual({ resumeId: "r3", changes: [], overCap: [] });
+    ).toEqual({ resumeId: "r3", changedPaths: [], changes: [], overCap: [] });
   });
 });
 
@@ -71,6 +112,13 @@ describe("storedHtmlUpdate", () => {
     { path: "employment.1.description", value: "<p>ok</p>" },
     { path: "coverLetter.body", value: "" },
   ];
+
+  it("sets the whole links array, never a links.N.url path", () => {
+    const { update } = storedHtmlUpdate({ _id: "r1", updatedAt: UPDATED_AT }, [
+      { path: "links", value: [{ url: "https://ok.com" }] },
+    ]);
+    expect(update).toEqual({ $set: { links: [{ url: "https://ok.com" }] } });
+  });
 
   it("sets every changed path in one update matched on the updatedAt it read", () => {
     expect(storedHtmlUpdate({ _id: "r1", updatedAt: UPDATED_AT }, changes)).toEqual({
@@ -94,6 +142,8 @@ describe("storedHtmlUpdate", () => {
       "education.description",
       "customSections.items.description",
       "coverLetter.body",
+      "links",
+      "personalDetails.summary",
     ]);
   });
 });

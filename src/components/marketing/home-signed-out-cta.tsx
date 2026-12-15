@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import type { UploadLabels } from "@/lib/validations/upload";
 
 // The dialog is the heaviest thing on an otherwise static marketing page
 // (its own Base UI dialog, the form fields, and the client reference to
@@ -18,7 +19,7 @@ const UploadCvDialog = dynamic(
 
 // Replaces the old "Get started"/"Sign in" pair — sign-in is still one
 // click away via the header, unchanged.
-export function HomeSignedOutCta() {
+export function HomeSignedOutCta({ uploadLabels }: { uploadLabels: UploadLabels }) {
   const [uploadOpen, setUploadOpen] = useState(false);
   // Separate from uploadOpen so the dialog element survives its own close
   // animation: once requested it stays mounted, and only `open` toggles.
@@ -37,7 +38,13 @@ export function HomeSignedOutCta() {
       <Button type="button" variant="secondary" onClick={openUpload}>
         Upload my CV
       </Button>
-      {uploadRequested ? <UploadCvDialog open={uploadOpen} onOpenChange={setUploadOpen} /> : null}
+      {uploadRequested ? (
+        <UploadCvDialog
+          open={uploadOpen}
+          onOpenChange={setUploadOpen}
+          uploadLabels={uploadLabels}
+        />
+      ) : null}
     </div>
   );
 }

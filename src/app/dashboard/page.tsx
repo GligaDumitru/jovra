@@ -7,6 +7,7 @@ import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { Card, CardContent } from "@/components/ui/card";
 import { LoadingSkeleton } from "@/components/ui/loading";
 import { requireUser } from "@/lib/auth/dal";
+import { getUploadLabels } from "@/lib/i18n/upload-messages";
 import { listUserResumes, resolveLinks, resolvePersonalDetails } from "@/lib/resume/service";
 import {
   defaultLayoutSettings,
@@ -33,7 +34,11 @@ async function DashboardData() {
     redirect("/login?callbackUrl=/dashboard");
   }
 
-  const [resumes, t] = await Promise.all([listUserResumes(), getTranslations("Dashboard")]);
+  const [resumes, t, upload] = await Promise.all([
+    listUserResumes(),
+    getTranslations("Dashboard"),
+    getUploadLabels(),
+  ]);
   const items = resumes.map((resume) => ({
     id: String(resume._id),
     name: resume.name || "Resume",
@@ -59,6 +64,7 @@ async function DashboardData() {
     <DashboardShell
       initialResumes={items}
       labels={{
+        upload,
         title: t("title"),
         importFromPdf: t("importFromPdf"),
         newResume: t("newResume"),

@@ -14,6 +14,16 @@ vi.mock("@/lib/auth/dal", () => ({ requireUser: vi.fn() }));
 vi.mock("@/lib/auth/service", () => ({ claimEmail: vi.fn() }));
 vi.mock("@/lib/resume/service", () => ({ createResumeFromImport: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+// Messages come back as their Uploads key, so a spec names the message it
+// expects without depending on the English wording.
+vi.mock("next-intl/server", () => ({
+  getTranslations: vi.fn(async () => (key: string) => key),
+  getLocale: vi.fn(async () => "en"),
+}));
+vi.mock("@/lib/auth/security-log", () => ({ logSecurityEvent: vi.fn() }));
+// The zip reader has its own tests (src/lib/import/docx-check.test.ts);
+// here it passes unless a spec says otherwise.
+vi.mock("@/lib/import/docx-check", () => ({ inspectDocx: vi.fn() }));
 vi.mock("@/lib/rate-limit", () => ({
   consumeEmailRateLimit: vi.fn(),
   consumeRateLimitForCaller: vi.fn(),
@@ -28,22 +38,36 @@ import { importResumeAction, uploadCvAction } from "@/app/actions/resume-import"
 import { signIn } from "@/auth";
 import { isAiConfigured } from "@/lib/ai/client";
 import { requireUser } from "@/lib/auth/dal";
+import { logSecurityEvent } from "@/lib/auth/security-log";
 import { claimEmail } from "@/lib/auth/service";
+import { inspectDocx } from "@/lib/import/docx-check";
 import {
   consumeEmailRateLimit,
   consumeRateLimitForCaller,
   consumeRateLimitForIp,
 } from "@/lib/rate-limit";
 import { createResumeFromImport } from "@/lib/resume/service";
+import { UPLOAD_MAX_BYTES } from "@/lib/validations/upload";
 
-function fakePdf({ size = 1000, type = "application/pdf" }: { size?: number; type?: string } = {}) {
-  return new File([new Uint8Array(size)], "resume.pdf", { type });
+const DOCX_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+// `size` bytes that start with `head` (zero padded).
+function bytesStartingWith(head: string, size: number) {
+  const bytes = new Uint8Array(size);
+  bytes.set(new TextEncoder().encode(head).subarray(0, size));
+  return bytes;
 }
 
-function fakeDocx({ size = 1000 }: { size?: number } = {}) {
-  return new File([new Uint8Array(size)], "resume.docx", {
-    type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  });
+function fakePdf({
+  size = 1000,
+  type = "application/pdf",
+  head = "%PDF-1.7",
+}: { size?: number; type?: string; head?: string } = {}) {
+  return new File([bytesStartingWith(head, size)], "resume.pdf", { type });
+}
+
+function fakeDocx({ size = 1000, head = "PK\x03\x04" }: { size?: number; head?: string } = {}) {
+  return new File([bytesStartingWith(head, size)], "resume.docx", { type: DOCX_TYPE });
 }
 
 function formDataWith(key: string, value: unknown) {
@@ -65,6 +89,8 @@ beforeEach(() => {
   vi.mocked(consumeRateLimitForCaller).mockResolvedValue(allowed);
   vi.mocked(consumeRateLimitForIp).mockResolvedValue(allowed);
   vi.mocked(consumeEmailRateLimit).mockResolvedValue(allowed);
+  vi.mocked(inspectDocx).mockReturnValue({ ok: true });
+  vi.mocked(mammoth.extractRawText).mockResolvedValue({ value: "Ada Lovelace" } as never);
 });
 
 describe("importResumeAction", () => {
@@ -76,7 +102,7 @@ describe("importResumeAction", () => {
 
     const result = await importResumeAction(formDataWith("resume", fakePdf()));
 
-    expect(result).toEqual({ error: "Sign in to import a resume." });
+    expect(result).toEqual({ error: "signInToImport" });
     expect(isAiConfigured).not.toHaveBeenCalled();
     expect(generateObject).not.toHaveBeenCalled();
     expect(createResumeFromImport).not.toHaveBeenCalled();
@@ -84,38 +110,34 @@ describe("importResumeAction", () => {
 
   it("rejects when no file is provided", async () => {
     const result = await importResumeAction(formDataWith("resume", undefined));
-    expect(result).toEqual({ error: "No file received." });
+    expect(result).toEqual({ error: "noFile" });
     expect(isAiConfigured).not.toHaveBeenCalled();
   });
 
   it("rejects a legacy .doc file with a specific message", async () => {
     const docFile = new File([new Uint8Array(10)], "resume.doc", { type: "application/msword" });
     const result = await importResumeAction(formDataWith("resume", docFile));
-    if (!("error" in result)) throw new Error("expected an error result");
-    expect(result.error).toContain(".doc files aren't supported");
+    expect(result).toEqual({ error: "legacyDoc" });
     expect(isAiConfigured).not.toHaveBeenCalled();
   });
 
   it("rejects a file that's neither PDF nor DOCX", async () => {
     const result = await importResumeAction(formDataWith("resume", fakePdf({ type: "image/png" })));
-    if (!("error" in result)) throw new Error("expected an error result");
-    expect(result.error).toContain("isn't a PDF or DOCX");
+    expect(result).toEqual({ error: "wrongFileType" });
     expect(isAiConfigured).not.toHaveBeenCalled();
   });
 
-  it("rejects a file over the 10MB limit", async () => {
+  it("rejects a file over the 4,000,000 byte cap", async () => {
     const result = await importResumeAction(
-      formDataWith("resume", fakePdf({ size: 11 * 1024 * 1024 })),
+      formDataWith("resume", fakePdf({ size: UPLOAD_MAX_BYTES + 1 })),
     );
-    if (!("error" in result)) throw new Error("expected an error result");
-    expect(result.error).toContain("too large");
+    expect(result).toEqual({ error: "fileTooLarge" });
   });
 
   it("reports when AI features aren't configured", async () => {
     vi.mocked(isAiConfigured).mockResolvedValue(false);
     const result = await importResumeAction(formDataWith("resume", fakePdf()));
-    if (!("error" in result)) throw new Error("expected an error result");
-    expect(result.error).toContain("AI_GATEWAY_API_KEY");
+    expect(result).toEqual({ error: "aiNotConfigured" });
   });
 
   it("creates a resume from an extracted PDF and revalidates the dashboard", async () => {
@@ -150,9 +172,7 @@ describe("importResumeAction", () => {
 
     const result = await importResumeAction(formDataWith("resume", fakePdf()));
 
-    expect(result).toEqual({
-      error: "Couldn't read that file. Try again in a moment, or a different file.",
-    });
+    expect(result).toEqual({ error: "importFailed" });
   });
 });
 
@@ -192,7 +212,7 @@ describe("upload rate limiting", () => {
     const result = await uploadCvAction(formDataWithEmail(fakePdf(), "new@b.com"));
 
     expect(result).toEqual({
-      error: "Too many uploads for now. Try again in a little while.",
+      error: "tooManyUploads",
     });
     expect(claimEmail).not.toHaveBeenCalled();
   });
@@ -208,7 +228,7 @@ describe("upload rate limiting", () => {
     const result = await uploadCvAction(formDataWithEmail(fakePdf(), "new@b.com"));
 
     expect(result).toEqual({
-      error: "Too many uploads for now. Try again in a little while.",
+      error: "tooManyUploads",
     });
     expect(claimEmail).not.toHaveBeenCalled();
     expect(generateObject).not.toHaveBeenCalled();
@@ -218,21 +238,20 @@ describe("upload rate limiting", () => {
 describe("uploadCvAction", () => {
   it("rejects when no file is provided", async () => {
     const result = await uploadCvAction(formDataWithEmail(undefined, "a@b.com"));
-    expect(result).toEqual({ error: "No file received." });
+    expect(result).toEqual({ error: "noFile" });
     expect(claimEmail).not.toHaveBeenCalled();
   });
 
   it("rejects an invalid email before touching the file", async () => {
     const result = await uploadCvAction(formDataWithEmail(fakePdf(), "not-an-email"));
-    expect(result).toEqual({ error: "Enter a valid email." });
+    expect(result).toEqual({ error: "invalidEmail" });
     expect(claimEmail).not.toHaveBeenCalled();
   });
 
   it("rejects a legacy .doc file with a specific message", async () => {
     const docFile = new File([new Uint8Array(10)], "resume.doc", { type: "application/msword" });
     const result = await uploadCvAction(formDataWithEmail(docFile, "a@b.com"));
-    if (!("error" in result)) throw new Error("expected an error result");
-    expect(result.error).toContain(".doc files aren't supported");
+    expect(result).toEqual({ error: "legacyDoc" });
     expect(claimEmail).not.toHaveBeenCalled();
   });
 
@@ -240,23 +259,21 @@ describe("uploadCvAction", () => {
     const result = await uploadCvAction(
       formDataWithEmail(new File([new Uint8Array(10)], "x.png", { type: "image/png" }), "a@b.com"),
     );
-    if (!("error" in result)) throw new Error("expected an error result");
-    expect(result.error).toContain("isn't a PDF or DOCX");
+    expect(result).toEqual({ error: "wrongFileType" });
   });
 
-  it("rejects a file over the 10MB limit", async () => {
+  it("rejects a file over the 4,000,000 byte cap", async () => {
     const result = await uploadCvAction(
-      formDataWithEmail(fakePdf({ size: 11 * 1024 * 1024 }), "a@b.com"),
+      formDataWithEmail(fakePdf({ size: UPLOAD_MAX_BYTES + 1 }), "a@b.com"),
     );
-    if (!("error" in result)) throw new Error("expected an error result");
-    expect(result.error).toContain("too large");
+    expect(result).toEqual({ error: "fileTooLarge" });
+    expect(claimEmail).not.toHaveBeenCalled();
   });
 
   it("reports when AI features aren't configured", async () => {
     vi.mocked(isAiConfigured).mockResolvedValue(false);
     const result = await uploadCvAction(formDataWithEmail(fakePdf(), "a@b.com"));
-    if (!("error" in result)) throw new Error("expected an error result");
-    expect(result.error).toContain("AI_GATEWAY_API_KEY");
+    expect(result).toEqual({ error: "aiNotConfigured" });
     expect(claimEmail).not.toHaveBeenCalled();
   });
 
@@ -266,10 +283,7 @@ describe("uploadCvAction", () => {
 
     const result = await uploadCvAction(formDataWithEmail(fakePdf(), "taken@b.com"));
 
-    expect(result).toEqual({
-      error:
-        "A user with the email address provided already exists! Go check your email! It has a magic link to sign you in.",
-    });
+    expect(result).toEqual({ error: "emailExists" });
     expect(signIn).not.toHaveBeenCalled();
   });
 
@@ -322,10 +336,10 @@ describe("uploadCvAction", () => {
 
     const result = await uploadCvAction(formDataWithEmail(fakePdf(), "new@b.com"));
 
-    expect(result).toEqual({ error: "Something went wrong signing you in. Try again." });
+    expect(result).toEqual({ error: "signInFailed" });
   });
 
-  it("returns a friendly error when extraction fails after signing in", async () => {
+  it("says the account is ready when the model fails after signing in", async () => {
     vi.mocked(isAiConfigured).mockResolvedValue(true);
     vi.mocked(claimEmail).mockResolvedValue({ claimed: true, user: { _id: "u1" } } as never);
     vi.mocked(signIn).mockResolvedValue(undefined as never);
@@ -333,9 +347,7 @@ describe("uploadCvAction", () => {
 
     const result = await uploadCvAction(formDataWithEmail(fakePdf(), "new@b.com"));
 
-    expect(result).toEqual({
-      error: "Couldn't read that file. Try again in a moment, or a different file.",
-    });
+    expect(result).toEqual({ error: "importFailedSignedIn" });
   });
 });
 
@@ -347,7 +359,7 @@ describe("import action argument parsing", () => {
     "importResumeAction refuses %j without reading the session",
     async (formData) => {
       const result = await importResumeAction(formData as never);
-      expect(result).toEqual({ error: "No file received." });
+      expect(result).toEqual({ error: "noFile" });
       expect(requireUser).not.toHaveBeenCalled();
     },
   );
@@ -356,9 +368,186 @@ describe("import action argument parsing", () => {
     "uploadCvAction refuses %j without spending an upload",
     async (formData) => {
       const result = await uploadCvAction(formData as never);
-      expect(result).toEqual({ error: "No file received." });
+      expect(result).toEqual({ error: "noFile" });
       expect(consumeRateLimitForCaller).not.toHaveBeenCalled();
       expect(consumeRateLimitForIp).not.toHaveBeenCalled();
     },
   );
+});
+
+// Spec 0005, AC-2 to AC-5: the real bytes are checked, and every check runs
+// before the model call and, on the homepage, before the account claim.
+describe("import file checks", () => {
+  beforeEach(() => {
+    vi.mocked(isAiConfigured).mockResolvedValue(true);
+    vi.mocked(generateObject).mockResolvedValue({ object: { personalDetails: {} } } as never);
+    vi.mocked(createResumeFromImport).mockResolvedValue("new-id");
+  });
+
+  it("accepts a PDF of exactly the cap", async () => {
+    const result = await importResumeAction(
+      formDataWith("resume", fakePdf({ size: UPLOAD_MAX_BYTES })),
+    );
+    expect(result).toEqual({ id: "new-id" });
+  });
+
+  it("refuses a PDF whose bytes are not a PDF, before any model call", async () => {
+    const result = await importResumeAction(
+      formDataWith("resume", fakePdf({ head: "just some text" })),
+    );
+
+    expect(result).toEqual({ error: "wrongFileType" });
+    expect(generateObject).not.toHaveBeenCalled();
+    expect(logSecurityEvent).toHaveBeenCalledWith({
+      event: "upload_rejected",
+      kind: "pdf",
+      reason: "signature",
+      action: "importResumeAction",
+    });
+  });
+
+  it("accepts a PDF signature inside the first kilobyte", async () => {
+    const bytes = new Uint8Array(2_000);
+    bytes.set(new TextEncoder().encode("%PDF-1.4"), 1_000);
+    const file = new File([bytes], "resume.pdf", { type: "application/pdf" });
+
+    expect(await importResumeAction(formDataWith("resume", file))).toEqual({ id: "new-id" });
+  });
+
+  it("refuses a PDF signature past the first kilobyte", async () => {
+    const bytes = new Uint8Array(2_000);
+    bytes.set(new TextEncoder().encode("%PDF-1.4"), 1_020);
+    const file = new File([bytes], "resume.pdf", { type: "application/pdf" });
+
+    expect(await importResumeAction(formDataWith("resume", file))).toEqual({
+      error: "wrongFileType",
+    });
+  });
+
+  it("refuses a DOCX that is not a zip at all, logged as a signature mismatch", async () => {
+    vi.mocked(inspectDocx).mockReturnValue({ ok: false, reason: "zip_structure" });
+
+    const result = await importResumeAction(formDataWith("resume", fakeDocx({ head: "%PDF-" })));
+
+    expect(result).toEqual({ error: "wrongFileType" });
+    expect(mammoth.extractRawText).not.toHaveBeenCalled();
+    expect(logSecurityEvent).toHaveBeenCalledWith({
+      event: "upload_rejected",
+      kind: "docx",
+      reason: "signature",
+      action: "importResumeAction",
+    });
+  });
+
+  it.each([
+    ["zip_size", "fileTooComplex"],
+    ["zip_entries", "fileTooComplex"],
+    ["zip_structure", "wrongFileType"],
+    ["zip_method", "wrongFileType"],
+    ["zip_encrypted", "wrongFileType"],
+    ["zip_missing_document", "wrongFileType"],
+  ] as const)("maps the zip refusal %s to %s, before mammoth", async (reason, error) => {
+    vi.mocked(inspectDocx).mockReturnValue({ ok: false, reason });
+
+    const result = await importResumeAction(formDataWith("resume", fakeDocx()));
+
+    expect(result).toEqual({ error });
+    expect(mammoth.extractRawText).not.toHaveBeenCalled();
+    expect(generateObject).not.toHaveBeenCalled();
+    expect(logSecurityEvent).toHaveBeenCalledWith({
+      event: "upload_rejected",
+      kind: "docx",
+      reason,
+      action: "importResumeAction",
+    });
+  });
+
+  it("refuses a DOCX with no text, without a model call", async () => {
+    vi.mocked(mammoth.extractRawText).mockResolvedValue({ value: "  \n\t " } as never);
+
+    const result = await importResumeAction(formDataWith("resume", fakeDocx()));
+
+    expect(result).toEqual({ error: "emptyDocument" });
+    expect(generateObject).not.toHaveBeenCalled();
+  });
+
+  it("refuses DOCX text over 50,000 characters and never sends it to the model", async () => {
+    vi.mocked(mammoth.extractRawText).mockResolvedValue({ value: "a".repeat(50_001) } as never);
+
+    const result = await importResumeAction(formDataWith("resume", fakeDocx()));
+
+    expect(result).toEqual({ error: "textTooLong" });
+    expect(generateObject).not.toHaveBeenCalled();
+    expect(logSecurityEvent).toHaveBeenCalledWith({
+      event: "upload_rejected",
+      kind: "docx",
+      reason: "text_length",
+      action: "importResumeAction",
+    });
+  });
+
+  it("accepts DOCX text of exactly 50,000 characters", async () => {
+    vi.mocked(mammoth.extractRawText).mockResolvedValue({ value: "a".repeat(50_000) } as never);
+
+    expect(await importResumeAction(formDataWith("resume", fakeDocx()))).toEqual({ id: "new-id" });
+  });
+
+  it("caps the model's output on both file kinds", async () => {
+    await importResumeAction(formDataWith("resume", fakePdf()));
+    await importResumeAction(formDataWith("resume", fakeDocx()));
+
+    for (const [options] of vi.mocked(generateObject).mock.calls) {
+      expect(options).toMatchObject({ maxOutputTokens: 16_000 });
+    }
+    expect(generateObject).toHaveBeenCalledTimes(2);
+  });
+
+  it("checks the file before the AI configuration", async () => {
+    vi.mocked(isAiConfigured).mockResolvedValue(false);
+
+    const result = await importResumeAction(formDataWith("resume", fakePdf({ head: "nope" })));
+
+    expect(result).toEqual({ error: "wrongFileType" });
+  });
+
+  it.each([
+    ["a non PDF", () => fakePdf({ head: "plain text" })],
+    ["a refused zip", () => fakeDocx()],
+    ["an empty DOCX", () => fakeDocx()],
+  ])("on the homepage, %s creates no account and uses no email budget", async (label, make) => {
+    if (label === "a refused zip") {
+      vi.mocked(inspectDocx).mockReturnValue({ ok: false, reason: "zip_size" });
+    }
+    if (label === "an empty DOCX") {
+      vi.mocked(mammoth.extractRawText).mockResolvedValue({ value: "" } as never);
+    }
+
+    const result = await uploadCvAction(formDataWithEmail(make(), "new@b.com"));
+
+    expect(result).toHaveProperty("error");
+    expect(consumeEmailRateLimit).not.toHaveBeenCalled();
+    expect(claimEmail).not.toHaveBeenCalled();
+    expect(signIn).not.toHaveBeenCalled();
+    expect(generateObject).not.toHaveBeenCalled();
+  });
+
+  it("on the homepage, shows the file error rather than the collision for a taken email", async () => {
+    vi.mocked(claimEmail).mockResolvedValue({ claimed: false, sent: true });
+
+    const result = await uploadCvAction(formDataWithEmail(fakePdf({ head: "no" }), "taken@b.com"));
+
+    expect(result).toEqual({ error: "wrongFileType" });
+    expect(claimEmail).not.toHaveBeenCalled();
+  });
+
+  it("on the homepage, runs mammoth before the claim", async () => {
+    vi.mocked(claimEmail).mockResolvedValue({ claimed: true, user: { _id: "u1" } } as never);
+    vi.mocked(signIn).mockResolvedValue(undefined as never);
+
+    await uploadCvAction(formDataWithEmail(fakeDocx(), "new@b.com"));
+
+    const mammothOrder = vi.mocked(mammoth.extractRawText).mock.invocationCallOrder[0];
+    const claimOrder = vi.mocked(claimEmail).mock.invocationCallOrder[0];
+    expect(mammothOrder).toBeLessThan(claimOrder);
+  });
 });

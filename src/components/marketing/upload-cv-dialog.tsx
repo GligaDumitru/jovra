@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { UPLOAD_MAX_BYTES, type UploadLabels } from "@/lib/validations/upload";
 
 // Excludes legacy .doc (application/msword) — uploadCvAction rejects it
 // server-side, so offering it here would let a visitor pick it, fill in
@@ -27,9 +28,11 @@ const ACCEPTED_TYPES =
 export function UploadCvDialog({
   open,
   onOpenChange,
+  uploadLabels,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  uploadLabels: UploadLabels;
 }) {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -52,12 +55,27 @@ export function UploadCvDialog({
     if (!file) {
       return;
     }
+    // Checked here too, so an oversized file never leaves the browser; the
+    // server repeats the check.
+    if (file.size > UPLOAD_MAX_BYTES) {
+      setError(uploadLabels.fileTooLarge);
+      return;
+    }
     setSubmitting(true);
     setError(null);
     const formData = new FormData();
     formData.set("resume", file);
     formData.set("email", email);
-    const result = await uploadCvAction(formData);
+    let result: Awaited<ReturnType<typeof uploadCvAction>>;
+    try {
+      result = await uploadCvAction(formData);
+    } catch {
+      // A body over the server's limit, or a network failure: the call
+      // throws instead of returning, and the dialog must stay usable.
+      setSubmitting(false);
+      setError(uploadLabels.uploadFailed);
+      return;
+    }
     setSubmitting(false);
     if ("error" in result) {
       setError(result.error);
@@ -85,7 +103,7 @@ export function UploadCvDialog({
         <DialogHeader>
           <DialogTitle>Upload resume</DialogTitle>
         </DialogHeader>
-        <p className="t-body text-muted-foreground">DOCX or PDF (max 10MB)</p>
+        <p className="t-body text-muted-foreground">DOCX or PDF. {uploadLabels.sizeHint}</p>
         <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-border px-6 py-8 text-center">
           <Button
             type="button"

@@ -19,7 +19,7 @@ vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("next/server", () => ({ after: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/headers", () => ({ cookies: vi.fn() }));
-vi.mock("next-intl/server", () => ({ getTranslations: vi.fn() }));
+vi.mock("next-intl/server", () => ({ getTranslations: vi.fn(), getLocale: vi.fn() }));
 vi.mock("@/i18n/request", () => ({ LOCALE_COOKIE: "locale" }));
 vi.mock("ai", () => ({ generateObject: vi.fn(), generateText: vi.fn() }));
 vi.mock("mammoth", () => ({ default: { extractRawText: vi.fn() } }));
@@ -85,7 +85,7 @@ import {
 import * as blob from "@vercel/blob";
 import * as ai from "ai";
 import mammoth from "mammoth";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import * as cache from "next/cache";
 import * as headers from "next/headers";
 import * as navigation from "next/navigation";
@@ -248,6 +248,7 @@ function isRefusal(result: unknown): boolean {
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(getTranslations).mockResolvedValue(((key: string) => key) as never);
+  vi.mocked(getLocale).mockResolvedValue("en");
   // Every limiter refuses, so a call that gets past parsing stops at the
   // first dependency instead of running deeper on empty mocks.
   const refused = { allowed: false, limit: 0, remaining: 0, retryAfterSeconds: 60 };

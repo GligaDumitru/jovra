@@ -2,6 +2,7 @@ import sanitize from "sanitize-html";
 import "server-only";
 
 import { logSecurityEvent } from "@/lib/auth/security-log";
+import { safeLinkUrl } from "@/lib/validations/resume";
 
 // Two walls (spec 0004): stored HTML is sanitized here before it is
 // persisted, and again by `sanitizeStoredResume` on every server read that
@@ -124,12 +125,36 @@ export function sanitizeHtmlFields<T>(data: T): T {
 // The stored HTML fields of a resume, as a structural subset: the lean
 // document a loader reads and the scan script's projection both fit.
 type StoredEntry = { description?: unknown };
+type StoredLink = { url?: unknown };
 export type StoredHtmlFields = {
+  links?: readonly StoredLink[] | null;
   employment?: readonly StoredEntry[] | null;
   education?: readonly StoredEntry[] | null;
   customSections?: readonly { items?: readonly StoredEntry[] | null }[] | null;
   coverLetter?: { body?: unknown } | null;
 };
+
+// Runs every stored link through the one link rule (spec 0005, AC-6): a
+// changed URL is replaced, an unsafe one drops its link. Paths use the
+// index in the stored array. Never drops a link for its length.
+function cleanLinks<L extends StoredLink>(links: readonly L[], changed: string[]): L[] {
+  const clean: L[] = [];
+  links.forEach((link, index) => {
+    if (typeof link?.url !== "string") {
+      clean.push(link);
+      return;
+    }
+    const url = safeLinkUrl(link.url);
+    if (url !== link.url) {
+      changed.push(`links.${index}.url`);
+    }
+    if (url === null) {
+      return;
+    }
+    clean.push(url === link.url ? link : { ...link, url });
+  });
+  return clean;
+}
 
 function cleanEntries<E extends StoredEntry>(
   entries: readonly E[] | null | undefined,
@@ -164,6 +189,9 @@ export function sanitizeStoredResume<T extends StoredHtmlFields>(
   const changed: string[] = [];
   const clean: StoredHtmlFields = { ...doc };
 
+  if (doc.links) {
+    clean.links = cleanLinks(doc.links, changed);
+  }
   if (doc.employment) {
     clean.employment = cleanEntries(doc.employment, "employment", changed);
   }

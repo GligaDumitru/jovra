@@ -9,6 +9,8 @@ vi.mock("@/app/actions/resume-import", () => ({ uploadCvAction: vi.fn() }));
 
 import { uploadCvAction } from "@/app/actions/resume-import";
 import { UploadCvDialog } from "@/components/marketing/upload-cv-dialog";
+import { TEST_UPLOAD_LABELS } from "@/lib/test/upload-labels";
+import { UPLOAD_MAX_BYTES } from "@/lib/validations/upload";
 
 function makePdfFile(name = "resume.pdf") {
   return new File(["%PDF-1.4"], name, { type: "application/pdf" });
@@ -20,12 +22,14 @@ beforeEach(() => {
 
 describe("UploadCvDialog", () => {
   it("renders nothing meaningful when closed", () => {
-    render(<UploadCvDialog open={false} onOpenChange={vi.fn()} />);
+    render(
+      <UploadCvDialog uploadLabels={TEST_UPLOAD_LABELS} open={false} onOpenChange={vi.fn()} />,
+    );
     expect(screen.queryByText("Upload resume")).not.toBeInTheDocument();
   });
 
   it("disables submit until both a file and an email are provided", async () => {
-    render(<UploadCvDialog open onOpenChange={vi.fn()} />);
+    render(<UploadCvDialog uploadLabels={TEST_UPLOAD_LABELS} open onOpenChange={vi.fn()} />);
     expect(screen.getByRole("button", { name: "Improve my resume" })).toBeDisabled();
 
     await userEvent.upload(screen.getByLabelText("Choose resume file"), makePdfFile());
@@ -40,7 +44,7 @@ describe("UploadCvDialog", () => {
 
   it("submits the file and email, then navigates to the new resume on success", async () => {
     vi.mocked(uploadCvAction).mockResolvedValue({ id: "new-id" });
-    render(<UploadCvDialog open onOpenChange={vi.fn()} />);
+    render(<UploadCvDialog uploadLabels={TEST_UPLOAD_LABELS} open onOpenChange={vi.fn()} />);
     await userEvent.upload(screen.getByLabelText("Choose resume file"), makePdfFile());
     await userEvent.type(
       screen.getByLabelText("Please share your email address to continue"),
@@ -57,7 +61,7 @@ describe("UploadCvDialog", () => {
       error:
         "A user with the email address provided already exists! Go check your email! It has a magic link to sign you in.",
     });
-    render(<UploadCvDialog open onOpenChange={vi.fn()} />);
+    render(<UploadCvDialog uploadLabels={TEST_UPLOAD_LABELS} open onOpenChange={vi.fn()} />);
     await userEvent.upload(screen.getByLabelText("Choose resume file"), makePdfFile());
     await userEvent.type(
       screen.getByLabelText("Please share your email address to continue"),
@@ -71,9 +75,44 @@ describe("UploadCvDialog", () => {
 
   it("cancel calls onOpenChange(false) without submitting", async () => {
     const onOpenChange = vi.fn();
-    render(<UploadCvDialog open onOpenChange={onOpenChange} />);
+    render(<UploadCvDialog uploadLabels={TEST_UPLOAD_LABELS} open onOpenChange={onOpenChange} />);
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(onOpenChange).toHaveBeenCalledWith(false);
     expect(uploadCvAction).not.toHaveBeenCalled();
+  });
+
+  it("shows the size hint from the shared cap", () => {
+    render(<UploadCvDialog uploadLabels={TEST_UPLOAD_LABELS} open onOpenChange={vi.fn()} />);
+    expect(screen.getByText(/Files up to 4 MB\./)).toBeInTheDocument();
+  });
+
+  it("refuses a file over the cap in the browser and sends no request", async () => {
+    render(<UploadCvDialog uploadLabels={TEST_UPLOAD_LABELS} open onOpenChange={vi.fn()} />);
+    const big = makePdfFile();
+    Object.defineProperty(big, "size", { value: UPLOAD_MAX_BYTES + 1 });
+    await userEvent.upload(screen.getByLabelText("Choose resume file"), big);
+    await userEvent.type(
+      screen.getByLabelText("Please share your email address to continue"),
+      "a@b.com",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Improve my resume" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(TEST_UPLOAD_LABELS.fileTooLarge);
+    expect(uploadCvAction).not.toHaveBeenCalled();
+  });
+
+  it("shows the upload failed message and stays usable when the call throws", async () => {
+    vi.mocked(uploadCvAction).mockRejectedValue(new Error("network"));
+    render(<UploadCvDialog uploadLabels={TEST_UPLOAD_LABELS} open onOpenChange={vi.fn()} />);
+    await userEvent.upload(screen.getByLabelText("Choose resume file"), makePdfFile());
+    await userEvent.type(
+      screen.getByLabelText("Please share your email address to continue"),
+      "a@b.com",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Improve my resume" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(TEST_UPLOAD_LABELS.uploadFailed);
+    expect(screen.getByRole("button", { name: "Improve my resume" })).toBeEnabled();
+    expect(push).not.toHaveBeenCalled();
   });
 });

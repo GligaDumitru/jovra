@@ -93,6 +93,16 @@ const nextConfig: NextConfig = {
   // the per-page Suspense splits (builder, account, login, reset-password,
   // r/[shareId]) this required.
   cacheComponents: true,
+  experimental: {
+    serverActions: {
+      // Next's hidden default is 1MB, which used to be the real upload cap
+      // whatever the actions said. Files are capped at UPLOAD_MAX_BYTES
+      // (4,000,000, src/lib/validations/upload.ts); "4mb" is 4 MiB, which
+      // leaves room for the multipart overhead and the email field. It
+      // applies to every Server Action. Spec 0005, AC-1.
+      bodySizeLimit: "4mb",
+    },
+  },
   // Both are already on Next's default server-external-packages list, but
   // that didn't take effect under Turbopack in production (confirmed via a
   // real deploy: @sparticuz/chromium's bin/ directory got relocated by the

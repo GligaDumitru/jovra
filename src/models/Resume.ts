@@ -265,6 +265,12 @@ resumeSchema.index({ userId: 1 }, { name: "userId_1" });
 resumeSchema.index({ anonId: 1 }, { name: "anonId_1" });
 // Sparse, with no `default` on the field (see shareId above).
 resumeSchema.index({ shareId: 1 }, { name: "shareId_1", unique: true, sparse: true });
+// Backs the "is any row still using this photo" check before a photo blob
+// is deleted (spec 0005, AC-10). Sparse: most resumes have no photo.
+resumeSchema.index(
+  { "personalDetails.photo.pathname": 1 },
+  { name: "photo_pathname_1", sparse: true },
+);
 resumeSchema.index(
   { archivedAt: 1 },
   { name: "archived_ttl", expireAfterSeconds: ARCHIVED_RESUME_RETENTION_SECONDS },

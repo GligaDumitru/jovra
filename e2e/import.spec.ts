@@ -3,6 +3,7 @@ import path from "node:path";
 import { expect, test } from "./fixtures/test";
 
 import { E2E_DASHBOARD_USER } from "./env";
+import { countActionRequests, oversizedPdf } from "./fixtures/uploads";
 
 const SAMPLE_RESUME_PDF = path.join(__dirname, "fixtures", "sample-resume.pdf");
 
@@ -47,6 +48,19 @@ test("uploading a non-PDF file is rejected with a clear error", async ({ page })
   await expect(page.getByText("That file isn't a PDF")).toBeVisible();
   // Rejected client-side by the server action before any AI call — no
   // navigation should have happened either way.
+  await expect(page).toHaveURL("/dashboard");
+});
+
+test("a file over 4 MB is refused in the browser, with no request sent", async ({ page }) => {
+  const actions = countActionRequests(page);
+  await page.getByRole("button", { name: "Import resume" }).click();
+  await expect(page.getByText("Files up to 4 MB.")).toBeVisible();
+
+  await page.getByLabel("Choose resume file").setInputFiles(oversizedPdf());
+  await page.getByRole("button", { name: "Import", exact: true }).click();
+
+  await expect(page.getByText("That file is too large. Try one under 4 MB.")).toBeVisible();
+  expect(actions.count).toBe(0);
   await expect(page).toHaveURL("/dashboard");
 });
 

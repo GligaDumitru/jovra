@@ -1620,6 +1620,45 @@ describe("createResumeFromImport", () => {
     expect(createArg.links[0].label).toBe("GitHub");
   });
 
+  // Spec 0005, AC-7 and AC-14: one line, after the create, with the new
+  // id and field paths only.
+  it("logs import_clamped with the new resume id when the clamp changed something", async () => {
+    vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(ResumeModel.create).mockResolvedValue({ _id: "new-id" } as never);
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+
+    await service.createResumeFromImport({
+      personalDetails: {
+        fullName: "Ada",
+        headline: "",
+        email: "",
+        phone: "",
+        location: "",
+        summary: "",
+        nationality: "",
+      },
+      links: [{ label: "x", url: "javascript:alert(1)", type: "other" }],
+      employment: [],
+      education: [],
+      skills: [],
+      languages: [],
+      customSections: [],
+    });
+
+    const createArg = vi.mocked(ResumeModel.create).mock.calls[0][0] as { links: unknown[] };
+    expect(createArg.links).toEqual([]);
+    const lines = info.mock.calls.map(([line]) => JSON.parse(String(line)));
+    expect(lines).toContainEqual({
+      type: "security",
+      event: "import_clamped",
+      resumeId: "new-id",
+      paths: ["links.0.url"],
+      pathCount: 1,
+    });
+    expect(JSON.stringify(lines)).not.toContain("javascript");
+    info.mockRestore();
+  });
+
   it("falls back to a generic name when the extracted resume has no name", async () => {
     vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
     vi.mocked(ResumeModel.create).mockResolvedValue({ _id: "new-id" } as never);
@@ -1644,5 +1683,23 @@ describe("createResumeFromImport", () => {
 
     const createArg = vi.mocked(ResumeModel.create).mock.calls[0][0] as { name: string };
     expect(createArg.name).toBe("Imported resume");
+  });
+});
+
+// Spec 0005, AC-10.
+describe("isPhotoPathnameInUse", () => {
+  const PATHNAME = "resume-photos/11111111-1111-4111-8111-111111111111.jpg";
+
+  it("looks for any row holding the pathname, with no owner, archive or anon condition", async () => {
+    vi.mocked(ResumeModel.exists).mockResolvedValue({ _id: "r2" } as never);
+
+    expect(await service.isPhotoPathnameInUse(PATHNAME)).toBe(true);
+    expect(ResumeModel.exists).toHaveBeenCalledWith({ "personalDetails.photo.pathname": PATHNAME });
+  });
+
+  it("is false when no row holds it", async () => {
+    vi.mocked(ResumeModel.exists).mockResolvedValue(null);
+
+    expect(await service.isPhotoPathnameInUse(PATHNAME)).toBe(false);
   });
 });

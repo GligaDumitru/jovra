@@ -68,6 +68,40 @@ export const SECTION_CAPS = {
   sectionOrder: 30,
 } as const;
 
+// Every plain text field's maximum, in one place, so the import clamp
+// (src/lib/resume/import-caps.ts) cuts to exactly what a manual save
+// allows. Spec 0005, AC-7.
+export const FIELD_MAX = {
+  fullName: 120,
+  headline: 160,
+  phone: 40,
+  phoneCountry: 2,
+  location: 120,
+  dateOfBirth: 40,
+  maritalStatus: 40,
+  nationality: 80,
+  linkLabel: 60,
+  linkUrl: 200,
+  company: 160,
+  jobTitle: 160,
+  date: 20,
+  school: 160,
+  degree: 160,
+  field: 160,
+  skillName: 60,
+  languageName: 60,
+  itemHeading: 160,
+  itemSubheading: 160,
+  dateRange: 60,
+  sectionTitle: 120,
+  resumeName: 120,
+} as const;
+
+// A trimmed string with a maximum and the builder's usual message.
+function textMax(max: number) {
+  return z.string().trim().max(max, `Keep it under ${max} characters`);
+}
+
 // Kept small and explicit rather than a full ISO country list, since
 // only these actually drive a different visibility default. "" means
 // "not set" and defaults hidden, same as any locale not in this list.
@@ -95,25 +129,25 @@ const photoSchema = z
 export type PhotoInput = z.infer<typeof photoSchema>;
 
 export const personalDetailsSchema = z.object({
-  fullName: z.string().trim().max(120, "Keep it under 120 characters"),
-  headline: z.string().trim().max(160, "Keep it under 160 characters"),
+  fullName: textMax(FIELD_MAX.fullName),
+  headline: textMax(FIELD_MAX.headline),
   email: z.union([z.literal(""), z.email("Enter a valid email")]),
   // `phone` stays the single flat string every consumer reads.
   // `phoneCountry` (ISO 3166-1 alpha-2) exists only so PhoneInput can
   // re-select the right dial code on reload — reverse-parsing it back
   // out of the stored string would be far more fragile.
-  phone: z.string().trim().max(40, "Keep it under 40 characters"),
-  phoneCountry: z.string().max(2),
-  location: z.string().trim().max(120, "Keep it under 120 characters"),
+  phone: textMax(FIELD_MAX.phone),
+  phoneCountry: z.string().max(FIELD_MAX.phoneCountry),
+  location: textMax(FIELD_MAX.location),
   summary: z.string().trim(),
   locale: targetLocaleSchema,
-  dateOfBirth: z.string().trim().max(40, "Keep it under 40 characters"),
+  dateOfBirth: textMax(FIELD_MAX.dateOfBirth),
   showDateOfBirth: z.boolean(),
-  maritalStatus: z.string().trim().max(40, "Keep it under 40 characters"),
+  maritalStatus: textMax(FIELD_MAX.maritalStatus),
   showMaritalStatus: z.boolean(),
   // Separate from `locale` (which market's hiring norms they're
   // targeting) — nationality is the candidate's own identity.
-  nationality: z.string().trim().max(80, "Keep it under 80 characters"),
+  nationality: textMax(FIELD_MAX.nationality),
   // Set/cleared by uploadPhotoAction/removePhotoAction directly, never
   // by the regular personal-details autosave path.
   photo: photoSchema,
@@ -148,6 +182,39 @@ function withHttpsPrefix(value: string) {
   return value && !/^https?:\/\//i.test(value) ? `https://${value}` : value;
 }
 
+// Every ASCII control character and the space. Browsers drop tabs and
+// newlines inside a URL, so "java\tscript:" still runs as script; the
+// probe removes them all before looking at the scheme.
+const CONTROL_OR_SPACE = /[\u0000- \u007f]/g;
+const WEB_SCHEME = /^https?:\/\//i;
+// `host:port` (example.com:8080, localhost:3000) has no scheme of its own,
+// even though it looks like one. The host needs a dot or must be
+// `localhost`, so `tel:123` is still a scheme and gets dropped (the
+// engineer's call on 2026-12-15, where spec 0005's AC-6 wording and its
+// AC-15 table disagreed).
+const HOST_AND_PORT = /^(?:localhost|[a-z0-9-]*\.[a-z0-9.-]*):\d+(?:$|[/?#])/i;
+const ANY_SCHEME = /^[a-z][a-z0-9+.-]*:/i;
+
+// The one link rule for a stored or imported link (spec 0005, AC-6): web
+// links pass, a link with no scheme gets `https://`, and anything else
+// (`javascript:`, `data:`, `vbscript:`, also `mailto:` and `tel:`, which a
+// typed link cannot hold either) returns null, so the caller drops it. An
+// empty value stays empty. Used on import, on every read and by the scan.
+export function safeLinkUrl(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return "";
+  }
+  const probe = trimmed.replace(CONTROL_OR_SPACE, "");
+  if (WEB_SCHEME.test(probe)) {
+    return trimmed;
+  }
+  if (!HOST_AND_PORT.test(probe) && ANY_SCHEME.test(probe)) {
+    return null;
+  }
+  return `https://${trimmed}`;
+}
+
 export const LINK_TYPES = ["linkedin", "portfolio", "other"] as const;
 export type LinkType = (typeof LINK_TYPES)[number];
 const linkTypeSchema = z.enum(LINK_TYPES);
@@ -159,8 +226,8 @@ export const LINK_TYPE_LABELS: Record<LinkType, string> = {
 
 export const linkEntrySchema = z.object({
   id: entryIdSchema,
-  label: z.string().trim().max(60, "Keep it under 60 characters"),
-  url: z.string().trim().max(200, "Keep it under 200 characters").transform(withHttpsPrefix),
+  label: textMax(FIELD_MAX.linkLabel),
+  url: textMax(FIELD_MAX.linkUrl).transform(withHttpsPrefix),
   type: linkTypeSchema,
 });
 
@@ -177,11 +244,11 @@ export const defaultLinkEntry: Omit<LinkEntryInput, "id"> = {
 export const employmentEntrySchema = z
   .object({
     id: entryIdSchema,
-    company: z.string().trim().max(160, "Keep it under 160 characters"),
-    title: z.string().trim().max(160, "Keep it under 160 characters"),
-    location: z.string().trim().max(120, "Keep it under 120 characters"),
-    startDate: z.string().trim().max(20),
-    endDate: z.string().trim().max(20),
+    company: textMax(FIELD_MAX.company),
+    title: textMax(FIELD_MAX.jobTitle),
+    location: textMax(FIELD_MAX.location),
+    startDate: z.string().trim().max(FIELD_MAX.date),
+    endDate: z.string().trim().max(FIELD_MAX.date),
     current: z.boolean(),
     description: z.string().trim(),
   })
@@ -214,11 +281,11 @@ export const defaultEmploymentEntry: Omit<EmploymentEntryInput, "id"> = {
 export const educationEntrySchema = z
   .object({
     id: entryIdSchema,
-    school: z.string().trim().max(160, "Keep it under 160 characters"),
-    degree: z.string().trim().max(160, "Keep it under 160 characters"),
-    field: z.string().trim().max(160, "Keep it under 160 characters"),
-    startDate: z.string().trim().max(20),
-    endDate: z.string().trim().max(20),
+    school: textMax(FIELD_MAX.school),
+    degree: textMax(FIELD_MAX.degree),
+    field: textMax(FIELD_MAX.field),
+    startDate: z.string().trim().max(FIELD_MAX.date),
+    endDate: z.string().trim().max(FIELD_MAX.date),
     current: z.boolean(),
     description: z.string().trim(),
   })
@@ -261,7 +328,7 @@ export const proficiencyLevelSchema = z
 
 export const skillEntrySchema = z.object({
   id: entryIdSchema,
-  name: z.string().trim().max(60, "Keep it under 60 characters"),
+  name: textMax(FIELD_MAX.skillName),
   level: proficiencyLevelSchema,
 });
 
@@ -271,7 +338,7 @@ export const skillsSchema = z.array(skillEntrySchema).max(SECTION_CAPS.skills);
 
 export const languageEntrySchema = z.object({
   id: entryIdSchema,
-  name: z.string().trim().max(60, "Keep it under 60 characters"),
+  name: textMax(FIELD_MAX.languageName),
   level: proficiencyLevelSchema,
 });
 
@@ -281,9 +348,9 @@ export const languagesSchema = z.array(languageEntrySchema).max(SECTION_CAPS.lan
 
 export const customSectionItemSchema = z.object({
   id: entryIdSchema,
-  heading: z.string().trim().max(160, "Keep it under 160 characters"),
-  subheading: z.string().trim().max(160, "Keep it under 160 characters"),
-  dateRange: z.string().trim().max(60, "Keep it under 60 characters"),
+  heading: textMax(FIELD_MAX.itemHeading),
+  subheading: textMax(FIELD_MAX.itemSubheading),
+  dateRange: textMax(FIELD_MAX.dateRange),
   description: z.string().trim(),
 });
 
@@ -291,7 +358,7 @@ export type CustomSectionItemInput = z.infer<typeof customSectionItemSchema>;
 
 export const customSectionSchema = z.object({
   id: entryIdSchema,
-  title: z.string().trim().max(120, "Keep it under 120 characters"),
+  title: textMax(FIELD_MAX.sectionTitle),
   items: z.array(customSectionItemSchema).max(SECTION_CAPS.customSectionItems),
 });
 
@@ -440,7 +507,7 @@ export const resumeNameSchema = z
   .string()
   .trim()
   .min(1, "Give it a name")
-  .max(120, "Keep it under 120 characters");
+  .max(FIELD_MAX.resumeName, `Keep it under ${FIELD_MAX.resumeName} characters`);
 
 // Order entries are either a built-in section key or "custom:<sectionId>".
 export const sectionOrderSchema = z.array(z.string()).max(SECTION_CAPS.sectionOrder);
@@ -452,7 +519,7 @@ export const defaultSectionOrder: string[] = ["employment", "education", "skills
 // drift apart on what a resume may be seeded with.
 export const onboardingResumeSchema = z.object({
   templateId: templateIdSchema,
-  fullName: z.string().trim().max(120),
+  fullName: z.string().trim().max(FIELD_MAX.fullName),
   email: z.union([z.literal(""), z.email()]),
 });
 
