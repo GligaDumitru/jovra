@@ -122,7 +122,7 @@ Stored HTML is rendered raw, so the sanitizer is the main defense against script
   - [x] Stored HTML scan script (owner runs the dry run), AC-5 (dry run on `jovra_preprod` on 2026-12-15: 32 resumes, 1 field to clean, 0 over the cap)
   - [x] Server only 20,000 character HTML cap, AC-4 (dry run showed no field over 20,000)
   - [ ] Close out: CSP accepted risk, `--apply` run, full suites and baseline, AC-5, AC-9, AC-10 (CSP comment, suites and baseline done; `--apply` owed)
-- [ ] Verify it: `/check verify security user html`
+- [x] Verify it: `/check verify security user html`
 - [ ] Test it: `/test security user html`
 - [x] Review it (fresh model): `/check review security user html`
 - [ ] Document it: `/document security user html`
