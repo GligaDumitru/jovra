@@ -843,7 +843,7 @@ describe("recordDeletedEntry / getRecentlyDeletedEntries / restoreDeletedEntry",
       section: "skills",
       data: { name: "Go" },
     } as never);
-    vi.mocked(ResumeModel.updateOne).mockResolvedValue({} as never);
+    vi.mocked(ResumeModel.updateOne).mockResolvedValue({ matchedCount: 1 } as never);
 
     await service.restoreDeletedEntry("6740000000000000000000b1", "6740000000000000000000a1");
 
@@ -851,6 +851,67 @@ describe("recordDeletedEntry / getRecentlyDeletedEntries / restoreDeletedEntry",
       { _id: "6740000000000000000000a1", userId: "u1", archivedAt: null },
       { $push: { skills: { name: "Go" } } },
     );
+  });
+
+  // The tombstone is claimed before the push. If the resume was archived
+  // (or its custom section removed) between the check and the push, the
+  // push matches nothing and the tombstone goes back, so nothing is lost.
+  it("restoreDeletedEntry puts the tombstone back when the push matches no resume", async () => {
+    vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
+    const stored = {
+      _id: "6740000000000000000000b1",
+      userId: "u1",
+      resumeId: "6740000000000000000000a1",
+      section: "skills",
+      data: { name: "Go" },
+      deletedAt: new Date("2026-12-15T10:00:00Z"),
+    };
+    vi.mocked(DeletedResumeEntryModel.findOneAndDelete).mockResolvedValue({
+      ...stored,
+      toObject: () => stored,
+    } as never);
+    vi.mocked(ResumeModel.updateOne).mockResolvedValue({ matchedCount: 0 } as never);
+
+    expect(
+      await service.restoreDeletedEntry("6740000000000000000000b1", "6740000000000000000000a1"),
+    ).toBeNull();
+    expect(DeletedResumeEntryModel.create).toHaveBeenCalledWith(stored);
+  });
+
+  it("restoreDeletedEntry puts a custom-section item back when its section is gone", async () => {
+    vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
+    const stored = { section: "custom", customSectionId: "cs-gone", data: { heading: "x" } };
+    vi.mocked(DeletedResumeEntryModel.findOneAndDelete).mockResolvedValue({
+      ...stored,
+      toObject: () => stored,
+    } as never);
+    vi.mocked(ResumeModel.updateOne).mockResolvedValue({ matchedCount: 0 } as never);
+
+    expect(
+      await service.restoreDeletedEntry("6740000000000000000000b1", "6740000000000000000000a1"),
+    ).toBeNull();
+    expect(DeletedResumeEntryModel.create).toHaveBeenCalledWith(stored);
+  });
+
+  it("restoreDeletedEntry still reports a lost restore when putting the tombstone back fails", async () => {
+    vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
+    vi.mocked(DeletedResumeEntryModel.findOneAndDelete).mockResolvedValue({
+      section: "skills",
+      data: { name: "Go" },
+      toObject: () => ({}),
+    } as never);
+    vi.mocked(ResumeModel.updateOne).mockResolvedValue({ matchedCount: 0 } as never);
+    vi.mocked(DeletedResumeEntryModel.create).mockRejectedValue(new Error("db down"));
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    expect(
+      await service.restoreDeletedEntry("6740000000000000000000b1", "6740000000000000000000a1"),
+    ).toBeNull();
+    expect(log).toHaveBeenCalled();
+    log.mockRestore();
   });
 
   it("restoreDeletedEntry restoring a custom-section item is a no-op if the section is gone", async () => {
@@ -875,7 +936,7 @@ describe("recordDeletedEntry / getRecentlyDeletedEntries / restoreDeletedEntry",
       customSectionId: "cs1",
       data: { heading: "x" },
     } as never);
-    vi.mocked(ResumeModel.updateOne).mockResolvedValue({} as never);
+    vi.mocked(ResumeModel.updateOne).mockResolvedValue({ matchedCount: 1 } as never);
 
     await service.restoreDeletedEntry("6740000000000000000000b1", "6740000000000000000000a1");
 
@@ -926,7 +987,7 @@ describe("recordDeletedEntry / getRecentlyDeletedEntries / restoreDeletedEntry",
       section: "employment",
       data: { id: "e1", description: '<img src=x onerror="alert(1)"><p>Did stuff.</p>' },
     } as never);
-    vi.mocked(ResumeModel.updateOne).mockResolvedValue({} as never);
+    vi.mocked(ResumeModel.updateOne).mockResolvedValue({ matchedCount: 1 } as never);
 
     await service.restoreDeletedEntry("6740000000000000000000b1", "6740000000000000000000a1");
 
@@ -944,7 +1005,7 @@ describe("recordDeletedEntry / getRecentlyDeletedEntries / restoreDeletedEntry",
       customSectionId: "cs1",
       data: { id: "i1", description: "<script>alert(1)</script><p>keep</p>" },
     } as never);
-    vi.mocked(ResumeModel.updateOne).mockResolvedValue({} as never);
+    vi.mocked(ResumeModel.updateOne).mockResolvedValue({ matchedCount: 1 } as never);
 
     await service.restoreDeletedEntry("6740000000000000000000b1", "6740000000000000000000a1");
 

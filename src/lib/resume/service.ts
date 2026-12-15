@@ -548,6 +548,11 @@ export async function getRecentlyDeletedEntries(resumeId?: string) {
 // is checked first: restoring into an archived, foreign or unnamed resume
 // is refused and the tombstone stays, instead of being deleted with its
 // data going nowhere.
+//
+// The tombstone is claimed (deleted) before the push, so two restores at
+// once cannot both add the entry. If the push then matches nothing (the
+// resume was archived in between, or the custom section was removed), the
+// tombstone is put back, so the entry is never lost.
 export async function restoreDeletedEntry(id: string, resumeId?: string) {
   const { userId, anonId } = await resolveIdentity();
   const resumeUpdateFilter = resumeFilter(userId, anonId, resumeId);
@@ -578,22 +583,37 @@ export async function restoreDeletedEntry(id: string, resumeId?: string) {
   // into a variable so the sanitizer sits in the same expression as the
   // write, which is what the guard in sanitize-html.guard.test.ts reads.
   if (tombstone.section === "custom") {
-    if (tombstone.customSectionId) {
-      await ResumeModel.updateOne(
-        { ...resumeUpdateFilter, "customSections.id": tombstone.customSectionId },
-        { $push: { "customSections.$.items": sanitizeHtmlFields(tombstone.data) } },
-      );
+    // customSectionId missing: an item from before sections had ids, with
+    // no section to return to. A documented no-op (spec 0003, accepted
+    // risks) rather than reviving an orphaned item into nothing.
+    if (!tombstone.customSectionId) {
+      return tombstone;
     }
-    // customSectionId missing/no-longer-matching: the parent section was
-    // itself removed since — documented no-op rather than reviving an
-    // orphaned item into nothing.
-  } else {
-    await ResumeModel.updateOne(resumeUpdateFilter, {
-      $push: { [tombstone.section]: sanitizeHtmlFields(tombstone.data) },
-    });
+    const pushed = await ResumeModel.updateOne(
+      { ...resumeUpdateFilter, "customSections.id": tombstone.customSectionId },
+      { $push: { "customSections.$.items": sanitizeHtmlFields(tombstone.data) } },
+    );
+    return pushed.matchedCount ? tombstone : putTombstoneBack(tombstone);
   }
 
-  return tombstone;
+  const pushed = await ResumeModel.updateOne(resumeUpdateFilter, {
+    $push: { [tombstone.section]: sanitizeHtmlFields(tombstone.data) },
+  });
+  return pushed.matchedCount ? tombstone : putTombstoneBack(tombstone);
+}
+
+// Undoes a claim whose restore landed nowhere. Same _id and deletedAt, so
+// the entry keeps its place in "Recently deleted" and its 24 hour expiry.
+async function putTombstoneBack(tombstone: { toObject(): object }) {
+  try {
+    await DeletedResumeEntryModel.create(tombstone.toObject());
+  } catch (error) {
+    console.error(
+      "Failed to put back a deleted entry after a restore that matched no resume",
+      error instanceof Error ? error.name : "unknown",
+    );
+  }
+  return null;
 }
 
 // --- Multi-document dashboard — all signed-in-only; anon drafts stay
