@@ -95,14 +95,14 @@ Review sign in, sessions, tokens and account flows. Includes open hardening item
 Check that every action, route and share link only reaches data the caller owns (signed in user or anon draft), and that inputs are validated. Includes H-2 (Mongo query filter sanitizing not enabled) and H-3 (server action inputs that skip zod).
 **Done when:** each of the server actions and routes has a confirmed ownership check and schema validated input; H-2, H-3 closed.
 
-**Spec:** [0003](../specs/0003-harden-resume-data-access.md) · code in `src/app/actions/`, `src/lib/resume/service.ts`, `src/lib/validations/`, `src/lib/db.ts`, `src/models/Resume.ts`
+**Spec:** [0003](../specs/0003-harden-resume-data-access/index.md) · code in `src/app/actions/`, `src/lib/resume/service.ts`, `src/lib/validations/`, `src/lib/db.ts`, `src/models/Resume.ts`
 
 - [x] Design it (spec): `/architect security resume data access`
 - [ ] Build it: `/develop security resume data access`
   - [x] Share page strips hidden date of birth, marital status and photo, AC-1
   - [x] Every resume write names its resume: ids parsed, archived read only, safe restore, atomic claim, export stamp, AC-2, AC-3, AC-5, AC-6, AC-8, AC-11
   - [x] Remaining actions parsed, entry caps, guard test, AC-3, AC-10, AC-12 (caps still to be confirmed against live counts at close out)
-  - [ ] sanitizeFilter on with trusted operator filters, AC-4
+  - [x] sanitizeFilter on with trusted operator filters, AC-4
   - [ ] Anon draft limit, TTL indexes, index script, close out, AC-7, AC-8, AC-9, AC-13, AC-14
 - [ ] Verify it: `/check verify security resume data access`
 - [ ] Test it: `/test security resume data access`
