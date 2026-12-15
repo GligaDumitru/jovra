@@ -135,7 +135,8 @@
     "exportingPdf": "Exportando PDF…",
     "exportingDocx": "Exportando DOCX…",
     "exportFailed": "No se pudo exportar tu currículum. Inténtalo de nuevo.",
-    "sectionCapError": "Esta sección admite hasta {max} entradas."
+    "sectionCapError": "Esta sección admite hasta {max} entradas.",
+    "htmlTooLongError": "Este texto es demasiado largo. Mantenlo por debajo de {max, number} caracteres."
   },
   "ShareDialog": {
     "share": "Compartir",

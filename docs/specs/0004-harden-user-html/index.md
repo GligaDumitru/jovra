@@ -1,7 +1,7 @@
 # 0004. Harden user HTML in place: clean on save and on read
 
 **Date**: 2026-12-15
-**Status**: Proposed
+**Status**: In Progress
 
 ## Summary
 

@@ -13,6 +13,44 @@ import { entryIdSchema } from "@/lib/validations/ids";
 // counter figure; it never rejects a save.
 export const SOFT_TEXT_LIMIT = 2000;
 
+// The one hard bound on a stored HTML field (description, cover letter
+// body): ten times the soft counter, so no real resume reaches it. Checked
+// on the server only, never in these shared schemas, so the browser form
+// never blocks; the save actions call findOverCapHtmlField after a parse
+// (spec 0004, AC-4). It keeps the sanitizer, the DOCX converter and the
+// document size from being pushed with a megabyte of markup.
+export const HTML_FIELD_MAX = 20_000;
+
+const HTML_FIELD_KEYS = ["description", "body"] as const;
+
+// The first stored HTML field in a parsed save payload (a section list, a
+// single entry, a custom section list or a cover letter) that is longer
+// than HTML_FIELD_MAX, as a path like `2.description` or
+// `0.items.3.description`, or null when none is. The path is for the
+// refusal only, never shown to the user.
+export function findOverCapHtmlField(data: unknown, path = ""): string | null {
+  if (Array.isArray(data)) {
+    for (const [index, item] of data.entries()) {
+      const found = findOverCapHtmlField(item, `${path}${index}.`);
+      if (found) {
+        return found;
+      }
+    }
+    return null;
+  }
+  if (data === null || typeof data !== "object") {
+    return null;
+  }
+  const entry = data as Record<string, unknown>;
+  for (const key of HTML_FIELD_KEYS) {
+    const value = entry[key];
+    if (typeof value === "string" && value.length > HTML_FIELD_MAX) {
+      return `${path}${key}`;
+    }
+  }
+  return Array.isArray(entry.items) ? findOverCapHtmlField(entry.items, `${path}items.`) : null;
+}
+
 // How many entries each list in a resume can hold. Prose stays uncapped
 // (see above), but the number of entries is bounded: every save rewrites
 // the whole list, and without a ceiling one request could store tens of
@@ -444,7 +482,9 @@ export type CoverLetterTone = (typeof COVER_LETTER_TONES)[number];
 
 export const coverLetterSchema = z.object({
   templateId: coverLetterTemplateIdSchema,
-  body: z.string().max(20000, "Keep it under 20,000 characters"),
+  // Capped on the server only (HTML_FIELD_MAX, findOverCapHtmlField), so
+  // the form never blocks on it.
+  body: z.string(),
 });
 
 export type CoverLetterInput = z.infer<typeof coverLetterSchema>;

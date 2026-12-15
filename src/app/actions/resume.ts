@@ -44,6 +44,8 @@ import {
   type EmploymentEntryInput,
   employmentEntrySchema,
   employmentSchema,
+  findOverCapHtmlField,
+  HTML_FIELD_MAX,
   type LanguageEntryInput,
   languageEntrySchema,
   languagesSchema,
@@ -117,6 +119,13 @@ async function invalidInputError(error: z.ZodError, fallback: string): Promise<s
   }
   const t = await getTranslations("Builder");
   return t("sectionCapError", { max: Number(overCap.maximum) });
+}
+
+// A stored HTML field over HTML_FIELD_MAX (spec 0004, AC-4). Checked after
+// a successful parse, so a list over its section cap keeps sectionCapError.
+async function htmlTooLongError(): Promise<string> {
+  const t = await getTranslations("Builder");
+  return t("htmlTooLongError", { max: HTML_FIELD_MAX });
 }
 
 function parseSaveTarget(resumeId: unknown, expectedUpdatedAt?: unknown) {
@@ -205,6 +214,9 @@ export async function saveEmploymentAction(
   if (!parsed.success) {
     return { error: await invalidInputError(parsed.error, "Check the form for errors.") };
   }
+  if (findOverCapHtmlField(parsed.data)) {
+    return { error: await htmlTooLongError() };
+  }
 
   // Description is real Tiptap HTML — sanitize at the write boundary so
   // every reader (preview, PDF export) can trust what's in the DB.
@@ -231,6 +243,9 @@ export async function saveEducationAction(
   const parsed = educationSchema.safeParse(input);
   if (!parsed.success) {
     return { error: await invalidInputError(parsed.error, "Check the form for errors.") };
+  }
+  if (findOverCapHtmlField(parsed.data)) {
+    return { error: await htmlTooLongError() };
   }
 
   const education = parsed.data.map((entry) => ({
@@ -314,6 +329,9 @@ export async function saveCustomSectionsAction(
   const parsed = customSectionsSchema.safeParse(input);
   if (!parsed.success) {
     return { error: await invalidInputError(parsed.error, "Check the form for errors.") };
+  }
+  if (findOverCapHtmlField(parsed.data)) {
+    return { error: await htmlTooLongError() };
   }
 
   const customSections = parsed.data.map((section) => ({
@@ -512,6 +530,9 @@ export async function saveCoverLetterAction(
   if (!parsed.success) {
     return { error: "Check the cover letter for errors." };
   }
+  if (findOverCapHtmlField(parsed.data)) {
+    return { error: await htmlTooLongError() };
+  }
 
   const saved = await saveSection(
     { coverLetter: { ...parsed.data, body: sanitizeHtml(parsed.data.body) } },
@@ -599,7 +620,7 @@ export async function recordDeletedEntryAction(
     return;
   }
   const parsed = deletedEntryDataSchemas[args.data.section].safeParse(data);
-  if (!parsed.success) {
+  if (!parsed.success || findOverCapHtmlField(parsed.data)) {
     return;
   }
   await recordDeletedEntry({ ...args.data, data: parsed.data });

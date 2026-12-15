@@ -13,7 +13,7 @@ import { COVER_LETTER_TONES } from "@/lib/validations/resume";
 // The bullet rewrite is sent the whole description field as plain text,
 // whose own on-screen counter sits at SOFT_TEXT_LIMIT (2,000), so five
 // times that is generous. Job descriptions are pasted from adverts and
-// run long; this matches the cover-letter body's own 20,000 cap.
+// run long; this matches the 20,000 HTML_FIELD_MAX cap on a cover letter body.
 export const AI_BULLET_MAX_CHARS = 10_000;
 export const AI_JOB_DESCRIPTION_MAX_CHARS = 20_000;
 

@@ -14,6 +14,10 @@ const withNextIntl = createNextIntlPlugin();
 // stored HTML is rendered raw through dangerouslySetInnerHTML, so if a
 // sanitization gap ever appeared, the injected markup still could not
 // reach an attacker's host to load a script, post data, or beacon out.
+// `script-src 'unsafe-inline'` is an accepted risk, with its reason and
+// the trigger to revisit it, in docs/specs/0004-harden-user-html (Accepted
+// risks). The script wall is the sanitizer, run on save and again on
+// every server read.
 //
 // frame-ancestors is what prevents a third-party page from framing the
 // builder and clickjacking a real user's session; X-Frame-Options says

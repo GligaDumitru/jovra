@@ -23,7 +23,11 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next-intl/server", () => ({
   getTranslations: vi.fn(
     async () => (key: string, values?: { max: number }) =>
-      key === "sectionCapError" ? `This section can hold up to ${values?.max} entries.` : key,
+      key === "sectionCapError"
+        ? `This section can hold up to ${values?.max} entries.`
+        : key === "htmlTooLongError"
+          ? `This text is too long. Keep it under ${values?.max} characters.`
+          : key,
   ),
 }));
 
@@ -76,6 +80,7 @@ import {
   defaultLayoutSettings,
   defaultPersonalDetails,
   defaultTextSettings,
+  HTML_FIELD_MAX,
 } from "@/lib/validations/resume";
 
 beforeEach(() => {
@@ -1057,5 +1062,100 @@ describe("section caps on save", () => {
     const result = await saveSkillsAction([{ id: "", name: "x" }], RESUME_ID);
     expect(result).toEqual({ error: "Check the form for errors." });
     expect(saveResumeSection).not.toHaveBeenCalled();
+  });
+});
+
+// Spec 0004 AC-4: a stored HTML field over HTML_FIELD_MAX is refused on the
+// server, after the parse, and nothing is written.
+describe("HTML field cap on save", () => {
+  const RESUME_ID = "64b000000000000000000001";
+  const TOO_LONG = "a".repeat(HTML_FIELD_MAX + 1);
+  const AT_CAP = "a".repeat(HTML_FIELD_MAX);
+  const REFUSAL = { error: `This text is too long. Keep it under ${HTML_FIELD_MAX} characters.` };
+
+  const employment = (description: string) => ({
+    id: "e1",
+    company: "Acme",
+    title: "",
+    location: "",
+    startDate: "",
+    endDate: "",
+    current: false,
+    description,
+  });
+  const education = (description: string) => ({
+    id: "d1",
+    school: "Uni",
+    degree: "",
+    field: "",
+    startDate: "",
+    endDate: "",
+    current: false,
+    description,
+  });
+  const customItem = (description: string) => ({
+    id: "i1",
+    heading: "",
+    subheading: "",
+    dateRange: "",
+    description,
+  });
+
+  const saves = [
+    [
+      "employment",
+      (text: string) =>
+        saveEmploymentAction([employment("<p>ok</p>"), employment(text)], RESUME_ID),
+    ],
+    ["education", (text: string) => saveEducationAction([education(text)], RESUME_ID)],
+    [
+      "custom section",
+      (text: string) =>
+        saveCustomSectionsAction(
+          [{ id: "c1", title: "", items: [customItem("x"), customItem(text)] }],
+          RESUME_ID,
+        ),
+    ],
+    [
+      "cover letter",
+      (text: string) => saveCoverLetterAction({ templateId: "formal", body: text }, RESUME_ID),
+    ],
+  ] as const;
+
+  it.each(saves)("%s over the cap is refused and writes nothing", async (_name, save) => {
+    expect(await save(TOO_LONG)).toEqual(REFUSAL);
+    expect(saveResumeSection).not.toHaveBeenCalled();
+  });
+
+  it.each(saves)("%s at exactly the cap saves", async (_name, save) => {
+    vi.mocked(saveResumeSection).mockResolvedValue({
+      updatedAt: new Date(),
+      conflict: false,
+    } as never);
+    expect(await save(AT_CAP)).not.toHaveProperty("error");
+    expect(saveResumeSection).toHaveBeenCalledTimes(1);
+  });
+
+  it("measures after the schema trims, so surrounding spaces do not count", async () => {
+    vi.mocked(saveResumeSection).mockResolvedValue({
+      updatedAt: new Date(),
+      conflict: false,
+    } as never);
+    expect(await saveEmploymentAction([employment(`  ${AT_CAP}  `)], RESUME_ID)).not.toHaveProperty(
+      "error",
+    );
+  });
+
+  it("keeps sectionCapError for a list over its cap, even with a long field in it", async () => {
+    const entries = Array.from({ length: 51 }, () => employment(TOO_LONG));
+    expect(await saveEmploymentAction(entries, RESUME_ID)).toEqual({
+      error: "This section can hold up to 50 entries.",
+    });
+  });
+
+  it("silently records no tombstone for an entry over the cap", async () => {
+    await recordDeletedEntryAction("employment", employment(TOO_LONG), undefined, RESUME_ID);
+    await recordDeletedEntryAction("custom", customItem(TOO_LONG), "c1", RESUME_ID);
+    expect(recordDeletedEntry).not.toHaveBeenCalled();
   });
 });

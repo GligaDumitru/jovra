@@ -1,6 +1,9 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 
 import { sanitizeHtml, sanitizeHtmlFields } from "@/lib/sanitize-html";
+import { BYPASS_CORPUS } from "@/lib/sanitize-html.corpus";
+import { expectSafeHtml } from "@/lib/test/safe-html";
 
 describe("sanitizeHtml", () => {
   it("keeps allowed structural tags", () => {
@@ -115,4 +118,49 @@ describe("sanitizeHtmlFields", () => {
     const once = sanitizeHtmlFields({ description: '<a href="https://x.test">x</a><i>y</i>' });
     expect(sanitizeHtmlFields(once)).toEqual(once);
   });
+});
+
+describe("sanitizeHtml protocol relative links (spec 0004, AC-1)", () => {
+  it.each([
+    ["//evil.com"],
+    ["\\\\evil.com"],
+    ["/\\evil.com"],
+    ["  //evil.com"],
+    ["\u0001//evil.com"],
+    ["/\t/evil.com"],
+    ["/\n\r/evil.com"],
+    ["///evil.com"],
+    ["&#47;&#47;evil.com"],
+  ])("rewrites %j to https:// and keeps the text", (href) => {
+    expect(sanitizeHtml(`<a href="${href}">Portfolio</a>`)).toBe(
+      '<a href="https://evil.com">Portfolio</a>',
+    );
+  });
+
+  it.each([["https://ok.com"], ["http://ok.com"], ["mailto:a@b.co"], ["/about"], ["page"]])(
+    "leaves %j unchanged",
+    (href) => {
+      expect(sanitizeHtml(`<a href="${href}">x</a>`)).toBe(`<a href="${href}">x</a>`);
+    },
+  );
+
+  it("passes an a tag with no href through untouched", () => {
+    expect(sanitizeHtml("<a>x</a>")).toBe("<a>x</a>");
+  });
+
+  it("is idempotent on a rewritten link", () => {
+    const once = sanitizeHtml('<a href="//evil.com">x</a>');
+    expect(sanitizeHtml(once)).toBe(once);
+  });
+});
+
+describe("sanitizeHtml bypass corpus (spec 0004, AC-6)", () => {
+  it.each(BYPASS_CORPUS.map((payload) => [payload.name, payload.html]))(
+    "%s comes out safe and stable",
+    (_name, html) => {
+      const once = sanitizeHtml(html);
+      expectSafeHtml(new DOMParser().parseFromString(once, "text/html").body);
+      expect(sanitizeHtml(once)).toBe(once);
+    },
+  );
 });

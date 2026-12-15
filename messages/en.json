@@ -135,7 +135,8 @@
     "exportingPdf": "Exporting PDF…",
     "exportingDocx": "Exporting DOCX…",
     "exportFailed": "Couldn't export your resume. Try again.",
-    "sectionCapError": "This section can hold up to {max} entries."
+    "sectionCapError": "This section can hold up to {max} entries.",
+    "htmlTooLongError": "This text is too long. Keep it under {max, number} characters."
   },
   "ShareDialog": {
     "share": "Share",

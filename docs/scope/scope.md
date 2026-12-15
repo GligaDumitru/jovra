@@ -117,11 +117,11 @@ Stored HTML is rendered raw, so the sanitizer is the main defense against script
 
 - [x] Design it (spec): `/architect security user html`
 - [ ] Build it: `/develop security user html`
-  - [ ] Protocol relative link rewrite and bypass corpus, AC-1, AC-6
-  - [ ] Read side cleaning, tripwire log, render and share page e2e tests, AC-2, AC-3, AC-7, AC-8
-  - [ ] Stored HTML scan script (owner runs the dry run), AC-5
-  - [ ] Server only 20,000 character HTML cap, AC-4
-  - [ ] Close out: CSP accepted risk, `--apply` run, full suites and baseline, AC-5, AC-9, AC-10
+  - [x] Protocol relative link rewrite and bypass corpus, AC-1, AC-6
+  - [x] Read side cleaning, tripwire log, render and share page e2e tests, AC-2, AC-3, AC-7, AC-8
+  - [x] Stored HTML scan script (owner runs the dry run), AC-5 (dry run on `jovra_preprod` on 2026-12-15: 32 resumes, 1 field to clean, 0 over the cap)
+  - [x] Server only 20,000 character HTML cap, AC-4 (dry run showed no field over 20,000)
+  - [ ] Close out: CSP accepted risk, `--apply` run, full suites and baseline, AC-5, AC-9, AC-10 (CSP comment, suites and baseline done; `--apply` owed)
 - [ ] Verify it: `/check verify security user html`
 - [ ] Test it: `/test security user html`
 - [ ] Review it (fresh model): `/check review security user html`
