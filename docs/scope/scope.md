@@ -125,7 +125,7 @@ Stored HTML is rendered raw, so the sanitizer is the main defense against script
 - [x] Verify it: `/check verify security user html`
 - [ ] Test it: `/test security user html`
 - [x] Review it (fresh model): `/check review security user html`
-- [ ] Document it: `/document security user html`
+- [x] Document it: `/document security user html`
 
 ### 5. Security: uploads, import, photo · needs a decision
 
