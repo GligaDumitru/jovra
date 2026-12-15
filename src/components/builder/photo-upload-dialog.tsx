@@ -24,6 +24,7 @@ export function PhotoUploadDialog({
   open,
   onOpenChange,
   onCropped,
+  sizeHint,
 }: {
   imageSrc: string;
   open: boolean;
@@ -33,6 +34,7 @@ export function PhotoUploadDialog({
   // indistinguishable from getCroppedImageBlob's own failures below,
   // whose messages are internal and not worth showing anyone.
   onCropped: (blob: Blob) => Promise<string | void>;
+  sizeHint: string;
 }) {
   const [crop, setCrop] = useState({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1);
@@ -91,6 +93,7 @@ export function PhotoUploadDialog({
             onCropComplete={(_area, areaPixels) => setCroppedAreaPixels(areaPixels)}
           />
         </div>
+        <p className="t-caption text-muted-foreground">{sizeHint}</p>
         {error && (
           <p role="alert" aria-live="polite" className="t-body text-destructive">
             {error}

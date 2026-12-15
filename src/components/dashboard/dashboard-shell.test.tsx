@@ -46,6 +46,7 @@ import {
   type DashboardLabels,
   type DashboardResumeItem,
 } from "@/components/dashboard/dashboard-shell";
+import { TEST_UPLOAD_LABELS } from "@/lib/test/upload-labels";
 import {
   defaultLayoutSettings,
   defaultPersonalDetails,
@@ -53,6 +54,7 @@ import {
 } from "@/lib/validations/resume";
 
 const labels: DashboardLabels = {
+  upload: TEST_UPLOAD_LABELS,
   title: "My resumes",
   importFromPdf: "Import from PDF",
   newResume: "New resume",

@@ -169,5 +169,30 @@
     "missingToken": "That link is missing its verification code. Open the link in your email again.",
     "failed": "Something went wrong. Try again in a moment.",
     "backToLogin": "Back to login"
+  },
+  "Uploads": {
+    "noFile": "No file received.",
+    "noPhotoFile": "No photo file received.",
+    "fileTooLarge": "That file is too large. Try one under {max} MB.",
+    "uploadFailed": "Couldn't upload that file. Try again.",
+    "removeFailed": "Couldn't remove that photo.",
+    "wrongFileType": "That file isn't a PDF or DOCX. Try a different file.",
+    "wrongPhotoType": "Photos must be a JPEG, PNG, or WebP image.",
+    "legacyDoc": "Legacy .doc files aren't supported yet. Save as .docx or PDF and try again.",
+    "fileTooComplex": "That file is too complex to read. Save it again as a simpler PDF or DOCX and try again.",
+    "textTooLong": "That document has too much text to be a resume. Try a shorter file.",
+    "emptyDocument": "We couldn't find any text in that file. Try a different file.",
+    "noResume": "There's no resume to attach that photo to.",
+    "tooManyUploads": "Too many uploads for now. Try again in a little while.",
+    "tooManyRequests": "Too many requests. Try again in a little while.",
+    "signInToImport": "Sign in to import a resume.",
+    "aiNotConfigured": "AI features aren't configured yet, so we can't read your resume right now.",
+    "importFailed": "Couldn't read that file. Try again in a moment, or a different file.",
+    "importFailedSignedIn": "Your account is ready, but we couldn't read that file. Open your dashboard and try the import again.",
+    "invalidEmail": "Enter a valid email.",
+    "emailExists": "A user with the email address provided already exists! Go check your email! It has a magic link to sign you in.",
+    "signInFailed": "Something went wrong signing you in. Try again.",
+    "sizeHint": "Files up to {max} MB.",
+    "fileKindsHint": "DOCX or PDF. Files up to {max} MB."
   }
 }

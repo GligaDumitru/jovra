@@ -97,9 +97,18 @@ describe("ResumeModel indexes", () => {
       "anonId_1",
       "anon_draft_ttl",
       "archived_ttl",
+      "photo_pathname_1",
       "shareId_1",
       "userId_1",
     ]);
+  });
+
+  // Spec 0005, AC-10: backs the photo reference check.
+  it("declares a sparse index on the photo pathname", () => {
+    expect(byName.get("photo_pathname_1")).toEqual({
+      fields: { "personalDetails.photo.pathname": 1 },
+      options: { name: "photo_pathname_1", sparse: true },
+    });
   });
 
   it("declares exactly one index on archivedAt, the 30 day TTL", () => {

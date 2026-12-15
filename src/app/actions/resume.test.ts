@@ -97,6 +97,30 @@ describe("savePersonalDetailsAction", () => {
     expect(saveResumeSection).not.toHaveBeenCalled();
   });
 
+  // Spec 0005, AC-8: plain text, capped on the server only.
+  it("refuses a summary over the cap and writes nothing", async () => {
+    const result = await savePersonalDetailsAction(
+      { ...defaultPersonalDetails, summary: "s".repeat(HTML_FIELD_MAX + 1) },
+      "6740000000000000000000a1",
+    );
+    expect(result).toEqual({
+      error: `This text is too long. Keep it under ${HTML_FIELD_MAX} characters.`,
+    });
+    expect(saveResumeSection).not.toHaveBeenCalled();
+  });
+
+  it("saves a summary of exactly the cap", async () => {
+    vi.mocked(saveResumeSection).mockResolvedValue({
+      updatedAt: new Date("2024-01-01T00:00:00.000Z"),
+      conflict: false,
+    } as never);
+    const result = await savePersonalDetailsAction(
+      { ...defaultPersonalDetails, summary: "s".repeat(HTML_FIELD_MAX) },
+      "6740000000000000000000a1",
+    );
+    expect(result).toEqual({ updatedAt: "2024-01-01T00:00:00.000Z", conflict: false });
+  });
+
   it("reports 'resume not found' when the service returns null", async () => {
     vi.mocked(saveResumeSection).mockResolvedValue(null);
     const result = await savePersonalDetailsAction(

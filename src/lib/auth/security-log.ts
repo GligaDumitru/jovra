@@ -39,7 +39,28 @@ type SecurityEvent =
       loader: StoredHtmlLoader;
       paths: string[];
       pathCount: number;
-    };
+    }
+  // A file whose bytes do not match what it claims to be, or a DOCX that
+  // fails the zip checks. Never a file name, content or extracted text.
+  // Spec 0005, AC-14.
+  | ((
+      | { kind: "photo" | "pdf"; reason: "signature" }
+      | { kind: "docx"; reason: DocxRejectReason | "signature" | "text_length" }
+    ) & {
+      event: "upload_rejected";
+      action: "uploadPhotoAction" | "importResumeAction" | "uploadCvAction";
+    })
+  // The import clamp changed the model's output beyond trimming. `paths`
+  // are field paths (the first 20), never values.
+  | { event: "import_clamped"; resumeId: string; paths: string[]; pathCount: number };
+
+export type DocxRejectReason =
+  | "zip_structure"
+  | "zip_entries"
+  | "zip_size"
+  | "zip_method"
+  | "zip_encrypted"
+  | "zip_missing_document";
 
 // One JSON line per security event, so a report can be investigated by
 // searching the logs. The fields are a closed set on purpose: none of them

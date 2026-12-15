@@ -169,5 +169,30 @@
     "missingToken": "Acestui link îi lipsește codul de confirmare. Deschide din nou linkul din e-mail.",
     "failed": "Ceva nu a mers bine. Încearcă din nou peste puțin timp.",
     "backToLogin": "Înapoi la autentificare"
+  },
+  "Uploads": {
+    "noFile": "Nu a fost primit niciun fișier.",
+    "noPhotoFile": "Nu a fost primită nicio fotografie.",
+    "fileTooLarge": "Fișierul este prea mare. Încearcă unul sub {max} MB.",
+    "uploadFailed": "Fișierul nu a putut fi încărcat. Încearcă din nou.",
+    "removeFailed": "Fotografia nu a putut fi eliminată.",
+    "wrongFileType": "Fișierul nu este PDF sau DOCX. Încearcă alt fișier.",
+    "wrongPhotoType": "Fotografia trebuie să fie o imagine JPEG, PNG sau WebP.",
+    "legacyDoc": "Fișierele .doc vechi nu sunt încă acceptate. Salvează-l ca .docx sau PDF și încearcă din nou.",
+    "fileTooComplex": "Fișierul este prea complex pentru a fi citit. Salvează-l din nou ca PDF sau DOCX mai simplu și încearcă din nou.",
+    "textTooLong": "Documentul are prea mult text pentru un CV. Încearcă un fișier mai scurt.",
+    "emptyDocument": "Nu am găsit text în acest fișier. Încearcă alt fișier.",
+    "noResume": "Nu există niciun CV la care să atașezi fotografia.",
+    "tooManyUploads": "Prea multe încărcări deocamdată. Încearcă din nou puțin mai târziu.",
+    "tooManyRequests": "Prea multe cereri. Încearcă din nou puțin mai târziu.",
+    "signInToImport": "Conectează-te pentru a importa un CV.",
+    "aiNotConfigured": "Funcțiile AI nu sunt încă configurate, așa că nu putem citi CV-ul tău acum.",
+    "importFailed": "Fișierul nu a putut fi citit. Încearcă din nou peste puțin timp sau cu alt fișier.",
+    "importFailedSignedIn": "Contul tău este gata, dar nu am putut citi fișierul. Deschide panoul și încearcă din nou importul.",
+    "invalidEmail": "Introdu o adresă de e-mail validă.",
+    "emailExists": "Există deja un utilizator cu această adresă de e-mail. Verifică-ți e-mailul: are un link magic pentru conectare.",
+    "signInFailed": "A apărut o problemă la conectare. Încearcă din nou.",
+    "sizeHint": "Fișiere de până la {max} MB.",
+    "fileKindsHint": "DOCX sau PDF. Fișiere de până la {max} MB."
   }
 }

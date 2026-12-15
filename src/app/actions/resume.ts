@@ -159,6 +159,12 @@ export async function savePersonalDetailsAction(
   if (!parsed.success) {
     return { error: "Check the form for errors." };
   }
+  // Plain text, but capped on the server like the HTML fields (spec 0005,
+  // AC-8): the shared schema has no maximum, so the form keeps working, and
+  // the body limit is 4 MB now.
+  if (parsed.data.summary.length > HTML_FIELD_MAX) {
+    return { error: await htmlTooLongError() };
+  }
 
   const fields = Object.fromEntries(
     Object.entries(parsed.data).map(([key, value]) => [`personalDetails.${key}`, value]),

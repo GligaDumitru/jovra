@@ -11,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { UPLOAD_MAX_BYTES, type UploadLabels } from "@/lib/validations/upload";
 
 // A single file pick + confirm step, not a wizard — there's nothing to
 // review before the AI call; the builder itself is the real review step.
@@ -18,10 +19,12 @@ export function ImportResumeDialog({
   open,
   onOpenChange,
   onImported,
+  uploadLabels,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onImported: (id: string) => void;
+  uploadLabels: UploadLabels;
 }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -42,11 +45,26 @@ export function ImportResumeDialog({
     if (!file) {
       return;
     }
+    // Checked here too, so an oversized file never leaves the browser; the
+    // server repeats the check.
+    if (file.size > UPLOAD_MAX_BYTES) {
+      setError(uploadLabels.fileTooLarge);
+      return;
+    }
     setImporting(true);
     setError(null);
     const formData = new FormData();
     formData.set("resume", file);
-    const result = await importResumeAction(formData);
+    let result: Awaited<ReturnType<typeof importResumeAction>>;
+    try {
+      result = await importResumeAction(formData);
+    } catch {
+      // A body over the server's limit, or a network failure: the call
+      // throws instead of returning, and the dialog must stay usable.
+      setImporting(false);
+      setError(uploadLabels.uploadFailed);
+      return;
+    }
     setImporting(false);
     if ("error" in result) {
       setError(result.error);
@@ -87,6 +105,7 @@ export function ImportResumeDialog({
             {file ? "Choose a different file" : "Choose file"}
           </Button>
           {file && <p className="t-caption text-muted-foreground">{file.name}</p>}
+          <p className="t-caption text-muted-foreground">{uploadLabels.sizeHint}</p>
         </div>
         <input
           ref={fileInputRef}

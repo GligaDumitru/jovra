@@ -31,6 +31,7 @@ import {
   TARGET_LOCALES,
   personalDetailsSchema,
 } from "@/lib/validations/resume";
+import type { UploadLabels } from "@/lib/validations/upload";
 
 const LOCALE_LABELS: Record<(typeof TARGET_LOCALES)[number], string> = {
   US: "United States",
@@ -45,9 +46,11 @@ const LOCALE_LABELS: Record<(typeof TARGET_LOCALES)[number], string> = {
 export function PersonalDetailsForm({
   defaultValues,
   onValuesChange,
+  uploadLabels,
 }: {
   defaultValues: PersonalDetailsInput;
   onValuesChange: (value: PersonalDetailsInput) => void;
+  uploadLabels: UploadLabels;
 }) {
   const {
     register,
@@ -97,6 +100,7 @@ export function PersonalDetailsForm({
   return (
     <div className="flex flex-col gap-4">
       <PhotoField
+        uploadLabels={uploadLabels}
         value={values.photo}
         onChange={(photo) => {
           setValue("photo", photo, { shouldDirty: true });

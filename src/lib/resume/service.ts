@@ -4,6 +4,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import "server-only";
 
 import { getSession } from "@/lib/auth/dal";
+import { logSecurityEvent } from "@/lib/auth/security-log";
 import { connectToDatabase } from "@/lib/db";
 import { isTrustedPhotoPathname, isTrustedPhotoUrl } from "@/lib/photo/photo-url";
 import {
@@ -14,7 +15,6 @@ import {
 } from "@/lib/rate-limit";
 import {
   logStoredHtmlChange,
-  sanitizeHtml,
   sanitizeHtmlFields,
   sanitizeStoredResume,
   type StoredHtmlFields,
@@ -24,6 +24,7 @@ import type { ImportedResume } from "@/lib/validations/ai";
 import { objectIdSchema } from "@/lib/validations/ids";
 import {
   defaultPersonalDetails,
+  safeLinkUrl,
   SECTION_CAPS,
   type CoverLetterInput,
   type CustomSectionInput,
@@ -46,6 +47,9 @@ import {
 import { ResumeModel } from "@/models/Resume";
 
 import { ANON_DRAFT_COOKIE } from "./anon-cookie";
+import { clampImportedResume } from "./import-caps";
+
+const IMPORT_CLAMP_LOGGED_PATHS = 20;
 
 async function resolveIdentity() {
   const session = await getSession();
@@ -254,7 +258,9 @@ export function resolveLinks(resume: {
   if (resume.links && resume.links.length > 0) {
     return resume.links;
   }
-  const legacyWebsite = resume.personalDetails?.website;
+  // The same link rule as stored links (spec 0005, AC-6), so this legacy
+  // field cannot render a `javascript:` href either.
+  const legacyWebsite = safeLinkUrl(resume.personalDetails?.website ?? "");
   if (!legacyWebsite) {
     return [];
   }
@@ -526,6 +532,15 @@ export async function setPhoto(photo: PhotoInput, resumeId?: string) {
     previousPhoto: previous?.personalDetails?.photo ?? null,
     updatedAt: saved?.updatedAt ? saved.updatedAt.toISOString() : null,
   };
+}
+
+// Whether any resume row (active, archived or anon, anyone's) still holds
+// this photo, so its blob must stay. Matched on `pathname`, never `url`,
+// and with no owner filter on purpose: a duplicated resume shares its
+// source's blob. Spec 0005, AC-10, backed by the photo_pathname_1 index.
+export async function isPhotoPathnameInUse(pathname: string): Promise<boolean> {
+  await connectToDatabase();
+  return (await ResumeModel.exists({ "personalDetails.photo.pathname": pathname })) !== null;
 }
 
 // Marks the resume as freshly exported (dashboard's "last exported"
@@ -839,49 +854,41 @@ export async function duplicateResume(resumeId: string) {
 // `ownerId` is for a caller that signed the user in during this same request:
 // auth() reads the request's own headers, which don't hold the new session
 // cookie until the next one. Only pass an id the server itself established.
-export async function createResumeFromImport(data: ImportedResume, ownerId?: string) {
+export async function createResumeFromImport(input: ImportedResume, ownerId?: string) {
   const userId = ownerId ?? (await requireSignedInUserId());
   await connectToDatabase();
 
-  // Every description renders via dangerouslySetInnerHTML, so the
-  // model's HTML output is sanitized here same as any other write path —
-  // a PDF can contain adversarial text aimed at the model just as easily
-  // as a user typing directly.
+  // First, before the name falls back to fullName: the model's output is
+  // held to what a manual save allows, links go through the link rule, and
+  // every description is sanitized (a document can carry text aimed at the
+  // model as easily as a user can type it). Spec 0005, AC-7.
+  const { data, changed } = clampImportedResume(input);
+
   const resume = await ResumeModel.create({
     userId,
     name: data.personalDetails.fullName || "Imported resume",
     personalDetails: { ...defaultPersonalDetails, ...data.personalDetails },
-    // Drop links with no url — the AI schema defaults url to "" when it
-    // can't find one (e.g. a "Portfolio" label with no actual link in the
-    // PDF), but the real Resume schema requires url on every entry. An
-    // empty-url link carries no information anyway, so dropping it is
-    // correct, not data loss — previously this crashed create() entirely.
-    links: data.links
-      .filter((link) => link.url.trim())
-      .map((link) => ({ ...link, id: randomUUID() })),
-    employment: data.employment.map((entry) => ({
-      ...entry,
-      id: randomUUID(),
-      description: sanitizeHtml(entry.description),
-    })),
-    education: data.education.map((entry) => ({
-      ...entry,
-      id: randomUUID(),
-      description: sanitizeHtml(entry.description),
-    })),
+    links: data.links.map((link) => ({ ...link, id: randomUUID() })),
+    employment: data.employment.map((entry) => ({ ...entry, id: randomUUID() })),
+    education: data.education.map((entry) => ({ ...entry, id: randomUUID() })),
     skills: data.skills.map((entry) => ({ ...entry, id: randomUUID() })),
     languages: data.languages.map((entry) => ({ ...entry, id: randomUUID() })),
     customSections: data.customSections.map((section) => ({
       ...section,
       id: randomUUID(),
-      items: section.items.map((item) => ({
-        ...item,
-        id: randomUUID(),
-        description: sanitizeHtml(item.description),
-      })),
+      items: section.items.map((item) => ({ ...item, id: randomUUID() })),
     })),
   });
-  return String(resume._id);
+  const resumeId = String(resume._id);
+  if (changed.length > 0) {
+    logSecurityEvent({
+      event: "import_clamped",
+      resumeId,
+      paths: changed.slice(0, IMPORT_CLAMP_LOGGED_PATHS),
+      pathCount: changed.length,
+    });
+  }
+  return resumeId;
 }
 
 export async function renameResume(resumeId: string, name: string) {

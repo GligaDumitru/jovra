@@ -72,3 +72,32 @@ test("a share page runs no script stored in a resume and rewrites a protocol rel
   expect(await page.evaluate(() => (window as { __xss?: unknown }).__xss)).toBeUndefined();
   expect(dialogs).toEqual([]);
 });
+
+// Spec 0005, AC-6: a stored link with a script scheme (only an import
+// could have written one) never renders as an href, and a scheme-less one
+// renders as https. Written with create(), which runs no URL check, so
+// the bad links reach the database the way an old import left them.
+test("a share page renders no javascript: link from a stored resume", async ({ page }) => {
+  const account = await createAccount("stored-links");
+  const shareId = `e2elink${randomBytes(6).toString("hex")}`;
+  await ResumeModel.create({
+    userId: account.id,
+    name: "Stored Links Resume",
+    templateId: "minimal",
+    personalDetails: { fullName: "E2E Stored Links" },
+    links: [
+      { id: "l1", label: "Evil", url: "javascript:window.__xss=1", type: "other" },
+      { id: "l2", label: "Tabbed", url: "java\tscript:window.__xss=1", type: "other" },
+      { id: "l3", label: "Site", url: "e2e-links.example.com", type: "portfolio" },
+    ],
+    shareId,
+    sharingEnabled: true,
+    shareExpiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+  });
+
+  await page.goto(`/r/${shareId}`);
+
+  await expect(page.getByRole("heading", { name: "E2E Stored Links" })).toBeVisible();
+  await expect(page.locator('a[href*="script:"]')).toHaveCount(0);
+  await expect(page.locator('a[href="https://e2e-links.example.com"]')).not.toHaveCount(0);
+});

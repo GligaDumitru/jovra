@@ -366,6 +366,7 @@ export function BuilderShell({
                     <PersonalDetailsForm
                       defaultValues={personalDetails}
                       onValuesChange={setPersonalDetails}
+                      uploadLabels={labels.upload}
                     />
                   </CollapsibleSection>
                 </div>

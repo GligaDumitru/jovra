@@ -8,7 +8,11 @@ import { HTML_FIELD_MAX } from "@/lib/validations/resume";
 // over HTML_FIELD_MAX, and the one update that cleans a resume. No
 // database here, so the unit tests can pin it.
 
-export type StoredHtmlRow = StoredHtmlFields & { _id: unknown; updatedAt?: Date | null };
+export type StoredHtmlRow = StoredHtmlFields & {
+  _id: unknown;
+  updatedAt?: Date | null;
+  personalDetails?: { summary?: unknown } | null;
+};
 
 // Only what the scan needs. Projecting a field inside an array keeps every
 // element in place (as `{}` when it lacks the field), so the indexes in a
@@ -19,13 +23,22 @@ export const STORED_HTML_PROJECTION = {
   "education.description": 1,
   "customSections.items.description": 1,
   "coverLetter.body": 1,
+  // Whole entries: --apply writes the cleaned array back as one value.
+  links: 1,
+  // Plain text, reported when over the cap, never changed (spec 0005, AC-8).
+  "personalDetails.summary": 1,
 } as const;
 
-type FieldChange = { path: string; value: string };
+// A string field set in place, or the whole `links` array (a dropped link
+// shifts every index after it, so `$set` on `links.N.url` would be wrong).
+type FieldChange = { path: string; value: string } | { path: "links"; value: unknown[] };
 type OverCapField = { path: string; length: number };
 
 export type StoredHtmlRowPlan = {
   resumeId: string;
+  // Every changed or dropped path, `links.N.url` included, for the report.
+  changedPaths: string[];
+  // What --apply writes.
   changes: FieldChange[];
   overCap: OverCapField[];
 };
@@ -42,8 +55,9 @@ function valueAtPath(doc: unknown, path: string): unknown {
     );
 }
 
-// Every stored HTML field of a row, as [path, value], strings only.
-function htmlFields(row: StoredHtmlFields): [string, string][] {
+// Every capped field of a row (the HTML fields and the plain text summary),
+// as [path, value], strings only.
+function htmlFields(row: StoredHtmlRow): [string, string][] {
   const fields: [string, unknown][] = [
     ...(row.employment ?? []).map(
       (entry, i) => [`employment.${i}.description`, entry.description] as [string, unknown],
@@ -58,15 +72,24 @@ function htmlFields(row: StoredHtmlFields): [string, string][] {
       ),
     ),
     ["coverLetter.body", row.coverLetter?.body],
+    ["personalDetails.summary", row.personalDetails?.summary],
   ];
   return fields.filter((field): field is [string, string] => typeof field[1] === "string");
 }
 
 export function planStoredHtmlRow(row: StoredHtmlRow): StoredHtmlRowPlan {
   const { doc: clean, changed } = sanitizeStoredResume(row);
+  const linkChanged = changed.some((path) => path.startsWith("links."));
+  const changes: FieldChange[] = changed
+    .filter((path) => !path.startsWith("links."))
+    .map((path) => ({ path, value: valueAtPath(clean, path) as string }));
+  if (linkChanged) {
+    changes.push({ path: "links", value: [...(clean?.links ?? [])] });
+  }
   return {
     resumeId: String(row._id),
-    changes: changed.map((path) => ({ path, value: valueAtPath(clean, path) as string })),
+    changedPaths: changed,
+    changes,
     overCap: htmlFields(row)
       .filter(([, value]) => value.length > HTML_FIELD_MAX)
       .map(([path, value]) => ({ path, length: value.length })),

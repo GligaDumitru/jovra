@@ -29,7 +29,15 @@ beforeEach(() => {
 
 describe("PhotoUploadDialog", () => {
   it("disables Save until a crop has been completed", () => {
-    render(<PhotoUploadDialog imageSrc="blob:x" open onOpenChange={vi.fn()} onCropped={vi.fn()} />);
+    render(
+      <PhotoUploadDialog
+        sizeHint="Files up to 4 MB."
+        imageSrc="blob:x"
+        open
+        onOpenChange={vi.fn()}
+        onCropped={vi.fn()}
+      />,
+    );
     expect(screen.getByRole("button", { name: "Save photo" })).toBeDisabled();
   });
 
@@ -40,6 +48,7 @@ describe("PhotoUploadDialog", () => {
     const onOpenChange = vi.fn();
     render(
       <PhotoUploadDialog
+        sizeHint="Files up to 4 MB."
         imageSrc="blob:x"
         open
         onOpenChange={onOpenChange}
@@ -56,7 +65,13 @@ describe("PhotoUploadDialog", () => {
     vi.mocked(getCroppedImageBlob).mockRejectedValue(new Error("boom"));
     const onOpenChange = vi.fn();
     render(
-      <PhotoUploadDialog imageSrc="blob:x" open onOpenChange={onOpenChange} onCropped={vi.fn()} />,
+      <PhotoUploadDialog
+        sizeHint="Files up to 4 MB."
+        imageSrc="blob:x"
+        open
+        onOpenChange={onOpenChange}
+        onCropped={vi.fn()}
+      />,
     );
     await userEvent.click(screen.getByRole("button", { name: "simulate-crop" }));
     await userEvent.click(screen.getByRole("button", { name: "Save photo" }));
@@ -76,6 +91,7 @@ describe("PhotoUploadDialog", () => {
     const onOpenChange = vi.fn();
     render(
       <PhotoUploadDialog
+        sizeHint="Files up to 4 MB."
         imageSrc="blob:x"
         open
         onOpenChange={onOpenChange}
@@ -91,7 +107,13 @@ describe("PhotoUploadDialog", () => {
   it("Cancel closes the dialog without saving", async () => {
     const onOpenChange = vi.fn();
     render(
-      <PhotoUploadDialog imageSrc="blob:x" open onOpenChange={onOpenChange} onCropped={vi.fn()} />,
+      <PhotoUploadDialog
+        sizeHint="Files up to 4 MB."
+        imageSrc="blob:x"
+        open
+        onOpenChange={onOpenChange}
+        onCropped={vi.fn()}
+      />,
     );
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(onOpenChange).toHaveBeenCalledWith(false);

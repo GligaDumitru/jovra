@@ -158,6 +158,7 @@ import { saveCustomSectionsAction, saveSectionOrderAction } from "@/app/actions/
 import { BuilderShell, deriveSectionOrder } from "@/components/builder/builder-shell";
 import { downloadFile } from "@/lib/download-file";
 import type { BuilderLabels } from "@/lib/resume/builder-labels";
+import { TEST_UPLOAD_LABELS } from "@/lib/test/upload-labels";
 import {
   defaultLayoutSettings,
   defaultPersonalDetails,
@@ -207,6 +208,7 @@ const labels: BuilderLabels = {
   shareNewLink: "Get a new link",
   shareNewLinkCreated: "New link created",
   shareExpiresHint: "Links expire 90 days after sharing is turned on.",
+  upload: TEST_UPLOAD_LABELS,
 };
 
 function baseProps() {

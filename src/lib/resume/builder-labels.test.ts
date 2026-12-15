@@ -6,6 +6,7 @@ vi.mock("next-intl/server", () => ({
     t.raw = (key: string) => `${namespace}.${key}`;
     return t;
   }),
+  getLocale: vi.fn(async () => "en"),
 }));
 
 import { getBuilderLabels } from "@/lib/resume/builder-labels";
@@ -18,11 +19,12 @@ describe("getBuilderLabels", () => {
     expect(labels.exportPdf).toBe("Builder.exportPdf");
     expect(labels.share).toBe("ShareDialog.share");
     expect(labels.shareTitle).toBe("ShareDialog.title");
+    expect(labels.upload.sizeHint).toBe("Uploads.sizeHint");
   });
 
   it("leaves no field unresolved", async () => {
-    const labels = await getBuilderLabels();
-    for (const value of Object.values(labels)) {
+    const { upload, ...labels } = await getBuilderLabels();
+    for (const value of [...Object.values(labels), ...Object.values(upload)]) {
       expect(typeof value).toBe("string");
       expect(value.length).toBeGreaterThan(0);
     }

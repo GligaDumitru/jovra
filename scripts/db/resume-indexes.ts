@@ -1,6 +1,7 @@
 // Reports the indexes of the `resumes` collection and the largest entry
-// count per capped section, and with --apply puts the two TTL indexes in
-// place (archived_ttl and anon_draft_ttl, see src/models/Resume.ts).
+// count per capped section, and with --apply puts the managed indexes in
+// place (the TTL indexes archived_ttl and anon_draft_ttl, and
+// photo_pathname_1; see src/models/Resume.ts).
 //
 //   pnpm db:resume-indexes            report only, changes nothing
 //   pnpm db:resume-indexes --apply    report, then make the changes listed

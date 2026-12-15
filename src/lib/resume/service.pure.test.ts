@@ -161,6 +161,13 @@ describe("resolveLinks", () => {
     expect(resolveLinks({ links: [], personalDetails: {} })).toEqual([]);
   });
 
+  it("applies the link rule to the legacy website", () => {
+    expect(resolveLinks({ personalDetails: { website: "javascript:alert(1)" } })).toEqual([]);
+    expect(resolveLinks({ personalDetails: { website: "old.com" } })[0].url).toBe(
+      "https://old.com",
+    );
+  });
+
   it("returns an empty array when personalDetails itself is missing", () => {
     expect(resolveLinks({})).toEqual([]);
   });

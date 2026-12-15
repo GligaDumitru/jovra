@@ -3,6 +3,10 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/auth/dal", () => ({ getSession: vi.fn() }));
+vi.mock("@/lib/i18n/upload-messages", async () => {
+  const { TEST_UPLOAD_LABELS } = await import("@/lib/test/upload-labels");
+  return { getUploadLabels: vi.fn().mockResolvedValue(TEST_UPLOAD_LABELS) };
+});
 // Both signed-in and signed-out CTA components transitively import
 // "@/auth" (real next-auth, unimportable outside Next's own bundler, same
 // reasoning as every other test file that touches this chain) via the

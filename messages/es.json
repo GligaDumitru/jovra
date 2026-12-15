@@ -169,5 +169,30 @@
     "missingToken": "A ese enlace le falta su código de verificación. Vuelve a abrir el enlace de tu correo.",
     "failed": "Algo ha ido mal. Inténtalo de nuevo en un momento.",
     "backToLogin": "Volver al inicio de sesión"
+  },
+  "Uploads": {
+    "noFile": "No se recibió ningún archivo.",
+    "noPhotoFile": "No se recibió ninguna foto.",
+    "fileTooLarge": "Ese archivo es demasiado grande. Prueba con uno de menos de {max} MB.",
+    "uploadFailed": "No se pudo subir ese archivo. Inténtalo de nuevo.",
+    "removeFailed": "No se pudo quitar esa foto.",
+    "wrongFileType": "Ese archivo no es un PDF ni un DOCX. Prueba con otro archivo.",
+    "wrongPhotoType": "La foto debe ser una imagen JPEG, PNG o WebP.",
+    "legacyDoc": "Los archivos .doc antiguos aún no son compatibles. Guárdalo como .docx o PDF e inténtalo de nuevo.",
+    "fileTooComplex": "Ese archivo es demasiado complejo para leerlo. Guárdalo de nuevo como un PDF o DOCX más sencillo e inténtalo otra vez.",
+    "textTooLong": "Ese documento tiene demasiado texto para ser un currículum. Prueba con un archivo más corto.",
+    "emptyDocument": "No encontramos texto en ese archivo. Prueba con otro archivo.",
+    "noResume": "No hay ningún currículum al que añadir esa foto.",
+    "tooManyUploads": "Demasiadas subidas por ahora. Inténtalo de nuevo dentro de un rato.",
+    "tooManyRequests": "Demasiadas solicitudes. Inténtalo de nuevo dentro de un rato.",
+    "signInToImport": "Inicia sesión para importar un currículum.",
+    "aiNotConfigured": "Las funciones de IA aún no están configuradas, así que ahora no podemos leer tu currículum.",
+    "importFailed": "No se pudo leer ese archivo. Inténtalo de nuevo en un momento o con otro archivo.",
+    "importFailedSignedIn": "Tu cuenta está lista, pero no pudimos leer ese archivo. Abre tu panel y vuelve a intentar la importación.",
+    "invalidEmail": "Introduce un correo electrónico válido.",
+    "emailExists": "Ya existe un usuario con ese correo electrónico. Revisa tu correo: tiene un enlace mágico para iniciar sesión.",
+    "signInFailed": "Algo salió mal al iniciar sesión. Inténtalo de nuevo.",
+    "sizeHint": "Archivos de hasta {max} MB.",
+    "fileKindsHint": "DOCX o PDF. Archivos de hasta {max} MB."
   }
 }

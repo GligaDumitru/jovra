@@ -103,3 +103,43 @@ describe("logStoredHtmlChange", () => {
     expect(info).toHaveBeenCalledTimes(1);
   });
 });
+
+// Spec 0005, AC-6: the read side wall for links.
+describe("sanitizeStoredResume links", () => {
+  it("drops unsafe links, prefixes scheme-less ones and reports each by its stored index", () => {
+    const safe = { id: "a", url: "https://ok.com" };
+    const { doc, changed } = sanitizeStoredResume(
+      asStored({
+        links: [
+          { id: "b", url: "javascript:alert(1)" },
+          safe,
+          { id: "c", url: "example.com" },
+          { id: "d", url: "tel:123" },
+        ],
+      }),
+    );
+    expect(doc?.links).toEqual([safe, { id: "c", url: "https://example.com" }]);
+    expect(changed).toEqual(["links.0.url", "links.2.url", "links.3.url"]);
+  });
+
+  it("keeps a long stored URL: the read side never drops a link for its length", () => {
+    const long = `https://example.com/${"a".repeat(181)}`;
+    expect(long).toHaveLength(201);
+    const { doc, changed } = sanitizeStoredResume(asStored({ links: [{ url: long }] }));
+    expect(doc?.links).toEqual([{ url: long }]);
+    expect(changed).toEqual([]);
+  });
+
+  it("passes empty and non string URLs through unchanged", () => {
+    const links = [{ url: "" }, { url: 5 }, {}];
+    const { doc, changed } = sanitizeStoredResume(asStored({ links }));
+    expect(doc?.links).toEqual(links);
+    expect(changed).toEqual([]);
+  });
+
+  it("never mutates the stored links", () => {
+    const links = [{ url: "example.com" }];
+    sanitizeStoredResume(asStored({ links }));
+    expect(links[0].url).toBe("example.com");
+  });
+});

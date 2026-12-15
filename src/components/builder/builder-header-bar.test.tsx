@@ -14,6 +14,7 @@ import { saveResumeNameAction } from "@/app/actions/resume";
 import { BuilderHeaderBar } from "@/components/builder/builder-header-bar";
 import type { BuilderLabels } from "@/lib/resume/builder-labels";
 import { ResumeIdProvider } from "@/lib/resume/resume-id-context";
+import { TEST_UPLOAD_LABELS } from "@/lib/test/upload-labels";
 
 const labels: BuilderLabels = {
   myResumes: "My resumes",
@@ -57,6 +58,7 @@ const labels: BuilderLabels = {
   shareNewLink: "Get a new link",
   shareNewLinkCreated: "New link created",
   shareExpiresHint: "Links expire 90 days after sharing is turned on.",
+  upload: TEST_UPLOAD_LABELS,
 };
 
 beforeEach(() => {

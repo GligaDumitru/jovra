@@ -1,7 +1,6 @@
 "use server";
 
 import { generateObject } from "ai";
-import mammoth from "mammoth";
 import { AuthError } from "next-auth";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -10,6 +9,8 @@ import { signIn } from "@/auth";
 import { AI_MODEL, isAiConfigured } from "@/lib/ai/client";
 import { requireUser } from "@/lib/auth/dal";
 import { claimEmail } from "@/lib/auth/service";
+import { getUploadMessages } from "@/lib/i18n/upload-messages";
+import { type CheckedImport, checkImportFile } from "@/lib/import/check-file";
 import {
   consumeEmailRateLimit,
   consumeRateLimitForCaller,
@@ -20,19 +21,19 @@ import { createResumeFromImport } from "@/lib/resume/service";
 import { importedResumeSchema } from "@/lib/validations/ai";
 
 // Separate from actions/ai.ts (operates on an *existing* resume) and
-// actions/photo.ts (no AI call, no Blob storage — the file itself is
-// never persisted, only what the model extracts from it). Shared by both
-// import entry points below (dashboard and the anonymous homepage
-// upload) — a single constant so the two can't silently drift apart the
-// way they previously had (15MB PDF-only vs. 10MB PDF+DOCX).
-const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+// actions/photo.ts (no AI call, no Blob storage: the file itself is never
+// persisted, only what the model extracts from it). Shared by both import
+// entry points below (dashboard and the anonymous homepage upload). The
+// file checks themselves live in src/lib/import/check-file.ts, and the cap
+// is UPLOAD_MAX_BYTES (spec 0005).
 
 // A server action's argument is whatever the caller sent, so the FormData
 // itself is checked before anything calls .get() on it.
 const formDataSchema = z.instanceof(FormData);
 
-const DOCX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-const LEGACY_DOC_MEDIA_TYPE = "application/msword";
+// Far above any real resume's structured output; a ceiling on what one
+// import can cost. Spec 0005, AC-4.
+const MAX_OUTPUT_TOKENS = 16_000;
 
 const SYSTEM_PROMPT = `You extract structured résumé data from an uploaded document, which may be exported from any résumé builder, job site, or word processor — the visual design, column layout, and section order vary completely and must not affect what you extract.
 
@@ -52,111 +53,95 @@ Every "description" field is rendered as rich text, not plain text — preserve 
 - The only tags allowed anywhere in a description are: p, ul, ol, li, strong, em, u, a (with an href attribute). No other tags, no markdown, no attributes besides href.
 - An empty description is "" (no tags).`;
 
-// PDF goes to the model as a real file attachment; .docx has no equivalent
-// Gateway support, so mammoth extracts its raw text first instead.
-async function extractResumeFromPdf(buffer: Buffer, filename: string) {
+type CheckedFile = Extract<CheckedImport, { ok: true }>;
+
+// The model call, the only step that runs after every file check. PDF goes
+// to the model as a real file attachment; a DOCX has no equivalent Gateway
+// support, so its text (already extracted by mammoth in checkImportFile)
+// goes instead.
+async function extractResume(checked: CheckedFile) {
+  const content =
+    checked.kind === "pdf"
+      ? [
+          { type: "text" as const, text: "Extract this résumé's data per the schema." },
+          {
+            type: "file" as const,
+            data: checked.buffer,
+            mediaType: "application/pdf",
+            filename: checked.filename,
+          },
+        ]
+      : `Extract this résumé's data per the schema.\n\n${checked.text}`;
   const { object } = await generateObject({
     model: AI_MODEL,
     schema: importedResumeSchema,
-    messages: [
-      {
-        role: "user",
-        content: [
-          { type: "text", text: "Extract this résumé's data per the schema." },
-          { type: "file", data: buffer, mediaType: "application/pdf", filename },
-        ],
-      },
-    ],
+    messages: [{ role: "user", content }],
     system: SYSTEM_PROMPT,
+    maxOutputTokens: MAX_OUTPUT_TOKENS,
   });
   return object;
 }
 
-async function extractResumeFromDocx(buffer: Buffer) {
-  const { value: text } = await mammoth.extractRawText({ buffer });
-  const { object } = await generateObject({
-    model: AI_MODEL,
-    schema: importedResumeSchema,
-    messages: [{ role: "user", content: `Extract this résumé's data per the schema.\n\n${text}` }],
-    system: SYSTEM_PROMPT,
-  });
-  return object;
-}
-
-// Dashboard's own import — already signed-in, so (unlike uploadCvAction
-// below) there's no email to claim first. Supports the same PDF/DOCX pair
-// uploadCvAction does; the two used to diverge (this one was PDF-only)
-// for no real reason tied to being a signed-in surface.
+// Dashboard's own import: already signed in, so (unlike uploadCvAction
+// below) there's no email to claim first.
 export async function importResumeAction(
   formData: FormData,
 ): Promise<{ id: string } | { error: string }> {
+  const t = await getUploadMessages();
   if (!formDataSchema.safeParse(formData).success) {
-    return { error: "No file received." };
+    return { error: t("noFile") };
   }
 
   // Authorization next, before the file is read and long before the
   // model is called. createResumeFromImport does require a session, but
   // it only runs *after* extraction, so an unauthenticated caller used to
   // be able to loop this action and spend AI budget for the cost of an
-  // HTTP request — the sign-in error came back after the bill.
+  // HTTP request.
   const user = await requireUser();
   if (!user) {
-    return { error: "Sign in to import a resume." };
+    return { error: t("signInToImport") };
   }
 
-  // Structural validation before the (much more expensive) AI check — a
+  // Every file check before the (much more expensive) AI check: a
   // malformed upload should say so, not report an unrelated config problem.
   const file = formData.get("resume");
   if (!(file instanceof File)) {
-    return { error: "No file received." };
+    return { error: t("noFile") };
   }
-  if (file.type === LEGACY_DOC_MEDIA_TYPE) {
-    return {
-      error: "Legacy .doc files aren't supported yet — save as .docx or PDF and try again.",
-    };
-  }
-  const isPdf = file.type === "application/pdf";
-  const isDocx = file.type === DOCX_MEDIA_TYPE;
-  if (!isPdf && !isDocx) {
-    return { error: "That file isn't a PDF or DOCX. Try a different file." };
-  }
-  if (file.size > MAX_UPLOAD_BYTES) {
-    return { error: "That file is too large — try one under 10MB." };
+  const checked = await checkImportFile(file, "importResumeAction");
+  if (!checked.ok) {
+    return { error: t(checked.error) };
   }
 
   if (!(await isAiConfigured())) {
-    return {
-      error:
-        "AI features aren't configured yet (missing AI_GATEWAY_API_KEY) — can't read your resume.",
-    };
+    return { error: t("aiNotConfigured") };
   }
 
   try {
-    const buffer = Buffer.from(await file.arrayBuffer());
-    const object = isPdf
-      ? await extractResumeFromPdf(buffer, file.name)
-      : await extractResumeFromDocx(buffer);
+    const object = await extractResume(checked);
     const id = await createResumeFromImport(object);
     revalidatePath("/dashboard");
     return { id };
   } catch (error) {
     console.error(error);
-    return { error: "Couldn't read that file. Try again in a moment, or a different file." };
+    return { error: t("importFailed") };
   }
 }
 
 const uploadCvEmailSchema = z.email();
 
-// Homepage "Upload my CV" — same extraction pipeline as
-// importResumeAction, but reached with no session yet, so it claims
-// the email first (a new one signs in and continues; an existing one gets
-// the collision message + a real magic link, never touching the file).
-// signIn uses `redirect: false` so this action can keep running afterward
-// and create the resume. The new session can't be read until the next
-// request, so the resume's owner is passed along explicitly.
+// Homepage "Upload my CV": same extraction pipeline as importResumeAction,
+// but reached with no session yet, so it claims the email (a new one signs
+// in and continues; an existing one gets the collision message and a real
+// magic link, never touching the model). Every file check runs before the
+// claim, so a bad file creates no account and sends no email (spec 0005,
+// AC-5). signIn uses `redirect: false` so this action can keep running
+// afterward and create the resume. The new session can't be read until the
+// next request, so the resume's owner is passed along explicitly.
 export async function uploadCvAction(
   formData: FormData,
 ): Promise<{ id: string } | { error: string }> {
+  const t = await getUploadMessages();
   // The public homepage path: no session to key on, an account created on
   // success, and an AI call either way. Metered on upload rather than
   // signup so a visitor retrying a bad file does not burn their one
@@ -168,51 +153,42 @@ export async function uploadCvAction(
   // ownership is never proven, so that loop is free. The address is the
   // one identifier the caller cannot mint.
   if (!formDataSchema.safeParse(formData).success) {
-    return { error: "No file received." };
+    return { error: t("noFile") };
   }
   const limit = await consumeRateLimitForCaller("upload");
   const perAddress = await consumeRateLimitForIp("upload");
   if (!limit.allowed || !perAddress.allowed) {
-    return { error: "Too many uploads for now. Try again in a little while." };
+    return { error: t("tooManyUploads") };
   }
 
   const file = formData.get("resume");
   const emailRaw = formData.get("email");
 
   if (!(file instanceof File)) {
-    return { error: "No file received." };
+    return { error: t("noFile") };
   }
   const parsedEmail = uploadCvEmailSchema.safeParse(emailRaw);
   if (!parsedEmail.success) {
-    return { error: "Enter a valid email." };
+    return { error: t("invalidEmail") };
   }
   const email = parsedEmail.data;
 
-  if (file.type === LEGACY_DOC_MEDIA_TYPE) {
-    return {
-      error: "Legacy .doc files aren't supported yet — save as .docx or PDF and try again.",
-    };
-  }
-  const isPdf = file.type === "application/pdf";
-  const isDocx = file.type === DOCX_MEDIA_TYPE;
-  if (!isPdf && !isDocx) {
-    return { error: "That file isn't a PDF or DOCX. Try a different file." };
-  }
-  if (file.size > MAX_UPLOAD_BYTES) {
-    return { error: "That file is too large — try one under 10MB." };
+  // Includes mammoth's text extraction for a DOCX: its CPU cost for a
+  // caller who is not signed in yet is accepted, bounded by the size cap,
+  // the zip checks and the upload rate limit.
+  const checked = await checkImportFile(file, "uploadCvAction");
+  if (!checked.ok) {
+    return { error: t(checked.error) };
   }
   if (!(await isAiConfigured())) {
-    return {
-      error:
-        "AI features aren't configured yet (missing AI_GATEWAY_API_KEY) — can't read your resume.",
-    };
+    return { error: t("aiNotConfigured") };
   }
 
   // Same reservation shape as claimEmailAction: the collision branch
   // mails the submitted address, so it is metered like any other send.
   const emailBudget = await consumeEmailRateLimit(email);
   if (!emailBudget.allowed) {
-    return { error: "Too many requests. Try again in a little while." };
+    return { error: t("tooManyRequests") };
   }
 
   let claimResult: Awaited<ReturnType<typeof claimEmail>>;
@@ -228,31 +204,27 @@ export async function uploadCvAction(
   }
 
   if (!claimResult.claimed) {
-    return {
-      error:
-        "A user with the email address provided already exists! Go check your email! It has a magic link to sign you in.",
-    };
+    return { error: t("emailExists") };
   }
 
   try {
     await signIn("onboarding-claim", { token: claimResult.claimToken, redirect: false });
   } catch (error) {
     if (error instanceof AuthError) {
-      return { error: "Something went wrong signing you in. Try again." };
+      return { error: t("signInFailed") };
     }
     throw error;
   }
 
+  // Only the model call runs after the claim. If it fails, the person is
+  // already signed in, so the message says the account is ready.
   try {
-    const buffer = Buffer.from(await file.arrayBuffer());
-    const object = isPdf
-      ? await extractResumeFromPdf(buffer, file.name)
-      : await extractResumeFromDocx(buffer);
+    const object = await extractResume(checked);
     const id = await createResumeFromImport(object, claimResult.user._id.toString());
     revalidatePath("/dashboard");
     return { id };
   } catch (error) {
     console.error(error);
-    return { error: "Couldn't read that file. Try again in a moment, or a different file." };
+    return { error: t("importFailedSignedIn") };
   }
 }

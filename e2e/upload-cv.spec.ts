@@ -3,6 +3,13 @@ import path from "node:path";
 import { expect, test } from "./fixtures/test";
 
 import { E2E_TEST_USER } from "./env";
+import {
+  accountsByEmail,
+  connectAccounts,
+  disconnectAccounts,
+  uniqueEmail,
+} from "./fixtures/accounts";
+import { countActionRequests, oversizedPdf } from "./fixtures/uploads";
 
 const SAMPLE_RESUME_PDF = path.join(__dirname, "fixtures", "sample-resume.pdf");
 
@@ -44,6 +51,43 @@ test("a file that isn't PDF or DOCX is rejected before any AI call", async ({ pa
 
   await expect(page.getByText("isn't a PDF or DOCX")).toBeVisible();
   await expect(page).toHaveURL("/");
+});
+
+test("a file over 4 MB is refused in the browser, with no request sent", async ({ page }) => {
+  const actions = countActionRequests(page);
+  await page.getByRole("button", { name: "Upload my CV" }).click();
+  await expect(page.getByText(/Files up to 4 MB\./)).toBeVisible();
+
+  await page.getByLabel("Choose resume file").setInputFiles(oversizedPdf());
+  await page.getByLabel("Please share your email address to continue").fill("someone@jovra.test");
+  await page.getByRole("button", { name: "Improve my resume" }).click();
+
+  await expect(page.getByText("That file is too large. Try one under 4 MB.")).toBeVisible();
+  expect(actions.count).toBe(0);
+});
+
+// Spec 0005, AC-2 and AC-5: the bytes are checked before the email is
+// claimed, so a text file labeled as a PDF creates no account.
+test("a text file named .pdf is refused and creates no account", async ({ page }) => {
+  const email = uniqueEmail("upload-wrong-type");
+  await page.getByRole("button", { name: "Upload my CV" }).click();
+  await page.getByLabel("Choose resume file").setInputFiles({
+    name: "resume.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("this is plain text, not a pdf"),
+  });
+  await page.getByLabel("Please share your email address to continue").fill(email);
+  await page.getByRole("button", { name: "Improve my resume" }).click();
+
+  await expect(page.getByText("That file isn't a PDF or DOCX.")).toBeVisible();
+  await expect(page).toHaveURL("/");
+
+  await connectAccounts();
+  try {
+    expect(await accountsByEmail(email)).toHaveLength(0);
+  } finally {
+    await disconnectAccounts();
+  }
 });
 
 test("uploading a real resume claims a new email and lands signed in on the new resume; an existing email is rejected", async ({

@@ -1,6 +1,7 @@
-// Finds stored HTML that the sanitizer would change, and fields over the
-// 20,000 character cap, in every resume (spec 0004, AC-5). With --apply it
-// cleans the fields that would change. It reports resume ids and field
+// Finds stored HTML that the sanitizer would change, links the link rule
+// would change or drop (spec 0005, AC-6), and fields over the 20,000
+// character cap, in every resume (spec 0004, AC-5). With --apply it cleans
+// the fields that would change, writing `links` back as one whole array. It reports resume ids and field
 // paths only, never content.
 //
 //   pnpm db:stored-html            report only, changes nothing
@@ -14,7 +15,8 @@
 // rewrites a resume in one update matched on the `updatedAt` it read, so
 // one edited in between is skipped and listed, and it never moves
 // `updatedAt`. It never trims or deletes an over cap field: the owner
-// decides those by hand. Run --apply from the same commit as the dry run,
+// decides those by hand (that includes a plain text summary over the cap,
+// spec 0005, AC-8). Run --apply from the same commit as the dry run,
 // so the sanitizer that wrote the report is the one that cleans.
 
 import mongoose from "mongoose";
@@ -56,7 +58,7 @@ try {
   for await (const row of cursor) {
     scanned += 1;
     const plan = planStoredHtmlRow(row as StoredHtmlRow);
-    for (const { path } of plan.changes) {
+    for (const path of plan.changedPaths) {
       changedLines.push(`  ${plan.resumeId} ${path}`);
     }
     for (const { path, length } of plan.overCap) {

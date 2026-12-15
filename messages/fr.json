@@ -169,5 +169,30 @@
     "missingToken": "Il manque le code de vérification à ce lien. Ouvrez à nouveau le lien reçu par e-mail.",
     "failed": "Une erreur s'est produite. Réessayez dans un instant.",
     "backToLogin": "Retour à la connexion"
+  },
+  "Uploads": {
+    "noFile": "Aucun fichier reçu.",
+    "noPhotoFile": "Aucune photo reçue.",
+    "fileTooLarge": "Ce fichier est trop volumineux. Essayez un fichier de moins de {max} Mo.",
+    "uploadFailed": "Impossible d'envoyer ce fichier. Réessayez.",
+    "removeFailed": "Impossible de supprimer cette photo.",
+    "wrongFileType": "Ce fichier n'est ni un PDF ni un DOCX. Essayez un autre fichier.",
+    "wrongPhotoType": "La photo doit être une image JPEG, PNG ou WebP.",
+    "legacyDoc": "Les anciens fichiers .doc ne sont pas encore pris en charge. Enregistrez-le en .docx ou en PDF et réessayez.",
+    "fileTooComplex": "Ce fichier est trop complexe à lire. Enregistrez-le à nouveau en PDF ou DOCX plus simple et réessayez.",
+    "textTooLong": "Ce document contient trop de texte pour un CV. Essayez un fichier plus court.",
+    "emptyDocument": "Nous n'avons trouvé aucun texte dans ce fichier. Essayez un autre fichier.",
+    "noResume": "Il n'y a aucun CV auquel ajouter cette photo.",
+    "tooManyUploads": "Trop d'envois pour le moment. Réessayez dans un petit moment.",
+    "tooManyRequests": "Trop de demandes. Réessayez dans un petit moment.",
+    "signInToImport": "Connectez-vous pour importer un CV.",
+    "aiNotConfigured": "Les fonctions d'IA ne sont pas encore configurées, nous ne pouvons donc pas lire votre CV pour le moment.",
+    "importFailed": "Impossible de lire ce fichier. Réessayez dans un instant ou avec un autre fichier.",
+    "importFailedSignedIn": "Votre compte est prêt, mais nous n'avons pas pu lire ce fichier. Ouvrez votre tableau de bord et relancez l'importation.",
+    "invalidEmail": "Saisissez une adresse e-mail valide.",
+    "emailExists": "Un utilisateur avec cette adresse e-mail existe déjà. Consultez vos e-mails : vous y trouverez un lien magique pour vous connecter.",
+    "signInFailed": "Un problème est survenu lors de la connexion. Réessayez.",
+    "sizeHint": "Fichiers jusqu'à {max} Mo.",
+    "fileKindsHint": "DOCX ou PDF. Fichiers jusqu'à {max} Mo."
   }
 }

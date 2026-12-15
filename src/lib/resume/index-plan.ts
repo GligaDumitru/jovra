@@ -14,11 +14,17 @@ export type IndexDefinition = {
   partialFilterExpression?: Record<string, unknown>;
 };
 
-// The two indexes --apply is allowed to create, or put in place of a plain
-// index on the same key. Both are TTL indexes, so building one deletes
-// every document already past its age within about a minute: that is why
-// production never builds them on its own (autoIndex is off there).
-const MANAGED_INDEXES: ReadonlySet<string> = new Set(["archived_ttl", "anon_draft_ttl"]);
+// The indexes --apply is allowed to create, or put in place of a plain
+// index on the same key. The two TTL indexes delete every document already
+// past its age within about a minute of being built: that is why
+// production never builds indexes on its own (autoIndex is off there).
+// photo_pathname_1 deletes nothing; it backs the photo reference check
+// (spec 0005, AC-10).
+const MANAGED_INDEXES: ReadonlySet<string> = new Set([
+  "archived_ttl",
+  "anon_draft_ttl",
+  "photo_pathname_1",
+]);
 
 type IndexChange =
   | { kind: "drop"; name: string; reason: string }
@@ -81,7 +87,7 @@ export function describeIndex(index: IndexDefinition): string {
   return `${index.name} ${JSON.stringify(index.key)}${options.length ? ` (${options.join(", ")})` : ""}`;
 }
 
-// Changes only the managed TTL indexes: creates a missing one, and puts it
+// Changes only the managed indexes: creates a missing one, and puts it
 // in place of a plain index on the same key (the old `archivedAt_1`) or of
 // an older definition under its own name. Anything else that differs is
 // reported and left alone; changing a unique index, or dropping one the

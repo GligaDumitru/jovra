@@ -9,26 +9,26 @@ _These are recommendations to keep the audit orderly, not requirements. Skip any
 
 ## At a glance
 
-| #   | Feature                                         | Phase       | Status   |
-| --- | ----------------------------------------------- | ----------- | -------- |
-| A   | Accounts and sign in                            | Existing    | existing |
-| B   | Resume and cover letter builder                 | Existing    | existing |
-| C   | Export (PDF, DOCX) and sharing                  | Existing    | existing |
-| D   | Import, photo upload, AI tools                  | Existing    | existing |
-| E   | Dashboard, onboarding, marketing, i18n          | Existing    | existing |
-| 1   | Audit baseline and safety net                   | Foundation  | done     |
-| 2   | Security: auth and sessions                     | Security    | done     |
-| 3   | Security: resume data access and server actions | Security    | done     |
-| 4   | Security: user HTML, rich text, validation      | Security    | done     |
-| 5   | Security: uploads, import, photo                | Security    | planned  |
-| 6   | Security: export pipeline                       | Security    | planned  |
-| 7   | Security: AI features                           | Security    | planned  |
-| 8   | Security: HTTP surface, config, dependencies    | Security    | planned  |
-| 9   | Performance: server and data                    | Performance | planned  |
-| 10  | Performance: client and bundle                  | Performance | planned  |
-| 11  | Quality: server logic                           | Quality     | planned  |
-| 12  | Quality: builder UI and preview                 | Quality     | planned  |
-| 13  | Quality: remaining UI                           | Quality     | planned  |
+| #   | Feature                                         | Phase       | Status      |
+| --- | ----------------------------------------------- | ----------- | ----------- |
+| A   | Accounts and sign in                            | Existing    | existing    |
+| B   | Resume and cover letter builder                 | Existing    | existing    |
+| C   | Export (PDF, DOCX) and sharing                  | Existing    | existing    |
+| D   | Import, photo upload, AI tools                  | Existing    | existing    |
+| E   | Dashboard, onboarding, marketing, i18n          | Existing    | existing    |
+| 1   | Audit baseline and safety net                   | Foundation  | done        |
+| 2   | Security: auth and sessions                     | Security    | done        |
+| 3   | Security: resume data access and server actions | Security    | done        |
+| 4   | Security: user HTML, rich text, validation      | Security    | done        |
+| 5   | Security: uploads, import, photo                | Security    | in-progress |
+| 6   | Security: export pipeline                       | Security    | planned     |
+| 7   | Security: AI features                           | Security    | planned     |
+| 8   | Security: HTTP surface, config, dependencies    | Security    | planned     |
+| 9   | Performance: server and data                    | Performance | planned     |
+| 10  | Performance: client and bundle                  | Performance | planned     |
+| 11  | Quality: server logic                           | Quality     | planned     |
+| 12  | Quality: builder UI and preview                 | Quality     | planned     |
+| 13  | Quality: remaining UI                           | Quality     | planned     |
 
 ## Already built (context)
 
@@ -127,12 +127,23 @@ Stored HTML is rendered raw, so the sanitizer is the main defense against script
 - [x] Review it (fresh model): `/check review security user html`
 - [x] Document it: `/document security user html`
 
-### 5. Security: uploads, import, photo · needs a decision
+### 5. Security: uploads, import, photo · in-progress
 
 File parsing and image processing run on the server with untrusted input: size and type limits, parser safety, blob storage access, SSRF through URLs.
 **Done when:** each upload path has size, type and content checks with tests; no user controlled URL is fetched by the server outside the allowlist.
+**Spec:** [0005](../specs/0005-harden-uploads-import-photo/index.md) · code in `src/app/actions/photo.ts`, `src/app/actions/resume-import.ts`, `src/lib/photo/`, `src/lib/import/`, `src/lib/resume/`, `src/lib/sanitize-html.ts`, `scripts/blob/`, `.github/workflows/`
 
-- [ ] Design it (spec): `/architect security uploads`
+- [x] Design it (spec): `/architect security uploads`
+- [x] Build it: `/develop security uploads`
+  - [x] Real 4MB limit and translated upload messages, AC-1, AC-13
+  - [x] Byte checks, bounded DOCX reader, file checks before the homepage account claim, AC-2, AC-3, AC-4, AC-5, AC-9, AC-14
+  - [x] One link rule on import, read and scan; import clamp; summary cap, AC-6, AC-7, AC-8
+  - [x] Photo blob ownership and the daily orphan sweep, AC-10, AC-11, AC-12
+  - [x] Close out: owner runs (index, stored HTML scan, sweep dry run), full suites, network call review, AC-15, AC-16
+- [x] Verify it: `/check verify security uploads` (AC-12, the sweep workflow, is checked by hand after merge)
+- [x] Test it: `/test security uploads`
+- [x] Review it (fresh model): `/check review security uploads`
+- [x] Document it: `/document security uploads`
 
 ### 6. Security: export pipeline · needs a decision
 
