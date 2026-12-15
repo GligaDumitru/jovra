@@ -9,7 +9,11 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/db", () => ({ connectToDatabase: vi.fn() }));
 vi.mock("@/lib/auth/dal", () => ({ getSession: vi.fn(), requireUser: vi.fn() }));
 
-import { resolveLinks, resolvePersonalDetails } from "@/lib/resume/service";
+import {
+  resolveLinks,
+  resolvePersonalDetails,
+  toSharedPersonalDetails,
+} from "@/lib/resume/service";
 import { defaultPersonalDetails } from "@/lib/validations/resume";
 
 describe("resolvePersonalDetails", () => {
@@ -87,6 +91,51 @@ describe("resolvePersonalDetails", () => {
   it("leaves showPhoto false when there's no photo at all", () => {
     const stored = { fullName: "Ada" } as Partial<typeof defaultPersonalDetails>;
     expect(resolvePersonalDetails(stored).showPhoto).toBe(false);
+  });
+});
+
+describe("toSharedPersonalDetails", () => {
+  const photo = {
+    url: "https://store.public.blob.vercel-storage.com/resume-photos/11111111-1111-4111-8111-111111111111.jpg",
+    pathname: "resume-photos/11111111-1111-4111-8111-111111111111.jpg",
+  };
+  const stored = {
+    ...defaultPersonalDetails,
+    fullName: "Ada",
+    dateOfBirth: "1815-12-10",
+    maritalStatus: "Married",
+    photo,
+  };
+
+  it("blanks a hidden date of birth, marital status and photo", () => {
+    const shared = toSharedPersonalDetails({
+      ...stored,
+      showDateOfBirth: false,
+      showMaritalStatus: false,
+      showPhoto: false,
+    });
+    expect(shared.dateOfBirth).toBe("");
+    expect(shared.maritalStatus).toBe("");
+    expect(shared.photo).toBeNull();
+    expect(shared.fullName).toBe("Ada");
+  });
+
+  it("keeps each of the three when it is shown", () => {
+    const shared = toSharedPersonalDetails({
+      ...stored,
+      showDateOfBirth: true,
+      showMaritalStatus: true,
+      showPhoto: true,
+    });
+    expect(shared.dateOfBirth).toBe("1815-12-10");
+    expect(shared.maritalStatus).toBe("Married");
+    expect(shared.photo).toEqual(photo);
+  });
+
+  it("keeps a legacy photo that resolvePersonalDetails counts as shown", () => {
+    const legacy = { ...stored } as Partial<typeof defaultPersonalDetails>;
+    delete legacy.showPhoto;
+    expect(toSharedPersonalDetails(resolvePersonalDetails(legacy)).photo).toEqual(photo);
   });
 });
 

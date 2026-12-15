@@ -85,3 +85,29 @@ test("restoring a deleted resume brings it back to the active list", async ({ pa
 
   await expect(page.getByRole("button", { name: "Restoring…" })).toHaveCount(0);
 });
+
+// A malformed id used to throw a Mongoose cast error (a 500). It must look
+// exactly like a well formed id that is unknown or someone else's.
+test("a malformed resume id is the same 404 as an unknown one", async ({ page }) => {
+  const unknownId = "6740000000000000000000ff";
+
+  // These pages stream inside a Suspense boundary, so notFound() renders the
+  // 404 page after the status line has gone out; the page is what counts.
+  for (const path of [
+    "/builder/not-an-id",
+    `/builder/${unknownId}`,
+    "/print/resume?resumeId=zzz",
+    "/print/cover-letter?resumeId=zzz",
+  ]) {
+    await page.goto(path);
+    await expect(
+      page.getByRole("heading", { name: "This page didn't make the cut" }),
+      path,
+    ).toBeVisible();
+  }
+
+  const malformed = await page.request.get("/api/resumes/export-docx?resumeId=zzz");
+  const unknown = await page.request.get(`/api/resumes/export-docx?resumeId=${unknownId}`);
+  expect(malformed.status()).toBe(404);
+  expect(await malformed.json()).toEqual(await unknown.json());
+});

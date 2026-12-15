@@ -28,7 +28,7 @@ export async function GET(request: Request) {
   // Cover letters have no user-configurable margin — match the fixed 56px
   // .cover-letter-sheet padding template-styles.ts already uses.
   const pdf = await renderPdf({ url: printUrl.toString(), cookieHeader, topBottomMarginPx: 56 });
-  await markResumeExported(resumeId).catch((error: unknown) => console.error(error));
+  await markResumeExported(String(resume._id)).catch((error: unknown) => console.error(error));
 
   const fullName = resume.personalDetails.fullName || "cover-letter";
   return new Response(new Uint8Array(pdf), {

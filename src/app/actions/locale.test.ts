@@ -40,4 +40,16 @@ describe("setLocaleAction", () => {
 
     expect(set).not.toHaveBeenCalled();
   });
+
+  it.each([{ $ne: null }, ["en"], 42, null])(
+    "does nothing for non string input %j",
+    async (locale) => {
+      const set = vi.fn();
+      vi.mocked(cookies).mockResolvedValue({ set } as never);
+
+      await setLocaleAction(locale as never);
+
+      expect(set).not.toHaveBeenCalled();
+    },
+  );
 });

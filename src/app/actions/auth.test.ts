@@ -622,3 +622,53 @@ describe("updateNameAction", () => {
     expect(result).toBeUndefined();
   });
 });
+
+// Every argument is parsed before a limit or a database read: a server
+// action is a public endpoint, whatever its TypeScript signature says.
+describe("auth action argument parsing", () => {
+  it.each(["//evil.example", "/\\evil.example", "https://evil.example", { $ne: null }, 42])(
+    "githubSignInAction sends redirect %j home instead",
+    async (redirectTo) => {
+      await githubSignInAction(redirectTo as string);
+      expect(signIn).toHaveBeenCalledWith("github", { redirectTo: "/" });
+    },
+  );
+
+  it("claimEmailAction lands an off site redirect on the home page", async () => {
+    vi.mocked(claimEmail).mockResolvedValue({
+      claimed: true,
+      user: { _id: "new-id" },
+      claimToken: "claim-token",
+    } as never);
+    vi.mocked(signIn).mockResolvedValue(undefined as never);
+
+    await claimEmailAction({ email: "new@x.com", name: "Ada" }, "//evil.example");
+
+    expect(signIn).toHaveBeenCalledWith("onboarding-claim", {
+      token: "claim-token",
+      redirectTo: "/",
+    });
+  });
+
+  it("claimEmailAction refuses a bad payload before spending the signup budget", async () => {
+    const result = await claimEmailAction({ $ne: null } as never, "/builder");
+    expect(result).toEqual({ error: "Enter a valid name and email." });
+    expect(consumeRateLimitForIp).not.toHaveBeenCalled();
+  });
+
+  it.each([{ $ne: null }, 42, "x".repeat(257)])(
+    "completeLoginLinkAction refuses token %j without spending an attempt",
+    async (token) => {
+      const result = await completeLoginLinkAction(token as string);
+      expect(result).toEqual({ error: "That link is invalid or has expired." });
+      expect(consumeRateLimitForIp).not.toHaveBeenCalled();
+      expect(signIn).not.toHaveBeenCalled();
+    },
+  );
+
+  it("updateNameAction refuses a bad payload before reading the session", async () => {
+    const result = await updateNameAction({ name: { $ne: null } } as never);
+    expect(result).toEqual({ error: "Enter a valid name." });
+    expect(requireUser).not.toHaveBeenCalled();
+  });
+});

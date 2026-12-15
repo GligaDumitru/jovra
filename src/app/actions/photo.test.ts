@@ -183,7 +183,7 @@ describe("removePhotoAction", () => {
       updatedAt: "2024-01-01T00:00:00.000Z",
     });
 
-    const result = await removePhotoAction("r1");
+    const result = await removePhotoAction("6740000000000000000000a1");
 
     expect(del).not.toHaveBeenCalled();
     // The user's own removal still succeeds — only the stray delete is skipped.
@@ -199,16 +199,16 @@ describe("removePhotoAction", () => {
       updatedAt: "2024-01-01T00:00:00.000Z",
     });
 
-    const result = await removePhotoAction("r1");
+    const result = await removePhotoAction("6740000000000000000000a1");
 
-    expect(setPhoto).toHaveBeenCalledWith(null, "r1");
+    expect(setPhoto).toHaveBeenCalledWith(null, "6740000000000000000000a1");
     expect(del).toHaveBeenCalledWith("resume-photos/33333333-3333-4333-8333-333333333333.jpg");
     expect(result).toEqual({ updatedAt: "2024-01-01T00:00:00.000Z" });
   });
 
   it("returns a friendly error if the service throws", async () => {
     vi.mocked(setPhoto).mockRejectedValue(new Error("db down"));
-    const result = await removePhotoAction("r1");
+    const result = await removePhotoAction("6740000000000000000000a1");
     expect(result).toEqual({ error: "Couldn't remove that photo." });
   });
 });
@@ -232,9 +232,9 @@ describe("photo upload authorization ordering", () => {
   it("passes the resumeId through, so ownership is checked against the right resume", async () => {
     vi.mocked(canAttachPhoto).mockResolvedValue(false);
 
-    await uploadPhotoAction(formDataWith("photo", fakeFile()), "r1");
+    await uploadPhotoAction(formDataWith("photo", fakeFile()), "6740000000000000000000a1");
 
-    expect(canAttachPhoto).toHaveBeenCalledWith("r1");
+    expect(canAttachPhoto).toHaveBeenCalledWith("6740000000000000000000a1");
   });
 
   // The check closes the common case; a resume deleted in the window
@@ -247,7 +247,10 @@ describe("photo upload authorization ordering", () => {
     } as never);
     vi.mocked(setPhoto).mockRejectedValue(new Error("No resume to attach a photo to yet"));
 
-    const result = await uploadPhotoAction(formDataWith("photo", fakeFile()), "r1");
+    const result = await uploadPhotoAction(
+      formDataWith("photo", fakeFile()),
+      "6740000000000000000000a1",
+    );
 
     expect(result).toEqual({ error: "Couldn't upload that photo. Try again." });
     expect(del).toHaveBeenCalledWith("resume-photos/11111111-1111-1111-1111-111111111111.jpg");
@@ -298,5 +301,31 @@ describe("photo upload format reporting", () => {
     const result = await uploadPhotoAction(formDataWith("photo", fakeFile()));
 
     expect(result).toEqual({ error: "Couldn't upload that photo. Try again." });
+  });
+});
+
+describe("hostile arguments", () => {
+  it("refuses an operator object as the resumeId before any rate limit or storage", async () => {
+    const result = await uploadPhotoAction(formDataWith("photo", fakeFile()), {
+      $ne: null,
+    } as never);
+
+    expect(result).toEqual({ error: "There's no resume to attach that photo to." });
+    expect(consumeRateLimitForCaller).not.toHaveBeenCalled();
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it("refuses something that is not FormData", async () => {
+    const result = await uploadPhotoAction({ get: () => fakeFile() } as never);
+
+    expect(result).toEqual({ error: "There's no resume to attach that photo to." });
+    expect(consumeRateLimitForCaller).not.toHaveBeenCalled();
+  });
+
+  it("refuses a hostile resumeId on removal without touching the resume", async () => {
+    expect(await removePhotoAction({ $ne: null } as never)).toEqual({
+      error: "Couldn't remove that photo.",
+    });
+    expect(setPhoto).not.toHaveBeenCalled();
   });
 });

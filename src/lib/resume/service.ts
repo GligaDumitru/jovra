@@ -7,6 +7,7 @@ import { connectToDatabase } from "@/lib/db";
 import { isTrustedPhotoPathname, isTrustedPhotoUrl } from "@/lib/photo/photo-url";
 import { sanitizeHtml, sanitizeHtmlFields } from "@/lib/sanitize-html";
 import type { ImportedResume } from "@/lib/validations/ai";
+import { objectIdSchema } from "@/lib/validations/ids";
 import {
   defaultPersonalDetails,
   type CoverLetterInput,
@@ -35,45 +36,46 @@ async function resolveIdentity() {
   return { userId, anonId };
 }
 
-// Shared "which document" filter every resume-scoped function below
-// builds from signed-in userId / anon-draft anonId / optional resumeId.
-// Anon users never pass a resumeId — multi-document is signed-in-only.
-// A resumeId with no matching document resolves to a filter that
-// matches nothing, not an error — callers decide how to react.
+// The one "which document" filter every resume write below goes through.
+// Signed in: the write must name its resume, and that resume must be the
+// caller's and not archived (an archived resume is read only until
+// restored). With no id there is no filter at all, not `{ userId }`: that
+// used to match whichever of the user's resumes MongoDB returned first.
+// Anon: exactly the one draft behind the cookie; a resumeId is ignored,
+// since multi document is signed in only.
+// Returns null when there is nothing the caller may write to; a filter
+// that matches nothing is also possible, and callers treat both the same.
 function resumeFilter(userId: string | undefined, anonId: string | undefined, resumeId?: string) {
   if (userId) {
-    return resumeId ? { _id: resumeId, userId } : { userId };
+    return resumeId ? { _id: resumeId, userId, archivedAt: null } : null;
   }
-  return { anonId };
+  return anonId ? { anonId } : null;
 }
 
+// One atomic write, not a read then a save: a draft the anon TTL deletes
+// in between is simply not found, instead of a save on a document that is
+// gone. Attaches as one more of this user's resumes rather than requiring
+// they have zero already.
 async function claimAnonDraftIfPresent(userId: string) {
   const anonId = (await cookies()).get(ANON_DRAFT_COOKIE)?.value;
   if (!anonId) {
     return;
   }
-
-  const anonResume = await ResumeModel.findOne({ anonId });
-  if (!anonResume) {
-    return;
-  }
-
-  // Attaches as one more of this user's resumes rather than requiring
-  // they have zero already — multi-document means that's no longer a
-  // reason to skip claiming the draft.
-  anonResume.userId = userId;
-  anonResume.anonId = null;
-  await anonResume.save({ validateModifiedOnly: true });
+  await ResumeModel.findOneAndUpdate({ anonId }, { $set: { userId, anonId: null } });
 }
 
 // resumeId-aware, ownership-checked when given. Without one, falls back
 // to the signed-in user's most-recently-updated resume — never ambiguous
-// once someone has more than one.
+// once someone has more than one. A malformed id (from a URL or a query
+// string) is the same "not found" as someone else's id, not a cast error.
 export async function getActiveResume(resumeId?: string) {
   // Read the session (a dynamic API) before touching the DB, so Next
   // bails this route to dynamic rendering instead of hitting the DB at
   // build time.
   const session = await getSession();
+  if (resumeId !== undefined && !objectIdSchema.safeParse(resumeId).success) {
+    return null;
+  }
   await connectToDatabase();
 
   if (session?.user) {
@@ -154,6 +156,20 @@ export function resolvePersonalDetails(
   return resolved;
 }
 
+// The public share page hands personalDetails to a client component, so
+// everything in it reaches every visitor in the page payload, rendered or
+// not. A date of birth, marital status or photo the owner chose to hide
+// must not be in there at all. Expects the output of resolvePersonalDetails,
+// so a legacy photo with no showPhoto still counts as shown.
+export function toSharedPersonalDetails(details: PersonalDetailsInput): PersonalDetailsInput {
+  return {
+    ...details,
+    dateOfBirth: details.showDateOfBirth ? details.dateOfBirth : "",
+    maritalStatus: details.showMaritalStatus ? details.maritalStatus : "",
+    photo: details.showPhoto ? details.photo : null,
+  };
+}
+
 // Read-time migration: personalDetails.website (removed from the Zod
 // schema, kept on the Mongoose schema for this) seeds a real Links list
 // the first time a resume is displayed. saveLinksAction clears it in the
@@ -209,10 +225,11 @@ export type ResumeSectionUpdate = PersonalDetailsFieldUpdate & {
   coverLetter?: CoverLetterInput;
 };
 
-// resumeId optional and ownership-checked when present. Upsert only
-// applies on the legacy no-id path — once a resumeId is given, a filter
-// matching nothing returns null instead of silently creating a document
-// at a caller-supplied id, so a stale/foreign id fails loudly.
+// Returns null when there is no resume the caller may write to (see
+// resumeFilter). Upsert only for an anon caller, whose draft has no
+// document until something is saved into it; whether a resumeId was sent
+// plays no part. A signed in write never creates a document, so a stale or
+// foreign id fails loudly instead of creating one at a caller-supplied id.
 // `expectedUpdatedAt` backs stale-write detection across two tabs
 // editing the same document — advisory only: the write always proceeds
 // regardless of what the pre-read finds, it just warns the caller their
@@ -233,6 +250,9 @@ export async function saveResumeSection(
   }
 
   const filter = resumeFilter(userId, anonId, resumeId);
+  if (!filter) {
+    return null;
+  }
 
   const before = expectedUpdatedAt
     ? await ResumeModel.findOne(filter).select("updatedAt").lean()
@@ -247,7 +267,7 @@ export async function saveResumeSection(
   const saved = await ResumeModel.findOneAndUpdate(
     filter,
     { $set: input },
-    { upsert: !resumeId, new: true, runValidators: "skills" in input, context: "query" },
+    { upsert: !userId, new: true, runValidators: "skills" in input, context: "query" },
   ).lean();
 
   if (!saved) {
@@ -283,7 +303,7 @@ export async function setSharing(enabled: boolean, resumeId?: string) {
   }
 
   const filter = resumeFilter(userId, anonId, resumeId);
-  const resume = await ResumeModel.findOne(filter);
+  const resume = filter ? await ResumeModel.findOne(filter) : null;
   if (!resume) {
     throw new Error("No resume to share yet");
   }
@@ -327,7 +347,8 @@ export async function rotateShareLink(resumeId?: string) {
     throw new Error("No resume identity available to rotate a share link for");
   }
 
-  const resume = await ResumeModel.findOne(resumeFilter(userId, anonId, resumeId));
+  const filter = resumeFilter(userId, anonId, resumeId);
+  const resume = filter ? await ResumeModel.findOne(filter) : null;
   if (!resume) {
     throw new Error("No resume to rotate a share link for");
   }
@@ -354,32 +375,31 @@ export async function rotateShareLink(resumeId?: string) {
 // public, permanent and referenced by no database row, so nothing will
 // ever clean it up.
 //
-// Mirrors setPhoto's upsert rule rather than inventing its own: with no
-// resumeId an identity is enough (an anon draft has no document until
-// something is saved into it), and only an explicit resumeId has to
-// resolve to a resume the caller owns.
+// Mirrors setPhoto's upsert rule rather than inventing its own: an anon
+// caller with a cookie is enough (their draft has no document until
+// something is saved into it), and a signed in caller has to name a live
+// resume they own.
 export async function canAttachPhoto(resumeId?: string): Promise<boolean> {
   const { userId, anonId } = await resolveIdentity();
-  if (!userId && !anonId) {
+  const filter = resumeFilter(userId, anonId, resumeId);
+  if (!filter) {
     return false;
   }
-  if (!resumeId) {
+  if (!userId) {
     return true;
   }
   await connectToDatabase();
-  const owned = await ResumeModel.findOne(resumeFilter(userId, anonId, resumeId))
-    .select("_id")
-    .lean();
+  const owned = await ResumeModel.findOne(filter).select("_id").lean();
   return Boolean(owned);
 }
 
 // Scoped to just this field via dot-path $set to avoid clobbering a
 // concurrent autosave of some other field.
 //
-// upsert: !resumeId, same as saveResumeSection — an anon draft or
-// brand-new resume has no document at all until something is saved
-// into it. On upsert, `previous` legitimately comes back null; only
-// treat null as a real error on the explicit-resumeId path.
+// upsert: !userId, same as saveResumeSection — an anon draft has no
+// document at all until something is saved into it. On that upsert,
+// `previous` legitimately comes back null; for a signed in caller null
+// is a real error.
 export async function setPhoto(photo: PhotoInput, resumeId?: string) {
   const session = await getSession();
   await connectToDatabase();
@@ -399,17 +419,20 @@ export async function setPhoto(photo: PhotoInput, resumeId?: string) {
   }
 
   const filter = resumeFilter(userId, anonId, resumeId);
+  if (!filter) {
+    throw new Error("No resume to attach a photo to yet");
+  }
   // {new: true} below (for stale-write detection) means the pre-update
   // photo needs its own separate read first.
   const previous = await ResumeModel.findOne(filter).select("personalDetails.photo").lean();
-  if (!previous && resumeId) {
+  if (!previous && userId) {
     throw new Error("No resume to attach a photo to yet");
   }
 
   const saved = await ResumeModel.findOneAndUpdate(
     filter,
     { $set: { "personalDetails.photo": photo } },
-    { upsert: !resumeId, new: true },
+    { upsert: !userId, new: true },
   ).lean();
 
   return {
@@ -420,8 +443,10 @@ export async function setPhoto(photo: PhotoInput, resumeId?: string) {
 
 // Marks the resume as freshly exported (dashboard's "last exported"
 // column). Best-effort: a failure here should never fail the actual
-// download, so callers try/catch or fire-and-forget this.
-export async function markResumeExported(resumeId?: string) {
+// download, so callers try/catch or fire-and-forget this. Callers pass the
+// _id of the document they actually exported, not the raw query
+// parameter, so an export with no id stamps the resume it exported.
+export async function markResumeExported(resumeId: string) {
   const session = await getSession();
   await connectToDatabase();
 
@@ -432,6 +457,9 @@ export async function markResumeExported(resumeId?: string) {
   }
 
   const filter = resumeFilter(userId, anonId, resumeId);
+  if (!filter) {
+    return;
+  }
   await ResumeModel.updateOne(filter, { $set: { lastExportedAt: new Date() } });
 }
 
@@ -454,7 +482,9 @@ export async function getSharedResume(shareId: string) {
 // Durable half of the undo story — a separate, self-purging (TTL-indexed)
 // collection rather than a field on the resume itself. Fire-and-forget:
 // a failure to record a tombstone should never block the deletion the
-// user actually asked for.
+// user actually asked for. Stored only against a resume the caller may
+// write to (for an anon caller, an existing draft), so nobody can fill the
+// collection with tombstones that belong to nothing.
 export async function recordDeletedEntry(params: {
   section: DeletedEntrySection;
   data: unknown;
@@ -462,10 +492,15 @@ export async function recordDeletedEntry(params: {
   resumeId?: string;
 }) {
   const { userId, anonId } = await resolveIdentity();
-  if (!userId && !anonId) {
+  const filter = resumeFilter(userId, anonId, params.resumeId);
+  if (!filter) {
     return;
   }
   await connectToDatabase();
+  const owned = await ResumeModel.findOne(filter).select("_id").lean();
+  if (!owned) {
+    return;
+  }
   // Sanitized here rather than in the calling action, even though the
   // sibling section saves sanitize in theirs: the tombstone's payload is
   // a `Mixed` blob that later gets `$push`ed back into the live resume
@@ -476,51 +511,64 @@ export async function recordDeletedEntry(params: {
   await DeletedResumeEntryModel.create({
     userId: userId ?? null,
     anonId: anonId ?? null,
-    resumeId: params.resumeId ?? null,
+    resumeId: String(owned._id),
     section: params.section,
     customSectionId: params.customSectionId ?? null,
     data: sanitizeHtmlFields(params.data),
   });
 }
 
-// Scoped to the specific resume once resumeId is known, so a tombstone
-// from a different one of this user's resumes never shows up in
-// "Recently deleted" while editing this one.
+// Tombstones of one caller's resume: signed in, the named resume only
+// (none named, none listed), so a tombstone from a different one of this
+// user's resumes never shows up in "Recently deleted" while editing this
+// one; anon, the one draft's.
+function tombstoneFilter(
+  userId: string | undefined,
+  anonId: string | undefined,
+  resumeId?: string,
+) {
+  if (userId) {
+    return resumeId ? { userId, resumeId } : null;
+  }
+  return anonId ? { anonId } : null;
+}
+
 export async function getRecentlyDeletedEntries(resumeId?: string) {
   const { userId, anonId } = await resolveIdentity();
-  if (!userId && !anonId) {
+  const filter = tombstoneFilter(userId, anonId, resumeId);
+  if (!filter) {
     return [];
   }
   await connectToDatabase();
-  const filter: Record<string, unknown> = userId ? { userId } : { anonId };
-  if (resumeId) {
-    filter.resumeId = resumeId;
-  }
   return DeletedResumeEntryModel.find(filter).sort({ deletedAt: -1 }).lean();
 }
 
 // Deletes the tombstone and re-appends its data in one step — restoring
-// is a one-shot action, not a "peek then confirm" flow.
+// is a one-shot action, not a "peek then confirm" flow. The target resume
+// is checked first: restoring into an archived, foreign or unnamed resume
+// is refused and the tombstone stays, instead of being deleted with its
+// data going nowhere.
 export async function restoreDeletedEntry(id: string, resumeId?: string) {
   const { userId, anonId } = await resolveIdentity();
-  if (!userId && !anonId) {
-    throw new Error("No resume identity available to restore against");
+  const resumeUpdateFilter = resumeFilter(userId, anonId, resumeId);
+  const ownTombstones = tombstoneFilter(userId, anonId, resumeId);
+  if (!resumeUpdateFilter || !ownTombstones) {
+    return null;
   }
   await connectToDatabase();
 
-  const tombstoneFilter: Record<string, unknown> = userId ? { userId } : { anonId };
-  if (resumeId) {
-    tombstoneFilter.resumeId = resumeId;
+  const target = await ResumeModel.findOne(resumeUpdateFilter).select("_id").lean();
+  if (!target) {
+    return null;
   }
+
   const tombstone = await DeletedResumeEntryModel.findOneAndDelete({
     _id: id,
-    ...tombstoneFilter,
+    ...ownTombstones,
   });
   if (!tombstone) {
     return null;
   }
-
-  const resumeUpdateFilter = resumeFilter(userId, anonId, resumeId);
 
   // Sanitized again on the way out, not only on the way in: tombstones
   // written before recordDeletedEntry sanitized are still inside the 24h
@@ -613,7 +661,7 @@ export async function createResumeFromOnboarding(input: {
 export async function duplicateResume(resumeId: string) {
   const userId = await requireSignedInUserId();
   await connectToDatabase();
-  const original = await ResumeModel.findOne({ _id: resumeId, userId }).lean();
+  const original = await ResumeModel.findOne({ _id: resumeId, userId, archivedAt: null }).lean();
   if (!original) {
     throw new Error("Resume not found");
   }
@@ -686,7 +734,7 @@ export async function renameResume(resumeId: string, name: string) {
   const userId = await requireSignedInUserId();
   await connectToDatabase();
   const resume = await ResumeModel.findOneAndUpdate(
-    { _id: resumeId, userId },
+    { _id: resumeId, userId, archivedAt: null },
     { $set: { name } },
     { new: true },
   ).lean();
@@ -696,11 +744,13 @@ export async function renameResume(resumeId: string, name: string) {
   return resume;
 }
 
+// Only a live resume: archiving one that is already archived would move
+// its 30 day deletion clock.
 export async function archiveResume(resumeId: string) {
   const userId = await requireSignedInUserId();
   await connectToDatabase();
   const resume = await ResumeModel.findOneAndUpdate(
-    { _id: resumeId, userId },
+    { _id: resumeId, userId, archivedAt: null },
     { $set: { archivedAt: new Date() } },
     { new: true },
   ).lean();
@@ -714,7 +764,7 @@ export async function restoreArchivedResume(resumeId: string) {
   const userId = await requireSignedInUserId();
   await connectToDatabase();
   const resume = await ResumeModel.findOneAndUpdate(
-    { _id: resumeId, userId },
+    { _id: resumeId, userId, archivedAt: { $ne: null } },
     { $set: { archivedAt: null } },
     { new: true },
   ).lean();

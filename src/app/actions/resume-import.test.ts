@@ -338,3 +338,27 @@ describe("uploadCvAction", () => {
     });
   });
 });
+
+// A server action's argument is whatever the caller sent: something that
+// is not FormData is refused before the session, the limits or the file
+// are touched, instead of throwing on .get().
+describe("import action argument parsing", () => {
+  it.each([null, { resume: "x" }, "form", 42])(
+    "importResumeAction refuses %j without reading the session",
+    async (formData) => {
+      const result = await importResumeAction(formData as never);
+      expect(result).toEqual({ error: "No file received." });
+      expect(requireUser).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([null, { resume: "x" }, "form", 42])(
+    "uploadCvAction refuses %j without spending an upload",
+    async (formData) => {
+      const result = await uploadCvAction(formData as never);
+      expect(result).toEqual({ error: "No file received." });
+      expect(consumeRateLimitForCaller).not.toHaveBeenCalled();
+      expect(consumeRateLimitForIp).not.toHaveBeenCalled();
+    },
+  );
+});

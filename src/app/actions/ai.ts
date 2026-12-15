@@ -17,6 +17,7 @@ import {
   type KeywordGap,
   type ResumeCritique,
 } from "@/lib/validations/ai";
+import { optionalResumeIdSchema } from "@/lib/validations/ids";
 import { defaultSectionOrder, type CoverLetterTone } from "@/lib/validations/resume";
 
 // Each tone appends one extra instruction line to the base system prompt
@@ -56,6 +57,16 @@ async function loadResumeData(resumeId?: string) {
 }
 
 export async function rewriteBulletAction(text: string): Promise<AiResult<string>> {
+  // Parsed first, not just trimmed: `text` is typed `string` for the UI's
+  // benefit, but a Server Action is a public endpoint that can be handed
+  // anything, of any length.
+  const parsed = aiBulletSchema.safeParse(text);
+  if (!parsed.success) {
+    return {
+      error: `Trim this to ${AI_BULLET_MAX_CHARS.toLocaleString("en-US")} characters first.`,
+    };
+  }
+
   // Each call below is a model invocation billed to this account, and
   // Server Actions are callable directly rather than only through the UI.
   const limit = await consumeRateLimitForCaller("ai");
@@ -65,15 +76,6 @@ export async function rewriteBulletAction(text: string): Promise<AiResult<string
 
   if (!(await isAiConfigured())) {
     return { error: NOT_CONFIGURED_ERROR };
-  }
-  // Parsed, not just trimmed: `text` is typed `string` for the UI's
-  // benefit, but a Server Action is a public endpoint that can be handed
-  // anything, of any length.
-  const parsed = aiBulletSchema.safeParse(text);
-  if (!parsed.success) {
-    return {
-      error: `Trim this to ${AI_BULLET_MAX_CHARS.toLocaleString("en-US")} characters first.`,
-    };
   }
   if (!parsed.data.trim()) {
     return { error: "Nothing to rewrite yet." };
@@ -94,6 +96,12 @@ export async function rewriteBulletAction(text: string): Promise<AiResult<string
 }
 
 export async function critiqueResumeAction(resumeId?: string): Promise<AiResult<ResumeCritique>> {
+  const NO_RESUME = "Nothing to critique yet — fill in your resume first.";
+  const parsedId = optionalResumeIdSchema.safeParse(resumeId);
+  if (!parsedId.success) {
+    return { error: NO_RESUME };
+  }
+
   const limit = await consumeRateLimitForCaller("ai");
   if (!limit.allowed) {
     return { error: "Too many requests. Try again in a little while." };
@@ -103,9 +111,9 @@ export async function critiqueResumeAction(resumeId?: string): Promise<AiResult<
     return { error: NOT_CONFIGURED_ERROR };
   }
 
-  const data = await loadResumeData(resumeId);
+  const data = await loadResumeData(parsedId.data);
   if (!data) {
-    return { error: "Nothing to critique yet — fill in your resume first." };
+    return { error: NO_RESUME };
   }
 
   try {
@@ -127,6 +135,16 @@ export async function analyzeJobDescriptionAction(
   jobDescription: string,
   resumeId?: string,
 ): Promise<AiResult<KeywordGap>> {
+  const NO_RESUME = "Fill in your resume first.";
+  const parsed = aiJobDescriptionSchema.safeParse(jobDescription);
+  if (!parsed.success) {
+    return { error: JOB_DESCRIPTION_TOO_LONG_ERROR };
+  }
+  const parsedId = optionalResumeIdSchema.safeParse(resumeId);
+  if (!parsedId.success) {
+    return { error: NO_RESUME };
+  }
+
   const limit = await consumeRateLimitForCaller("ai");
   if (!limit.allowed) {
     return { error: "Too many requests. Try again in a little while." };
@@ -135,17 +153,13 @@ export async function analyzeJobDescriptionAction(
   if (!(await isAiConfigured())) {
     return { error: NOT_CONFIGURED_ERROR };
   }
-  const parsed = aiJobDescriptionSchema.safeParse(jobDescription);
-  if (!parsed.success) {
-    return { error: JOB_DESCRIPTION_TOO_LONG_ERROR };
-  }
   if (!parsed.data.trim()) {
     return { error: "Paste a job description first." };
   }
 
-  const data = await loadResumeData(resumeId);
+  const data = await loadResumeData(parsedId.data);
   if (!data) {
-    return { error: "Fill in your resume first." };
+    return { error: NO_RESUME };
   }
 
   try {
@@ -168,6 +182,20 @@ export async function generateCoverLetterAction(
   resumeId?: string,
   tone?: CoverLetterTone,
 ): Promise<AiResult<string>> {
+  const NO_RESUME = "Fill in your resume first — the draft is built from it.";
+  const parsed = aiJobDescriptionSchema.safeParse(jobDescription);
+  if (!parsed.success) {
+    return { error: JOB_DESCRIPTION_TOO_LONG_ERROR };
+  }
+  const parsedId = optionalResumeIdSchema.safeParse(resumeId);
+  if (!parsedId.success) {
+    return { error: NO_RESUME };
+  }
+  // An unrecognised tone falls back to the base prompt rather than
+  // failing the request: the tone is a refinement, and the chip that
+  // produces it is cosmetic next to the letter itself.
+  const validTone = coverLetterToneSchema.safeParse(tone).data;
+
   const limit = await consumeRateLimitForCaller("ai");
   if (!limit.allowed) {
     return { error: "Too many requests. Try again in a little while." };
@@ -176,23 +204,14 @@ export async function generateCoverLetterAction(
   if (!(await isAiConfigured())) {
     return { error: NOT_CONFIGURED_ERROR };
   }
-  const parsed = aiJobDescriptionSchema.safeParse(jobDescription);
-  if (!parsed.success) {
-    return { error: JOB_DESCRIPTION_TOO_LONG_ERROR };
-  }
   if (!parsed.data.trim()) {
     return { error: "Paste a job description first." };
   }
 
-  const data = await loadResumeData(resumeId);
+  const data = await loadResumeData(parsedId.data);
   if (!data) {
-    return { error: "Fill in your resume first — the draft is built from it." };
+    return { error: NO_RESUME };
   }
-
-  // An unrecognised tone falls back to the base prompt rather than
-  // failing the request: the tone is a refinement, and the chip that
-  // produces it is cosmetic next to the letter itself.
-  const validTone = coverLetterToneSchema.safeParse(tone).data;
 
   const baseSystem =
     "You write concise, specific cover letters (3-4 short paragraphs) grounded only in the candidate's actual resume content below — never invent experience they don't have. Return clean HTML using only <p> tags, no markdown, no preamble, no code fences.";

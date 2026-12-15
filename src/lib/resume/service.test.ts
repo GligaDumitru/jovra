@@ -70,12 +70,14 @@ describe("getActiveResume", () => {
   it("looks up by anonId for a signed-out visitor with a draft cookie", async () => {
     vi.mocked(getSession).mockResolvedValue(null);
     vi.mocked(cookies).mockResolvedValue(cookieJar({ jovra_anon_draft: "anon-1" }) as never);
-    vi.mocked(ResumeModel.findOne).mockReturnValue(queryMock({ _id: "r1" }) as never);
+    vi.mocked(ResumeModel.findOne).mockReturnValue(
+      queryMock({ _id: "6740000000000000000000a1" }) as never,
+    );
 
     const result = await service.getActiveResume();
 
     expect(ResumeModel.findOne).toHaveBeenCalledWith({ anonId: "anon-1" });
-    expect(result).toEqual({ _id: "r1" });
+    expect(result).toEqual({ _id: "6740000000000000000000a1" });
   });
 
   it("looks up the specific resumeId, scoped to the signed-in user, when given one", async () => {
@@ -83,10 +85,10 @@ describe("getActiveResume", () => {
     vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
     vi.mocked(ResumeModel.findOne).mockReturnValue(queryMock(null) as never);
 
-    await service.getActiveResume("r1");
+    await service.getActiveResume("6740000000000000000000a1");
 
     expect(ResumeModel.findOne).toHaveBeenCalledWith({
-      _id: "r1",
+      _id: "6740000000000000000000a1",
       userId: "u1",
       archivedAt: null,
     });
@@ -108,23 +110,27 @@ describe("getActiveResume", () => {
   it("claims a pending anon draft on sign-in before reading the user's resume", async () => {
     vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
     vi.mocked(cookies).mockResolvedValue(cookieJar({ jovra_anon_draft: "anon-1" }) as never);
-    const anonDoc = {
-      userId: undefined,
-      anonId: "anon-1",
-      save: vi.fn().mockResolvedValue(undefined),
-    };
-    // First findOne call (inside claimAnonDraftIfPresent) resolves the anon
-    // draft directly (not .lean()'d — it's a real document, saved below);
-    // the second is the real getActiveResume lookup.
-    vi.mocked(ResumeModel.findOne)
-      .mockResolvedValueOnce(anonDoc as never)
-      .mockReturnValueOnce(queryMock(null) as never);
+    vi.mocked(ResumeModel.findOneAndUpdate).mockResolvedValue(null as never);
+    vi.mocked(ResumeModel.findOne).mockReturnValue(queryMock(null) as never);
 
     await service.getActiveResume();
 
-    expect(anonDoc.userId).toBe("u1");
-    expect(anonDoc.anonId).toBeNull();
-    expect(anonDoc.save).toHaveBeenCalledWith({ validateModifiedOnly: true });
+    // One atomic write: a draft the anon TTL removed a moment earlier is
+    // simply not matched, instead of a save on a document that is gone.
+    expect(ResumeModel.findOneAndUpdate).toHaveBeenCalledWith(
+      { anonId: "anon-1" },
+      { $set: { userId: "u1", anonId: null } },
+    );
+  });
+
+  // A bad id in /builder/[resumeId], /print/* or an export query string is
+  // the same 404 as someone else's id, not a cast error (a 500).
+  it("returns null for a malformed resumeId without querying", async () => {
+    vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
+
+    expect(await service.getActiveResume("not-an-id")).toBeNull();
+    expect(ResumeModel.findOne).not.toHaveBeenCalled();
   });
 });
 
@@ -168,7 +174,10 @@ describe("saveResumeSection", () => {
     vi.mocked(getSession).mockResolvedValue(null);
     vi.mocked(cookies).mockResolvedValue(cookieJar({ jovra_anon_draft: "anon-1" }) as never);
     vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(
-      queryMock({ _id: "r1", updatedAt: new Date("2024-01-01T00:00:00.000Z") }) as never,
+      queryMock({
+        _id: "6740000000000000000000a1",
+        updatedAt: new Date("2024-01-01T00:00:00.000Z"),
+      }) as never,
     );
 
     await service.saveResumeSection({ name: "New name" });
@@ -185,24 +194,52 @@ describe("saveResumeSection", () => {
     vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
     vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(queryMock(null) as never);
 
-    const result = await service.saveResumeSection({ name: "x" }, "r1");
+    const result = await service.saveResumeSection({ name: "x" }, "6740000000000000000000a1");
 
     expect(ResumeModel.findOneAndUpdate).toHaveBeenCalledWith(
-      { _id: "r1", userId: "u1" },
+      { _id: "6740000000000000000000a1", userId: "u1", archivedAt: null },
       { $set: { name: "x" } },
       { upsert: false, new: true, runValidators: false, context: "query" },
     );
     expect(result).toBeNull();
   });
 
+  // With no id, `{ userId }` used to match whichever of the user's resumes
+  // MongoDB returned first, archived ones included.
+  it("writes nothing for a signed-in caller who names no resume", async () => {
+    vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
+
+    expect(await service.saveResumeSection({ name: "x" })).toBeNull();
+    expect(ResumeModel.findOneAndUpdate).not.toHaveBeenCalled();
+  });
+
+  // Whether a save may create the draft depends on the caller being anon,
+  // never on whether an id was sent; the id itself is ignored.
+  it("ignores a resumeId from an anon caller and still upserts their draft", async () => {
+    vi.mocked(getSession).mockResolvedValue(null);
+    vi.mocked(cookies).mockResolvedValue(cookieJar({ jovra_anon_draft: "anon-1" }) as never);
+    vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(
+      queryMock({ _id: "6740000000000000000000a1", updatedAt: new Date() }) as never,
+    );
+
+    await service.saveResumeSection({ name: "x" }, "6740000000000000000000a1");
+
+    expect(ResumeModel.findOneAndUpdate).toHaveBeenCalledWith(
+      { anonId: "anon-1" },
+      { $set: { name: "x" } },
+      { upsert: true, new: true, runValidators: false, context: "query" },
+    );
+  });
+
   it("turns on runValidators only when the write includes a skills update", async () => {
     vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
     vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
     vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(
-      queryMock({ _id: "r1", updatedAt: new Date() }) as never,
+      queryMock({ _id: "6740000000000000000000a1", updatedAt: new Date() }) as never,
     );
 
-    await service.saveResumeSection({ skills: [] }, "r1");
+    await service.saveResumeSection({ skills: [] }, "6740000000000000000000a1");
 
     expect(ResumeModel.findOneAndUpdate).toHaveBeenCalledWith(
       expect.anything(),
@@ -215,10 +252,13 @@ describe("saveResumeSection", () => {
     vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
     vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
     vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(
-      queryMock({ _id: "r1", updatedAt: new Date("2024-01-01T00:00:00.000Z") }) as never,
+      queryMock({
+        _id: "6740000000000000000000a1",
+        updatedAt: new Date("2024-01-01T00:00:00.000Z"),
+      }) as never,
     );
 
-    const result = await service.saveResumeSection({ name: "x" }, "r1");
+    const result = await service.saveResumeSection({ name: "x" }, "6740000000000000000000a1");
     expect(result?.conflict).toBe(false);
   });
 
@@ -231,12 +271,15 @@ describe("saveResumeSection", () => {
       queryMock({ updatedAt: new Date("2024-01-01T00:00:00.000Z") }) as never,
     );
     vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(
-      queryMock({ _id: "r1", updatedAt: new Date("2024-06-01T00:00:00.000Z") }) as never,
+      queryMock({
+        _id: "6740000000000000000000a1",
+        updatedAt: new Date("2024-06-01T00:00:00.000Z"),
+      }) as never,
     );
 
     const result = await service.saveResumeSection(
       { name: "x" },
-      "r1",
+      "6740000000000000000000a1",
       "2024-01-01T00:00:00.001Z", // 1ms different from the "before" read
     );
 
@@ -250,10 +293,17 @@ describe("saveResumeSection", () => {
       queryMock({ updatedAt: new Date("2024-01-01T00:00:00.123Z") }) as never,
     );
     vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(
-      queryMock({ _id: "r1", updatedAt: new Date("2024-06-01T00:00:00.000Z") }) as never,
+      queryMock({
+        _id: "6740000000000000000000a1",
+        updatedAt: new Date("2024-06-01T00:00:00.000Z"),
+      }) as never,
     );
 
-    const result = await service.saveResumeSection({ name: "x" }, "r1", "2024-01-01T00:00:00.123Z");
+    const result = await service.saveResumeSection(
+      { name: "x" },
+      "6740000000000000000000a1",
+      "2024-01-01T00:00:00.123Z",
+    );
 
     expect(result?.conflict).toBe(false);
   });
@@ -265,10 +315,14 @@ describe("saveResumeSection", () => {
       queryMock({ updatedAt: new Date("2000-01-01T00:00:00.000Z") }) as never,
     );
     vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(
-      queryMock({ _id: "r1", updatedAt: new Date() }) as never,
+      queryMock({ _id: "6740000000000000000000a1", updatedAt: new Date() }) as never,
     );
 
-    const result = await service.saveResumeSection({ name: "x" }, "r1", "2024-01-01T00:00:00.000Z");
+    const result = await service.saveResumeSection(
+      { name: "x" },
+      "6740000000000000000000a1",
+      "2024-01-01T00:00:00.000Z",
+    );
 
     expect(result).not.toBeNull();
     expect(result?.conflict).toBe(true);
@@ -281,7 +335,9 @@ describe("setSharing", () => {
     vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
     vi.mocked(ResumeModel.findOne).mockResolvedValue(null as never);
 
-    await expect(service.setSharing(true, "r1")).rejects.toThrow("No resume to share yet");
+    await expect(service.setSharing(true, "6740000000000000000000a1")).rejects.toThrow(
+      "No resume to share yet",
+    );
   });
 
   it("generates a shareId the first time sharing is enabled", async () => {
@@ -295,7 +351,7 @@ describe("setSharing", () => {
     };
     vi.mocked(ResumeModel.findOne).mockResolvedValue(resume as never);
 
-    const result = await service.setSharing(true, "r1");
+    const result = await service.setSharing(true, "6740000000000000000000a1");
 
     expect(resume.shareId).toBeTruthy();
     expect(resume.sharingEnabled).toBe(true);
@@ -314,7 +370,7 @@ describe("setSharing", () => {
     };
     vi.mocked(ResumeModel.findOne).mockResolvedValue(resume as never);
 
-    const result = await service.setSharing(true, "r1");
+    const result = await service.setSharing(true, "6740000000000000000000a1");
 
     expect(result.shareId).toBe("already-set");
   });
@@ -330,7 +386,7 @@ describe("setSharing", () => {
     };
     vi.mocked(ResumeModel.findOne).mockResolvedValue(resume as never);
 
-    const result = await service.setSharing(false, "r1");
+    const result = await service.setSharing(false, "6740000000000000000000a1");
 
     expect(result.shareId).toBe("already-set");
     expect(result.sharingEnabled).toBe(false);
@@ -361,10 +417,24 @@ describe("canAttachPhoto", () => {
   it("checks an explicit resumeId against the caller's own resumes", async () => {
     vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
     vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
-    vi.mocked(ResumeModel.findOne).mockReturnValue(queryMock({ _id: "r1" }) as never);
+    vi.mocked(ResumeModel.findOne).mockReturnValue(
+      queryMock({ _id: "6740000000000000000000a1" }) as never,
+    );
 
-    expect(await service.canAttachPhoto("r1")).toBe(true);
-    expect(ResumeModel.findOne).toHaveBeenCalledWith({ _id: "r1", userId: "u1" });
+    expect(await service.canAttachPhoto("6740000000000000000000a1")).toBe(true);
+    expect(ResumeModel.findOne).toHaveBeenCalledWith({
+      _id: "6740000000000000000000a1",
+      userId: "u1",
+      archivedAt: null,
+    });
+  });
+
+  it("is false for a signed-in caller who names no resume", async () => {
+    vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
+
+    expect(await service.canAttachPhoto()).toBe(false);
+    expect(ResumeModel.findOne).not.toHaveBeenCalled();
   });
 
   it("is false for a resumeId the caller does not own", async () => {
@@ -389,7 +459,7 @@ describe("setPhoto", () => {
           url: "http://169.254.169.254/latest/meta-data/",
           pathname: "resume-photos/11111111-1111-4111-8111-111111111111.jpg",
         },
-        "r1",
+        "6740000000000000000000a1",
       ),
     ).rejects.toThrow("not a Jovra blob");
     expect(ResumeModel.findOneAndUpdate).not.toHaveBeenCalled();
@@ -405,7 +475,7 @@ describe("setPhoto", () => {
           url: "https://store.public.blob.vercel-storage.com/resume-photos/11111111-1111-4111-8111-111111111111.jpg",
           pathname: "../../someone-elses-blob.jpg",
         },
-        "r1",
+        "6740000000000000000000a1",
       ),
     ).rejects.toThrow("not a Jovra blob");
     expect(ResumeModel.findOneAndUpdate).not.toHaveBeenCalled();
@@ -422,7 +492,7 @@ describe("setPhoto", () => {
           url: "https://store.public.blob.vercel-storage.com/resume-photos/11111111-1111-4111-8111-111111111111.jpg",
           pathname: "resume-photos/11111111-1111-4111-8111-111111111111.jpg",
         },
-        "r1",
+        "6740000000000000000000a1",
       ),
     ).rejects.toThrow("No resume to attach a photo to yet");
   });
@@ -463,7 +533,7 @@ describe("setPhoto", () => {
         url: "https://store.public.blob.vercel-storage.com/resume-photos/22222222-2222-4222-8222-222222222222.jpg",
         pathname: "resume-photos/22222222-2222-4222-8222-222222222222.jpg",
       },
-      "r1",
+      "6740000000000000000000a1",
     );
 
     expect(result.previousPhoto).toEqual(oldPhoto);
@@ -475,7 +545,7 @@ describe("markResumeExported", () => {
     vi.mocked(getSession).mockResolvedValue(null);
     vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
 
-    await service.markResumeExported("r1");
+    await service.markResumeExported("6740000000000000000000a1");
     expect(ResumeModel.updateOne).not.toHaveBeenCalled();
   });
 
@@ -484,10 +554,10 @@ describe("markResumeExported", () => {
     vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
     vi.mocked(ResumeModel.updateOne).mockResolvedValue({} as never);
 
-    await service.markResumeExported("r1");
+    await service.markResumeExported("6740000000000000000000a1");
 
     expect(ResumeModel.updateOne).toHaveBeenCalledWith(
-      { _id: "r1", userId: "u1" },
+      { _id: "6740000000000000000000a1", userId: "u1", archivedAt: null },
       { $set: { lastExportedAt: expect.any(Date) } },
     );
   });
@@ -495,7 +565,9 @@ describe("markResumeExported", () => {
 
 describe("getSharedResume", () => {
   it("only matches an enabled, non-archived, unexpired share", async () => {
-    vi.mocked(ResumeModel.findOne).mockReturnValue(queryMock({ _id: "r1" }) as never);
+    vi.mocked(ResumeModel.findOne).mockReturnValue(
+      queryMock({ _id: "6740000000000000000000a1" }) as never,
+    );
 
     await service.getSharedResume("share-1");
 
@@ -531,7 +603,7 @@ describe("setSharing and rotateShareLink", () => {
     const doc = resumeDoc();
     vi.mocked(ResumeModel.findOne).mockResolvedValue(doc as never);
 
-    const result = await service.setSharing(true);
+    const result = await service.setSharing(true, "6740000000000000000000a1");
 
     expect(doc.shareId).toMatch(/^[A-Za-z0-9_-]+$/);
     expect(new Date(result.shareExpiresAt!).getTime()).toBeGreaterThan(Date.now());
@@ -546,7 +618,7 @@ describe("setSharing and rotateShareLink", () => {
     });
     vi.mocked(ResumeModel.findOne).mockResolvedValue(doc as never);
 
-    const result = await service.setSharing(true);
+    const result = await service.setSharing(true, "6740000000000000000000a1");
 
     expect(doc.shareId).toBe("existing");
     expect(new Date(result.shareExpiresAt!).getTime()).toBeGreaterThan(Date.now());
@@ -560,7 +632,7 @@ describe("setSharing and rotateShareLink", () => {
     const doc = resumeDoc({ shareId: "existing", sharingEnabled: true, shareExpiresAt: expiry });
     vi.mocked(ResumeModel.findOne).mockResolvedValue(doc as never);
 
-    await service.setSharing(true);
+    await service.setSharing(true, "6740000000000000000000a1");
 
     expect(doc.shareExpiresAt).toBe(expiry);
   });
@@ -573,7 +645,7 @@ describe("setSharing and rotateShareLink", () => {
     });
     vi.mocked(ResumeModel.findOne).mockResolvedValue(doc as never);
 
-    const result = await service.setSharing(true);
+    const result = await service.setSharing(true, "6740000000000000000000a1");
 
     expect(new Date(result.shareExpiresAt!).getTime()).toBeGreaterThan(Date.now());
   });
@@ -585,7 +657,7 @@ describe("setSharing and rotateShareLink", () => {
     const doc = resumeDoc({ shareId: "legacy", sharingEnabled: true, shareExpiresAt: null });
     vi.mocked(ResumeModel.findOne).mockResolvedValue(doc as never);
 
-    const result = await service.setSharing(true);
+    const result = await service.setSharing(true, "6740000000000000000000a1");
 
     expect(doc.shareExpiresAt).toBeNull();
     expect(result.shareExpiresAt).toBeNull();
@@ -596,7 +668,7 @@ describe("setSharing and rotateShareLink", () => {
     const doc = resumeDoc({ shareId: "existing", sharingEnabled: true, shareExpiresAt: expiry });
     vi.mocked(ResumeModel.findOne).mockResolvedValue(doc as never);
 
-    await service.setSharing(false);
+    await service.setSharing(false, "6740000000000000000000a1");
 
     expect(doc.shareExpiresAt).toBe(expiry);
     expect(doc.sharingEnabled).toBe(false);
@@ -611,11 +683,17 @@ describe("setSharing and rotateShareLink", () => {
     });
     vi.mocked(ResumeModel.findOne).mockResolvedValue(doc as never);
 
-    const result = await service.rotateShareLink();
+    const result = await service.rotateShareLink("6740000000000000000000a1");
 
     expect(result.shareId).not.toBe("old-id");
     expect(doc.sharingEnabled).toBe(true);
     expect(new Date(result.shareExpiresAt).getTime()).toBeGreaterThan(Date.now());
+  });
+
+  it("refuses to share or rotate when a signed-in caller names no resume", async () => {
+    await expect(service.setSharing(true)).rejects.toThrow("No resume to share yet");
+    await expect(service.rotateShareLink()).rejects.toThrow("No resume to rotate a share link for");
+    expect(ResumeModel.findOne).not.toHaveBeenCalled();
   });
 
   it("refuses to rotate a resume the caller does not own", async () => {
@@ -628,6 +706,14 @@ describe("setSharing and rotateShareLink", () => {
 });
 
 describe("recordDeletedEntry / getRecentlyDeletedEntries / restoreDeletedEntry", () => {
+  // The resume a tombstone names must be one the caller may write to; by
+  // default it is. Tests about refusals override this.
+  beforeEach(() => {
+    vi.mocked(ResumeModel.findOne).mockReturnValue(
+      queryMock({ _id: "6740000000000000000000a1" }) as never,
+    );
+  });
+
   it("recordDeletedEntry is a silent no-op with no identity", async () => {
     vi.mocked(getSession).mockResolvedValue(null);
     vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
@@ -641,15 +727,94 @@ describe("recordDeletedEntry / getRecentlyDeletedEntries / restoreDeletedEntry",
     vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
     vi.mocked(DeletedResumeEntryModel.create).mockResolvedValue({} as never);
 
-    await service.recordDeletedEntry({ section: "skills", data: { name: "Go" }, resumeId: "r1" });
+    await service.recordDeletedEntry({
+      section: "skills",
+      data: { name: "Go" },
+      resumeId: "6740000000000000000000a1",
+    });
 
     expect(DeletedResumeEntryModel.create).toHaveBeenCalledWith({
       userId: "u1",
       anonId: null,
-      resumeId: "r1",
+      resumeId: "6740000000000000000000a1",
       section: "skills",
       customSectionId: null,
       data: { name: "Go" },
+    });
+  });
+
+  it("recordDeletedEntry stores nothing for a resume the caller may not write to", async () => {
+    vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
+    vi.mocked(ResumeModel.findOne).mockReturnValue(queryMock(null) as never);
+
+    await service.recordDeletedEntry({
+      section: "skills",
+      data: {},
+      resumeId: "6740000000000000000000a1",
+    });
+
+    expect(ResumeModel.findOne).toHaveBeenCalledWith({
+      _id: "6740000000000000000000a1",
+      userId: "u1",
+      archivedAt: null,
+    });
+    expect(DeletedResumeEntryModel.create).not.toHaveBeenCalled();
+  });
+
+  it("recordDeletedEntry stores nothing for a signed-in caller who names no resume", async () => {
+    vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
+
+    await service.recordDeletedEntry({ section: "skills", data: {} });
+
+    expect(DeletedResumeEntryModel.create).not.toHaveBeenCalled();
+  });
+
+  it("recordDeletedEntry for an anon caller needs an existing draft", async () => {
+    vi.mocked(getSession).mockResolvedValue(null);
+    vi.mocked(cookies).mockResolvedValue(cookieJar({ jovra_anon_draft: "anon-1" }) as never);
+    vi.mocked(ResumeModel.findOne).mockReturnValue(queryMock(null) as never);
+
+    await service.recordDeletedEntry({ section: "skills", data: {} });
+
+    expect(ResumeModel.findOne).toHaveBeenCalledWith({ anonId: "anon-1" });
+    expect(DeletedResumeEntryModel.create).not.toHaveBeenCalled();
+  });
+
+  it("getRecentlyDeletedEntries returns [] for a signed-in caller who names no resume", async () => {
+    vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
+
+    expect(await service.getRecentlyDeletedEntries()).toEqual([]);
+    expect(DeletedResumeEntryModel.find).not.toHaveBeenCalled();
+  });
+
+  // An archived, foreign or unnamed target used to cost the tombstone: it
+  // was deleted first and its data then pushed into nothing.
+  it("restoreDeletedEntry leaves the tombstone in place when the target resume is not writable", async () => {
+    vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
+    vi.mocked(ResumeModel.findOne).mockReturnValue(queryMock(null) as never);
+
+    expect(
+      await service.restoreDeletedEntry("6740000000000000000000b1", "6740000000000000000000a1"),
+    ).toBeNull();
+    expect(DeletedResumeEntryModel.findOneAndDelete).not.toHaveBeenCalled();
+    expect(ResumeModel.updateOne).not.toHaveBeenCalled();
+  });
+
+  it("restoreDeletedEntry claims the tombstone only within the caller's named resume", async () => {
+    vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
+    vi.mocked(DeletedResumeEntryModel.findOneAndDelete).mockResolvedValue(null as never);
+
+    await service.restoreDeletedEntry("6740000000000000000000b1", "6740000000000000000000a1");
+
+    expect(DeletedResumeEntryModel.findOneAndDelete).toHaveBeenCalledWith({
+      _id: "6740000000000000000000b1",
+      userId: "u1",
+      resumeId: "6740000000000000000000a1",
     });
   });
 
@@ -665,7 +830,9 @@ describe("recordDeletedEntry / getRecentlyDeletedEntries / restoreDeletedEntry",
     vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
     vi.mocked(DeletedResumeEntryModel.findOneAndDelete).mockResolvedValue(null as never);
 
-    expect(await service.restoreDeletedEntry("t1", "r1")).toBeNull();
+    expect(
+      await service.restoreDeletedEntry("6740000000000000000000b1", "6740000000000000000000a1"),
+    ).toBeNull();
     expect(ResumeModel.updateOne).not.toHaveBeenCalled();
   });
 
@@ -678,10 +845,10 @@ describe("recordDeletedEntry / getRecentlyDeletedEntries / restoreDeletedEntry",
     } as never);
     vi.mocked(ResumeModel.updateOne).mockResolvedValue({} as never);
 
-    await service.restoreDeletedEntry("t1", "r1");
+    await service.restoreDeletedEntry("6740000000000000000000b1", "6740000000000000000000a1");
 
     expect(ResumeModel.updateOne).toHaveBeenCalledWith(
-      { _id: "r1", userId: "u1" },
+      { _id: "6740000000000000000000a1", userId: "u1", archivedAt: null },
       { $push: { skills: { name: "Go" } } },
     );
   });
@@ -695,7 +862,7 @@ describe("recordDeletedEntry / getRecentlyDeletedEntries / restoreDeletedEntry",
       data: { heading: "x" },
     } as never);
 
-    await service.restoreDeletedEntry("t1", "r1");
+    await service.restoreDeletedEntry("6740000000000000000000b1", "6740000000000000000000a1");
 
     expect(ResumeModel.updateOne).not.toHaveBeenCalled();
   });
@@ -710,10 +877,15 @@ describe("recordDeletedEntry / getRecentlyDeletedEntries / restoreDeletedEntry",
     } as never);
     vi.mocked(ResumeModel.updateOne).mockResolvedValue({} as never);
 
-    await service.restoreDeletedEntry("t1", "r1");
+    await service.restoreDeletedEntry("6740000000000000000000b1", "6740000000000000000000a1");
 
     expect(ResumeModel.updateOne).toHaveBeenCalledWith(
-      { _id: "r1", userId: "u1", "customSections.id": "cs1" },
+      {
+        _id: "6740000000000000000000a1",
+        userId: "u1",
+        archivedAt: null,
+        "customSections.id": "cs1",
+      },
       { $push: { "customSections.$.items": { heading: "x" } } },
     );
   });
@@ -735,7 +907,7 @@ describe("recordDeletedEntry / getRecentlyDeletedEntries / restoreDeletedEntry",
         company: "Acme",
         description: '<img src=x onerror="alert(1)"><p>Did stuff.</p>',
       },
-      resumeId: "r1",
+      resumeId: "6740000000000000000000a1",
     });
 
     expect(DeletedResumeEntryModel.create).toHaveBeenCalledWith(
@@ -756,10 +928,10 @@ describe("recordDeletedEntry / getRecentlyDeletedEntries / restoreDeletedEntry",
     } as never);
     vi.mocked(ResumeModel.updateOne).mockResolvedValue({} as never);
 
-    await service.restoreDeletedEntry("t1", "r1");
+    await service.restoreDeletedEntry("6740000000000000000000b1", "6740000000000000000000a1");
 
     expect(ResumeModel.updateOne).toHaveBeenCalledWith(
-      { _id: "r1", userId: "u1" },
+      { _id: "6740000000000000000000a1", userId: "u1", archivedAt: null },
       { $push: { employment: { id: "e1", description: "<p>Did stuff.</p>" } } },
     );
   });
@@ -774,10 +946,15 @@ describe("recordDeletedEntry / getRecentlyDeletedEntries / restoreDeletedEntry",
     } as never);
     vi.mocked(ResumeModel.updateOne).mockResolvedValue({} as never);
 
-    await service.restoreDeletedEntry("t1", "r1");
+    await service.restoreDeletedEntry("6740000000000000000000b1", "6740000000000000000000a1");
 
     expect(ResumeModel.updateOne).toHaveBeenCalledWith(
-      { _id: "r1", userId: "u1", "customSections.id": "cs1" },
+      {
+        _id: "6740000000000000000000a1",
+        userId: "u1",
+        archivedAt: null,
+        "customSections.id": "cs1",
+      },
       { $push: { "customSections.$.items": { id: "i1", description: "<p>keep</p>" } } },
     );
   });
@@ -791,14 +968,14 @@ describe("dashboard functions (signed-in only)", () => {
 
   it("listUserResumes excludes archived resumes and sorts by recency", async () => {
     vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
-    const q = queryMock([{ _id: "r1" }]);
+    const q = queryMock([{ _id: "6740000000000000000000a1" }]);
     vi.mocked(ResumeModel.find).mockReturnValue(q as never);
 
     const result = await service.listUserResumes();
 
     expect(ResumeModel.find).toHaveBeenCalledWith({ userId: "u1", archivedAt: null });
     expect(q.sort).toHaveBeenCalledWith({ updatedAt: -1 });
-    expect(result).toEqual([{ _id: "r1" }]);
+    expect(result).toEqual([{ _id: "6740000000000000000000a1" }]);
   });
 
   it("listArchivedResumes returns an empty list when signed out", async () => {
@@ -868,7 +1045,9 @@ describe("dashboard functions (signed-in only)", () => {
     vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
     vi.mocked(ResumeModel.findOne).mockReturnValue(queryMock(null) as never);
 
-    await expect(service.duplicateResume("r1")).rejects.toThrow("Resume not found");
+    await expect(service.duplicateResume("6740000000000000000000a1")).rejects.toThrow(
+      "Resume not found",
+    );
   });
 
   it("duplicateResume strips identity/sharing fields and appends 'copy' to the name", async () => {
@@ -888,7 +1067,7 @@ describe("dashboard functions (signed-in only)", () => {
     );
     vi.mocked(ResumeModel.create).mockResolvedValue({ _id: "copy-id" } as never);
 
-    const result = await service.duplicateResume("r1");
+    const result = await service.duplicateResume("6740000000000000000000a1");
 
     expect(result).toBe("copy-id");
     const createArg = vi.mocked(ResumeModel.create).mock.calls[0][0] as Record<string, unknown>;
@@ -912,32 +1091,60 @@ describe("dashboard functions (signed-in only)", () => {
     );
     vi.mocked(ResumeModel.create).mockResolvedValue({ _id: "copy-id" } as never);
 
-    await service.duplicateResume("r1");
+    await service.duplicateResume("6740000000000000000000a1");
 
     const createArg = vi.mocked(ResumeModel.create).mock.calls[0][0] as Record<string, unknown>;
     expect(createArg.name).toBe("Resume copy");
   });
 
+  // An archived resume is read only until restored.
+  it("duplicateResume and renameResume only match a live resume", async () => {
+    vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(ResumeModel.findOne).mockReturnValue(queryMock(null) as never);
+    vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(queryMock(null) as never);
+
+    await expect(service.duplicateResume("6740000000000000000000a1")).rejects.toThrow();
+    await expect(service.renameResume("6740000000000000000000a1", "x")).rejects.toThrow();
+
+    expect(ResumeModel.findOne).toHaveBeenCalledWith({
+      _id: "6740000000000000000000a1",
+      userId: "u1",
+      archivedAt: null,
+    });
+    expect(ResumeModel.findOneAndUpdate).toHaveBeenCalledWith(
+      { _id: "6740000000000000000000a1", userId: "u1", archivedAt: null },
+      { $set: { name: "x" } },
+      { new: true },
+    );
+  });
+
   it("renameResume throws when not found", async () => {
     vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
     vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(queryMock(null) as never);
-    await expect(service.renameResume("r1", "New name")).rejects.toThrow("Resume not found");
+    await expect(service.renameResume("6740000000000000000000a1", "New name")).rejects.toThrow(
+      "Resume not found",
+    );
   });
 
   it("archiveResume throws when not found", async () => {
     vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
     vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(queryMock(null) as never);
-    await expect(service.archiveResume("r1")).rejects.toThrow("Resume not found");
+    await expect(service.archiveResume("6740000000000000000000a1")).rejects.toThrow(
+      "Resume not found",
+    );
   });
 
   it("archiveResume sets archivedAt", async () => {
     vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
-    vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(queryMock({ _id: "r1" }) as never);
+    vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(
+      queryMock({ _id: "6740000000000000000000a1" }) as never,
+    );
 
-    await service.archiveResume("r1");
+    await service.archiveResume("6740000000000000000000a1");
 
+    // Only a live resume: archiving one again would move its 30 day clock.
     expect(ResumeModel.findOneAndUpdate).toHaveBeenCalledWith(
-      { _id: "r1", userId: "u1" },
+      { _id: "6740000000000000000000a1", userId: "u1", archivedAt: null },
       { $set: { archivedAt: expect.any(Date) } },
       { new: true },
     );
@@ -946,17 +1153,21 @@ describe("dashboard functions (signed-in only)", () => {
   it("restoreArchivedResume throws when not found", async () => {
     vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
     vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(queryMock(null) as never);
-    await expect(service.restoreArchivedResume("r1")).rejects.toThrow("Resume not found");
+    await expect(service.restoreArchivedResume("6740000000000000000000a1")).rejects.toThrow(
+      "Resume not found",
+    );
   });
 
   it("restoreArchivedResume clears archivedAt", async () => {
     vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
-    vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(queryMock({ _id: "r1" }) as never);
+    vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(
+      queryMock({ _id: "6740000000000000000000a1" }) as never,
+    );
 
-    await service.restoreArchivedResume("r1");
+    await service.restoreArchivedResume("6740000000000000000000a1");
 
     expect(ResumeModel.findOneAndUpdate).toHaveBeenCalledWith(
-      { _id: "r1", userId: "u1" },
+      { _id: "6740000000000000000000a1", userId: "u1", archivedAt: { $ne: null } },
       { $set: { archivedAt: null } },
       { new: true },
     );

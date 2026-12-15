@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { isTrustedPhotoPathname, isTrustedPhotoUrl } from "@/lib/photo/photo-url";
+import { entryIdSchema } from "@/lib/validations/ids";
 
 // Resume sections are draft/autosave state, not a gated submission —
 // fields stay lenient (no "required") so saving mid-fill-out never
@@ -11,6 +12,23 @@ import { isTrustedPhotoPathname, isTrustedPhotoUrl } from "@/lib/photo/photo-url
 // shouldn't be stricter than Word. SOFT_TEXT_LIMIT is a display-only
 // counter figure; it never rejects a save.
 export const SOFT_TEXT_LIMIT = 2000;
+
+// How many entries each list in a resume can hold. Prose stays uncapped
+// (see above), but the number of entries is bounded: every save rewrites
+// the whole list, and without a ceiling one request could store tens of
+// thousands of entries. Each cap sits well above what a real resume
+// needs; the index script (scripts/db/resume-indexes.ts) reports the
+// largest live count per section so a cap is never set below real data.
+export const SECTION_CAPS = {
+  links: 20,
+  employment: 50,
+  education: 50,
+  skills: 100,
+  languages: 30,
+  customSections: 20,
+  customSectionItems: 50,
+  sectionOrder: 30,
+} as const;
 
 // Kept small and explicit rather than a full ISO country list, since
 // only these actually drive a different visibility default. "" means
@@ -102,7 +120,7 @@ export const LINK_TYPE_LABELS: Record<LinkType, string> = {
 };
 
 export const linkEntrySchema = z.object({
-  id: z.string(),
+  id: entryIdSchema,
   label: z.string().trim().max(60, "Keep it under 60 characters"),
   url: z.string().trim().max(200, "Keep it under 200 characters").transform(withHttpsPrefix),
   type: linkTypeSchema,
@@ -110,7 +128,7 @@ export const linkEntrySchema = z.object({
 
 export type LinkEntryInput = z.infer<typeof linkEntrySchema>;
 
-export const linksSchema = z.array(linkEntrySchema);
+export const linksSchema = z.array(linkEntrySchema).max(SECTION_CAPS.links);
 
 export const defaultLinkEntry: Omit<LinkEntryInput, "id"> = {
   label: "",
@@ -120,7 +138,7 @@ export const defaultLinkEntry: Omit<LinkEntryInput, "id"> = {
 
 export const employmentEntrySchema = z
   .object({
-    id: z.string(),
+    id: entryIdSchema,
     company: z.string().trim().max(160, "Keep it under 160 characters"),
     title: z.string().trim().max(160, "Keep it under 160 characters"),
     location: z.string().trim().max(120, "Keep it under 120 characters"),
@@ -143,7 +161,7 @@ export const employmentEntrySchema = z
 
 export type EmploymentEntryInput = z.infer<typeof employmentEntrySchema>;
 
-export const employmentSchema = z.array(employmentEntrySchema);
+export const employmentSchema = z.array(employmentEntrySchema).max(SECTION_CAPS.employment);
 
 export const defaultEmploymentEntry: Omit<EmploymentEntryInput, "id"> = {
   company: "",
@@ -157,7 +175,7 @@ export const defaultEmploymentEntry: Omit<EmploymentEntryInput, "id"> = {
 
 export const educationEntrySchema = z
   .object({
-    id: z.string(),
+    id: entryIdSchema,
     school: z.string().trim().max(160, "Keep it under 160 characters"),
     degree: z.string().trim().max(160, "Keep it under 160 characters"),
     field: z.string().trim().max(160, "Keep it under 160 characters"),
@@ -177,7 +195,7 @@ export const educationEntrySchema = z
 
 export type EducationEntryInput = z.infer<typeof educationEntrySchema>;
 
-export const educationSchema = z.array(educationEntrySchema);
+export const educationSchema = z.array(educationEntrySchema).max(SECTION_CAPS.education);
 
 export const defaultEducationEntry: Omit<EducationEntryInput, "id"> = {
   school: "",
@@ -204,27 +222,27 @@ export const proficiencyLevelSchema = z
   .optional();
 
 export const skillEntrySchema = z.object({
-  id: z.string(),
+  id: entryIdSchema,
   name: z.string().trim().max(60, "Keep it under 60 characters"),
   level: proficiencyLevelSchema,
 });
 
 export type SkillEntryInput = z.infer<typeof skillEntrySchema>;
 
-export const skillsSchema = z.array(skillEntrySchema);
+export const skillsSchema = z.array(skillEntrySchema).max(SECTION_CAPS.skills);
 
 export const languageEntrySchema = z.object({
-  id: z.string(),
+  id: entryIdSchema,
   name: z.string().trim().max(60, "Keep it under 60 characters"),
   level: proficiencyLevelSchema,
 });
 
 export type LanguageEntryInput = z.infer<typeof languageEntrySchema>;
 
-export const languagesSchema = z.array(languageEntrySchema);
+export const languagesSchema = z.array(languageEntrySchema).max(SECTION_CAPS.languages);
 
 export const customSectionItemSchema = z.object({
-  id: z.string(),
+  id: entryIdSchema,
   heading: z.string().trim().max(160, "Keep it under 160 characters"),
   subheading: z.string().trim().max(160, "Keep it under 160 characters"),
   dateRange: z.string().trim().max(60, "Keep it under 60 characters"),
@@ -234,14 +252,14 @@ export const customSectionItemSchema = z.object({
 export type CustomSectionItemInput = z.infer<typeof customSectionItemSchema>;
 
 export const customSectionSchema = z.object({
-  id: z.string(),
+  id: entryIdSchema,
   title: z.string().trim().max(120, "Keep it under 120 characters"),
-  items: z.array(customSectionItemSchema),
+  items: z.array(customSectionItemSchema).max(SECTION_CAPS.customSectionItems),
 });
 
 export type CustomSectionInput = z.infer<typeof customSectionSchema>;
 
-export const customSectionsSchema = z.array(customSectionSchema);
+export const customSectionsSchema = z.array(customSectionSchema).max(SECTION_CAPS.customSections);
 
 export const defaultCustomSectionItem: Omit<CustomSectionItemInput, "id"> = {
   heading: "",
@@ -260,6 +278,7 @@ export const DELETED_ENTRY_SECTIONS = [
   "custom",
 ] as const;
 export type DeletedEntrySection = (typeof DELETED_ENTRY_SECTIONS)[number];
+export const deletedEntrySectionSchema = z.enum(DELETED_ENTRY_SECTIONS);
 
 export const TEMPLATE_IDS = [
   "minimal",
@@ -386,7 +405,7 @@ export const resumeNameSchema = z
   .max(120, "Keep it under 120 characters");
 
 // Order entries are either a built-in section key or "custom:<sectionId>".
-export const sectionOrderSchema = z.array(z.string());
+export const sectionOrderSchema = z.array(z.string()).max(SECTION_CAPS.sectionOrder);
 
 export const defaultSectionOrder: string[] = ["employment", "education", "skills", "languages"];
 
