@@ -35,5 +35,6 @@ pnpm test:e2e:ui   # Playwright UI mode
 - Locally the config loads `.env.local` itself and prefers `E2E_MONGODB_URI`; it never uses the main app database. CI uses a `mongo:8` service container on `ubuntu-22.04` (newer kernels stop mongod from starting).
 - The web server runs with `EMAIL_TRANSPORT=noop` so specs do not spend real Resend quota; `src/lib/env.ts` refuses `noop` outside localhost.
 - A local server is reused when already running (`reuseExistingServer`), so rebuild after code changes.
+- A spec that runs a node script (like `stored-html-script.spec.ts`) passes it `serverEnv` from `server-env.ts`: CI has no `.env.local`, so the script would miss variables such as `APP_URL`.
 
 _Drafted by /audit from the repo, worth a quick human pass. Edit freely: once a line stops matching this draft, later runs treat it as curated and will flag rather than overwrite it._

@@ -9,26 +9,26 @@ _These are recommendations to keep the audit orderly, not requirements. Skip any
 
 ## At a glance
 
-| #   | Feature                                         | Phase       | Status      |
-| --- | ----------------------------------------------- | ----------- | ----------- |
-| A   | Accounts and sign in                            | Existing    | existing    |
-| B   | Resume and cover letter builder                 | Existing    | existing    |
-| C   | Export (PDF, DOCX) and sharing                  | Existing    | existing    |
-| D   | Import, photo upload, AI tools                  | Existing    | existing    |
-| E   | Dashboard, onboarding, marketing, i18n          | Existing    | existing    |
-| 1   | Audit baseline and safety net                   | Foundation  | done        |
-| 2   | Security: auth and sessions                     | Security    | done        |
-| 3   | Security: resume data access and server actions | Security    | done        |
-| 4   | Security: user HTML, rich text, validation      | Security    | in-progress |
-| 5   | Security: uploads, import, photo                | Security    | planned     |
-| 6   | Security: export pipeline                       | Security    | planned     |
-| 7   | Security: AI features                           | Security    | planned     |
-| 8   | Security: HTTP surface, config, dependencies    | Security    | planned     |
-| 9   | Performance: server and data                    | Performance | planned     |
-| 10  | Performance: client and bundle                  | Performance | planned     |
-| 11  | Quality: server logic                           | Quality     | planned     |
-| 12  | Quality: builder UI and preview                 | Quality     | planned     |
-| 13  | Quality: remaining UI                           | Quality     | planned     |
+| #   | Feature                                         | Phase       | Status   |
+| --- | ----------------------------------------------- | ----------- | -------- |
+| A   | Accounts and sign in                            | Existing    | existing |
+| B   | Resume and cover letter builder                 | Existing    | existing |
+| C   | Export (PDF, DOCX) and sharing                  | Existing    | existing |
+| D   | Import, photo upload, AI tools                  | Existing    | existing |
+| E   | Dashboard, onboarding, marketing, i18n          | Existing    | existing |
+| 1   | Audit baseline and safety net                   | Foundation  | done     |
+| 2   | Security: auth and sessions                     | Security    | done     |
+| 3   | Security: resume data access and server actions | Security    | done     |
+| 4   | Security: user HTML, rich text, validation      | Security    | done     |
+| 5   | Security: uploads, import, photo                | Security    | planned  |
+| 6   | Security: export pipeline                       | Security    | planned  |
+| 7   | Security: AI features                           | Security    | planned  |
+| 8   | Security: HTTP surface, config, dependencies    | Security    | planned  |
+| 9   | Performance: server and data                    | Performance | planned  |
+| 10  | Performance: client and bundle                  | Performance | planned  |
+| 11  | Quality: server logic                           | Quality     | planned  |
+| 12  | Quality: builder UI and preview                 | Quality     | planned  |
+| 13  | Quality: remaining UI                           | Quality     | planned  |
 
 ## Already built (context)
 
@@ -116,12 +116,12 @@ Stored HTML is rendered raw, so the sanitizer is the main defense against script
 **Spec:** [0004](../specs/0004-harden-user-html/index.md) · code in `src/lib/sanitize-html.ts`, `src/lib/resume/service.ts`, `src/app/actions/resume.ts`, `src/lib/validations/resume.ts`, `scripts/db/`
 
 - [x] Design it (spec): `/architect security user html`
-- [ ] Build it: `/develop security user html`
+- [x] Build it: `/develop security user html`
   - [x] Protocol relative link rewrite and bypass corpus, AC-1, AC-6
   - [x] Read side cleaning, tripwire log, render and share page e2e tests, AC-2, AC-3, AC-7, AC-8
   - [x] Stored HTML scan script (owner runs the dry run), AC-5 (dry run on `jovra_preprod` on 2026-12-15: 32 resumes, 1 field to clean, 0 over the cap)
   - [x] Server only 20,000 character HTML cap, AC-4 (dry run showed no field over 20,000)
-  - [ ] Close out: CSP accepted risk, `--apply` run, full suites and baseline, AC-5, AC-9, AC-10 (CSP comment, suites and baseline done; `--apply` owed)
+  - [x] Close out: CSP accepted risk, `--apply` run, full suites and baseline, AC-5, AC-9, AC-10 (`--apply` on `jovra_preprod` on 2026-12-15 cleaned 1 resume; the dry run after it lists 0 fields)
 - [x] Verify it: `/check verify security user html`
 - [x] Test it: `/test security user html`
 - [x] Review it (fresh model): `/check review security user html`

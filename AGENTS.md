@@ -35,6 +35,8 @@ pnpm lint && pnpm format:check && pnpm knip
 - Server only modules import "server-only"; read app config (secrets, URLs, keys) only through `src/lib/env.ts` (Zod validated), not raw `process.env`.
 - Mutations are Server Actions in `src/app/actions/`; business logic lives in `src/lib/<area>/service.ts`; Mongoose models in `src/models/`.
 - Validate input with the Zod schemas in `src/lib/validations/`; run user HTML through `src/lib/sanitize-html.ts` before storing.
+- Stored HTML is cleaned again on every read: a loader in `src/lib/resume/service.ts` that returns resume HTML goes through `sanitizeStoredResume`. HTML fields are capped at `HTML_FIELD_MAX` (20,000) on the server only; `pnpm db:stored-html` (add `--apply` to clean) scans the database (spec 0004).
+- The build loads a server module once for pages and once for route handlers, so module level state is not shared. Keep process wide state on `global`, as `src/lib/db.ts` does.
 - Tests sit next to code as `*.test.ts(x)`; node env by default, add `// @vitest-environment jsdom` for components. Coverage gate 90/85.
 - Every user facing string goes in `messages/en.json` and the es/fr/ro catalogs; locale comes from the `locale` cookie, not the URL.
 - UI tokens and type follow `docs/design-system.md`; resume documents stay paper white regardless of theme.
