@@ -98,14 +98,14 @@ Check that every action, route and share link only reaches data the caller owns 
 **Spec:** [0003](../specs/0003-harden-resume-data-access/index.md) · code in `src/app/actions/`, `src/lib/resume/service.ts`, `src/lib/validations/`, `src/lib/db.ts`, `src/models/Resume.ts`
 
 - [x] Design it (spec): `/architect security resume data access`
-- [ ] Build it: `/develop security resume data access`
+- [x] Build it: `/develop security resume data access`
   - [x] Share page strips hidden date of birth, marital status and photo, AC-1
   - [x] Every resume write names its resume: ids parsed, archived read only, safe restore, atomic claim, export stamp, AC-2, AC-3, AC-5, AC-6, AC-8, AC-11
-  - [x] Remaining actions parsed, entry caps, guard test, AC-3, AC-10, AC-12 (caps still to be confirmed against live counts at close out)
+  - [x] Remaining actions parsed, entry caps, guard test, AC-3, AC-10, AC-12
   - [x] sanitizeFilter on with trusted operator filters, AC-4
-  - [ ] Anon draft limit, TTL indexes, index script, close out, AC-7, AC-8, AC-9, AC-13, AC-14 (slice 6 built; close out waits on the owner running `pnpm db:resume-indexes` on production, then `--apply`, plus `pnpm baseline:compare`)
-- [ ] Verify it: `/check verify security resume data access`
-- [ ] Test it: `/test security resume data access`
+  - [x] Anon draft limit, TTL indexes, index script, close out, AC-7, AC-8, AC-9, AC-13, AC-14 (caps confirmed and indexes applied on `jovra_preprod` on 2026-12-15)
+- [x] Verify it: `/check verify security resume data access`
+- [x] Test it: `/test security resume data access`
 - [ ] Review it (fresh model): `/check review security resume data access`
 - [ ] Document it: `/document security resume data access`
 
