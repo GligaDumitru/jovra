@@ -9,26 +9,26 @@ _These are recommendations to keep the audit orderly, not requirements. Skip any
 
 ## At a glance
 
-| #   | Feature                                         | Phase       | Status      |
-| --- | ----------------------------------------------- | ----------- | ----------- |
-| A   | Accounts and sign in                            | Existing    | existing    |
-| B   | Resume and cover letter builder                 | Existing    | existing    |
-| C   | Export (PDF, DOCX) and sharing                  | Existing    | existing    |
-| D   | Import, photo upload, AI tools                  | Existing    | existing    |
-| E   | Dashboard, onboarding, marketing, i18n          | Existing    | existing    |
-| 1   | Audit baseline and safety net                   | Foundation  | done        |
-| 2   | Security: auth and sessions                     | Security    | done        |
-| 3   | Security: resume data access and server actions | Security    | in-progress |
-| 4   | Security: user HTML, rich text, validation      | Security    | planned     |
-| 5   | Security: uploads, import, photo                | Security    | planned     |
-| 6   | Security: export pipeline                       | Security    | planned     |
-| 7   | Security: AI features                           | Security    | planned     |
-| 8   | Security: HTTP surface, config, dependencies    | Security    | planned     |
-| 9   | Performance: server and data                    | Performance | planned     |
-| 10  | Performance: client and bundle                  | Performance | planned     |
-| 11  | Quality: server logic                           | Quality     | planned     |
-| 12  | Quality: builder UI and preview                 | Quality     | planned     |
-| 13  | Quality: remaining UI                           | Quality     | planned     |
+| #   | Feature                                         | Phase       | Status   |
+| --- | ----------------------------------------------- | ----------- | -------- |
+| A   | Accounts and sign in                            | Existing    | existing |
+| B   | Resume and cover letter builder                 | Existing    | existing |
+| C   | Export (PDF, DOCX) and sharing                  | Existing    | existing |
+| D   | Import, photo upload, AI tools                  | Existing    | existing |
+| E   | Dashboard, onboarding, marketing, i18n          | Existing    | existing |
+| 1   | Audit baseline and safety net                   | Foundation  | done     |
+| 2   | Security: auth and sessions                     | Security    | done     |
+| 3   | Security: resume data access and server actions | Security    | done     |
+| 4   | Security: user HTML, rich text, validation      | Security    | planned  |
+| 5   | Security: uploads, import, photo                | Security    | planned  |
+| 6   | Security: export pipeline                       | Security    | planned  |
+| 7   | Security: AI features                           | Security    | planned  |
+| 8   | Security: HTTP surface, config, dependencies    | Security    | planned  |
+| 9   | Performance: server and data                    | Performance | planned  |
+| 10  | Performance: client and bundle                  | Performance | planned  |
+| 11  | Quality: server logic                           | Quality     | planned  |
+| 12  | Quality: builder UI and preview                 | Quality     | planned  |
+| 13  | Quality: remaining UI                           | Quality     | planned  |
 
 ## Already built (context)
 
@@ -90,7 +90,7 @@ Review sign in, sessions, tokens and account flows. Includes open hardening item
 - [x] Review it (fresh model): `/check review security auth and sessions`
 - [x] Document it: `/document security auth and sessions`
 
-### 3. Security: resume data access and server actions · in-progress
+### 3. Security: resume data access and server actions · done
 
 Check that every action, route and share link only reaches data the caller owns (signed in user or anon draft), and that inputs are validated. Includes H-2 (Mongo query filter sanitizing not enabled) and H-3 (server action inputs that skip zod).
 **Done when:** each of the server actions and routes has a confirmed ownership check and schema validated input; H-2, H-3 closed.
@@ -107,7 +107,7 @@ Check that every action, route and share link only reaches data the caller owns 
 - [x] Verify it: `/check verify security resume data access`
 - [x] Test it: `/test security resume data access`
 - [x] Review it (fresh model): `/check review security resume data access`
-- [ ] Document it: `/document security resume data access`
+- [x] Document it: `/document security resume data access`
 
 ### 4. Security: user HTML, rich text, validation · needs a decision
 
