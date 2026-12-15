@@ -6,6 +6,38 @@ on:
     branches: [main]
 
 jobs:
+  # Decides whether the browser jobs need to run. A change that touches
+  # only Markdown files or docs/ (the scope, specs, AGENTS.md) cannot
+  # change what the app does, so e2e and visual are skipped for it. The
+  # app reads no Markdown at runtime. A push to main, or anything this
+  # cannot compare, runs everything.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != "pull_request" ]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          code_files=$(git diff --name-only "$BASE...$HEAD" | grep -vE '(\.md$|^docs/)' || true)
+          if [ -n "$code_files" ]; then
+            echo "Code changed:"
+            echo "$code_files"
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Only Markdown and docs/ changed, skipping e2e and visual."
+            echo "code=false" >> "$GITHUB_OUTPUT"
+          fi
+
   build:
     runs-on: ubuntu-latest
     steps:
@@ -40,6 +72,8 @@ jobs:
         env: *ci-env
 
   e2e:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     # Pinned below ubuntu-latest (currently ubuntu-24.04, image
     # 20261018.339.1): that image shipped a Linux 6.19+ kernel mongod
     # refuses to start on ("Linux kernel versions 6.19 and newer has a
@@ -92,6 +126,8 @@ jobs:
   # MongoDB, so this is the same run as `pnpm test:visual` on a laptop.
   # An intended change: run `pnpm test:visual:update` and commit the PNGs.
   visual:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     # Same pin as the e2e job, for the same reason: the script starts
     # mongo:8 on this kernel.
     runs-on: ubuntu-22.04
