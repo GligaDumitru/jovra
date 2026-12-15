@@ -2,7 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("mongoose", async (importOriginal) => {
   const { default: mongoose } = await importOriginal<typeof import("mongoose")>();
-  return { default: { connect: vi.fn(), Error: mongoose.Error, mongo: mongoose.mongo } };
+  return {
+    default: { connect: vi.fn(), set: vi.fn(), Error: mongoose.Error, mongo: mongoose.mongo },
+  };
 });
 vi.mock("@/lib/env", () => ({ env: { MONGODB_URI: "mongodb://localhost/test" } }));
 
@@ -11,6 +13,18 @@ beforeEach(() => {
   vi.resetModules();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   (global as any).mongooseCache = undefined;
+});
+
+describe("query filter sanitizing", () => {
+  // Spec 0003 AC-4: on for every query, from the moment this module loads.
+  it("turns sanitizeFilter on when the module loads, before any connection", async () => {
+    const mongoose = (await import("mongoose")).default;
+
+    await import("@/lib/db");
+
+    expect(mongoose.set).toHaveBeenCalledWith("sanitizeFilter", true);
+    expect(mongoose.connect).not.toHaveBeenCalled();
+  });
 });
 
 describe("connectToDatabase", () => {

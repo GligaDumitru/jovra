@@ -24,6 +24,7 @@ vi.mock("@/models/DeletedResumeEntry", () => ({
   },
 }));
 
+import mongoose from "mongoose";
 import { cookies } from "next/headers";
 
 import { getSession } from "@/lib/auth/dal";
@@ -577,7 +578,10 @@ describe("getSharedResume", () => {
       archivedAt: null,
       // A link issued before expiry existed has no date and keeps
       // working; everything issued since stops at its own.
-      $or: [{ shareExpiresAt: null }, { shareExpiresAt: { $gt: expect.any(Date) } }],
+      $or: [
+        { shareExpiresAt: null },
+        { shareExpiresAt: mongoose.trusted({ $gt: expect.any(Date) }) },
+      ],
     });
   });
 });
@@ -1052,7 +1056,7 @@ describe("dashboard functions (signed-in only)", () => {
 
     expect(ResumeModel.find).toHaveBeenCalledWith({
       userId: "u1",
-      archivedAt: { $ne: null },
+      archivedAt: mongoose.trusted({ $ne: null }),
     });
   });
 
@@ -1228,7 +1232,11 @@ describe("dashboard functions (signed-in only)", () => {
     await service.restoreArchivedResume("6740000000000000000000a1");
 
     expect(ResumeModel.findOneAndUpdate).toHaveBeenCalledWith(
-      { _id: "6740000000000000000000a1", userId: "u1", archivedAt: { $ne: null } },
+      {
+        _id: "6740000000000000000000a1",
+        userId: "u1",
+        archivedAt: mongoose.trusted({ $ne: null }),
+      },
       { $set: { archivedAt: null } },
       { new: true },
     );

@@ -3,6 +3,15 @@ import "server-only";
 
 import { env } from "@/lib/env";
 
+// Every query filter is sanitized: an object whose keys start with "$" (an
+// operator such as { $ne: null }, which matches anything that is not null)
+// is turned into a literal equality match, so a value a caller sent can
+// never act as an operator. Filters that need a real operator wrap it in
+// mongoose.trusted(), or they silently match nothing. Set at module load,
+// not in connectToDatabase: every file that queries a model imports this
+// module, and Mongoose reads the option when each query runs.
+mongoose.set("sanitizeFilter", true);
+
 type MongooseCache = {
   conn: typeof mongoose | null;
   promise: Promise<typeof mongoose> | null;

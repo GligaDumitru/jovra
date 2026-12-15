@@ -51,6 +51,7 @@ import {
 } from "@/lib/email";
 import { consumeAccountAttempt, refundAccountAttempt } from "@/lib/rate-limit";
 import { UserModel } from "@/models/User";
+import mongoose from "mongoose";
 
 function queryMock(resolvedValue: unknown) {
   const q = {
@@ -129,7 +130,7 @@ describe("verifyEmailToken", () => {
     expect(UserModel.findOneAndUpdate).toHaveBeenCalledExactlyOnceWith(
       {
         emailVerificationTokenHash: hashToken("raw-token"),
-        emailVerificationTokenExpiresAt: { $gt: expect.any(Date) },
+        emailVerificationTokenExpiresAt: mongoose.trusted({ $gt: expect.any(Date) }),
       },
       {
         $set: {
@@ -211,7 +212,7 @@ describe("resetPassword", () => {
     expect(UserModel.findOneAndUpdate).toHaveBeenCalledExactlyOnceWith(
       {
         passwordResetTokenHash: hashToken("raw-token"),
-        passwordResetTokenExpiresAt: { $gt: expect.any(Date) },
+        passwordResetTokenExpiresAt: mongoose.trusted({ $gt: expect.any(Date) }),
       },
       { $set: { passwordResetTokenHash: null, passwordResetTokenExpiresAt: null } },
     );
@@ -357,7 +358,7 @@ describe("verifyLoginLinkToken", () => {
     expect(UserModel.findOneAndUpdate).toHaveBeenCalledExactlyOnceWith(
       {
         loginLinkTokenHash: hashToken("raw-token"),
-        loginLinkTokenExpiresAt: { $gt: expect.any(Date) },
+        loginLinkTokenExpiresAt: mongoose.trusted({ $gt: expect.any(Date) }),
       },
       { $set: { loginLinkTokenHash: null, loginLinkTokenExpiresAt: null } },
     );
@@ -456,9 +457,9 @@ describe("getPendingGithubLink", () => {
 
     expect(UserModel.findOne).toHaveBeenCalledWith({
       email: "a@b.com",
-      emailVerifiedAt: { $ne: null },
-      pendingGithubId: { $ne: null },
-      pendingGithubLinkExpiresAt: { $gt: expect.any(Date) },
+      emailVerifiedAt: mongoose.trusted({ $ne: null }),
+      pendingGithubId: mongoose.trusted({ $ne: null }),
+      pendingGithubLinkExpiresAt: mongoose.trusted({ $gt: expect.any(Date) }),
     });
   });
 
@@ -547,7 +548,7 @@ describe("consumeOnboardingClaimToken", () => {
     const [filter, update] = vi.mocked(UserModel.findOneAndUpdate).mock.calls[0];
     expect(filter).toEqual({
       onboardingClaimTokenHash: hashToken("raw-token"),
-      onboardingClaimTokenExpiresAt: { $gt: expect.any(Date) },
+      onboardingClaimTokenExpiresAt: mongoose.trusted({ $gt: expect.any(Date) }),
     });
     expect(update).toEqual({
       $set: { onboardingClaimTokenHash: null, onboardingClaimTokenExpiresAt: null },
@@ -595,9 +596,9 @@ describe("linkGithubAccount", () => {
 
     expect(UserModel.findOne).toHaveBeenCalledExactlyOnceWith({
       email: "a@b.com",
-      emailVerifiedAt: { $ne: null },
-      pendingGithubId: { $ne: null },
-      pendingGithubLinkExpiresAt: { $gt: expect.any(Date) },
+      emailVerifiedAt: mongoose.trusted({ $ne: null }),
+      pendingGithubId: mongoose.trusted({ $ne: null }),
+      pendingGithubLinkExpiresAt: mongoose.trusted({ $gt: expect.any(Date) }),
     });
     expect(consumeAccountAttempt).not.toHaveBeenCalled();
     expect(logSecurityEvent).not.toHaveBeenCalled();

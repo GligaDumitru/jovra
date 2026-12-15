@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import "server-only";
 
 import { connectToDatabase } from "@/lib/db";
@@ -80,7 +81,7 @@ export async function verifyEmailToken(token: string) {
   const user = await UserModel.findOneAndUpdate(
     {
       emailVerificationTokenHash: hashToken(token),
-      emailVerificationTokenExpiresAt: { $gt: new Date() },
+      emailVerificationTokenExpiresAt: mongoose.trusted({ $gt: new Date() }),
     },
     {
       $set: {
@@ -138,7 +139,7 @@ export async function resetPassword(input: ResetPasswordInput) {
   const user = await UserModel.findOneAndUpdate(
     {
       passwordResetTokenHash: hashToken(input.token),
-      passwordResetTokenExpiresAt: { $gt: new Date() },
+      passwordResetTokenExpiresAt: mongoose.trusted({ $gt: new Date() }),
     },
     { $set: { passwordResetTokenHash: null, passwordResetTokenExpiresAt: null } },
   );
@@ -300,7 +301,7 @@ export async function consumeOnboardingClaimToken(token: string) {
   const user = await UserModel.findOneAndUpdate(
     {
       onboardingClaimTokenHash: hashToken(token),
-      onboardingClaimTokenExpiresAt: { $gt: new Date() },
+      onboardingClaimTokenExpiresAt: mongoose.trusted({ $gt: new Date() }),
     },
     {
       $set: { onboardingClaimTokenHash: null, onboardingClaimTokenExpiresAt: null },
@@ -320,7 +321,7 @@ export async function verifyLoginLinkToken(token: string) {
   const user = await UserModel.findOneAndUpdate(
     {
       loginLinkTokenHash: hashToken(token),
-      loginLinkTokenExpiresAt: { $gt: new Date() },
+      loginLinkTokenExpiresAt: mongoose.trusted({ $gt: new Date() }),
     },
     { $set: { loginLinkTokenHash: null, loginLinkTokenExpiresAt: null } },
   );
@@ -406,9 +407,9 @@ export async function verifyLoginLinkToken(token: string) {
 function pendingGithubLinkFilter(email: string) {
   return {
     email,
-    emailVerifiedAt: { $ne: null },
-    pendingGithubId: { $ne: null },
-    pendingGithubLinkExpiresAt: { $gt: new Date() },
+    emailVerifiedAt: mongoose.trusted({ $ne: null }),
+    pendingGithubId: mongoose.trusted({ $ne: null }),
+    pendingGithubLinkExpiresAt: mongoose.trusted({ $gt: new Date() }),
   };
 }
 

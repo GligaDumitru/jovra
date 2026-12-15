@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import { cookies } from "next/headers";
 import { randomBytes, randomUUID } from "node:crypto";
 import "server-only";
@@ -475,7 +476,7 @@ export async function getSharedResume(shareId: string) {
     shareId,
     sharingEnabled: true,
     archivedAt: null,
-    $or: [{ shareExpiresAt: null }, { shareExpiresAt: { $gt: new Date() } }],
+    $or: [{ shareExpiresAt: null }, { shareExpiresAt: mongoose.trusted({ $gt: new Date() }) }],
   }).lean();
 }
 
@@ -644,7 +645,7 @@ export async function listArchivedResumes() {
     return [];
   }
   await connectToDatabase();
-  return ResumeModel.find({ userId: session.user.id, archivedAt: { $ne: null } })
+  return ResumeModel.find({ userId: session.user.id, archivedAt: mongoose.trusted({ $ne: null }) })
     .sort({ archivedAt: -1 })
     .lean();
 }
@@ -784,7 +785,7 @@ export async function restoreArchivedResume(resumeId: string) {
   const userId = await requireSignedInUserId();
   await connectToDatabase();
   const resume = await ResumeModel.findOneAndUpdate(
-    { _id: resumeId, userId, archivedAt: { $ne: null } },
+    { _id: resumeId, userId, archivedAt: mongoose.trusted({ $ne: null }) },
     { $set: { archivedAt: null } },
     { new: true },
   ).lean();

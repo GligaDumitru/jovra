@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import "server-only";
 
 import { z } from "zod";
@@ -103,9 +104,9 @@ export async function completePendingGithubLink(
     const linked = await UserModel.findOneAndUpdate(
       {
         _id: user._id,
-        emailVerifiedAt: { $ne: null },
+        emailVerifiedAt: mongoose.trusted({ $ne: null }),
         pendingGithubId: user.pendingGithubId,
-        pendingGithubLinkExpiresAt: { $gt: new Date() },
+        pendingGithubLinkExpiresAt: mongoose.trusted({ $gt: new Date() }),
       },
       {
         $set: {
@@ -219,7 +220,7 @@ async function signInWithIdentity(identity: GithubIdentity): Promise<true | stri
   // Unless it has this identity by now: of two sign-ins at once, the other may
   // have created or taken over the account since it was looked up above.
   const { matchedCount } = await UserModel.updateOne(
-    { _id: existing._id, githubId: { $ne: githubId } },
+    { _id: existing._id, githubId: mongoose.trusted({ $ne: githubId }) },
     {
       $set: {
         pendingGithubId: githubId,

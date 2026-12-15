@@ -16,6 +16,7 @@ import {
 import { logSecurityEvent } from "@/lib/auth/security-log";
 import { sendGithubLinkedEmail } from "@/lib/email";
 import { UserModel } from "@/models/User";
+import mongoose from "mongoose";
 
 const duplicateKey = () => Object.assign(new Error("E11000"), { code: 11000 });
 
@@ -272,7 +273,7 @@ describe("resolveGithubSignIn", () => {
 
     expect(UserModel.findOneAndUpdate).not.toHaveBeenCalled();
     expect(UserModel.updateOne).toHaveBeenCalledExactlyOnceWith(
-      { _id: "u1", githubId: { $ne: "gh1" } },
+      { _id: "u1", githubId: mongoose.trusted({ $ne: "gh1" }) },
       {
         $set: {
           pendingGithubId: "gh1",
@@ -306,9 +307,9 @@ describe("completePendingGithubLink", () => {
     expect(UserModel.findOneAndUpdate).toHaveBeenCalledExactlyOnceWith(
       {
         _id: "u1",
-        emailVerifiedAt: { $ne: null },
+        emailVerifiedAt: mongoose.trusted({ $ne: null }),
         pendingGithubId: "gh1",
-        pendingGithubLinkExpiresAt: { $gt: expect.any(Date) },
+        pendingGithubLinkExpiresAt: mongoose.trusted({ $gt: expect.any(Date) }),
       },
       {
         $set: {

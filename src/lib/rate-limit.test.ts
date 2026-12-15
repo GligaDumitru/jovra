@@ -25,6 +25,7 @@ import {
   refundRateLimitForIp,
 } from "@/lib/rate-limit";
 import { RateLimitModel } from "@/models/RateLimit";
+import mongoose from "mongoose";
 import { headers } from "next/headers";
 
 function headerJar(values: Record<string, string>) {
@@ -227,7 +228,7 @@ describe("refundRateLimit", () => {
     await refundRateLimit("ai", "user:u1");
 
     const [filter, , options] = vi.mocked(RateLimitModel.updateOne).mock.calls[0];
-    expect((filter as unknown as { count: unknown }).count).toEqual({ $gt: 0 });
+    expect((filter as unknown as { count: unknown }).count).toEqual(mongoose.trusted({ $gt: 0 }));
     expect(options).toBeUndefined();
   });
 

@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import { headers } from "next/headers";
 import "server-only";
 
@@ -168,7 +169,7 @@ export async function refundRateLimit(bucket: RateLimitBucket, key: string): Pro
   await connectToDatabase();
 
   await RateLimitModel.updateOne(
-    { _id: `${bucket}:${key}:${windowStart}`, count: { $gt: 0 } },
+    { _id: `${bucket}:${key}:${windowStart}`, count: mongoose.trusted({ $gt: 0 }) },
     { $inc: { count: -1 } },
   );
 }
