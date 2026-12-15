@@ -1,7 +1,7 @@
 # 0005. Harden uploads, CV import and photos in place
 
 **Date**: 2026-12-15
-**Status**: In Progress
+**Status**: Accepted
 
 ## Summary
 
