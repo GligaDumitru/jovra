@@ -124,7 +124,7 @@ Stored HTML is rendered raw, so the sanitizer is the main defense against script
   - [ ] Close out: CSP accepted risk, `--apply` run, full suites and baseline, AC-5, AC-9, AC-10 (CSP comment, suites and baseline done; `--apply` owed)
 - [ ] Verify it: `/check verify security user html`
 - [ ] Test it: `/test security user html`
-- [ ] Review it (fresh model): `/check review security user html`
+- [x] Review it (fresh model): `/check review security user html`
 - [ ] Document it: `/document security user html`
 
 ### 5. Security: uploads, import, photo · needs a decision
