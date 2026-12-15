@@ -1,6 +1,6 @@
 # Verify: Security: resume data access and server actions · spec 0003 · updated 2026-12-15
 
-_Steps derived from spec 0003 acceptance criteria, for slices 1 to 5 (built so far). `/check verify` runs these; `/test` locks the durable ones. Slices 6 and 7 (anon draft limit, TTL indexes, index script, close out) add their steps when they land._
+_Steps derived from spec 0003 acceptance criteria, for slices 1 to 6 (built so far). `/check verify` runs these; `/test` locks the durable ones. Slice 7 (close out) adds its steps when it lands._
 
 ## UI / manual
 
@@ -45,6 +45,25 @@ _Steps derived from spec 0003 acceptance criteria, for slices 1 to 5 (built so f
 - [ ] Tombstone owner: as an anon visitor with no draft yet, delete nothing but call `recordDeletedEntryAction` → nothing is stored → AC-8
 - [ ] Refusal messages: each refused action returns its existing English string; only the over cap message is translated → AC-3, AC-10
 
+## Slice 6: anon draft limit, TTL indexes, index script
+
+- [ ] Signed out, from one address, open `/builder` in 20 fresh private windows (or clear the `jovra_anon_draft` cookie each time) and type a name in each. → all 20 drafts save. A 21st fresh window → the save is refused with "Too many requests. Try again in a little while." and no 21st draft exists in `resumes` → AC-7
+- [ ] In one of those 20 drafts, keep editing (100 saves). → never refused → AC-7
+- [ ] Fresh cookie, three first saves fired at once (devtools, three calls to a save action). → one draft in `resumes`, and the `anon-draft:ip:<address>:<window>` counter in `ratelimits` went up by 1, not 3 → AC-7
+- [ ] With the bucket used up, upload a photo from a fresh cookie. → "Too many requests…", and no new object under `resume-photos/` in blob storage → AC-7
+- [ ] Signed in, save into your resumes as often as you like. → the `anon-draft` counter never moves → AC-7
+- [ ] `pnpm db:resume-indexes` against a copy of production. → lists the live indexes, the largest count per section beside each cap, how many anon drafts and archived resumes are already past their age, and what `--apply` would do; `getIndexes()` is unchanged afterwards → AC-9, AC-10
+- [ ] `pnpm db:resume-indexes --apply` on the same copy. → `archivedAt_1` dropped, `archived_ttl` (30 days) and `anon_draft_ttl` (90 days, partial on a string `anonId`) created; a second `--apply` says "nothing to change" → AC-9
+- [ ] About a minute after `--apply`: an anon draft with `updatedAt` older than 90 days is gone; a claimed draft (anonId `null`) or any account resume with an old `updatedAt` is still there; an archived resume older than 30 days is gone → AC-8
+- [ ] Deploy to production, then list indexes on `resumes` before running the script. → nothing changed at startup (autoIndex is off everywhere, development included) → AC-9
+- [ ] `pnpm vitest run src/models/Resume.test.ts src/lib/resume/index-plan.test.ts src/lib/db.test.ts` → passes: exactly one `archivedAt` index, every index named, autoIndex off in every environment → AC-9
+
+## Value sourcing (slice 6)
+
+- [ ] "Is this a new draft": with a draft behind the cookie, delete it in the database between two saves → the next save counts one unit (the `exists` read decides); with the draft present → no unit → AC-7
+- [ ] Caller key: two anon visitors on different `x-forwarded-for` addresses each get their own 20; two on one address share 20 → AC-7
+- [ ] Draft expiry: an anon draft's `updatedAt` is renewed by every save; set it 91 days back in the database → removed by the next TTL pass; 89 days back → kept → AC-8
+
 ## Acceptance criteria coverage
 
 - AC-1: share page steps 1 and 2, value sourcing 1
@@ -53,9 +72,9 @@ _Steps derived from spec 0003 acceptance criteria, for slices 1 to 5 (built so f
 - AC-4: share expiry, archived list, tokens, GitHub linking, rate limit refund, the sanitize tests and grep, full e2e
 - AC-5: bad id pages and the export curl
 - AC-6: archived steps, restore into archived, value sourcing 3
-- AC-7: not built yet (slice 6)
-- AC-8: claim step and tombstone owner (the TTL half lands in slice 6)
-- AC-9: not built yet (slice 6)
+- AC-7: slice 6 steps 1 to 5, value sourcing (slice 6) 1 and 2
+- AC-8: claim step, tombstone owner, slice 6 step 8, value sourcing (slice 6) 3
+- AC-9: slice 6 steps 6, 7, 9 and 10
 - AC-10: over cap steps, entry id step, value sourcing 4 (live counts confirmed in slice 7)
 - AC-11: export stamp steps
 - AC-12: guard test step

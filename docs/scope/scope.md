@@ -103,7 +103,7 @@ Check that every action, route and share link only reaches data the caller owns 
   - [x] Every resume write names its resume: ids parsed, archived read only, safe restore, atomic claim, export stamp, AC-2, AC-3, AC-5, AC-6, AC-8, AC-11
   - [x] Remaining actions parsed, entry caps, guard test, AC-3, AC-10, AC-12 (caps still to be confirmed against live counts at close out)
   - [x] sanitizeFilter on with trusted operator filters, AC-4
-  - [ ] Anon draft limit, TTL indexes, index script, close out, AC-7, AC-8, AC-9, AC-13, AC-14
+  - [ ] Anon draft limit, TTL indexes, index script, close out, AC-7, AC-8, AC-9, AC-13, AC-14 (slice 6 built; close out waits on the owner running `pnpm db:resume-indexes` on production, then `--apply`, plus `pnpm baseline:compare`)
 - [ ] Verify it: `/check verify security resume data access`
 - [ ] Test it: `/test security resume data access`
 - [ ] Review it (fresh model): `/check review security resume data access`
