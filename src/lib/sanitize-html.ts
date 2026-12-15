@@ -197,9 +197,15 @@ export type StoredHtmlLoader =
 
 const MAX_LOGGED_PATHS = 20;
 
+declare global {
+  var storedHtmlLoggedResumeIds: Set<string> | undefined;
+}
+
 // One tripwire line per resume per server process, so a page that reads
-// the same resume several times logs it once.
-const loggedResumeIds = new Set<string>();
+// the same resume several times logs it once. Kept on `global`, like the
+// cache in db.ts: the build loads this module twice (pages and route
+// handlers), and a plain module level Set would exist once per copy.
+const loggedResumeIds: Set<string> = (global.storedHtmlLoggedResumeIds ??= new Set<string>());
 
 // Reports that a stored field was not clean when it was read (spec 0004,
 // AC-3). The line holds the resume id and field paths, never any HTML or

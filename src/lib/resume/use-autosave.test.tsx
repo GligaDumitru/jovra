@@ -87,6 +87,23 @@ describe("useAutosave", () => {
     );
   });
 
+  it("shows the action's own error message in the error toast", async () => {
+    const message = "This text is too long. Keep it under 20,000 characters.";
+    const save = vi.fn().mockResolvedValue({ error: message });
+    const { rerender } = renderHook(({ value }) => useAutosave(value, save), {
+      initialProps: { value: "initial" },
+    });
+
+    rerender({ value: "edited" });
+    await act(async () => {
+      vi.advanceTimersByTime(800);
+    });
+
+    expect(toast.add).toHaveBeenLastCalledWith(
+      expect.objectContaining({ type: "error", description: message }),
+    );
+  });
+
   it("shows an auto-dismissing success toast and returns 'saved' status", async () => {
     const save = vi.fn().mockResolvedValue({ updatedAt: "2024-01-01T00:00:00.000Z" });
     const { rerender, result } = renderHook(({ value }) => useAutosave(value, save), {

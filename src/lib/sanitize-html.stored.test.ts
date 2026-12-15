@@ -89,4 +89,17 @@ describe("logStoredHtmlChange", () => {
     logStoredHtmlChange("once-2", "getActiveResume", ["coverLetter.body"]);
     expect(info).toHaveBeenCalledTimes(2);
   });
+
+  // The production build holds this module twice, once for pages and once
+  // for route handlers (the share page and its OG image, for example). Both
+  // copies run in one server process and must share one record.
+  it("logs a resume id once even across two loaded copies of the module", async () => {
+    vi.resetModules();
+    const other = await import("@/lib/sanitize-html");
+    expect(other.logStoredHtmlChange).not.toBe(logStoredHtmlChange);
+
+    logStoredHtmlChange("copies-1", "getSharedResume", ["coverLetter.body"]);
+    other.logStoredHtmlChange("copies-1", "getSharedResume", ["coverLetter.body"]);
+    expect(info).toHaveBeenCalledTimes(1);
+  });
 });
