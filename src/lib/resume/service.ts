@@ -275,8 +275,9 @@ export type ResumeSectionUpdate = PersonalDetailsFieldUpdate & {
 // resumeFilter). Upsert only for an anon caller, whose draft has no
 // document until something is saved into it; whether a resumeId was sent
 // plays no part. Creating that draft can be refused by the anon draft
-// limit, which throws RateLimitedError (see upsertAnonDraft). A signed in write never creates a document, so a stale or
-// foreign id fails loudly instead of creating one at a caller-supplied id.
+// limit, which throws RateLimitedError (see upsertAnonDraft). A signed in
+// write never creates a document, so a stale or foreign id fails loudly
+// instead of creating one at a caller-supplied id.
 // `expectedUpdatedAt` backs stale-write detection across two tabs
 // editing the same document — advisory only: the write always proceeds
 // regardless of what the pre-read finds, it just warns the caller their
@@ -623,9 +624,9 @@ export async function getRecentlyDeletedEntries(resumeId?: string) {
 // The tombstone is claimed (deleted) before the push, so two restores at
 // once cannot both add the entry. If the push then lands nowhere (the
 // resume was archived in between, the section is full, the custom section
-// was removed or never had an id, or the write itself failed), the tombstone is put back and the
-// restore is refused. The entry is lost only if putting it back fails too,
-// which is logged.
+// was removed or never had an id, or the write itself failed), the
+// tombstone is put back and the restore is refused. The entry is lost only
+// if putting it back fails too, which is logged.
 export async function restoreDeletedEntry(id: string, resumeId?: string) {
   const { userId, anonId } = await resolveIdentity();
   const resumeUpdateFilter = resumeFilter(userId, anonId, resumeId);
