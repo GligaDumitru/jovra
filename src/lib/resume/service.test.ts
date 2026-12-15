@@ -9,11 +9,22 @@ vi.mock("@/lib/auth/dal", () => ({ getSession: vi.fn(), requireUser: vi.fn() }))
 vi.mock("next/headers", () => ({ cookies: vi.fn() }));
 vi.mock("@/models/Resume", () => ({
   ResumeModel: {
+    exists: vi.fn(),
     findOne: vi.fn(),
     findOneAndUpdate: vi.fn(),
     find: vi.fn(),
     create: vi.fn(),
     updateOne: vi.fn(),
+  },
+}));
+vi.mock("@/lib/rate-limit", () => ({
+  consumeRateLimitForIp: vi.fn(),
+  hasRateLimitRoomForIp: vi.fn(),
+  refundRateLimitForIp: vi.fn(),
+  RateLimitedError: class RateLimitedError extends Error {
+    constructor(readonly bucket: string) {
+      super(bucket);
+    }
   },
 }));
 vi.mock("@/models/DeletedResumeEntry", () => ({
@@ -28,6 +39,12 @@ import mongoose from "mongoose";
 import { cookies } from "next/headers";
 
 import { getSession } from "@/lib/auth/dal";
+import {
+  consumeRateLimitForIp,
+  hasRateLimitRoomForIp,
+  RateLimitedError,
+  refundRateLimitForIp,
+} from "@/lib/rate-limit";
 import * as service from "@/lib/resume/service";
 import { DeletedResumeEntryModel } from "@/models/DeletedResumeEntry";
 import { ResumeModel } from "@/models/Resume";
@@ -48,6 +65,15 @@ function queryMock(resolvedValue: unknown) {
   };
   return q;
 }
+
+// What an anon upsert returns with includeResultMetadata: the document,
+// and whether it updated one that already existed.
+function upsertResult(value: unknown, updatedExisting = false) {
+  return queryMock({ value, lastErrorObject: { updatedExisting } });
+}
+
+const ALLOWED = { allowed: true, limit: 20, remaining: 19, retryAfterSeconds: 1 };
+const REFUSED = { allowed: false, limit: 20, remaining: 0, retryAfterSeconds: 1 };
 
 function cookieJar(entries: Record<string, string> = {}) {
   return {
@@ -174,20 +200,28 @@ describe("saveResumeSection", () => {
   it("upserts when no resumeId is given (the legacy single-document path)", async () => {
     vi.mocked(getSession).mockResolvedValue(null);
     vi.mocked(cookies).mockResolvedValue(cookieJar({ jovra_anon_draft: "anon-1" }) as never);
+    vi.mocked(ResumeModel.exists).mockResolvedValue({ _id: "x" } as never);
     vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(
-      queryMock({
-        _id: "6740000000000000000000a1",
-        updatedAt: new Date("2024-01-01T00:00:00.000Z"),
-      }) as never,
+      upsertResult(
+        { _id: "6740000000000000000000a1", updatedAt: new Date("2024-01-01T00:00:00.000Z") },
+        true,
+      ) as never,
     );
 
-    await service.saveResumeSection({ name: "New name" });
+    const saved = await service.saveResumeSection({ name: "New name" });
 
     expect(ResumeModel.findOneAndUpdate).toHaveBeenCalledWith(
       { anonId: "anon-1" },
       { $set: { name: "New name" } },
-      { upsert: true, new: true, runValidators: false, context: "query" },
+      {
+        upsert: true,
+        new: true,
+        runValidators: false,
+        context: "query",
+        includeResultMetadata: true,
+      },
     );
+    expect(saved?._id).toBe("6740000000000000000000a1");
   });
 
   it("does not upsert when a resumeId is given (a stale/foreign id fails loudly instead)", async () => {
@@ -220,8 +254,9 @@ describe("saveResumeSection", () => {
   it("ignores a resumeId from an anon caller and still upserts their draft", async () => {
     vi.mocked(getSession).mockResolvedValue(null);
     vi.mocked(cookies).mockResolvedValue(cookieJar({ jovra_anon_draft: "anon-1" }) as never);
+    vi.mocked(ResumeModel.exists).mockResolvedValue({ _id: "x" } as never);
     vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(
-      queryMock({ _id: "6740000000000000000000a1", updatedAt: new Date() }) as never,
+      upsertResult({ _id: "6740000000000000000000a1", updatedAt: new Date() }, true) as never,
     );
 
     await service.saveResumeSection({ name: "x" }, "6740000000000000000000a1");
@@ -229,7 +264,7 @@ describe("saveResumeSection", () => {
     expect(ResumeModel.findOneAndUpdate).toHaveBeenCalledWith(
       { anonId: "anon-1" },
       { $set: { name: "x" } },
-      { upsert: true, new: true, runValidators: false, context: "query" },
+      expect.objectContaining({ upsert: true }),
     );
   });
 
@@ -330,6 +365,81 @@ describe("saveResumeSection", () => {
   });
 });
 
+// Spec 0003 AC-7: one anon-draft unit per draft actually created.
+describe("anon draft limit on saves", () => {
+  const draft = { _id: "6740000000000000000000a1", updatedAt: new Date() };
+
+  beforeEach(() => {
+    vi.mocked(getSession).mockResolvedValue(null);
+    vi.mocked(cookies).mockResolvedValue(cookieJar({ jovra_anon_draft: "anon-1" }) as never);
+  });
+
+  it("spends one unit when the save creates the draft", async () => {
+    vi.mocked(ResumeModel.exists).mockResolvedValue(null);
+    vi.mocked(consumeRateLimitForIp).mockResolvedValue(ALLOWED);
+    vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(upsertResult(draft) as never);
+
+    const saved = await service.saveResumeSection({ name: "x" });
+
+    expect(ResumeModel.exists).toHaveBeenCalledWith({ anonId: "anon-1" });
+    expect(consumeRateLimitForIp).toHaveBeenCalledWith("anon-draft");
+    expect(refundRateLimitForIp).not.toHaveBeenCalled();
+    expect(saved?._id).toBe(draft._id);
+  });
+
+  it("never counts a save into a draft that already exists", async () => {
+    vi.mocked(ResumeModel.exists).mockResolvedValue({ _id: draft._id } as never);
+    vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(upsertResult(draft, true) as never);
+
+    await service.saveResumeSection({ name: "x" });
+
+    expect(consumeRateLimitForIp).not.toHaveBeenCalled();
+    expect(refundRateLimitForIp).not.toHaveBeenCalled();
+  });
+
+  it("refuses and writes nothing when the bucket is used up", async () => {
+    vi.mocked(ResumeModel.exists).mockResolvedValue(null);
+    vi.mocked(consumeRateLimitForIp).mockResolvedValue(REFUSED);
+
+    await expect(service.saveResumeSection({ name: "x" })).rejects.toBeInstanceOf(RateLimitedError);
+    expect(ResumeModel.findOneAndUpdate).not.toHaveBeenCalled();
+  });
+
+  // Parallel first saves all read "no draft"; only the one whose upsert
+  // inserted keeps its unit.
+  it("refunds the unit when a sibling save created the draft first", async () => {
+    vi.mocked(ResumeModel.exists).mockResolvedValue(null);
+    vi.mocked(consumeRateLimitForIp).mockResolvedValue(ALLOWED);
+    vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(upsertResult(draft, true) as never);
+
+    await service.saveResumeSection({ name: "x" });
+
+    expect(refundRateLimitForIp).toHaveBeenCalledWith("anon-draft");
+  });
+
+  it("refunds the unit when the write itself fails", async () => {
+    vi.mocked(ResumeModel.exists).mockResolvedValue(null);
+    vi.mocked(consumeRateLimitForIp).mockResolvedValue(ALLOWED);
+    vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue({
+      lean: () => Promise.reject(new Error("db down")),
+    } as never);
+
+    await expect(service.saveResumeSection({ name: "x" })).rejects.toThrow("db down");
+    expect(refundRateLimitForIp).toHaveBeenCalledWith("anon-draft");
+  });
+
+  it("never touches the bucket for a signed in save", async () => {
+    vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
+    vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(queryMock(draft) as never);
+
+    await service.saveResumeSection({ name: "x" }, "6740000000000000000000a1");
+
+    expect(ResumeModel.exists).not.toHaveBeenCalled();
+    expect(consumeRateLimitForIp).not.toHaveBeenCalled();
+  });
+});
+
 describe("setSharing", () => {
   it("throws when there's no resume to share yet", async () => {
     vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
@@ -407,12 +517,36 @@ describe("canAttachPhoto", () => {
 
   // Mirrors setPhoto's upsert rule: with no resumeId there may be no
   // document yet, so an identity is the whole requirement.
-  it("is true for an identity with no resumeId, without looking for a document", async () => {
+  it("is true for an anon caller who already has a draft, without checking the limit", async () => {
     vi.mocked(getSession).mockResolvedValue(null);
     vi.mocked(cookies).mockResolvedValue(cookieJar({ jovra_anon_draft: "anon-1" }) as never);
+    vi.mocked(ResumeModel.exists).mockResolvedValue({ _id: "x" } as never);
 
     expect(await service.canAttachPhoto()).toBe(true);
-    expect(ResumeModel.findOne).not.toHaveBeenCalled();
+    expect(ResumeModel.exists).toHaveBeenCalledWith({ anonId: "anon-1" });
+    expect(hasRateLimitRoomForIp).not.toHaveBeenCalled();
+  });
+
+  // Spec 0003 AC-7: checked before the blob is stored, without spending a
+  // unit (setPhoto spends it).
+  it("is true for an anon caller with no draft while the limit has room", async () => {
+    vi.mocked(getSession).mockResolvedValue(null);
+    vi.mocked(cookies).mockResolvedValue(cookieJar({ jovra_anon_draft: "anon-1" }) as never);
+    vi.mocked(ResumeModel.exists).mockResolvedValue(null);
+    vi.mocked(hasRateLimitRoomForIp).mockResolvedValue(true);
+
+    expect(await service.canAttachPhoto()).toBe(true);
+    expect(hasRateLimitRoomForIp).toHaveBeenCalledWith("anon-draft");
+    expect(consumeRateLimitForIp).not.toHaveBeenCalled();
+  });
+
+  it("throws RateLimitedError for an anon caller with no draft once the limit is used up", async () => {
+    vi.mocked(getSession).mockResolvedValue(null);
+    vi.mocked(cookies).mockResolvedValue(cookieJar({ jovra_anon_draft: "anon-1" }) as never);
+    vi.mocked(ResumeModel.exists).mockResolvedValue(null);
+    vi.mocked(hasRateLimitRoomForIp).mockResolvedValue(false);
+
+    await expect(service.canAttachPhoto()).rejects.toBeInstanceOf(RateLimitedError);
   });
 
   it("checks an explicit resumeId against the caller's own resumes", async () => {
@@ -502,8 +636,9 @@ describe("setPhoto", () => {
     vi.mocked(getSession).mockResolvedValue(null);
     vi.mocked(cookies).mockResolvedValue(cookieJar({ jovra_anon_draft: "anon-1" }) as never);
     vi.mocked(ResumeModel.findOne).mockReturnValue(queryMock(null) as never);
+    vi.mocked(consumeRateLimitForIp).mockResolvedValue(ALLOWED);
     vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(
-      queryMock({ updatedAt: new Date("2024-01-01T00:00:00.000Z") }) as never,
+      upsertResult({ updatedAt: new Date("2024-01-01T00:00:00.000Z") }) as never,
     );
 
     const result = await service.setPhoto({
@@ -513,6 +648,33 @@ describe("setPhoto", () => {
 
     expect(result.previousPhoto).toBeNull();
     expect(result.updatedAt).toBe("2024-01-01T00:00:00.000Z");
+    // The empty previous read is the "new draft" read: one unit spent.
+    expect(consumeRateLimitForIp).toHaveBeenCalledWith("anon-draft");
+  });
+
+  it("does not count a photo set on an anon draft that already exists", async () => {
+    vi.mocked(getSession).mockResolvedValue(null);
+    vi.mocked(cookies).mockResolvedValue(cookieJar({ jovra_anon_draft: "anon-1" }) as never);
+    vi.mocked(ResumeModel.findOne).mockReturnValue(
+      queryMock({ personalDetails: { photo: null } }) as never,
+    );
+    vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(
+      upsertResult({ updatedAt: new Date() }, true) as never,
+    );
+
+    await service.setPhoto(null);
+
+    expect(consumeRateLimitForIp).not.toHaveBeenCalled();
+  });
+
+  it("refuses to create an anon draft past the limit, writing nothing", async () => {
+    vi.mocked(getSession).mockResolvedValue(null);
+    vi.mocked(cookies).mockResolvedValue(cookieJar({ jovra_anon_draft: "anon-1" }) as never);
+    vi.mocked(ResumeModel.findOne).mockReturnValue(queryMock(null) as never);
+    vi.mocked(consumeRateLimitForIp).mockResolvedValue(REFUSED);
+
+    await expect(service.setPhoto(null)).rejects.toBeInstanceOf(RateLimitedError);
+    expect(ResumeModel.findOneAndUpdate).not.toHaveBeenCalled();
   });
 
   it("returns the previous photo so the caller can delete the old blob", async () => {

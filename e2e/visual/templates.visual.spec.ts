@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "../fixtures/test";
 
 import { TEMPLATE_IDS } from "../../src/lib/validations/resume";
 import { VISUAL_RESUME_IDS } from "../env";

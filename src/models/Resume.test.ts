@@ -83,3 +83,47 @@ describe("ResumeModel schema validation", () => {
     expect(error?.errors["employment.0.startDate"]).toBeDefined();
   });
 });
+
+// What the index script (scripts/db/resume-indexes.ts) builds, and what
+// e2e/global-setup.ts builds on the e2e database, comes from this list. Pinned so a field level `index: true` cannot quietly come back and
+// give archivedAt a second definition under the same default name.
+describe("ResumeModel indexes", () => {
+  const indexes = ResumeModel.schema.indexes();
+  const byName = new Map(indexes.map(([fields, options]) => [options.name, { fields, options }]));
+
+  it("names every index explicitly", () => {
+    expect(indexes.every(([, options]) => typeof options.name === "string")).toBe(true);
+    expect([...byName.keys()].sort()).toEqual([
+      "anonId_1",
+      "anon_draft_ttl",
+      "archived_ttl",
+      "shareId_1",
+      "userId_1",
+    ]);
+  });
+
+  it("declares exactly one index on archivedAt, the 30 day TTL", () => {
+    const onArchivedAt = indexes.filter(([fields]) => "archivedAt" in fields);
+    expect(onArchivedAt).toHaveLength(1);
+    expect(byName.get("archived_ttl")).toEqual({
+      fields: { archivedAt: 1 },
+      options: expect.objectContaining({ expireAfterSeconds: 30 * 24 * 60 * 60 }),
+    });
+  });
+
+  it("expires only signed out drafts, 90 days after their last update", () => {
+    expect(byName.get("anon_draft_ttl")).toEqual({
+      fields: { updatedAt: 1 },
+      options: expect.objectContaining({
+        expireAfterSeconds: 90 * 24 * 60 * 60,
+        partialFilterExpression: { anonId: { $type: "string" } },
+      }),
+    });
+  });
+
+  it("keeps shareId unique and sparse", () => {
+    expect(byName.get("shareId_1")?.options).toEqual(
+      expect.objectContaining({ unique: true, sparse: true }),
+    );
+  });
+});

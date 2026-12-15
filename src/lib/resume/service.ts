@@ -6,6 +6,12 @@ import "server-only";
 import { getSession } from "@/lib/auth/dal";
 import { connectToDatabase } from "@/lib/db";
 import { isTrustedPhotoPathname, isTrustedPhotoUrl } from "@/lib/photo/photo-url";
+import {
+  consumeRateLimitForIp,
+  hasRateLimitRoomForIp,
+  RateLimitedError,
+  refundRateLimitForIp,
+} from "@/lib/rate-limit";
 import { sanitizeHtml, sanitizeHtmlFields } from "@/lib/sanitize-html";
 import type { ImportedResume } from "@/lib/validations/ai";
 import { objectIdSchema } from "@/lib/validations/ids";
@@ -51,6 +57,41 @@ function resumeFilter(userId: string | undefined, anonId: string | undefined, re
     return resumeId ? { _id: resumeId, userId, archivedAt: null } : null;
   }
   return anonId ? { anonId } : null;
+}
+
+// The one write that can create an anon draft, shared by saveResumeSection
+// and setPhoto. A new draft spends one `anon-draft` unit, taken before the
+// write so a refusal creates nothing. `isNew` is the caller's read of
+// "this cookie has no draft yet"; two first saves fired together can both
+// read that, so the upsert's own result decides: when it updated a draft a
+// sibling save had just created, or the write threw, the unit goes back.
+// Saves into an existing draft never touch the bucket.
+async function upsertAnonDraft(
+  anonId: string,
+  isNew: boolean,
+  update: Record<string, unknown>,
+  options: { runValidators?: boolean; context?: "query" } = {},
+) {
+  if (isNew && !(await consumeRateLimitForIp("anon-draft")).allowed) {
+    throw new RateLimitedError("anon-draft");
+  }
+  try {
+    const result = await ResumeModel.findOneAndUpdate({ anonId }, update, {
+      ...options,
+      upsert: true,
+      new: true,
+      includeResultMetadata: true,
+    }).lean();
+    if (isNew && result.lastErrorObject?.updatedExisting) {
+      await refundRateLimitForIp("anon-draft");
+    }
+    return result.value;
+  } catch (error) {
+    if (isNew) {
+      await refundRateLimitForIp("anon-draft");
+    }
+    throw error;
+  }
 }
 
 // One atomic write, not a read then a save: a draft the anon TTL deletes
@@ -229,7 +270,8 @@ export type ResumeSectionUpdate = PersonalDetailsFieldUpdate & {
 // Returns null when there is no resume the caller may write to (see
 // resumeFilter). Upsert only for an anon caller, whose draft has no
 // document until something is saved into it; whether a resumeId was sent
-// plays no part. A signed in write never creates a document, so a stale or
+// plays no part. Creating that draft can be refused by the anon draft
+// limit, which throws RateLimitedError (see upsertAnonDraft). A signed in write never creates a document, so a stale or
 // foreign id fails loudly instead of creating one at a caller-supplied id.
 // `expectedUpdatedAt` backs stale-write detection across two tabs
 // editing the same document — advisory only: the write always proceeds
@@ -265,11 +307,19 @@ export async function saveResumeSection(
   // enabling it unconditionally broke every other section's save on
   // untouched fields, so it's scoped to only the skills path (needs its
   // dedup validator to actually fire).
-  const saved = await ResumeModel.findOneAndUpdate(
-    filter,
-    { $set: input },
-    { upsert: !userId, new: true, runValidators: "skills" in input, context: "query" },
-  ).lean();
+  const runValidators = "skills" in input;
+  const saved = userId
+    ? await ResumeModel.findOneAndUpdate(
+        filter,
+        { $set: input },
+        { upsert: false, new: true, runValidators, context: "query" },
+      ).lean()
+    : await upsertAnonDraft(
+        anonId!,
+        !(await ResumeModel.exists({ anonId })),
+        { $set: input },
+        { runValidators, context: "query" },
+      );
 
   if (!saved) {
     return null;
@@ -379,17 +429,24 @@ export async function rotateShareLink(resumeId?: string) {
 // Mirrors setPhoto's upsert rule rather than inventing its own: an anon
 // caller with a cookie is enough (their draft has no document until
 // something is saved into it), and a signed in caller has to name a live
-// resume they own.
+// resume they own. An anon caller with no draft yet is about to create
+// one, so the anon draft limit is checked here too and a full bucket
+// throws RateLimitedError: no blob is stored for a draft setPhoto would
+// refuse. Only a peek; setPhoto spends the unit.
 export async function canAttachPhoto(resumeId?: string): Promise<boolean> {
   const { userId, anonId } = await resolveIdentity();
   const filter = resumeFilter(userId, anonId, resumeId);
   if (!filter) {
     return false;
   }
+  await connectToDatabase();
   if (!userId) {
+    const hasDraft = await ResumeModel.exists({ anonId });
+    if (!hasDraft && !(await hasRateLimitRoomForIp("anon-draft"))) {
+      throw new RateLimitedError("anon-draft");
+    }
     return true;
   }
-  await connectToDatabase();
   const owned = await ResumeModel.findOne(filter).select("_id").lean();
   return Boolean(owned);
 }
@@ -399,8 +456,9 @@ export async function canAttachPhoto(resumeId?: string): Promise<boolean> {
 //
 // upsert: !userId, same as saveResumeSection — an anon draft has no
 // document at all until something is saved into it. On that upsert,
-// `previous` legitimately comes back null; for a signed in caller null
-// is a real error.
+// `previous` legitimately comes back null (and is the "new draft" read
+// the anon draft limit needs); for a signed in caller null is a real
+// error.
 export async function setPhoto(photo: PhotoInput, resumeId?: string) {
   const session = await getSession();
   await connectToDatabase();
@@ -430,11 +488,10 @@ export async function setPhoto(photo: PhotoInput, resumeId?: string) {
     throw new Error("No resume to attach a photo to yet");
   }
 
-  const saved = await ResumeModel.findOneAndUpdate(
-    filter,
-    { $set: { "personalDetails.photo": photo } },
-    { upsert: !userId, new: true },
-  ).lean();
+  const update = { $set: { "personalDetails.photo": photo } };
+  const saved = userId
+    ? await ResumeModel.findOneAndUpdate(filter, update, { upsert: false, new: true }).lean()
+    : await upsertAnonDraft(anonId!, !previous, update);
 
   return {
     previousPhoto: previous?.personalDetails?.photo ?? null,

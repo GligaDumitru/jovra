@@ -41,6 +41,7 @@ vi.mock("@/lib/auth/service", () => ({
   verifyEmailToken: vi.fn(),
 }));
 vi.mock("@/lib/rate-limit", () => ({
+  RateLimitedError: class RateLimitedError extends Error {},
   consumeEmailRateLimit: vi.fn(),
   consumeRateLimitForCaller: vi.fn(),
   consumeRateLimitForIp: vi.fn(),

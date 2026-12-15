@@ -8,13 +8,16 @@ vi.mock("@/lib/photo/process-photo", async (importOriginal) => ({
   processPhoto: vi.fn(),
 }));
 vi.mock("@/lib/resume/service", () => ({ canAttachPhoto: vi.fn(), setPhoto: vi.fn() }));
-vi.mock("@/lib/rate-limit", () => ({ consumeRateLimitForCaller: vi.fn() }));
+vi.mock("@/lib/rate-limit", () => ({
+  consumeRateLimitForCaller: vi.fn(),
+  RateLimitedError: class RateLimitedError extends Error {},
+}));
 
 import { del, put } from "@vercel/blob";
 
 import { removePhotoAction, uploadPhotoAction } from "@/app/actions/photo";
 import { processPhoto, UnsupportedPhotoFormatError } from "@/lib/photo/process-photo";
-import { consumeRateLimitForCaller } from "@/lib/rate-limit";
+import { consumeRateLimitForCaller, RateLimitedError } from "@/lib/rate-limit";
 import { canAttachPhoto, setPhoto } from "@/lib/resume/service";
 
 function fakeFile({
@@ -284,6 +287,41 @@ describe("photo upload authorization ordering", () => {
 
 // The declared MIME type is the caller's claim about the bytes; the
 // container check inside processPhoto is what actually decides.
+// Spec 0003 AC-7: an anon upload that would start a new draft past the
+// anon draft limit is refused, and leaves no blob behind.
+describe("anon draft limit", () => {
+  it("refuses before anything is stored when the check says the limit is used up", async () => {
+    vi.mocked(canAttachPhoto).mockRejectedValue(new RateLimitedError("anon-draft"));
+
+    const result = await uploadPhotoAction(formDataWith("photo", fakeFile()));
+
+    expect(result).toEqual({ error: "Too many requests. Try again in a little while." });
+    expect(processPhoto).not.toHaveBeenCalled();
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it("deletes the stored blob when setPhoto is refused after the upload", async () => {
+    vi.mocked(processPhoto).mockResolvedValue(Buffer.from("jpeg"));
+    vi.mocked(put).mockResolvedValue({
+      url: "https://store.public.blob.vercel-storage.com/resume-photos/new.jpg",
+      pathname: "resume-photos/11111111-1111-1111-1111-111111111111.jpg",
+    } as never);
+    vi.mocked(setPhoto).mockRejectedValue(new RateLimitedError("anon-draft"));
+
+    const result = await uploadPhotoAction(formDataWith("photo", fakeFile()));
+
+    expect(result).toEqual({ error: "Too many requests. Try again in a little while." });
+    expect(del).toHaveBeenCalledWith("resume-photos/11111111-1111-1111-1111-111111111111.jpg");
+  });
+
+  it("still lets any other failure of the check surface", async () => {
+    vi.mocked(canAttachPhoto).mockRejectedValue(new Error("db down"));
+
+    await expect(uploadPhotoAction(formDataWith("photo", fakeFile()))).rejects.toThrow("db down");
+    expect(put).not.toHaveBeenCalled();
+  });
+});
+
 describe("photo upload format reporting", () => {
   it("reports a wrong container as a format problem, not a transient failure", async () => {
     vi.mocked(processPhoto).mockRejectedValue(new UnsupportedPhotoFormatError("svg"));

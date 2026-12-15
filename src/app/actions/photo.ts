@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import { isTrustedPhotoPathname } from "@/lib/photo/photo-url";
 import { processPhoto, UnsupportedPhotoFormatError } from "@/lib/photo/process-photo";
-import { consumeRateLimitForCaller } from "@/lib/rate-limit";
+import { consumeRateLimitForCaller, RateLimitedError } from "@/lib/rate-limit";
 import { canAttachPhoto, setPhoto } from "@/lib/resume/service";
 import { optionalResumeIdSchema } from "@/lib/validations/ids";
 import type { PhotoInput } from "@/lib/validations/resume";
@@ -16,6 +16,7 @@ import type { PhotoInput } from "@/lib/validations/resume";
 const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
 const ALLOWED_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const WRONG_FORMAT_ERROR = "Photos must be a JPEG, PNG, or WebP image.";
+const TOO_MANY_REQUESTS = "Too many requests. Try again in a little while.";
 
 // Used for both the photo being replaced (whose pathname comes back out of
 // the database, so it is re-checked rather than trusted: before the schema
@@ -71,8 +72,17 @@ export async function uploadPhotoAction(
   // cookie, or one naming someone else's resumeId, used to leave a
   // publicly readable object behind on every attempt — referenced by no
   // row, so never cleaned up, up to 20 times an hour per address.
-  if (!(await canAttachPhoto(target))) {
-    return { error: "There's no resume to attach that photo to." };
+  // It also refuses, by throwing, an anon caller whose upload would start
+  // a new draft once the anon draft limit is used up.
+  try {
+    if (!(await canAttachPhoto(target))) {
+      return { error: "There's no resume to attach that photo to." };
+    }
+  } catch (error) {
+    if (error instanceof RateLimitedError) {
+      return { error: TOO_MANY_REQUESTS };
+    }
+    throw error;
   }
 
   // Holds the blob between its creation and the database write that gives
@@ -111,6 +121,11 @@ export async function uploadPhotoAction(
     // should retry.
     if (error instanceof UnsupportedPhotoFormatError) {
       return { error: WRONG_FORMAT_ERROR };
+    }
+    // The anon draft limit filled up between the check above and setPhoto
+    // (another tab, the same address); the blob is already deleted.
+    if (error instanceof RateLimitedError) {
+      return { error: TOO_MANY_REQUESTS };
     }
     return { error: "Couldn't upload that photo. Try again." };
   }

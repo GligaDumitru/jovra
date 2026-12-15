@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures/test";
 
 import { E2E_LINK_USER, E2E_MAGIC_LINK_TOKEN, E2E_TEST_USER } from "./env";
 

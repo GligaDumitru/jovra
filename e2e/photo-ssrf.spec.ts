@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures/test";
 
 import { E2E_HOSTILE_PHOTO_URL, E2E_PHOTO_SHARE_ID, E2E_PHOTO_USER } from "./env";
 

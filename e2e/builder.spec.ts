@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "./fixtures/test";
 
 import { E2E_BUILDER_USER, E2E_REORDER_USER, E2E_SHARE_USER, HAS_BLOB_TOKEN } from "./env";
 

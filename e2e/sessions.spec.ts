@@ -1,5 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
 import { encode } from "next-auth/jwt";
+import { expect, type Page, test } from "./fixtures/test";
 
 import { E2E_BASE_URL } from "./env";
 import {

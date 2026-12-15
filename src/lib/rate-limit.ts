@@ -22,6 +22,7 @@ import { RateLimitModel } from "@/models/RateLimit";
 
 export type RateLimitBucket =
   | "ai"
+  | "anon-draft"
   | "auth-attempt"
   | "auth-attempt-account"
   | "email-reset"
@@ -46,6 +47,11 @@ const AUTH_ATTEMPT_WINDOW_MS = 15 * MINUTE;
 const POLICIES: Record<RateLimitBucket, BucketPolicy> = {
   // Each call is a model invocation billed to this account.
   ai: { limit: 20, windowMs: HOUR },
+  // New signed out drafts, keyed on the address. Each one is a stored
+  // document nobody owns yet; saves into a draft that already exists never
+  // count. Abuse prevention rather than an account attack, so it is not a
+  // security bucket below.
+  "anon-draft": { limit: 20, windowMs: HOUR },
   // Credential stuffing, not cost. Anonymous callers key on address, so
   // this has to clear a whole office behind one NAT — and the e2e suite,
   // which signs in dozens of times from a single address. 100 per 15
@@ -88,6 +94,19 @@ const SECURITY_BUCKETS: ReadonlySet<RateLimitBucket> = new Set<RateLimitBucket>(
   "email-source",
   "signup",
 ]);
+
+// Thrown by service code that is refused by a limit, for the action above
+// it to turn into its "Too many requests" result. The service cannot
+// return that result itself: its return value is the document it wrote.
+export class RateLimitedError extends Error {
+  readonly bucket: RateLimitBucket;
+
+  constructor(bucket: RateLimitBucket) {
+    super(`Rate limited: ${bucket}`);
+    this.bucket = bucket;
+    this.name = "RateLimitedError";
+  }
+}
 
 export type RateLimitResult = {
   allowed: boolean;
@@ -212,6 +231,23 @@ export async function consumeRateLimitForIp(bucket: RateLimitBucket): Promise<Ra
 
 export async function refundRateLimitForIp(bucket: RateLimitBucket): Promise<void> {
   await refundRateLimit(bucket, `ip:${await callerIp()}`);
+}
+
+// Whether the caller's address still has room in a bucket, spending none
+// of it. Never the gate itself: concurrent callers can all pass a peek
+// (see refundRateLimit), so the consume that follows stays the real check.
+// This only lets a caller skip work a refused consume would waste, such as
+// storing a photo blob only to delete it again.
+export async function hasRateLimitRoomForIp(bucket: RateLimitBucket): Promise<boolean> {
+  const { limit, windowMs } = POLICIES[bucket];
+  const windowStart = Math.floor(Date.now() / windowMs) * windowMs;
+
+  await connectToDatabase();
+
+  const doc = await RateLimitModel.findById(`${bucket}:ip:${await callerIp()}:${windowStart}`)
+    .select("count")
+    .lean();
+  return (doc?.count ?? 0) < limit;
 }
 
 // The per-account half of a password attempt. Normalized the way the User

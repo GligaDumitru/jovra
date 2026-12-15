@@ -39,6 +39,15 @@ export async function connectToDatabase() {
 
   cache.promise ??= mongoose.connect(env.MONGODB_URI, {
     serverSelectionTimeoutMS: SERVER_SELECTION_TIMEOUT_MS,
+    // The app never builds or changes an index at startup, in any
+    // environment: a new TTL index deletes data the moment it exists, and
+    // local development shares its database with production (jovra_preprod),
+    // so a dev server building one would change production with nobody
+    // looking. A failed build (two definitions under one name, as archivedAt
+    // once had) would also surface on whatever request connected first.
+    // Index changes go through scripts/db/resume-indexes.ts, run by hand;
+    // the e2e database gets its indexes from e2e/global-setup.ts.
+    autoIndex: false,
   });
 
   const attempt = cache.promise;

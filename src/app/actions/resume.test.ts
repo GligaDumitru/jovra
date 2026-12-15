@@ -16,6 +16,9 @@ vi.mock("@/lib/resume/service", () => ({
   restoreArchivedResume: vi.fn(),
   rotateShareLink: vi.fn(),
 }));
+vi.mock("@/lib/rate-limit", () => ({
+  RateLimitedError: class RateLimitedError extends Error {},
+}));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next-intl/server", () => ({
   getTranslations: vi.fn(
@@ -54,6 +57,7 @@ import {
   saveTextSettingsAction,
   setSharingAction,
 } from "@/app/actions/resume";
+import { RateLimitedError } from "@/lib/rate-limit";
 import {
   archiveResume,
   createResume,
@@ -281,6 +285,35 @@ describe("saveEducationAction", () => {
       },
     ]);
     expect(result).toEqual({ error: "That resume could no longer be found." });
+  });
+});
+
+// Spec 0003 AC-7: the service throws when an anon caller's first save would
+// start a draft past the anon draft limit; every save action reports it
+// with the existing message instead of failing.
+describe("anon draft limit", () => {
+  it("returns the rate limit message from a content save", async () => {
+    vi.mocked(saveResumeSection).mockRejectedValue(new RateLimitedError("anon-draft"));
+
+    const result = await saveEmploymentAction([]);
+
+    expect(result).toEqual({ error: "Too many requests. Try again in a little while." });
+  });
+
+  it("returns the rate limit message from a single value save", async () => {
+    vi.mocked(saveResumeSection).mockRejectedValue(new RateLimitedError("anon-draft"));
+
+    expect(await saveTemplateAction("minimal")).toEqual({
+      error: "Too many requests. Try again in a little while.",
+    });
+  });
+
+  it("returns the rate limit message from the skills save, past its own catch", async () => {
+    vi.mocked(saveResumeSection).mockRejectedValue(new RateLimitedError("anon-draft"));
+
+    expect(await saveSkillsAction([{ id: "1", name: "Go", level: null }])).toEqual({
+      error: "Too many requests. Try again in a little while.",
+    });
   });
 });
 

@@ -5,6 +5,7 @@ import { getTranslations } from "next-intl/server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
+import { RateLimitedError } from "@/lib/rate-limit";
 import {
   archiveResume,
   createResume,
@@ -80,6 +81,24 @@ export type SaveResult = { error?: string; updatedAt?: string; conflict?: boolea
 // at runtime, so every argument is parsed here before anything else runs.
 // A bad argument gets the action's normal error result, never a throw.
 const NOT_FOUND = "That resume could no longer be found.";
+const TOO_MANY_REQUESTS = "Too many requests. Try again in a little while.";
+
+// saveResumeSection with both of its refusals as this file's error result:
+// no resume the caller may write to, and an anon caller whose new draft the
+// anon draft limit refused (a throw in the service, since its return value
+// is the document). Any other throw is a real failure and stays one.
+async function saveSection(
+  ...args: Parameters<typeof saveResumeSection>
+): Promise<{ error: string } | NonNullable<Awaited<ReturnType<typeof saveResumeSection>>>> {
+  try {
+    return (await saveResumeSection(...args)) ?? { error: NOT_FOUND };
+  } catch (error) {
+    if (error instanceof RateLimitedError) {
+      return { error: TOO_MANY_REQUESTS };
+    }
+    throw error;
+  }
+}
 
 const saveTargetSchema = z.object({
   resumeId: optionalResumeIdSchema,
@@ -136,9 +155,9 @@ export async function savePersonalDetailsAction(
     Object.entries(parsed.data).map(([key, value]) => [`personalDetails.${key}`, value]),
   ) as ResumeSectionUpdate;
 
-  const saved = await saveResumeSection(fields, target.resumeId, target.expectedUpdatedAt);
-  if (!saved) {
-    return { error: NOT_FOUND };
+  const saved = await saveSection(fields, target.resumeId, target.expectedUpdatedAt);
+  if ("error" in saved) {
+    return saved;
   }
   return { updatedAt: saved.updatedAt.toISOString(), conflict: saved.conflict };
 }
@@ -162,13 +181,13 @@ export async function saveLinksAction(
   // saves no longer replace the whole subdocument (they must not touch
   // the photo), so without this a legacy resume whose links are later all
   // removed would have its old website reappear as a link on next read.
-  const saved = await saveResumeSection(
+  const saved = await saveSection(
     { links: parsed.data, "personalDetails.website": "" },
     target.resumeId,
     target.expectedUpdatedAt,
   );
-  if (!saved) {
-    return { error: NOT_FOUND };
+  if ("error" in saved) {
+    return saved;
   }
   return { updatedAt: saved.updatedAt.toISOString(), conflict: saved.conflict };
 }
@@ -193,9 +212,9 @@ export async function saveEmploymentAction(
     ...entry,
     description: sanitizeHtml(entry.description),
   }));
-  const saved = await saveResumeSection({ employment }, target.resumeId, target.expectedUpdatedAt);
-  if (!saved) {
-    return { error: NOT_FOUND };
+  const saved = await saveSection({ employment }, target.resumeId, target.expectedUpdatedAt);
+  if ("error" in saved) {
+    return saved;
   }
   return { updatedAt: saved.updatedAt.toISOString(), conflict: saved.conflict };
 }
@@ -218,9 +237,9 @@ export async function saveEducationAction(
     ...entry,
     description: sanitizeHtml(entry.description),
   }));
-  const saved = await saveResumeSection({ education }, target.resumeId, target.expectedUpdatedAt);
-  if (!saved) {
-    return { error: NOT_FOUND };
+  const saved = await saveSection({ education }, target.resumeId, target.expectedUpdatedAt);
+  if ("error" in saved) {
+    return saved;
   }
   return { updatedAt: saved.updatedAt.toISOString(), conflict: saved.conflict };
 }
@@ -240,13 +259,13 @@ export async function saveSkillsAction(
   }
 
   try {
-    const saved = await saveResumeSection(
+    const saved = await saveSection(
       { skills: parsed.data },
       target.resumeId,
       target.expectedUpdatedAt,
     );
-    if (!saved) {
-      return { error: NOT_FOUND };
+    if ("error" in saved) {
+      return saved;
     }
     return { updatedAt: saved.updatedAt.toISOString(), conflict: saved.conflict };
   } catch (error) {
@@ -272,13 +291,13 @@ export async function saveLanguagesAction(
     return { error: await invalidInputError(parsed.error, "Check the form for errors.") };
   }
 
-  const saved = await saveResumeSection(
+  const saved = await saveSection(
     { languages: parsed.data },
     target.resumeId,
     target.expectedUpdatedAt,
   );
-  if (!saved) {
-    return { error: NOT_FOUND };
+  if ("error" in saved) {
+    return saved;
   }
   return { updatedAt: saved.updatedAt.toISOString(), conflict: saved.conflict };
 }
@@ -301,13 +320,9 @@ export async function saveCustomSectionsAction(
     ...section,
     items: section.items.map((item) => ({ ...item, description: sanitizeHtml(item.description) })),
   }));
-  const saved = await saveResumeSection(
-    { customSections },
-    target.resumeId,
-    target.expectedUpdatedAt,
-  );
-  if (!saved) {
-    return { error: NOT_FOUND };
+  const saved = await saveSection({ customSections }, target.resumeId, target.expectedUpdatedAt);
+  if ("error" in saved) {
+    return saved;
   }
   return { updatedAt: saved.updatedAt.toISOString(), conflict: saved.conflict };
 }
@@ -326,13 +341,13 @@ export async function saveSectionOrderAction(
     return { error: await invalidInputError(parsed.error, "Check the section order.") };
   }
 
-  const saved = await saveResumeSection(
+  const saved = await saveSection(
     { sectionOrder: parsed.data },
     target.resumeId,
     target.expectedUpdatedAt,
   );
-  if (!saved) {
-    return { error: NOT_FOUND };
+  if ("error" in saved) {
+    return saved;
   }
   return { updatedAt: saved.updatedAt.toISOString(), conflict: saved.conflict };
 }
@@ -347,9 +362,9 @@ export async function saveResumeNameAction(input: string, resumeId?: string): Pr
     return { error: parsed.error.issues[0]?.message ?? "Invalid name." };
   }
 
-  const saved = await saveResumeSection({ name: parsed.data }, target.resumeId);
-  if (!saved) {
-    return { error: NOT_FOUND };
+  const saved = await saveSection({ name: parsed.data }, target.resumeId);
+  if ("error" in saved) {
+    return saved;
   }
   return { updatedAt: saved.updatedAt.toISOString() };
 }
@@ -367,9 +382,9 @@ export async function saveAccentColorAction(
     return { error: "Use a hex color like #2563eb." };
   }
 
-  const saved = await saveResumeSection({ accentColor: parsed.data }, target.resumeId);
-  if (!saved) {
-    return { error: NOT_FOUND };
+  const saved = await saveSection({ accentColor: parsed.data }, target.resumeId);
+  if ("error" in saved) {
+    return saved;
   }
   return { updatedAt: saved.updatedAt.toISOString() };
 }
@@ -388,9 +403,9 @@ export async function saveSkillsShowLevelAction(
   if (!parsed.success) {
     return { error: NOT_FOUND };
   }
-  const saved = await saveResumeSection({ skillsShowLevel: parsed.data }, target.resumeId);
-  if (!saved) {
-    return { error: NOT_FOUND };
+  const saved = await saveSection({ skillsShowLevel: parsed.data }, target.resumeId);
+  if ("error" in saved) {
+    return saved;
   }
   return { updatedAt: saved.updatedAt.toISOString() };
 }
@@ -407,9 +422,9 @@ export async function saveLanguagesShowLevelAction(
   if (!parsed.success) {
     return { error: NOT_FOUND };
   }
-  const saved = await saveResumeSection({ languagesShowLevel: parsed.data }, target.resumeId);
-  if (!saved) {
-    return { error: NOT_FOUND };
+  const saved = await saveSection({ languagesShowLevel: parsed.data }, target.resumeId);
+  if ("error" in saved) {
+    return saved;
   }
   return { updatedAt: saved.updatedAt.toISOString() };
 }
@@ -428,13 +443,13 @@ export async function saveTextSettingsAction(
     return { error: "Check the text settings." };
   }
 
-  const saved = await saveResumeSection(
+  const saved = await saveSection(
     { textSettings: parsed.data },
     target.resumeId,
     target.expectedUpdatedAt,
   );
-  if (!saved) {
-    return { error: NOT_FOUND };
+  if ("error" in saved) {
+    return saved;
   }
   return { updatedAt: saved.updatedAt.toISOString(), conflict: saved.conflict };
 }
@@ -453,13 +468,13 @@ export async function saveLayoutSettingsAction(
     return { error: "Check the layout settings." };
   }
 
-  const saved = await saveResumeSection(
+  const saved = await saveSection(
     { layoutSettings: parsed.data },
     target.resumeId,
     target.expectedUpdatedAt,
   );
-  if (!saved) {
-    return { error: NOT_FOUND };
+  if ("error" in saved) {
+    return saved;
   }
   return { updatedAt: saved.updatedAt.toISOString(), conflict: saved.conflict };
 }
@@ -477,9 +492,9 @@ export async function saveTemplateAction(
     return { error: "Invalid template." };
   }
 
-  const saved = await saveResumeSection({ templateId: parsed.data }, target.resumeId);
-  if (!saved) {
-    return { error: NOT_FOUND };
+  const saved = await saveSection({ templateId: parsed.data }, target.resumeId);
+  if ("error" in saved) {
+    return saved;
   }
   return { updatedAt: saved.updatedAt.toISOString() };
 }
@@ -498,13 +513,13 @@ export async function saveCoverLetterAction(
     return { error: "Check the cover letter for errors." };
   }
 
-  const saved = await saveResumeSection(
+  const saved = await saveSection(
     { coverLetter: { ...parsed.data, body: sanitizeHtml(parsed.data.body) } },
     target.resumeId,
     target.expectedUpdatedAt,
   );
-  if (!saved) {
-    return { error: NOT_FOUND };
+  if ("error" in saved) {
+    return saved;
   }
   return { updatedAt: saved.updatedAt.toISOString(), conflict: saved.conflict };
 }
