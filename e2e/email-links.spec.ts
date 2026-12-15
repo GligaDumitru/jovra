@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "./fixtures/test";
 
 import { E2E_RESET_TOKEN, E2E_RESET_USER, E2E_VERIFY_TOKEN, E2E_VERIFY_USER } from "./env";
 

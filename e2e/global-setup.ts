@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import bcrypt from "bcryptjs";
 import mongoose from "mongoose";
 
+import { DeletedResumeEntryModel } from "../src/models/DeletedResumeEntry";
 import { RateLimitModel } from "../src/models/RateLimit";
 import { ResumeModel } from "../src/models/Resume";
 import { UserModel } from "../src/models/User";
@@ -60,6 +61,16 @@ async function seedUser(user: { email: string; password: string; name: string })
 // documents can be reset to a known state here without racing each other.
 export default async function globalSetup() {
   await mongoose.connect(E2E_MONGODB_URI);
+
+  // The app never builds indexes (autoIndex is off everywhere, see
+  // src/lib/db.ts), so the e2e database gets them here: the unique shareId
+  // index and the TTL indexes (anon_draft_ttl, archived_ttl) exist for the
+  // suite exactly as the models declare them. syncIndexes also drops an
+  // index the model no longer declares, such as a plain archivedAt index
+  // left from before archived_ttl, which would otherwise block the build.
+  // Safe only because this is the dedicated e2e database.
+  await ResumeModel.syncIndexes();
+  await DeletedResumeEntryModel.syncIndexes();
 
   // Rate-limit counters are per fixed window, so a second run inside the
   // same hour would otherwise start against a partly-spent budget — and

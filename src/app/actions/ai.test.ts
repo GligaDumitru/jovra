@@ -23,6 +23,8 @@ import { getActiveResume } from "@/lib/resume/service";
 import { AI_BULLET_MAX_CHARS, AI_JOB_DESCRIPTION_MAX_CHARS } from "@/lib/validations/ai";
 import { COVER_LETTER_TONES } from "@/lib/validations/resume";
 
+const RESUME_ID = "64b000000000000000000001";
+
 beforeEach(() => {
   vi.resetAllMocks();
   // Reset first: the limiter defaults to "allowed" for every spec that
@@ -112,7 +114,7 @@ describe("critiqueResumeAction", () => {
     };
     vi.mocked(generateObject).mockResolvedValue({ object: critique } as never);
 
-    const result = await critiqueResumeAction("r1");
+    const result = await critiqueResumeAction(RESUME_ID);
 
     expect(result).toEqual({ data: critique });
   });
@@ -140,7 +142,7 @@ describe("analyzeJobDescriptionAction", () => {
     const gap = { matchedKeywords: ["React"], missingKeywords: ["Kubernetes"] };
     vi.mocked(generateObject).mockResolvedValue({ object: gap } as never);
 
-    const result = await analyzeJobDescriptionAction("We need a React expert", "r1");
+    const result = await analyzeJobDescriptionAction("We need a React expert", RESUME_ID);
 
     expect(result).toEqual({ data: gap });
   });
@@ -167,7 +169,7 @@ describe("generateCoverLetterAction", () => {
     vi.mocked(getActiveResume).mockResolvedValue({ personalDetails: {} } as never);
     vi.mocked(generateText).mockResolvedValue({ text: "<p>Dear...</p>" } as never);
 
-    await generateCoverLetterAction("job description", "r1", "brief");
+    await generateCoverLetterAction("job description", RESUME_ID, "brief");
 
     const call = vi.mocked(generateText).mock.calls[0][0] as { system: string };
     expect(call.system).toContain("Tone: brief");
@@ -249,7 +251,7 @@ describe("generateCoverLetterAction tone validation", () => {
   // — a miss yields undefined and a key like "__proto__" an object that
   // stringifies harmlessly — but the prompt should be total.
   it("falls back to the base prompt for an unrecognised tone", async () => {
-    await generateCoverLetterAction("job description", "r1", "__proto__" as never);
+    await generateCoverLetterAction("job description", RESUME_ID, "__proto__" as never);
 
     const call = vi.mocked(generateText).mock.calls[0][0] as { system: string };
     expect(call.system).toContain("You write concise, specific cover letters");
@@ -260,9 +262,48 @@ describe("generateCoverLetterAction tone validation", () => {
   it("still applies every real tone", async () => {
     for (const tone of COVER_LETTER_TONES) {
       vi.mocked(generateText).mockClear();
-      await generateCoverLetterAction("job description", "r1", tone);
+      await generateCoverLetterAction("job description", RESUME_ID, tone);
       const call = vi.mocked(generateText).mock.calls[0][0] as { system: string };
       expect(call.system).toContain("Tone:");
     }
+  });
+});
+
+// Every argument is parsed before the rate limiter or the database is
+// touched: a hostile id is refused with the action's normal "no resume"
+// error, and costs the caller nothing.
+describe("AI action argument parsing", () => {
+  const hostileIds: unknown[] = [{ $ne: null }, "not-an-id", 42, ["a"]];
+
+  it.each(hostileIds)("critiqueResumeAction refuses resumeId %j", async (resumeId) => {
+    const result = await critiqueResumeAction(resumeId as string);
+    expect(result.error).toBe("Nothing to critique yet — fill in your resume first.");
+    expect(consumeRateLimitForCaller).not.toHaveBeenCalled();
+    expect(getActiveResume).not.toHaveBeenCalled();
+  });
+
+  it.each(hostileIds)("analyzeJobDescriptionAction refuses resumeId %j", async (resumeId) => {
+    const result = await analyzeJobDescriptionAction("React", resumeId as string);
+    expect(result.error).toBe("Fill in your resume first.");
+    expect(consumeRateLimitForCaller).not.toHaveBeenCalled();
+    expect(getActiveResume).not.toHaveBeenCalled();
+  });
+
+  it.each(hostileIds)("generateCoverLetterAction refuses resumeId %j", async (resumeId) => {
+    const result = await generateCoverLetterAction("React", resumeId as string);
+    expect(result.error).toBe("Fill in your resume first — the draft is built from it.");
+    expect(consumeRateLimitForCaller).not.toHaveBeenCalled();
+    expect(getActiveResume).not.toHaveBeenCalled();
+  });
+
+  it("refuses an oversized bullet without spending the caller's AI budget", async () => {
+    await rewriteBulletAction("x".repeat(AI_BULLET_MAX_CHARS + 1));
+    expect(consumeRateLimitForCaller).not.toHaveBeenCalled();
+  });
+
+  it("refuses a non string job description without spending the caller's AI budget", async () => {
+    const result = await analyzeJobDescriptionAction({ $gt: "" } as never);
+    expect(result.error).toBeDefined();
+    expect(consumeRateLimitForCaller).not.toHaveBeenCalled();
   });
 });

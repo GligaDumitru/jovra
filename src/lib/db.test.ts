@@ -2,15 +2,34 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("mongoose", async (importOriginal) => {
   const { default: mongoose } = await importOriginal<typeof import("mongoose")>();
-  return { default: { connect: vi.fn(), Error: mongoose.Error, mongo: mongoose.mongo } };
+  return {
+    default: { connect: vi.fn(), set: vi.fn(), Error: mongoose.Error, mongo: mongoose.mongo },
+  };
 });
-vi.mock("@/lib/env", () => ({ env: { MONGODB_URI: "mongodb://localhost/test" } }));
+const env = vi.hoisted(() => ({
+  MONGODB_URI: "mongodb://localhost/test",
+  NODE_ENV: "test" as string,
+}));
+vi.mock("@/lib/env", () => ({ env }));
 
 beforeEach(() => {
   vi.resetAllMocks();
   vi.resetModules();
+  env.NODE_ENV = "test";
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   (global as any).mongooseCache = undefined;
+});
+
+describe("query filter sanitizing", () => {
+  // Spec 0003 AC-4: on for every query, from the moment this module loads.
+  it("turns sanitizeFilter on when the module loads, before any connection", async () => {
+    const mongoose = (await import("mongoose")).default;
+
+    await import("@/lib/db");
+
+    expect(mongoose.set).toHaveBeenCalledWith("sanitizeFilter", true);
+    expect(mongoose.connect).not.toHaveBeenCalled();
+  });
 });
 
 describe("connectToDatabase", () => {
@@ -28,7 +47,24 @@ describe("connectToDatabase", () => {
     expect(mongoose.connect).toHaveBeenCalledTimes(1);
     expect(mongoose.connect).toHaveBeenCalledWith("mongodb://localhost/test", {
       serverSelectionTimeoutMS: 5000,
+      autoIndex: false,
     });
+  });
+
+  // Spec 0003 AC-9: the app never builds indexes at startup, development
+  // included (it shares production's database); the index script owns that.
+  it("turns autoIndex off in development too", async () => {
+    env.NODE_ENV = "development";
+    const mongoose = (await import("mongoose")).default;
+    vi.mocked(mongoose.connect).mockResolvedValue({ readyState: 1 } as never);
+
+    const { connectToDatabase } = await import("@/lib/db");
+    await connectToDatabase();
+
+    expect(mongoose.connect).toHaveBeenCalledWith(
+      "mongodb://localhost/test",
+      expect.objectContaining({ autoIndex: false }),
+    );
   });
 
   it("reuses an in-flight connection promise for concurrent callers", async () => {

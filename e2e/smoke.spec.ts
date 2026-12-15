@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures/test";
 
 // Proves the E2E pipeline itself works (production build, webServer,
 // browser, DB connection) before any real flow specs are layered on top.

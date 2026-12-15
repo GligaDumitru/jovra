@@ -44,7 +44,7 @@ export async function GET(request: Request) {
       ? resume.layoutSettings.marginTopBottom * 96
       : undefined,
   });
-  await markResumeExported(resumeId).catch((error: unknown) => console.error(error));
+  await markResumeExported(String(resume._id)).catch((error: unknown) => console.error(error));
 
   const fullName = resume.personalDetails.fullName || "resume";
   return new Response(new Uint8Array(pdf), {

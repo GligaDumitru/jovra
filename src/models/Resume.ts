@@ -163,8 +163,8 @@ const resumeSchema = new Schema(
     // Exactly one of userId/anonId is set. anonId is cleared once claimed by a
     // logged-in user (see src/lib/resume/service.ts) so a stale cookie can't
     // re-claim an already-attached draft.
-    userId: { type: Schema.Types.ObjectId, ref: "User", default: null, index: true },
-    anonId: { type: String, default: null, index: true },
+    userId: { type: Schema.Types.ObjectId, ref: "User", default: null },
+    anonId: { type: String, default: null },
     // User-facing label, not part of any section's content.
     name: { type: String, default: "Resume" },
     templateId: {
@@ -230,7 +230,7 @@ const resumeSchema = new Schema(
     // fields genuinely absent, not ones explicitly `null`. Defaulting to
     // null would collide every never-shared resume on that same null value
     // (caused a real production incident before this was fixed).
-    shareId: { type: String, unique: true, sparse: true },
+    shareId: { type: String },
     sharingEnabled: { type: Boolean, default: false },
     // A share link that never expires is a credential with no end date:
     // it outlives the job hunt it was made for, and the only way to stop
@@ -242,14 +242,44 @@ const resumeSchema = new Schema(
     // Soft-delete, 30-day TTL (MongoDB only expires documents with a real
     // Date here, so `null` is permanently exempt). Longer than
     // DeletedResumeEntry's 24h since a whole resume is costlier to lose.
-    archivedAt: { type: Date, default: null, index: true },
+    archivedAt: { type: Date, default: null },
     // Set by the export routes; powers "last exported" on the dashboard.
     lastExportedAt: { type: Date, default: null },
   },
   { timestamps: true },
 );
 
-const ARCHIVED_RESUME_RETENTION_SECONDS = 30 * 24 * 60 * 60;
-resumeSchema.index({ archivedAt: 1 }, { expireAfterSeconds: ARCHIVED_RESUME_RETENTION_SECONDS });
+// Every index is declared here, by name, and none on a field: a field's
+// `index: true` and a schema index on the same key used to give MongoDB two
+// definitions under one default name, so the archivedAt TTL never got
+// built (a plain index won and the TTL failed). The app does not build
+// these at startup (autoIndex is off, see src/lib/db.ts);
+// scripts/db/resume-indexes.ts reports the live ones and applies changes.
+// The first three keep MongoDB's default names, which is what they are
+// already called on every existing database.
+const DAY_SECONDS = 24 * 60 * 60;
+export const ARCHIVED_RESUME_RETENTION_SECONDS = 30 * DAY_SECONDS;
+export const ANON_DRAFT_RETENTION_SECONDS = 90 * DAY_SECONDS;
+
+resumeSchema.index({ userId: 1 }, { name: "userId_1" });
+resumeSchema.index({ anonId: 1 }, { name: "anonId_1" });
+// Sparse, with no `default` on the field (see shareId above).
+resumeSchema.index({ shareId: 1 }, { name: "shareId_1", unique: true, sparse: true });
+resumeSchema.index(
+  { archivedAt: 1 },
+  { name: "archived_ttl", expireAfterSeconds: ARCHIVED_RESUME_RETENTION_SECONDS },
+);
+// Signed out drafts nobody has touched for 90 days. Only documents with a
+// string anonId are in this index; claiming a draft sets anonId to null,
+// which takes it out, so an account's resumes are never expired by it.
+// updatedAt is renewed by every save (Mongoose timestamps).
+resumeSchema.index(
+  { updatedAt: 1 },
+  {
+    name: "anon_draft_ttl",
+    expireAfterSeconds: ANON_DRAFT_RETENTION_SECONDS,
+    partialFilterExpression: { anonId: { $type: "string" } },
+  },
+);
 
 export const ResumeModel = models.Resume ?? model("Resume", resumeSchema);

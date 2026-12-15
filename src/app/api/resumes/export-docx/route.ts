@@ -40,7 +40,7 @@ export async function GET(request: Request) {
     sectionOrder: resume.sectionOrder ?? defaultSectionOrder,
     dateFormat: resume.layoutSettings?.dateFormat ?? "iso",
   });
-  await markResumeExported(resumeId).catch((error: unknown) => console.error(error));
+  await markResumeExported(String(resume._id)).catch((error: unknown) => console.error(error));
 
   const fullName = resume.personalDetails.fullName || "resume";
   return new Response(new Uint8Array(docx), {

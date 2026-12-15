@@ -5,6 +5,11 @@ import { Schema, model, models } from "mongoose";
 // self-purging via the TTL index below.
 const RETENTION_SECONDS = 60 * 60 * 24; // 24h same-day regret window
 
+// The most "recently deleted" entries one resume keeps. Past it, a deletion
+// still happens but is not recorded, so it cannot be undone. Bounds what
+// one account can store here; entries expire after 24h anyway.
+export const MAX_DELETED_ENTRIES_PER_RESUME = 100;
+
 const deletedResumeEntrySchema = new Schema({
   userId: { type: Schema.Types.ObjectId, ref: "User", default: null, index: true },
   anonId: { type: String, default: null, index: true },

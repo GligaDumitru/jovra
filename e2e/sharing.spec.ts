@@ -1,11 +1,15 @@
-import { expect, test } from "@playwright/test";
+import { randomBytes } from "node:crypto";
 
+import { expect, test } from "./fixtures/test";
+
+import { ResumeModel } from "../src/models/Resume";
 import {
   E2E_EXPIRED_SHARE_ID,
   E2E_SHARE_PAGINATED_USER,
   E2E_SHARE_ROTATE_USER,
   E2E_SHARE_USER,
 } from "./env";
+import { connectAccounts, createAccount, disconnectAccounts } from "./fixtures/accounts";
 
 test("enabling sharing produces a working public link, disabling it 404s that link", async ({
   page,
@@ -237,4 +241,53 @@ test("a share link past its expiry no longer resolves", async ({ page }) => {
   // would prove less than seeding the state the clock produces.
   await page.goto(`/r/${E2E_EXPIRED_SHARE_ID}`);
   await expect(page.getByRole("heading", { name: "This page didn't make the cut" })).toBeVisible();
+});
+
+test.describe("hidden private fields", () => {
+  test.beforeAll(connectAccounts);
+  test.afterAll(disconnectAccounts);
+
+  // The share page passes personalDetails to a client component, so anything
+  // in it reaches the browser in the React payload even when nothing on the
+  // page shows it. Checks the raw response body, not what is visible.
+  test("a shared resume sends no hidden date of birth, marital status or photo", async ({
+    page,
+    request,
+  }) => {
+    const account = await createAccount("share-hidden");
+    const shareId = `e2ehidden${randomBytes(6).toString("hex")}`;
+    const photoPath = "resume-photos/22222222-2222-4222-8222-222222222222.jpg";
+    await ResumeModel.create({
+      userId: account.id,
+      name: "Hidden Fields Resume",
+      templateId: "minimal",
+      personalDetails: {
+        fullName: "E2E Hidden Fields",
+        dateOfBirth: "1901-02-03",
+        showDateOfBirth: false,
+        maritalStatus: "Hiddenmaritalvalue",
+        showMaritalStatus: false,
+        photo: {
+          url: `https://e2estore.public.blob.vercel-storage.com/${photoPath}`,
+          pathname: photoPath,
+        },
+        showPhoto: false,
+      },
+      shareId,
+      sharingEnabled: true,
+      shareExpiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+    });
+
+    const response = await request.get(`/r/${shareId}`);
+    expect(response.status()).toBe(200);
+    const body = await response.text();
+    expect(body).toContain("E2E Hidden Fields");
+    expect(body).not.toContain("1901-02-03");
+    expect(body).not.toContain("Hiddenmaritalvalue");
+    expect(body).not.toContain("22222222-2222-4222-8222-222222222222");
+
+    // What the page shows does not change: the name is there, the three are not.
+    await page.goto(`/r/${shareId}`);
+    await expect(page.getByRole("heading", { name: "E2E Hidden Fields" })).toBeVisible();
+  });
 });

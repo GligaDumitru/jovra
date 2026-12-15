@@ -134,7 +134,8 @@
     "exportDocx": "Export DOCX",
     "exportingPdf": "Exporting PDF…",
     "exportingDocx": "Exporting DOCX…",
-    "exportFailed": "Couldn't export your resume. Try again."
+    "exportFailed": "Couldn't export your resume. Try again.",
+    "sectionCapError": "This section can hold up to {max} entries."
   },
   "ShareDialog": {
     "share": "Share",

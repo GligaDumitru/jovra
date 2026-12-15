@@ -134,7 +134,8 @@
     "exportDocx": "Exportă DOCX",
     "exportingPdf": "Se exportă PDF-ul…",
     "exportingDocx": "Se exportă DOCX-ul…",
-    "exportFailed": "CV-ul nu a putut fi exportat. Încearcă din nou."
+    "exportFailed": "CV-ul nu a putut fi exportat. Încearcă din nou.",
+    "sectionCapError": "Această secțiune poate conține cel mult {max} intrări."
   },
   "ShareDialog": {
     "share": "Distribuie",

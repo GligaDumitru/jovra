@@ -2,11 +2,13 @@
 
 import { del, put } from "@vercel/blob";
 import { randomUUID } from "node:crypto";
+import { z } from "zod";
 
 import { isTrustedPhotoPathname } from "@/lib/photo/photo-url";
 import { processPhoto, UnsupportedPhotoFormatError } from "@/lib/photo/process-photo";
-import { consumeRateLimitForCaller } from "@/lib/rate-limit";
+import { consumeRateLimitForCaller, RateLimitedError } from "@/lib/rate-limit";
 import { canAttachPhoto, setPhoto } from "@/lib/resume/service";
+import { optionalResumeIdSchema } from "@/lib/validations/ids";
 import type { PhotoInput } from "@/lib/validations/resume";
 
 // Kept separate from actions/resume.ts — a discrete upload/delete flow
@@ -14,6 +16,7 @@ import type { PhotoInput } from "@/lib/validations/resume";
 const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
 const ALLOWED_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const WRONG_FORMAT_ERROR = "Photos must be a JPEG, PNG, or WebP image.";
+const TOO_MANY_REQUESTS = "Too many requests. Try again in a little while.";
 
 // Used for both the photo being replaced (whose pathname comes back out of
 // the database, so it is re-checked rather than trusted: before the schema
@@ -36,6 +39,14 @@ export async function uploadPhotoAction(
   formData: FormData,
   resumeId?: string,
 ): Promise<{ photo: PhotoInput; updatedAt: string | null } | { error: string }> {
+  // Parsed before anything reads the database: an action argument is
+  // whatever the caller sent, not what the signature says.
+  const parsedId = optionalResumeIdSchema.safeParse(resumeId);
+  if (!parsedId.success || !z.instanceof(FormData).safeParse(formData).success) {
+    return { error: "There's no resume to attach that photo to." };
+  }
+  const target = parsedId.data;
+
   // 8MB apiece, resized through sharp and stored in blob storage.
   const limit = await consumeRateLimitForCaller("upload");
   if (!limit.allowed) {
@@ -61,8 +72,17 @@ export async function uploadPhotoAction(
   // cookie, or one naming someone else's resumeId, used to leave a
   // publicly readable object behind on every attempt — referenced by no
   // row, so never cleaned up, up to 20 times an hour per address.
-  if (!(await canAttachPhoto(resumeId))) {
-    return { error: "There's no resume to attach that photo to." };
+  // It also refuses, by throwing, an anon caller whose upload would start
+  // a new draft once the anon draft limit is used up.
+  try {
+    if (!(await canAttachPhoto(target))) {
+      return { error: "There's no resume to attach that photo to." };
+    }
+  } catch (error) {
+    if (error instanceof RateLimitedError) {
+      return { error: TOO_MANY_REQUESTS };
+    }
+    throw error;
   }
 
   // Holds the blob between its creation and the database write that gives
@@ -83,7 +103,7 @@ export async function uploadPhotoAction(
     });
 
     uploaded = { url: blob.url, pathname: blob.pathname };
-    const { previousPhoto, updatedAt } = await setPhoto(uploaded, resumeId);
+    const { previousPhoto, updatedAt } = await setPhoto(uploaded, target);
     await deletePhotoBlob(previousPhoto);
 
     return { photo: uploaded, updatedAt };
@@ -102,6 +122,11 @@ export async function uploadPhotoAction(
     if (error instanceof UnsupportedPhotoFormatError) {
       return { error: WRONG_FORMAT_ERROR };
     }
+    // The anon draft limit filled up between the check above and setPhoto
+    // (another tab, the same address); the blob is already deleted.
+    if (error instanceof RateLimitedError) {
+      return { error: TOO_MANY_REQUESTS };
+    }
     return { error: "Couldn't upload that photo. Try again." };
   }
 }
@@ -109,8 +134,12 @@ export async function uploadPhotoAction(
 export async function removePhotoAction(
   resumeId?: string,
 ): Promise<{ error: string } | { updatedAt: string | null }> {
+  const parsedId = optionalResumeIdSchema.safeParse(resumeId);
+  if (!parsedId.success) {
+    return { error: "Couldn't remove that photo." };
+  }
   try {
-    const { previousPhoto, updatedAt } = await setPhoto(null, resumeId);
+    const { previousPhoto, updatedAt } = await setPhoto(null, parsedId.data);
     await deletePhotoBlob(previousPhoto);
     return { updatedAt };
   } catch (error) {

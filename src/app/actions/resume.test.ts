@@ -14,8 +14,18 @@ vi.mock("@/lib/resume/service", () => ({
   renameResume: vi.fn(),
   archiveResume: vi.fn(),
   restoreArchivedResume: vi.fn(),
+  rotateShareLink: vi.fn(),
+}));
+vi.mock("@/lib/rate-limit", () => ({
+  RateLimitedError: class RateLimitedError extends Error {},
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next-intl/server", () => ({
+  getTranslations: vi.fn(
+    async () => (key: string, values?: { max: number }) =>
+      key === "sectionCapError" ? `This section can hold up to ${values?.max} entries.` : key,
+  ),
+}));
 
 import {
   archiveResumeAction,
@@ -28,6 +38,7 @@ import {
   renameResumeAction,
   restoreArchivedResumeAction,
   restoreDeletedEntryAction,
+  rotateShareLinkAction,
   saveAccentColorAction,
   saveCoverLetterAction,
   saveCustomSectionsAction,
@@ -46,15 +57,18 @@ import {
   saveTextSettingsAction,
   setSharingAction,
 } from "@/app/actions/resume";
+import { RateLimitedError } from "@/lib/rate-limit";
 import {
   archiveResume,
   createResume,
   createResumeFromOnboarding,
   duplicateResume,
   getRecentlyDeletedEntries,
+  recordDeletedEntry,
   renameResume,
   restoreArchivedResume,
   restoreDeletedEntry,
+  rotateShareLink,
   saveResumeSection,
   setSharing,
 } from "@/lib/resume/service";
@@ -80,7 +94,10 @@ describe("savePersonalDetailsAction", () => {
 
   it("reports 'resume not found' when the service returns null", async () => {
     vi.mocked(saveResumeSection).mockResolvedValue(null);
-    const result = await savePersonalDetailsAction(defaultPersonalDetails, "r1");
+    const result = await savePersonalDetailsAction(
+      defaultPersonalDetails,
+      "6740000000000000000000a1",
+    );
     expect(result).toEqual({ error: "That resume could no longer be found." });
   });
 
@@ -90,7 +107,10 @@ describe("savePersonalDetailsAction", () => {
       conflict: false,
     } as never);
 
-    const result = await savePersonalDetailsAction(defaultPersonalDetails, "r1");
+    const result = await savePersonalDetailsAction(
+      defaultPersonalDetails,
+      "6740000000000000000000a1",
+    );
 
     expect(result).toEqual({ updatedAt: "2024-01-01T00:00:00.000Z", conflict: false });
   });
@@ -103,7 +123,10 @@ describe("savePersonalDetailsAction", () => {
       conflict: false,
     } as never);
 
-    await savePersonalDetailsAction({ ...defaultPersonalDetails, fullName: "Ada" }, "r1");
+    await savePersonalDetailsAction(
+      { ...defaultPersonalDetails, fullName: "Ada" },
+      "6740000000000000000000a1",
+    );
 
     const [update] = vi.mocked(saveResumeSection).mock.calls[0];
     expect(update).toHaveProperty("personalDetails.fullName", "Ada");
@@ -127,7 +150,7 @@ describe("savePersonalDetailsAction", () => {
           pathname: "../../other-users-blob.jpg",
         },
       },
-      "r1",
+      "6740000000000000000000a1",
     );
 
     // The save still succeeds — the field is dropped, not rejected, so a
@@ -153,7 +176,7 @@ describe("saveLinksAction and the legacy website migration", () => {
 
     await saveLinksAction(
       [{ id: "1", label: "Portfolio", url: "https://ada.example", type: "portfolio" }],
-      "r1",
+      "6740000000000000000000a1",
     );
 
     const [update] = vi.mocked(saveResumeSection).mock.calls[0];
@@ -167,7 +190,7 @@ describe("saveLinksAction and the legacy website migration", () => {
       conflict: false,
     } as never);
 
-    await saveLinksAction([], "r1");
+    await saveLinksAction([], "6740000000000000000000a1");
 
     const [update] = vi.mocked(saveResumeSection).mock.calls[0];
     expect(update).toHaveProperty("personalDetails.website", "");
@@ -179,7 +202,7 @@ describe("saveLinksAction and the legacy website migration", () => {
       conflict: false,
     } as never);
 
-    await savePersonalDetailsAction(defaultPersonalDetails, "r1");
+    await savePersonalDetailsAction(defaultPersonalDetails, "6740000000000000000000a1");
 
     const [update] = vi.mocked(saveResumeSection).mock.calls[0];
     expect(update).not.toHaveProperty("personalDetails.website");
@@ -262,6 +285,35 @@ describe("saveEducationAction", () => {
       },
     ]);
     expect(result).toEqual({ error: "That resume could no longer be found." });
+  });
+});
+
+// Spec 0003 AC-7: the service throws when an anon caller's first save would
+// start a draft past the anon draft limit; every save action reports it
+// with the existing message instead of failing.
+describe("anon draft limit", () => {
+  it("returns the rate limit message from a content save", async () => {
+    vi.mocked(saveResumeSection).mockRejectedValue(new RateLimitedError("anon-draft"));
+
+    const result = await saveEmploymentAction([]);
+
+    expect(result).toEqual({ error: "Too many requests. Try again in a little while." });
+  });
+
+  it("returns the rate limit message from a single value save", async () => {
+    vi.mocked(saveResumeSection).mockRejectedValue(new RateLimitedError("anon-draft"));
+
+    expect(await saveTemplateAction("minimal")).toEqual({
+      error: "Too many requests. Try again in a little while.",
+    });
+  });
+
+  it("returns the rate limit message from the skills save, past its own catch", async () => {
+    vi.mocked(saveResumeSection).mockRejectedValue(new RateLimitedError("anon-draft"));
+
+    expect(await saveSkillsAction([{ id: "1", name: "Go", level: null }])).toEqual({
+      error: "Too many requests. Try again in a little while.",
+    });
   });
 });
 
@@ -371,7 +423,7 @@ describe("saveResumeNameAction", () => {
 describe("setSharingAction", () => {
   it("returns a friendly error and disabled state when the service throws", async () => {
     vi.mocked(setSharing).mockRejectedValue(new Error("no resume"));
-    const result = await setSharingAction(true, "r1");
+    const result = await setSharingAction(true, "6740000000000000000000a1");
     expect(result).toEqual({
       shareId: null,
       sharingEnabled: false,
@@ -386,7 +438,7 @@ describe("setSharingAction", () => {
       shareExpiresAt: new Date("2030-01-01T00:00:00.000Z").toISOString(),
       updatedAt: "2024-01-01T00:00:00.000Z",
     });
-    const result = await setSharingAction(true, "r1");
+    const result = await setSharingAction(true, "6740000000000000000000a1");
     expect(result).toEqual({
       shareId: "abc",
       sharingEnabled: true,
@@ -405,13 +457,18 @@ describe("recordDeletedEntryAction", () => {
   });
 
   it("records a valid entry using the right schema for its section", async () => {
-    await recordDeletedEntryAction("skills", { id: "1", name: "Go", level: null }, undefined, "r1");
+    await recordDeletedEntryAction(
+      "skills",
+      { id: "1", name: "Go", level: null },
+      undefined,
+      "6740000000000000000000a1",
+    );
     const { recordDeletedEntry } = await import("@/lib/resume/service");
     expect(recordDeletedEntry).toHaveBeenCalledWith({
       section: "skills",
       data: { id: "1", name: "Go", level: null },
       customSectionId: undefined,
-      resumeId: "r1",
+      resumeId: "6740000000000000000000a1",
     });
   });
 });
@@ -428,7 +485,7 @@ describe("getRecentlyDeletedEntriesAction", () => {
       },
     ] as never);
 
-    const result = await getRecentlyDeletedEntriesAction("r1");
+    const result = await getRecentlyDeletedEntriesAction("6740000000000000000000a1");
 
     expect(result).toEqual([
       {
@@ -445,13 +502,13 @@ describe("getRecentlyDeletedEntriesAction", () => {
 describe("restoreDeletedEntryAction", () => {
   it("returns an error when nothing was restored (expired/already restored)", async () => {
     vi.mocked(restoreDeletedEntry).mockResolvedValue(null);
-    const result = await restoreDeletedEntryAction("t1");
+    const result = await restoreDeletedEntryAction("6740000000000000000000b1");
     expect(result).toEqual({ error: "That item can no longer be restored." });
   });
 
   it("returns undefined on success (no error to surface)", async () => {
     vi.mocked(restoreDeletedEntry).mockResolvedValue({ section: "skills" } as never);
-    const result = await restoreDeletedEntryAction("t1");
+    const result = await restoreDeletedEntryAction("6740000000000000000000b1");
     expect(result).toBeUndefined();
   });
 });
@@ -539,29 +596,33 @@ describe("dashboard actions", () => {
 
   it("duplicateResumeAction returns a friendly error on failure", async () => {
     vi.mocked(duplicateResume).mockRejectedValue(new Error("not found"));
-    expect(await duplicateResumeAction("r1")).toEqual({ error: "Couldn't duplicate that resume." });
+    expect(await duplicateResumeAction("6740000000000000000000a1")).toEqual({
+      error: "Couldn't duplicate that resume.",
+    });
   });
 
   it("renameResumeAction rejects an invalid name before calling the service", async () => {
-    const result = await renameResumeAction("r1", "");
+    const result = await renameResumeAction("6740000000000000000000a1", "");
     expect(result?.error).toBe("Give it a name");
     expect(renameResume).not.toHaveBeenCalled();
   });
 
   it("renameResumeAction returns a friendly error when the service throws", async () => {
     vi.mocked(renameResume).mockRejectedValue(new Error("not found"));
-    const result = await renameResumeAction("r1", "New name");
+    const result = await renameResumeAction("6740000000000000000000a1", "New name");
     expect(result).toEqual({ error: "Couldn't rename that resume." });
   });
 
   it("archiveResumeAction returns a friendly error on failure", async () => {
     vi.mocked(archiveResume).mockRejectedValue(new Error("not found"));
-    expect(await archiveResumeAction("r1")).toEqual({ error: "Couldn't delete that resume." });
+    expect(await archiveResumeAction("6740000000000000000000a1")).toEqual({
+      error: "Couldn't delete that resume.",
+    });
   });
 
   it("restoreArchivedResumeAction returns a friendly error on failure", async () => {
     vi.mocked(restoreArchivedResume).mockRejectedValue(new Error("not found"));
-    expect(await restoreArchivedResumeAction("r1")).toEqual({
+    expect(await restoreArchivedResumeAction("6740000000000000000000a1")).toEqual({
       error: "Couldn't restore that resume.",
     });
   });
@@ -569,30 +630,30 @@ describe("dashboard actions", () => {
   it("duplicateResumeAction revalidates the dashboard and returns the new id on success", async () => {
     const { revalidatePath } = await import("next/cache");
     vi.mocked(duplicateResume).mockResolvedValue("copy-id");
-    expect(await duplicateResumeAction("r1")).toEqual({ id: "copy-id" });
+    expect(await duplicateResumeAction("6740000000000000000000a1")).toEqual({ id: "copy-id" });
     expect(revalidatePath).toHaveBeenCalledWith("/dashboard");
   });
 
   it("renameResumeAction revalidates the dashboard on success (no error to surface)", async () => {
     const { revalidatePath } = await import("next/cache");
     vi.mocked(renameResume).mockResolvedValue(undefined as never);
-    const result = await renameResumeAction("r1", "New name");
+    const result = await renameResumeAction("6740000000000000000000a1", "New name");
     expect(result).toBeUndefined();
-    expect(renameResume).toHaveBeenCalledWith("r1", "New name");
+    expect(renameResume).toHaveBeenCalledWith("6740000000000000000000a1", "New name");
     expect(revalidatePath).toHaveBeenCalledWith("/dashboard");
   });
 
   it("archiveResumeAction revalidates the dashboard on success", async () => {
     const { revalidatePath } = await import("next/cache");
     vi.mocked(archiveResume).mockResolvedValue(undefined as never);
-    expect(await archiveResumeAction("r1")).toBeUndefined();
+    expect(await archiveResumeAction("6740000000000000000000a1")).toBeUndefined();
     expect(revalidatePath).toHaveBeenCalledWith("/dashboard");
   });
 
   it("restoreArchivedResumeAction revalidates the dashboard on success", async () => {
     const { revalidatePath } = await import("next/cache");
     vi.mocked(restoreArchivedResume).mockResolvedValue(undefined as never);
-    expect(await restoreArchivedResumeAction("r1")).toBeUndefined();
+    expect(await restoreArchivedResumeAction("6740000000000000000000a1")).toBeUndefined();
     expect(revalidatePath).toHaveBeenCalledWith("/dashboard");
   });
 });
@@ -811,5 +872,190 @@ describe("saveTemplateAction", () => {
     vi.mocked(saveResumeSection).mockResolvedValue(null);
     const result = await saveTemplateAction("modern");
     expect(result).toEqual({ error: "That resume could no longer be found." });
+  });
+});
+
+// Server actions are public endpoints: TypeScript types on their arguments
+// are not checked at runtime. An operator object sent as an id would reach
+// a Mongoose filter as a query, so every argument is parsed first, and a
+// bad one gets the action's normal error result with no service call.
+describe("hostile arguments", () => {
+  const operator = { $ne: null } as never;
+  const resumeId = "6740000000000000000000a1";
+
+  it("refuses an operator object as the resumeId of a save", async () => {
+    expect(await saveTemplateAction("modern", operator)).toEqual({
+      error: "That resume could no longer be found.",
+    });
+    expect(await saveLinksAction([], operator)).toEqual({
+      error: "That resume could no longer be found.",
+    });
+    expect(saveResumeSection).not.toHaveBeenCalled();
+  });
+
+  it("refuses a malformed resumeId string", async () => {
+    expect(await saveResumeNameAction("Name", "not-an-id")).toEqual({
+      error: "That resume could no longer be found.",
+    });
+    expect(saveResumeSection).not.toHaveBeenCalled();
+  });
+
+  it("refuses an expectedUpdatedAt that is not an ISO date string", async () => {
+    expect(await saveLinksAction([], resumeId, { $gt: "" } as never)).toEqual({
+      error: "That resume could no longer be found.",
+    });
+    expect(await saveLinksAction([], resumeId, "yesterday")).toEqual({
+      error: "That resume could no longer be found.",
+    });
+    expect(saveResumeSection).not.toHaveBeenCalled();
+  });
+
+  it("refuses a non boolean show level flag", async () => {
+    expect(await saveSkillsShowLevelAction("false" as never, resumeId)).toEqual({
+      error: "That resume could no longer be found.",
+    });
+    expect(await saveLanguagesShowLevelAction({ $ne: false } as never, resumeId)).toEqual({
+      error: "That resume could no longer be found.",
+    });
+    expect(saveResumeSection).not.toHaveBeenCalled();
+  });
+
+  it("refuses a non boolean sharing flag and a hostile id for sharing and rotation", async () => {
+    expect(await setSharingAction("true" as never, resumeId)).toMatchObject({
+      error: "Couldn't update sharing.",
+    });
+    expect(await setSharingAction(true, operator)).toMatchObject({
+      error: "Couldn't update sharing.",
+    });
+    expect(await rotateShareLinkAction(operator)).toMatchObject({
+      error: "Couldn't create a new link.",
+    });
+    expect(setSharing).not.toHaveBeenCalled();
+    expect(rotateShareLink).not.toHaveBeenCalled();
+  });
+
+  it("records no tombstone for an unknown section, a hostile custom section id or resumeId", async () => {
+    const skill = { id: "s1", name: "Go", level: 3 };
+    await recordDeletedEntryAction("__proto__" as never, skill);
+    await recordDeletedEntryAction("skills", skill, operator);
+    await recordDeletedEntryAction("skills", skill, "x".repeat(65));
+    await recordDeletedEntryAction("skills", skill, undefined, operator);
+    expect(recordDeletedEntry).not.toHaveBeenCalled();
+  });
+
+  it("lists nothing for a hostile resumeId", async () => {
+    expect(await getRecentlyDeletedEntriesAction(operator)).toEqual([]);
+    expect(getRecentlyDeletedEntries).not.toHaveBeenCalled();
+  });
+
+  it("refuses to restore with an operator object as the tombstone id", async () => {
+    expect(await restoreDeletedEntryAction(operator, resumeId)).toEqual({
+      error: "That item can no longer be restored.",
+    });
+    expect(restoreDeletedEntry).not.toHaveBeenCalled();
+  });
+
+  it("refuses a hostile id on every dashboard action", async () => {
+    expect(await duplicateResumeAction(operator)).toEqual({
+      error: "Couldn't duplicate that resume.",
+    });
+    expect(await renameResumeAction(operator, "Name")).toEqual({
+      error: "Couldn't rename that resume.",
+    });
+    expect(await archiveResumeAction("zzz")).toEqual({ error: "Couldn't delete that resume." });
+    expect(await restoreArchivedResumeAction(operator)).toEqual({
+      error: "Couldn't restore that resume.",
+    });
+    expect(duplicateResume).not.toHaveBeenCalled();
+    expect(renameResume).not.toHaveBeenCalled();
+    expect(archiveResume).not.toHaveBeenCalled();
+    expect(restoreArchivedResume).not.toHaveBeenCalled();
+  });
+});
+
+// Spec 0003 AC-10: a save over a section cap writes nothing and says what
+// the limit is, instead of the generic form error.
+describe("section caps on save", () => {
+  const RESUME_ID = "64b000000000000000000001";
+  const over = <T>(count: number, make: (i: number) => T) =>
+    Array.from({ length: count + 1 }, (_, i) => make(i));
+
+  it.each([
+    [
+      "employment",
+      () =>
+        saveEmploymentAction(
+          over(50, (i) => ({
+            id: `e${i}`,
+            company: "",
+            title: "",
+            location: "",
+            startDate: "",
+            endDate: "",
+            current: false,
+            description: "",
+          })),
+          RESUME_ID,
+        ),
+      50,
+    ],
+    [
+      "skills",
+      () =>
+        saveSkillsAction(
+          over(100, (i) => ({ id: `s${i}`, name: `S${i}` })),
+          RESUME_ID,
+        ),
+      100,
+    ],
+    [
+      "links",
+      () =>
+        saveLinksAction(
+          over(20, (i) => ({ id: `l${i}`, label: "", url: "", type: "other" as const })),
+          RESUME_ID,
+        ),
+      20,
+    ],
+    [
+      "section order",
+      () =>
+        saveSectionOrderAction(
+          over(30, (i) => `custom:${i}`),
+          RESUME_ID,
+        ),
+      30,
+    ],
+    [
+      "custom section items",
+      () =>
+        saveCustomSectionsAction(
+          [
+            {
+              id: "c1",
+              title: "",
+              items: over(50, (i) => ({
+                id: `i${i}`,
+                heading: "",
+                subheading: "",
+                dateRange: "",
+                description: "",
+              })),
+            },
+          ],
+          RESUME_ID,
+        ),
+      50,
+    ],
+  ])("%s over its cap names the limit and writes nothing", async (_name, save, max) => {
+    const result = await save();
+    expect(result).toEqual({ error: `This section can hold up to ${max} entries.` });
+    expect(saveResumeSection).not.toHaveBeenCalled();
+  });
+
+  it("keeps the generic message for an invalid entry under the cap", async () => {
+    const result = await saveSkillsAction([{ id: "", name: "x" }], RESUME_ID);
+    expect(result).toEqual({ error: "Check the form for errors." });
+    expect(saveResumeSection).not.toHaveBeenCalled();
   });
 });

@@ -27,6 +27,10 @@ import { importedResumeSchema } from "@/lib/validations/ai";
 // way they previously had (15MB PDF-only vs. 10MB PDF+DOCX).
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
+// A server action's argument is whatever the caller sent, so the FormData
+// itself is checked before anything calls .get() on it.
+const formDataSchema = z.instanceof(FormData);
+
 const DOCX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 const LEGACY_DOC_MEDIA_TYPE = "application/msword";
 
@@ -86,7 +90,11 @@ async function extractResumeFromDocx(buffer: Buffer) {
 export async function importResumeAction(
   formData: FormData,
 ): Promise<{ id: string } | { error: string }> {
-  // Authorization first, before the file is read and long before the
+  if (!formDataSchema.safeParse(formData).success) {
+    return { error: "No file received." };
+  }
+
+  // Authorization next, before the file is read and long before the
   // model is called. createResumeFromImport does require a session, but
   // it only runs *after* extraction, so an unauthenticated caller used to
   // be able to loop this action and spend AI budget for the cost of an
@@ -159,6 +167,9 @@ export async function uploadCvAction(
   // new email, get a new session, get a fresh per-user budget. Email
   // ownership is never proven, so that loop is free. The address is the
   // one identifier the caller cannot mint.
+  if (!formDataSchema.safeParse(formData).success) {
+    return { error: "No file received." };
+  }
   const limit = await consumeRateLimitForCaller("upload");
   const perAddress = await consumeRateLimitForIp("upload");
   if (!limit.allowed || !perAddress.allowed) {

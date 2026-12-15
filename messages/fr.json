@@ -134,7 +134,8 @@
     "exportDocx": "Exporter en DOCX",
     "exportingPdf": "Export du PDF…",
     "exportingDocx": "Export du DOCX…",
-    "exportFailed": "Impossible d'exporter votre CV. Réessayez."
+    "exportFailed": "Impossible d'exporter votre CV. Réessayez.",
+    "sectionCapError": "Cette section peut contenir jusqu'à {max} éléments."
   },
   "ShareDialog": {
     "share": "Partager",

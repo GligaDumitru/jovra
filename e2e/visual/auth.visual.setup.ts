@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "../fixtures/test";
 
 import { E2E_VISUAL_USER } from "../env";
 import { VISUAL_STORAGE_STATE } from "./constants";

@@ -18,7 +18,7 @@ _These are recommendations to keep the audit orderly, not requirements. Skip any
 | E   | Dashboard, onboarding, marketing, i18n          | Existing    | existing |
 | 1   | Audit baseline and safety net                   | Foundation  | done     |
 | 2   | Security: auth and sessions                     | Security    | done     |
-| 3   | Security: resume data access and server actions | Security    | planned  |
+| 3   | Security: resume data access and server actions | Security    | done     |
 | 4   | Security: user HTML, rich text, validation      | Security    | planned  |
 | 5   | Security: uploads, import, photo                | Security    | planned  |
 | 6   | Security: export pipeline                       | Security    | planned  |
@@ -90,12 +90,24 @@ Review sign in, sessions, tokens and account flows. Includes open hardening item
 - [x] Review it (fresh model): `/check review security auth and sessions`
 - [x] Document it: `/document security auth and sessions`
 
-### 3. Security: resume data access and server actions · needs a decision
+### 3. Security: resume data access and server actions · done
 
 Check that every action, route and share link only reaches data the caller owns (signed in user or anon draft), and that inputs are validated. Includes H-2 (Mongo query filter sanitizing not enabled) and H-3 (server action inputs that skip zod).
 **Done when:** each of the server actions and routes has a confirmed ownership check and schema validated input; H-2, H-3 closed.
 
-- [ ] Design it (spec): `/architect security resume data access`
+**Spec:** [0003](../specs/0003-harden-resume-data-access/index.md) · code in `src/app/actions/`, `src/lib/resume/service.ts`, `src/lib/validations/`, `src/lib/db.ts`, `src/models/Resume.ts`
+
+- [x] Design it (spec): `/architect security resume data access`
+- [x] Build it: `/develop security resume data access`
+  - [x] Share page strips hidden date of birth, marital status and photo, AC-1
+  - [x] Every resume write names its resume: ids parsed, archived read only, safe restore, atomic claim, export stamp, AC-2, AC-3, AC-5, AC-6, AC-8, AC-11
+  - [x] Remaining actions parsed, entry caps, guard test, AC-3, AC-10, AC-12
+  - [x] sanitizeFilter on with trusted operator filters, AC-4
+  - [x] Anon draft limit, TTL indexes, index script, close out, AC-7, AC-8, AC-9, AC-13, AC-14 (caps confirmed and indexes applied on `jovra_preprod` on 2026-12-15)
+- [x] Verify it: `/check verify security resume data access`
+- [x] Test it: `/test security resume data access`
+- [x] Review it (fresh model): `/check review security resume data access`
+- [x] Document it: `/document security resume data access`
 
 ### 4. Security: user HTML, rich text, validation · needs a decision
 
@@ -173,6 +185,8 @@ Dashboard, onboarding, marketing, account and shared UI. Coordinate with the pla
 
 ## Deferred
 
+- **Unique anon draft index** (from spec 0003): two concurrent first saves from one anon cookie can create two drafts; add a unique partial index on `anonId` once the index script shows no live duplicates.
+- **Caps on AI import** (from spec 0003): `createResumeFromImport` writes AI output without the section 3 entry caps; apply them in section 5.
 - **Account controls** (from spec 0002): delete my account, sign out everywhere, and change password while signed in. New features, so outside this audit.
 
 ## Legend

@@ -20,6 +20,7 @@
     "test:visual:update": "bash scripts/visual/run.sh --update-snapshots",
     "baseline": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/baseline/register.mjs scripts/baseline/run.ts record",
     "baseline:compare": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/baseline/register.mjs scripts/baseline/run.ts compare",
+    "db:resume-indexes": "node --conditions=react-server --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/baseline/register.mjs scripts/db/resume-indexes.ts",
     "knip": "knip",
     "prepare": "husky || true"
   },

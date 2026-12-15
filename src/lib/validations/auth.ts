@@ -86,3 +86,20 @@ export const updateUserSchema = z
   .strict();
 
 export type UpdateUserInput = z.infer<typeof updateUserSchema>;
+
+// Where a sign in lands afterwards. Only a path on this site: it must start
+// with exactly one "/" ("//evil.example" and "/\evil.example" are both read
+// by browsers as another host). No whitespace or control character anywhere
+// either: browsers drop a tab or newline from a URL, so "/\t/evil.example"
+// would become "//evil.example". A real path encodes those (%20). Anything
+// else falls back to the home page rather than failing, since a bad value
+// should cost the destination, never the sign in.
+export const redirectPathSchema = z
+  .string()
+  .max(2048)
+  .regex(/^\/(?![/\\])[^\s\p{Cc}]*$/u)
+  .catch("/");
+
+// The code in an emailed sign in link. Bounded so a caller cannot hand the
+// token lookup an arbitrarily large value.
+export const loginLinkTokenSchema = z.string().min(1).max(256);

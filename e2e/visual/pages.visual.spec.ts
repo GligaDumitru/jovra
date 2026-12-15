@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "../fixtures/test";
 
 import { E2E_VISUAL_SHARE_ID, VISUAL_RESUME_IDS } from "../env";
 import { VISUAL_RESUME_CONTENT } from "../fixtures/visual-resume";

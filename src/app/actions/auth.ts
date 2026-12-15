@@ -38,7 +38,9 @@ import {
   claimEmailSchema,
   forgotPasswordSchema,
   linkGithubAccountSchema,
+  loginLinkTokenSchema,
   loginSchema,
+  redirectPathSchema,
   registerSchema,
   requestLoginLinkSchema,
   resetPasswordSchema,
@@ -236,16 +238,17 @@ export async function claimEmailAction(
   input: ClaimEmailInput,
   redirectTo: string,
 ): Promise<ActionResult> {
+  const parsed = claimEmailSchema.safeParse(input);
+  if (!parsed.success) {
+    return { error: "Enter a valid name and email." };
+  }
+  const destination = redirectPathSchema.parse(redirectTo);
+
   // Creates an account, and on a collision sends a magic link to the
   // submitted address — both reasons to meter it.
   const limit = await consumeRateLimitForIp("signup");
   if (!limit.allowed) {
     return { error: TOO_MANY_REQUESTS };
-  }
-
-  const parsed = claimEmailSchema.safeParse(input);
-  if (!parsed.success) {
-    return { error: "Enter a valid name and email." };
   }
 
   // The collision branch of claimEmail mails the address it was given,
@@ -278,7 +281,7 @@ export async function claimEmailAction(
   }
 
   try {
-    await signIn("onboarding-claim", { token: result.claimToken, redirectTo });
+    await signIn("onboarding-claim", { token: result.claimToken, redirectTo: destination });
   } catch (error) {
     if (error instanceof AuthError) {
       return { error: "Something went wrong signing you in. Try again." };
@@ -294,6 +297,10 @@ export async function claimEmailAction(
 export async function completeLoginLinkAction(token: string): Promise<ActionResult> {
   if (!token) {
     return { error: "That link is missing its sign-in code." };
+  }
+  const parsed = loginLinkTokenSchema.safeParse(token);
+  if (!parsed.success) {
+    return { error: "That link is invalid or has expired." };
   }
 
   // Reserved, with no refund on the happy path: a successful signIn
@@ -312,7 +319,7 @@ export async function completeLoginLinkAction(token: string): Promise<ActionResu
   // is swallowed and leaves the page blank instead of navigating. The
   // caller routes on success instead.
   try {
-    await signIn("login-link", { token, redirect: false });
+    await signIn("login-link", { token: parsed.data, redirect: false });
   } catch (error) {
     if (error instanceof AuthError) {
       return { error: "That link is invalid or has expired." };
@@ -361,7 +368,7 @@ export async function linkGithubAccountAction(
 }
 
 export async function githubSignInAction(redirectTo = "/") {
-  await signIn("github", { redirectTo });
+  await signIn("github", { redirectTo: redirectPathSchema.parse(redirectTo) });
 }
 
 export async function logoutAction() {
@@ -373,13 +380,13 @@ export async function logoutAction() {
 // surfaces share one real update mechanism rather than the page
 // reimplementing it against the REST route.
 export async function updateNameAction(input: UpdateUserInput): Promise<ActionResult> {
-  const user = await requireUser();
-  if (!user) {
-    return { error: "Sign in required." };
-  }
   const parsed = updateUserSchema.safeParse(input);
   if (!parsed.success) {
     return { error: "Enter a valid name." };
+  }
+  const user = await requireUser();
+  if (!user) {
+    return { error: "Sign in required." };
   }
   await updateProfile(user.id, parsed.data);
   return undefined;

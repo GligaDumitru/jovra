@@ -6,7 +6,7 @@ vi.mock("@/lib/auth/dal", () => ({ getSession: vi.fn() }));
 vi.mock("@/lib/auth/security-log", () => ({ logSecurityEvent: vi.fn() }));
 vi.mock("@/lib/db", () => ({ connectToDatabase: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("@/models/RateLimit", () => ({
-  RateLimitModel: { findOneAndUpdate: vi.fn(), updateOne: vi.fn() },
+  RateLimitModel: { findById: vi.fn(), findOneAndUpdate: vi.fn(), updateOne: vi.fn() },
 }));
 
 import { getSession } from "@/lib/auth/dal";
@@ -18,6 +18,8 @@ import {
   consumeEmailRateLimit,
   consumeRateLimit,
   consumeRateLimitForIp,
+  hasRateLimitRoomForIp,
+  RateLimitedError,
   rateLimitResponse,
   refundAccountAttempt,
   refundEmailRateLimit,
@@ -25,6 +27,7 @@ import {
   refundRateLimitForIp,
 } from "@/lib/rate-limit";
 import { RateLimitModel } from "@/models/RateLimit";
+import mongoose from "mongoose";
 import { headers } from "next/headers";
 
 function headerJar(values: Record<string, string>) {
@@ -227,7 +230,7 @@ describe("refundRateLimit", () => {
     await refundRateLimit("ai", "user:u1");
 
     const [filter, , options] = vi.mocked(RateLimitModel.updateOne).mock.calls[0];
-    expect((filter as unknown as { count: unknown }).count).toEqual({ $gt: 0 });
+    expect((filter as unknown as { count: unknown }).count).toEqual(mongoose.trusted({ $gt: 0 }));
     expect(options).toBeUndefined();
   });
 
@@ -305,6 +308,68 @@ describe("limits on auth flows", () => {
     await consumeRateLimit("export", "user:u1");
 
     expect(logSecurityEvent).not.toHaveBeenCalled();
+  });
+});
+
+// Spec 0003 AC-7: new signed out drafts, 20 per address per hour.
+describe("anon-draft bucket", () => {
+  it("allows 20 new drafts an hour per address, and refuses the 21st quietly", async () => {
+    vi.mocked(headers).mockResolvedValue(headerJar({ "x-forwarded-for": "203.0.113.9" }) as never);
+    countReturns(20);
+    expect((await consumeRateLimitForIp("anon-draft")).allowed).toBe(true);
+
+    countReturns(21);
+    expect((await consumeRateLimitForIp("anon-draft")).allowed).toBe(false);
+
+    const [filter] = vi.mocked(RateLimitModel.findOneAndUpdate).mock.calls[0];
+    expect(String((filter as unknown as { _id: string })._id)).toMatch(
+      /^anon-draft:ip:203\.0\.113\.9:\d+$/,
+    );
+    // Abuse prevention, not an account attack: no security log line.
+    expect(logSecurityEvent).not.toHaveBeenCalled();
+  });
+
+  it("names its bucket on the error the service throws", () => {
+    const error = new RateLimitedError("anon-draft");
+    expect(error).toBeInstanceOf(Error);
+    expect(error.bucket).toBe("anon-draft");
+    expect(error.name).toBe("RateLimitedError");
+  });
+});
+
+describe("hasRateLimitRoomForIp", () => {
+  function storedCount(count: number | null) {
+    const query = {
+      select: vi.fn(() => query),
+      lean: vi.fn().mockResolvedValue(count === null ? null : { count }),
+    };
+    vi.mocked(RateLimitModel.findById).mockReturnValue(query as never);
+  }
+
+  beforeEach(() => {
+    vi.mocked(headers).mockResolvedValue(headerJar({ "x-forwarded-for": "203.0.113.9" }) as never);
+  });
+
+  it("has room in a window nobody has used yet", async () => {
+    storedCount(null);
+    expect(await hasRateLimitRoomForIp("anon-draft")).toBe(true);
+    expect(vi.mocked(RateLimitModel.findById).mock.calls[0][0]).toMatch(
+      /^anon-draft:ip:203\.0\.113\.9:\d+$/,
+    );
+  });
+
+  it("has room below the limit and none at it", async () => {
+    storedCount(19);
+    expect(await hasRateLimitRoomForIp("anon-draft")).toBe(true);
+    storedCount(20);
+    expect(await hasRateLimitRoomForIp("anon-draft")).toBe(false);
+  });
+
+  it("spends nothing", async () => {
+    storedCount(3);
+    await hasRateLimitRoomForIp("anon-draft");
+    expect(RateLimitModel.findOneAndUpdate).not.toHaveBeenCalled();
+    expect(RateLimitModel.updateOne).not.toHaveBeenCalled();
   });
 });
 
