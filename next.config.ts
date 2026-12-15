@@ -69,7 +69,15 @@ const nextConfig: NextConfig = {
       // send no Referer at all. It cannot un-send the token on the
       // initial document request; that is what single use and
       // a short expiry are for.
-      ...["/login-link", "/reset-password", "/verify-email"].map((source) => ({
+      // The last two carry no token but an email address, and the finish page
+      // a name as well.
+      ...[
+        "/login-link",
+        "/reset-password",
+        "/verify-email",
+        "/link-account",
+        "/builder/new/finish",
+      ].map((source) => ({
         source,
         headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
       })),

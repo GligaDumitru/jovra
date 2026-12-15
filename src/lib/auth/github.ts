@@ -215,8 +215,11 @@ async function signInWithIdentity(identity: GithubIdentity): Promise<true | stri
 
   // A verified account is never linked silently. Stash the identity and send
   // them to prove the account is theirs first (/link-account).
-  await UserModel.updateOne(
-    { _id: existing._id },
+  //
+  // Unless it has this identity by now: of two sign-ins at once, the other may
+  // have created or taken over the account since it was looked up above.
+  const { matchedCount } = await UserModel.updateOne(
+    { _id: existing._id, githubId: { $ne: githubId } },
     {
       $set: {
         pendingGithubId: githubId,
@@ -225,6 +228,9 @@ async function signInWithIdentity(identity: GithubIdentity): Promise<true | stri
       },
     },
   );
+  if (matchedCount === 0) {
+    return true;
+  }
   return `/link-account?email=${encodeURIComponent(email)}`;
 }
 

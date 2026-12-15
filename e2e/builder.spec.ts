@@ -92,6 +92,13 @@ test.beforeEach(async ({ page }) => {
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL("/");
   await page.goto("/builder");
+  // goto() returns on the first document, but a signed in user is then sent on
+  // to their resume's own address. A test that navigates before that lands has
+  // its navigation aborted, and one that clicks while the page is still starting
+  // up can lose the click. Links prefetch once it has started, so a quiet
+  // network is the sign that it has.
+  await expect(page).toHaveURL(/\/builder\/[a-f0-9]+$/);
+  await page.waitForLoadState("networkidle");
 });
 
 test("editing personal details updates the live preview immediately", async ({ page }) => {

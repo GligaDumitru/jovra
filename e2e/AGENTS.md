@@ -30,6 +30,8 @@ pnpm test:e2e:ui   # Playwright UI mode
 
 ## Gotchas
 
+- `github-sign-in.spec.ts` starts its own server on port 3101, on the same build, with GitHub replaced by `fixtures/github-stub.mjs`.
+- Specs about account state use `fixtures/accounts.ts`, which makes a new account per test straight in the e2e database.
 - Locally the config loads `.env.local` itself and prefers `E2E_MONGODB_URI`; it never uses the main app database. CI uses a `mongo:8` service container on `ubuntu-22.04` (newer kernels stop mongod from starting).
 - The web server runs with `EMAIL_TRANSPORT=noop` so specs do not spend real Resend quota; `src/lib/env.ts` refuses `noop` outside localhost.
 - A local server is reused when already running (`reuseExistingServer`), so rebuild after code changes.

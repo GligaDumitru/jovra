@@ -2,10 +2,9 @@ import { MobileTabBar } from "@/components/mobile-tab-bar";
 import { SiteHeader } from "@/components/site-header";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/toast";
+import { VercelInsights } from "@/components/vercel-insights";
 import { env } from "@/lib/env";
 import { interFont, latoFont, loraFont } from "@/lib/resume/fonts";
-import { Analytics } from "@vercel/analytics/next";
-import { SpeedInsights } from "@vercel/speed-insights/next";
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, Instrument_Serif, Manrope } from "next/font/google";
 import { Suspense } from "react";
@@ -83,8 +82,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Suspense>
           <MobileTabBar />
         </Suspense>
-        <Analytics />
-        <SpeedInsights />
+        <VercelInsights />
         <Toaster />
       </body>
     </html>

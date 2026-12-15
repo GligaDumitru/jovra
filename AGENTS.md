@@ -17,7 +17,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Build approach
 
-<TBD, set by /scope>
+Tracer Bullet: each audit section runs end to end (find, fix, verify, test, merge) before the next one starts. See `docs/scope/scope.md`.
 
 ## Commands
 
