@@ -66,11 +66,13 @@ export function useAutosave<T>(
         setStatus("error");
         // Deliberately doesn't auto-dismiss like a success does — a
         // silently-vanishing error made a real bug hard to diagnose before.
+        // The action's message says why (already in the caller's language),
+        // so it is shown as is: a size cap refusal never succeeds on retry.
         toast.add({
           id: AUTOSAVE_TOAST_ID,
           type: "error",
           title: "COULDN'T SAVE",
-          description: "Retrying on your next change.",
+          description: result.error,
           timeout: 0,
         });
         return;

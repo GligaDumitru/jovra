@@ -1,5 +1,7 @@
 import "server-only";
 
+import type { StoredHtmlLoader } from "@/lib/sanitize-html";
+
 export type SignInProvider = "credentials" | "login-link" | "onboarding-claim" | "github";
 
 type SecurityEvent =
@@ -29,7 +31,15 @@ type SecurityEvent =
     }
   | { event: "session_ended"; reason: "revoked" | "expired" | "user_missing"; userId?: string }
   // `error` is the error's name, never its message, which can quote values.
-  | { event: "session_check_unavailable"; error: string; userId?: string };
+  | { event: "session_check_unavailable"; error: string; userId?: string }
+  // `paths` are field paths like `employment.2.description`, never content.
+  | {
+      event: "stored_html_changed";
+      resumeId: string;
+      loader: StoredHtmlLoader;
+      paths: string[];
+      pathCount: number;
+    };
 
 // One JSON line per security event, so a report can be investigated by
 // searching the logs. The fields are a closed set on purpose: none of them

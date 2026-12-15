@@ -1,0 +1,89 @@
+import mongoose from "mongoose";
+
+import { sanitizeStoredResume, type StoredHtmlFields } from "@/lib/sanitize-html";
+import { HTML_FIELD_MAX } from "@/lib/validations/resume";
+
+// The pure half of scripts/db/stored-html.ts (spec 0004, AC-5): which
+// stored HTML fields of one resume the sanitizer would change, which are
+// over HTML_FIELD_MAX, and the one update that cleans a resume. No
+// database here, so the unit tests can pin it.
+
+export type StoredHtmlRow = StoredHtmlFields & { _id: unknown; updatedAt?: Date | null };
+
+// Only what the scan needs. Projecting a field inside an array keeps every
+// element in place (as `{}` when it lacks the field), so the indexes in a
+// path still point at the right entry.
+export const STORED_HTML_PROJECTION = {
+  updatedAt: 1,
+  "employment.description": 1,
+  "education.description": 1,
+  "customSections.items.description": 1,
+  "coverLetter.body": 1,
+} as const;
+
+type FieldChange = { path: string; value: string };
+type OverCapField = { path: string; length: number };
+
+export type StoredHtmlRowPlan = {
+  resumeId: string;
+  changes: FieldChange[];
+  overCap: OverCapField[];
+};
+
+function valueAtPath(doc: unknown, path: string): unknown {
+  return path
+    .split(".")
+    .reduce<unknown>(
+      (node, key) =>
+        node !== null && typeof node === "object"
+          ? (node as Record<string, unknown>)[key]
+          : undefined,
+      doc,
+    );
+}
+
+// Every stored HTML field of a row, as [path, value], strings only.
+function htmlFields(row: StoredHtmlFields): [string, string][] {
+  const fields: [string, unknown][] = [
+    ...(row.employment ?? []).map(
+      (entry, i) => [`employment.${i}.description`, entry.description] as [string, unknown],
+    ),
+    ...(row.education ?? []).map(
+      (entry, i) => [`education.${i}.description`, entry.description] as [string, unknown],
+    ),
+    ...(row.customSections ?? []).flatMap((section, s) =>
+      (section.items ?? []).map(
+        (item, i) =>
+          [`customSections.${s}.items.${i}.description`, item.description] as [string, unknown],
+      ),
+    ),
+    ["coverLetter.body", row.coverLetter?.body],
+  ];
+  return fields.filter((field): field is [string, string] => typeof field[1] === "string");
+}
+
+export function planStoredHtmlRow(row: StoredHtmlRow): StoredHtmlRowPlan {
+  const { doc: clean, changed } = sanitizeStoredResume(row);
+  return {
+    resumeId: String(row._id),
+    changes: changed.map((path) => ({ path, value: valueAtPath(clean, path) as string })),
+    overCap: htmlFields(row)
+      .filter(([, value]) => value.length > HTML_FIELD_MAX)
+      .map(([path, value]) => ({ path, length: value.length })),
+  };
+}
+
+// One update per resume, so a resume is cleaned whole or not at all. It
+// matches the `updatedAt` the scan read, so a resume edited in between is
+// left alone (matchedCount 0), and `timestamps: false` keeps `updatedAt`,
+// and with it the anon draft 90 day clock, where it was.
+export function storedHtmlUpdate(row: StoredHtmlRow, changes: readonly FieldChange[]) {
+  return {
+    filter: {
+      _id: row._id,
+      updatedAt: row.updatedAt === undefined ? mongoose.trusted({ $exists: false }) : row.updatedAt,
+    },
+    update: { $set: Object.fromEntries(changes.map(({ path, value }) => [path, value])) },
+    options: { timestamps: false },
+  };
+}

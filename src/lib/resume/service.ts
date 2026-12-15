@@ -12,7 +12,14 @@ import {
   RateLimitedError,
   refundRateLimitForIp,
 } from "@/lib/rate-limit";
-import { sanitizeHtml, sanitizeHtmlFields } from "@/lib/sanitize-html";
+import {
+  logStoredHtmlChange,
+  sanitizeHtml,
+  sanitizeHtmlFields,
+  sanitizeStoredResume,
+  type StoredHtmlFields,
+  type StoredHtmlLoader,
+} from "@/lib/sanitize-html";
 import type { ImportedResume } from "@/lib/validations/ai";
 import { objectIdSchema } from "@/lib/validations/ids";
 import {
@@ -110,6 +117,21 @@ async function claimAnonDraftIfPresent(userId: string) {
   await ResumeModel.findOneAndUpdate({ anonId }, { $set: { userId, anonId: null } });
 }
 
+// The read side wall (spec 0004, AC-2, AC-3): every loader that hands a
+// stored resume to a render cleans its HTML fields again on the way out
+// and reports a field that was not already clean. Saves keep sanitizing
+// too; this catches a missed save path, an old row or a sanitizer gap.
+function cleanOnRead<T extends StoredHtmlFields & { _id: unknown }>(
+  doc: T | null,
+  loader: StoredHtmlLoader,
+) {
+  const { doc: clean, changed } = sanitizeStoredResume(doc);
+  if (clean) {
+    logStoredHtmlChange(String(clean._id), loader, changed);
+  }
+  return clean;
+}
+
 // resumeId-aware, ownership-checked when given. Without one, falls back
 // to the signed-in user's most-recently-updated resume — never ambiguous
 // once someone has more than one. A malformed id (from a URL or a query
@@ -127,15 +149,17 @@ export async function getActiveResume(resumeId?: string) {
   if (session?.user) {
     await claimAnonDraftIfPresent(session.user.id);
     if (resumeId) {
-      return ResumeModel.findOne({
+      const resume = await ResumeModel.findOne({
         _id: resumeId,
         userId: session.user.id,
         archivedAt: null,
       }).lean();
+      return cleanOnRead(resume, "getActiveResume");
     }
-    return ResumeModel.findOne({ userId: session.user.id, archivedAt: null })
+    const newest = await ResumeModel.findOne({ userId: session.user.id, archivedAt: null })
       .sort({ updatedAt: -1 })
       .lean();
+    return cleanOnRead(newest, "getActiveResume");
   }
 
   const anonId = (await cookies()).get(ANON_DRAFT_COOKIE)?.value;
@@ -143,7 +167,7 @@ export async function getActiveResume(resumeId?: string) {
     return null;
   }
 
-  return ResumeModel.findOne({ anonId }).lean();
+  return cleanOnRead(await ResumeModel.findOne({ anonId }).lean(), "getActiveResume");
 }
 
 // What the legacy no-id /builder routes redirect to for a signed-in
@@ -534,12 +558,13 @@ export async function getSharedResume(shareId: string) {
   // shareExpiresAt null means a link issued before expiry existed — those
   // keep working rather than breaking on deploy; every link issued since
   // carries a date and stops at it.
-  return ResumeModel.findOne({
+  const resume = await ResumeModel.findOne({
     shareId,
     sharingEnabled: true,
     archivedAt: null,
     $or: [{ shareExpiresAt: null }, { shareExpiresAt: mongoose.trusted({ $gt: new Date() }) }],
   }).lean();
+  return cleanOnRead(resume, "getSharedResume");
 }
 
 // Durable half of the undo story — a separate, self-purging (TTL-indexed)
@@ -737,9 +762,10 @@ export async function listUserResumes() {
     return [];
   }
   await connectToDatabase();
-  return ResumeModel.find({ userId: session.user.id, archivedAt: null })
+  const resumes = await ResumeModel.find({ userId: session.user.id, archivedAt: null })
     .sort({ updatedAt: -1 })
     .lean();
+  return resumes.map((resume) => cleanOnRead(resume, "listUserResumes")!);
 }
 
 export async function listArchivedResumes() {
@@ -792,8 +818,12 @@ export async function duplicateResume(resumeId: string) {
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- destructured only to omit them from `rest`
   const { _id, shareId, sharingEnabled, createdAt, updatedAt, archivedAt, ...rest } = original;
+  // The copy is written through the read side wall, so a dirty source row
+  // never gets a second dirty twin.
+  const { doc: clean, changed } = sanitizeStoredResume(rest);
+  logStoredHtmlChange(String(_id), "duplicateResume", changed);
   const copy = await ResumeModel.create({
-    ...rest,
+    ...clean,
     userId,
     name: `${original.name || "Resume"} copy`,
   });

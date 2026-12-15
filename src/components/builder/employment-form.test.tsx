@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -175,6 +175,29 @@ describe("EmploymentForm", () => {
     render(<EmploymentForm defaultValues={[makeEntry()]} onValuesChange={vi.fn()} />);
     await userEvent.type(screen.getByLabelText("Company"), "!");
     await waitFor(() => expect(saveEmploymentAction).toHaveBeenCalled(), { timeout: 2000 });
+  });
+
+  // The 20,000 character HTML cap is enforced on the server only (spec
+  // 0004, AC-4): the form neither blocks the field nor shows an inline
+  // error, and still hands the long text to the save action.
+  it("does not block or flag a description over 20,000 characters", async () => {
+    vi.mocked(saveEmploymentAction).mockClear();
+    render(<EmploymentForm defaultValues={[makeEntry()]} onValuesChange={vi.fn()} />);
+    const long = `<p>${"a".repeat(20_001)}</p>`;
+    const description = screen.getByLabelText("Description");
+    fireEvent.change(description, { target: { value: long } });
+    fireEvent.blur(description);
+
+    await waitFor(
+      () =>
+        expect(saveEmploymentAction).toHaveBeenCalledWith(
+          [expect.objectContaining({ description: long })],
+          undefined,
+          undefined,
+        ),
+      { timeout: 2000 },
+    );
+    expect(screen.queryByText(/Keep it under|too long/i)).not.toBeInTheDocument();
   });
 
   it("a position that isn't undone in time records a tombstone", async () => {

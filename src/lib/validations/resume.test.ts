@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   DEFAULT_RESUME_NAME,
+  HTML_FIELD_MAX,
   LINE_HEIGHT_MAX,
   LINE_HEIGHT_MIN,
   PAGE_MARGIN_MAX,
@@ -23,6 +24,7 @@ import {
   defaultTextSettings,
   educationEntrySchema,
   employmentEntrySchema,
+  findOverCapHtmlField,
   languageEntrySchema,
   layoutSettingsSchema,
   linkEntrySchema,
@@ -476,12 +478,14 @@ describe("coverLetterSchema", () => {
     expect(coverLetterSchema.safeParse(defaultCoverLetter).success).toBe(true);
   });
 
-  it("rejects a body over 20,000 characters", () => {
+  // Capped on the server only (findOverCapHtmlField), so the form never
+  // blocks on the body's length (spec 0004, AC-4).
+  it("accepts a body over 20,000 characters", () => {
     const result = coverLetterSchema.safeParse({
       templateId: "formal",
       body: "a".repeat(20001),
     });
-    expect(result.success).toBe(false);
+    expect(result.success).toBe(true);
   });
 
   it("rejects an unknown template id", () => {
@@ -578,5 +582,38 @@ describe("onboardingResumeParamsSchema", () => {
         email: 7,
       }),
     ).toEqual({ templateId: "minimal", fullName: "", email: "" });
+  });
+});
+
+describe("findOverCapHtmlField", () => {
+  const over = "a".repeat(HTML_FIELD_MAX + 1);
+  const at = "a".repeat(HTML_FIELD_MAX);
+
+  it("returns null when every HTML field is within the cap", () => {
+    expect(findOverCapHtmlField([{ description: at }, { description: "" }])).toBeNull();
+    expect(findOverCapHtmlField({ templateId: "formal", body: at })).toBeNull();
+  });
+
+  it("finds an over cap description in a list, a single entry and a cover letter", () => {
+    expect(findOverCapHtmlField([{ description: "x" }, { description: over }])).toBe(
+      "1.description",
+    );
+    expect(findOverCapHtmlField({ id: "e1", description: over })).toBe("description");
+    expect(findOverCapHtmlField({ templateId: "formal", body: over })).toBe("body");
+  });
+
+  it("looks inside custom section items", () => {
+    expect(
+      findOverCapHtmlField([
+        { id: "c1", items: [] },
+        { id: "c2", items: [{}, { description: over }] },
+      ]),
+    ).toBe("1.items.1.description");
+  });
+
+  it("ignores fields that are not HTML, and values that are not strings", () => {
+    expect(findOverCapHtmlField([{ company: over, description: 5 }])).toBeNull();
+    expect(findOverCapHtmlField(null)).toBeNull();
+    expect(findOverCapHtmlField("text")).toBeNull();
   });
 });
