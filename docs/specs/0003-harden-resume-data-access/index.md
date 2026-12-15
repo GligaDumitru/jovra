@@ -205,7 +205,7 @@ Ordered as tracer bullet slices: each one runs end to end (schema, service, acti
 
 - [ ] Section 8 (HTTP surface): the `anon-draft` limit keys on `callerIp`, which still trusts the leftmost `x-forwarded-for` (H-8). Fixing H-8 strengthens this limit too.
 - [ ] Open, not fixed here: two concurrent first saves from one anon cookie can create two drafts, since `anonId` has no unique index. Worth a unique partial index once the script shows no live duplicates; decide in section 9 or 11.
-- [ ] Section 5 (uploads, import): `createResumeFromImport` writes AI output without the AC-10 caps; apply the same caps there.
+- [x] Section 5 (uploads, import): `createResumeFromImport` writes AI output without the AC-10 caps; apply the same caps there. Done in spec 0005, AC-7 (`clampImportedResume`, #207).
 - [ ] Section 11 (quality): consider Option 2's single `resumeAction` wrapper once these rules are pinned by tests.
 - [ ] Accepted, not fixed: the 100 tombstone limit is per resume, not per account, so an account with many resumes can keep 100 in each. Tombstones expire after 24 hours, so the total stays bounded by resumes per account; revisit if a per account resume limit is added (section 9 or 11).
 - [x] Fixed after review 3: `redirectPathSchema` now refuses whitespace and control characters anywhere (a tab or newline after the slash could read as `//evil.example`).

@@ -28,7 +28,7 @@ _Steps derived from spec 0005 acceptance criteria. `/check verify` runs these; `
 - [x] `pnpm blob:orphans` against production → counts only; "Referenced by a row" is close to "Rows holding a photo" → AC-11
 - [x] `SWEEP_EXPECTED_DB=other pnpm blob:orphans` → refuses with exit code 1, nothing done → AC-11
 - [ ] GitHub, Actions, Photo orphan sweep, Run workflow, with the two secrets missing → the `sweep` job is skipped → AC-12
-- [ ] Same workflow with both secrets set → the log shows counts only, no pathnames or URLs → AC-12
+- [x] Same workflow with both secrets set → the log shows counts only, no pathnames or URLs → AC-12
 - [x] `pnpm test` → the zip reader, link rule, clamp, orphan planner and photo ownership tests pass → AC-15
 - [x] `pnpm test:e2e` (use `--workers=1` if the dashboard duplicate spec is flaky) → the size, wrong type and share page link specs pass → AC-15
 - [x] Search the upload, import and photo code for outbound requests → only Vercel Blob, the AI Gateway and MongoDB → AC-16
