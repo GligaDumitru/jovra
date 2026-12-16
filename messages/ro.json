@@ -134,7 +134,6 @@
     "exportDocx": "Exportă DOCX",
     "exportingPdf": "Se exportă PDF-ul…",
     "exportingDocx": "Se exportă DOCX-ul…",
-    "exportFailed": "CV-ul nu a putut fi exportat. Încearcă din nou.",
     "sectionCapError": "Această secțiune poate conține cel mult {max} intrări.",
     "htmlTooLongError": "Acest text este prea lung. Păstrează-l sub {max, number} de caractere."
   },
@@ -194,5 +193,15 @@
     "signInFailed": "A apărut o problemă la conectare. Încearcă din nou.",
     "sizeHint": "Fișiere de până la {max} MB.",
     "fileKindsHint": "DOCX sau PDF. Fișiere de până la {max} MB."
+  },
+  "Export": {
+    "failedTitle": "EXPORT EȘUAT",
+    "alreadyRunning": "Un export este deja în curs. Așteaptă să se termine, apoi încearcă din nou.",
+    "tooMany": "{minutes, plural, one {Prea multe exporturi deocamdată. Încearcă din nou peste # minut.} few {Prea multe exporturi deocamdată. Încearcă din nou peste # minute.} other {Prea multe exporturi deocamdată. Încearcă din nou peste # de minute.}}",
+    "tooManySoon": "Prea multe exporturi deocamdată. Încearcă din nou puțin mai târziu.",
+    "timedOut": "Exportul a durat prea mult. Încearcă din nou.",
+    "resumeFailed": "CV-ul nu a putut fi exportat. Încearcă din nou.",
+    "coverLetterFailed": "Scrisoarea de intenție nu a putut fi exportată. Încearcă din nou.",
+    "docxFailed": "CV-ul nu a putut fi exportat ca DOCX. Încearcă din nou."
   }
 }

@@ -1236,45 +1236,54 @@ test("the builder page itself doesn't scroll — edit and preview columns scroll
   expect(leftHasOverflow).toBe(true);
 });
 
-// No form-filling here — global-setup.ts already seeds a resume document
-// for this user before the suite runs, which is all export needs (a 404
-// happens only when no resume exists at all). Writing personalDetails here
-// would race the other builder tests' autosave writes on the same shared
-// user's document under fullyParallel.
-test("exporting the resume returns a real PDF", async ({ page }) => {
-  const response = await page.request.get("/api/resumes/export");
-  expect(response.status()).toBe(200);
-  expect(response.headers()["content-type"]).toBe("application/pdf");
+// These three share E2E_BUILDER_USER, and that caller may hold only one PDF
+// export at a time (spec 0006, AC-4): side by side, the second would get
+// 409. Serial keeps them one after another.
+test.describe("PDF export", () => {
+  test.describe.configure({ mode: "serial" });
 
-  const body = await response.body();
-  expect(body.subarray(0, 5).toString("ascii")).toBe("%PDF-");
-});
+  // No form-filling here — global-setup.ts already seeds a resume document
+  // for this user before the suite runs, which is all export needs (a 404
+  // happens only when no resume exists at all). Writing personalDetails here
+  // would race the other builder tests' autosave writes on the same shared
+  // user's document under fullyParallel.
+  test("exporting the resume returns a real PDF", async ({ page }) => {
+    const response = await page.request.get("/api/resumes/export");
+    expect(response.status()).toBe(200);
+    expect(response.headers()["content-type"]).toBe("application/pdf");
 
-// Regression guard for the "clicking Export PDF feels stuck" bug — the
-// button used to be a bare `<a href download>` with zero client-side
-// visibility into progress, so nothing on screen changed while Puppeteer
-// spent several real seconds generating the PDF server-side. It's now a
-// fetch-as-blob download (download-file.ts) specifically so this button
-// has a promise to show a loading state against.
-test("clicking Export PDF shows a loading state and produces a real download", async ({ page }) => {
-  const exportButton = page.getByRole("button", { name: "Export PDF" });
-  const downloadPromise = page.waitForEvent("download");
-  await exportButton.click();
+    const body = await response.body();
+    expect(body.subarray(0, 5).toString("ascii")).toBe("%PDF-");
+  });
 
-  await expect(page.getByRole("button", { name: "Exporting PDF…" })).toBeDisabled();
+  // Regression guard for the "clicking Export PDF feels stuck" bug — the
+  // button used to be a bare `<a href download>` with zero client-side
+  // visibility into progress, so nothing on screen changed while Puppeteer
+  // spent several real seconds generating the PDF server-side. It's now a
+  // fetch-as-blob download (download-file.ts) specifically so this button
+  // has a promise to show a loading state against.
+  test("clicking Export PDF shows a loading state and produces a real download", async ({
+    page,
+  }) => {
+    const exportButton = page.getByRole("button", { name: "Export PDF" });
+    const downloadPromise = page.waitForEvent("download");
+    await exportButton.click();
 
-  const download = await downloadPromise;
-  expect(download.suggestedFilename()).toMatch(/\.pdf$/);
-  await expect(exportButton).toBeEnabled({ timeout: 15_000 });
-});
+    await expect(page.getByRole("button", { name: "Exporting PDF…" })).toBeDisabled();
 
-test("exporting the cover letter returns a real PDF", async ({ page }) => {
-  const response = await page.request.get("/api/resumes/export-cover-letter");
-  expect(response.status()).toBe(200);
-  expect(response.headers()["content-type"]).toBe("application/pdf");
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toMatch(/\.pdf$/);
+    await expect(exportButton).toBeEnabled({ timeout: 15_000 });
+  });
 
-  const body = await response.body();
-  expect(body.subarray(0, 5).toString("ascii")).toBe("%PDF-");
+  test("exporting the cover letter returns a real PDF", async ({ page }) => {
+    const response = await page.request.get("/api/resumes/export-cover-letter");
+    expect(response.status()).toBe(200);
+    expect(response.headers()["content-type"]).toBe("application/pdf");
+
+    const body = await response.body();
+    expect(body.subarray(0, 5).toString("ascii")).toBe("%PDF-");
+  });
 });
 
 // Epic 11 — DOCX export, minimal template only. The seeded builder-user

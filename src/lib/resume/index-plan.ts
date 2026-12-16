@@ -1,7 +1,7 @@
 import { SECTION_CAPS } from "@/lib/validations/resume";
 
-// The pure half of scripts/db/resume-indexes.ts: what the `resumes`
-// collection should have, what to change to get there, and the queries
+// The pure half of scripts/db/resume-indexes.ts: what the `resumes` and
+// `exportleases` collections should have, what to change to get there, and the queries
 // behind its report. No database and no "server-only" here, so the script
 // can run it under plain Node and the unit tests can pin it.
 
@@ -19,11 +19,13 @@ export type IndexDefinition = {
 // past its age within about a minute of being built: that is why
 // production never builds indexes on its own (autoIndex is off there).
 // photo_pathname_1 deletes nothing; it backs the photo reference check
-// (spec 0005, AC-10).
+// (spec 0005, AC-10). expires_ttl is on `exportleases`, not `resumes`: it
+// deletes export leases past their expiry (spec 0006, AC-4).
 const MANAGED_INDEXES: ReadonlySet<string> = new Set([
   "archived_ttl",
   "anon_draft_ttl",
   "photo_pathname_1",
+  "expires_ttl",
 ]);
 
 type IndexChange =

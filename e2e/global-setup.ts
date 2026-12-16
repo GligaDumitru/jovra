@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs";
 import mongoose from "mongoose";
 
 import { DeletedResumeEntryModel } from "../src/models/DeletedResumeEntry";
+import { ExportLeaseModel } from "../src/models/ExportLease";
 import { RateLimitModel } from "../src/models/RateLimit";
 import { ResumeModel } from "../src/models/Resume";
 import { UserModel } from "../src/models/User";
@@ -77,6 +78,12 @@ export default async function globalSetup() {
   // the spec that deliberately exhausts a bucket would leave it exhausted
   // for the next run.
   await RateLimitModel.deleteMany({});
+
+  // One PDF export per caller (spec 0006, AC-4). A run that crashed mid
+  // export can leave a live lease for up to 60 seconds, which would refuse
+  // the next run's first export with 409.
+  await ExportLeaseModel.syncIndexes();
+  await ExportLeaseModel.deleteMany({});
 
   const [
     ,

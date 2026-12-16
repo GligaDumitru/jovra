@@ -1,3 +1,5 @@
+import { inflateRawSync } from "node:zlib";
+
 import { describe, expect, it } from "vitest";
 
 import {
@@ -234,5 +236,94 @@ describe("renderResumeDocx", () => {
       dateFormat: "iso",
     });
     expect(buffer.length).toBeGreaterThan(0);
+  });
+});
+
+// Reads one entry out of a zip through its central directory, enough to
+// look inside the DOCX this module writes.
+function readZipEntry(zip: Buffer, name: string): string {
+  const end = zip.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+  let offset = zip.readUInt32LE(end + 16);
+  const count = zip.readUInt16LE(end + 10);
+  for (let i = 0; i < count; i++) {
+    const method = zip.readUInt16LE(offset + 10);
+    const compressedSize = zip.readUInt32LE(offset + 20);
+    const nameLength = zip.readUInt16LE(offset + 28);
+    const extraLength = zip.readUInt16LE(offset + 30);
+    const commentLength = zip.readUInt16LE(offset + 32);
+    const localOffset = zip.readUInt32LE(offset + 42);
+    const entryName = zip.toString("utf8", offset + 46, offset + 46 + nameLength);
+    if (entryName === name) {
+      const localNameLength = zip.readUInt16LE(localOffset + 26);
+      const localExtraLength = zip.readUInt16LE(localOffset + 28);
+      const start = localOffset + 30 + localNameLength + localExtraLength;
+      const data = zip.subarray(start, start + compressedSize);
+      return (method === 0 ? data : inflateRawSync(data)).toString("utf8");
+    }
+    offset += 46 + nameLength + extraLength + commentLength;
+  }
+  throw new Error(`${name} not found`);
+}
+
+// The DOCX safety record of spec 0006, AC-11. Generation itself is
+// unchanged; these pin what makes it safe.
+describe("DOCX export safety", () => {
+  const HOSTILE = `Ada <script>alert("x")</script> & 'Co' > <img src=x onerror=y>`;
+
+  // covers: spec 0006 AC-11
+  it("writes markup in user text as literal, escaped text in word/document.xml", async () => {
+    const buffer = await renderResumeDocx({
+      personalDetails: { ...defaultPersonalDetails, fullName: HOSTILE, headline: HOSTILE },
+      links: [],
+      employment: [
+        {
+          id: "1",
+          company: HOSTILE,
+          title: "Engineer",
+          location: "",
+          startDate: "2020-01",
+          endDate: "",
+          current: true,
+          description: "<p>&lt;script&gt;alert(1)&lt;/script&gt; &amp; more</p>",
+        },
+      ],
+      education: [],
+      skills: [],
+      languages: [],
+      customSections: [],
+      sectionOrder: ["employment"],
+      dateFormat: "iso",
+    });
+
+    const xml = readZipEntry(buffer, "word/document.xml");
+    expect(xml).not.toContain("<script");
+    expect(xml).not.toContain("<img");
+    expect(xml).toContain("&lt;script&gt;");
+    expect(xml).toContain("&amp;");
+    expect(xml).toContain("&gt;");
+  });
+
+  // covers: spec 0006 AC-11
+  it("turns a 20,000 character field into blocks in under a second", () => {
+    const field = `<ul>${"<li>Shipped a feature &amp; fixed a bug</li>".repeat(500)}</ul>`.slice(
+      0,
+      20_000,
+    );
+    expect(field).toHaveLength(20_000);
+
+    const started = performance.now();
+    const blocks = htmlToDocxBlocks(field);
+    expect(performance.now() - started).toBeLessThan(1000);
+    expect(blocks.length).toBeGreaterThan(0);
+  });
+
+  // covers: spec 0006 AC-11
+  it("finishes in under a second on a 20,000 character field with no closing tags", () => {
+    const field = "<li><p><b>".repeat(2_000);
+    expect(field).toHaveLength(20_000);
+
+    const started = performance.now();
+    htmlToDocxBlocks(field);
+    expect(performance.now() - started).toBeLessThan(1000);
   });
 });

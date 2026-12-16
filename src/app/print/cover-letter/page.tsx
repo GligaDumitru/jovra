@@ -1,8 +1,13 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { CoverLetterPreview } from "@/components/builder/cover-letter-preview";
 import { getActiveResume, resolveLinks, resolvePersonalDetails } from "@/lib/resume/service";
+
+// Only the export's headless browser opens this page; it is never meant to
+// be found by a search engine (spec 0006, AC-10).
+export const metadata: Metadata = { robots: { index: false } };
 
 // Same reasoning as app/print/resume/page.tsx.
 export default function PrintCoverLetterPage({

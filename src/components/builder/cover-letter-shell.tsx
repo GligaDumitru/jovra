@@ -12,6 +12,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import type { ExportMessages } from "@/lib/i18n/export-message-keys";
 import { PAGE_FORMAT_WIDTH_PX } from "@/lib/pdf/page-dimensions";
 import { useContainerScale } from "@/lib/pdf/use-container-scale";
 import { ResumeIdProvider } from "@/lib/resume/resume-id-context";
@@ -43,6 +44,7 @@ export function CoverLetterShell({
   personalDetails,
   links,
   initialUpdatedAt,
+  exportMessages,
 }: {
   // Same reasoning as BuilderShell's identical prop — a separate route
   // needs its own ResumeIdProvider rather than inheriting BuilderShell's.
@@ -51,6 +53,8 @@ export function CoverLetterShell({
   personalDetails: PersonalDetailsInput;
   links: LinkEntryInput[];
   initialUpdatedAt: string | null;
+  // The raw `Export` catalog, from getExportMessages() (spec 0006, AC-9).
+  exportMessages: ExportMessages;
 }) {
   const [coverLetter, setCoverLetter] = useState(initialCoverLetter);
   useAutosave(coverLetter, (value, expectedUpdatedAt) =>
@@ -91,7 +95,7 @@ export function CoverLetterShell({
   const exportHref = resumeId
     ? `/api/resumes/export-cover-letter?resumeId=${resumeId}`
     : "/api/resumes/export-cover-letter";
-  const { pending: exportPending, exportFile } = useExportDownload();
+  const { pending: exportPending, exportFile } = useExportDownload(exportMessages);
 
   // Cover letters have no page-format control — always "a4". Same
   // display-only scale-to-fit as builder-shell.tsx's own preview, using
@@ -227,9 +231,7 @@ export function CoverLetterShell({
                   type="button"
                   size="sm"
                   disabled={exportPending === "pdf"}
-                  onClick={() =>
-                    exportFile("pdf", exportHref, "Couldn't export your cover letter. Try again.")
-                  }
+                  onClick={() => exportFile("pdf", exportHref, "coverLetter")}
                 >
                   {exportPending === "pdf" ? "Exporting PDF…" : "Export PDF"}
                 </Button>

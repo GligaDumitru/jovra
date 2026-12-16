@@ -11,6 +11,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const stub = vi.hoisted(() => {
   type RequestHandler = (request: unknown) => void;
   const handlers: RequestHandler[] = [];
+  const dialogHandlers: ((dialog: unknown) => void)[] = [];
+  const targetHandlers: ((target: unknown) => void)[] = [];
+  const ownTarget = { type: () => "page" };
   const env = { BLOB_PUBLIC_HOSTNAME: undefined as string | undefined };
   const page = {
     setViewport: vi.fn().mockResolvedValue(undefined),
@@ -20,7 +23,13 @@ const stub = vi.hoisted(() => {
       if (event === "request") {
         handlers.push(handler);
       }
+      if (event === "dialog") {
+        dialogHandlers.push(handler);
+      }
     }),
+    target: vi.fn(() => ownTarget),
+    setBypassServiceWorker: vi.fn().mockResolvedValue(undefined),
+    evaluateOnNewDocument: vi.fn().mockResolvedValue(undefined),
     setDefaultNavigationTimeout: vi.fn(),
     goto: vi.fn().mockResolvedValue(undefined),
     addStyleTag: vi.fn().mockResolvedValue(undefined),
@@ -30,18 +39,26 @@ const stub = vi.hoisted(() => {
   const browser = {
     newPage: vi.fn().mockResolvedValue(page),
     close: vi.fn().mockResolvedValue(undefined),
+    process: vi.fn(() => null),
+    on: vi.fn((event: string, handler: (target: unknown) => void) => {
+      if (event === "targetcreated") {
+        targetHandlers.push(handler);
+      }
+    }),
   };
-  return { handlers, env, page, browser };
+  const launch = vi.fn<(options: Record<string, unknown>) => Promise<typeof browser>>(
+    async () => browser,
+  );
+  return { handlers, dialogHandlers, targetHandlers, ownTarget, env, page, browser, launch };
 });
 
 vi.mock("@/lib/env", () => ({ env: stub.env }));
 // render-pdf.ts calls `puppeteer.launch` off the namespace import, so the
 // named export is the one that has to exist; `default` mirrors it.
-vi.mock("puppeteer", () => {
-  const launch = vi.fn(async () => stub.browser);
-  return { launch, default: { launch } };
-});
+vi.mock("puppeteer", () => ({ launch: stub.launch, default: { launch: stub.launch } }));
+vi.mock("@/lib/auth/security-log", () => ({ logSecurityEvent: vi.fn() }));
 
+import { logSecurityEvent } from "@/lib/auth/security-log";
 import { renderPdf } from "@/lib/pdf/render-pdf";
 
 const ORIGIN = "https://jovra.example.com";
@@ -102,6 +119,9 @@ beforeEach(() => {
   delete process.env.VERCEL;
   stub.env.BLOB_PUBLIC_HOSTNAME = undefined;
   stub.page.setExtraHTTPHeaders.mockClear();
+  stub.dialogHandlers.length = 0;
+  stub.targetHandlers.length = 0;
+  vi.mocked(logSecurityEvent).mockClear();
 });
 
 describe("renderPdf cookie scoping", () => {
@@ -173,5 +193,114 @@ describe("renderPdf request filtering", () => {
 
     expect(handle(handler, BLOB_URL).aborted).toBe(false);
     expect(handle(handler, OTHER_BLOB_URL).aborted).toBe(true);
+  });
+});
+
+describe("renderPdf browser locks", () => {
+  // covers: spec 0006 AC-8
+  it("logs a blocked request by origin only, never its path or query", async () => {
+    const handler = await renderAndCaptureHandler(COOKIE);
+
+    handle(handler, "https://evil.test/collect?token=secret");
+
+    expect(logSecurityEvent).toHaveBeenCalledWith({
+      event: "export_request_blocked",
+      origin: "https://evil.test",
+    });
+    expect(JSON.stringify(vi.mocked(logSecurityEvent).mock.calls)).not.toContain("secret");
+  });
+
+  // covers: spec 0006 AC-7
+  it("denies downloads and bounds the launch", async () => {
+    await renderAndCaptureHandler(COOKIE);
+
+    expect(stub.launch).toHaveBeenLastCalledWith(
+      expect.objectContaining({ downloadBehavior: { policy: "deny" }, timeout: 45_000 }),
+    );
+  });
+
+  // covers: spec 0006 AC-7
+  it("bypasses service workers and removes socket and worker constructors before page scripts", async () => {
+    await renderAndCaptureHandler(COOKIE);
+
+    expect(stub.page.setBypassServiceWorker).toHaveBeenCalledWith(true);
+    const lock = stub.page.evaluateOnNewDocument.mock.calls.at(-1)?.[0] as () => void;
+    const scope = globalThis as Record<string, unknown>;
+    const saved = { WebSocket: scope.WebSocket, EventSource: scope.EventSource };
+    const fakeGlobal = Object.create(null) as Record<string, unknown>;
+    fakeGlobal.WebSocket = class {};
+    fakeGlobal.RTCPeerConnection = class {};
+    class FakeNavigator {
+      get serviceWorker() {
+        return { register: () => Promise.resolve() };
+      }
+    }
+    const fakeNavigator = new FakeNavigator();
+    fakeGlobal.Navigator = FakeNavigator;
+    fakeGlobal.navigator = fakeNavigator;
+    const realNavigator = scope.navigator;
+    // Run the lock against a stand-in global, so the test process keeps its own.
+    const run = new Function("globalThis", `(${lock.toString()})()`) as (g: unknown) => void;
+    run(fakeGlobal);
+    expect(scope.WebSocket).toBe(saved.WebSocket);
+    expect(scope.navigator).toBe(realNavigator);
+    expect(fakeGlobal.WebSocket).toBeUndefined();
+    for (const name of [
+      "WebSocketStream",
+      "WebTransport",
+      "Worker",
+      "SharedWorker",
+      "EventSource",
+      "RTCPeerConnection",
+      "webkitRTCPeerConnection",
+    ]) {
+      expect(fakeGlobal[name]).toBeUndefined();
+      expect(() => {
+        fakeGlobal[name] = class {};
+      }).toThrow();
+    }
+    // Service worker registration is gone from the instance and the prototype.
+    expect(fakeNavigator.serviceWorker).toBeUndefined();
+    expect(new FakeNavigator().serviceWorker).toBeUndefined();
+    expect(() => {
+      Object.defineProperty(fakeNavigator, "serviceWorker", { value: {} });
+    }).toThrow();
+  });
+
+  // covers: spec 0006 AC-7
+  it("dismisses every dialog", async () => {
+    await renderAndCaptureHandler(COOKIE);
+    const dismiss = vi.fn().mockResolvedValue(undefined);
+
+    stub.dialogHandlers.at(-1)?.({ dismiss });
+
+    expect(dismiss).toHaveBeenCalled();
+  });
+
+  // covers: spec 0006 AC-7
+  it("closes any other page that opens, and leaves the export page and non pages alone", async () => {
+    await renderAndCaptureHandler(COOKIE);
+    const onTarget = stub.targetHandlers.at(-1)!;
+    const popupPage = { close: vi.fn().mockResolvedValue(undefined) };
+    const popup = { type: () => "page", page: vi.fn().mockResolvedValue(popupPage) };
+    const worker = { type: () => "service_worker", page: vi.fn() };
+    const own = Object.assign(stub.ownTarget, { page: vi.fn() });
+
+    onTarget(popup);
+    onTarget(worker);
+    onTarget(own);
+    await vi.waitFor(() => expect(popupPage.close).toHaveBeenCalled());
+
+    expect(worker.page).not.toHaveBeenCalled();
+    expect(own.page).not.toHaveBeenCalled();
+  });
+
+  // covers: spec 0006 AC-7
+  it("swallows a popup that fails to close", async () => {
+    await renderAndCaptureHandler(COOKIE);
+    const failing = { type: () => "page", page: vi.fn().mockRejectedValue(new Error("gone")) };
+
+    expect(() => stub.targetHandlers.at(-1)!(failing)).not.toThrow();
+    await vi.waitFor(() => expect(failing.page).toHaveBeenCalled());
   });
 });

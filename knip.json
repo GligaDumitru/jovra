@@ -1,4 +1,8 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "ignore": ["e2e/visual/auth.visual.setup.ts", "src/lib/test/server-only-stub.ts"]
+  "ignore": [
+    "e2e/visual/auth.visual.setup.ts",
+    "src/lib/test/server-only-stub.ts",
+    "e2e/fixtures/render-lockdown.ts"
+  ]
 }

@@ -1,11 +1,15 @@
 // @vitest-environment jsdom
+import { EN_EXPORT_MESSAGES } from "@/lib/test/export-messages";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/app/actions/ai", () => ({ generateCoverLetterAction: vi.fn() }));
 vi.mock("@/app/actions/resume", () => ({ saveCoverLetterAction: vi.fn() }));
-vi.mock("@/lib/download-file", () => ({ downloadFile: vi.fn() }));
+vi.mock("@/lib/download-file", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/download-file")>()),
+  downloadFile: vi.fn(),
+}));
 vi.mock("@/components/builder/cover-letter-editor", () => ({
   CoverLetterEditor: ({ defaultValues }: { defaultValues: { body: string } }) => (
     <div>editor-body:{defaultValues.body}</div>
@@ -34,6 +38,7 @@ function renderShell() {
       personalDetails={defaultPersonalDetails}
       links={[]}
       initialUpdatedAt={null}
+      exportMessages={EN_EXPORT_MESSAGES}
     />,
   );
 }
@@ -54,6 +59,7 @@ describe("CoverLetterShell", () => {
         personalDetails={defaultPersonalDetails}
         links={[]}
         initialUpdatedAt={null}
+        exportMessages={EN_EXPORT_MESSAGES}
       />,
     );
     expect(screen.getByRole("button", { name: "Back to resume" })).toHaveAttribute(
@@ -125,6 +131,7 @@ describe("CoverLetterShell", () => {
         personalDetails={defaultPersonalDetails}
         links={[]}
         initialUpdatedAt={null}
+        exportMessages={EN_EXPORT_MESSAGES}
       />,
     );
     const main = container.querySelector("main")!;

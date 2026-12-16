@@ -1,10 +1,14 @@
 // @vitest-environment jsdom
+import { EN_EXPORT_MESSAGES } from "@/lib/test/export-messages";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({ useSearchParams: vi.fn() }));
-vi.mock("@/lib/download-file", () => ({ downloadFile: vi.fn() }));
+vi.mock("@/lib/download-file", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/download-file")>()),
+  downloadFile: vi.fn(),
+}));
 let capturedOnDragEnd: ((event: unknown) => void) | undefined;
 vi.mock("@dnd-kit/core", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@dnd-kit/core")>();
@@ -195,7 +199,6 @@ const labels: BuilderLabels = {
   exportDocx: "Export DOCX",
   exportingPdf: "Exporting PDF…",
   exportingDocx: "Exporting DOCX…",
-  exportFailed: "Couldn't export your resume. Try again.",
   share: "",
   shared: "",
   shareTitle: "",
@@ -209,6 +212,7 @@ const labels: BuilderLabels = {
   shareNewLinkCreated: "New link created",
   shareExpiresHint: "Links expire 90 days after sharing is turned on.",
   upload: TEST_UPLOAD_LABELS,
+  exportMessages: EN_EXPORT_MESSAGES,
 };
 
 function baseProps() {

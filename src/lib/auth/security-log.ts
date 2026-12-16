@@ -52,7 +52,24 @@ type SecurityEvent =
     })
   // The import clamp changed the model's output beyond trimming. `paths`
   // are field paths (the first 20), never values.
-  | { event: "import_clamped"; resumeId: string; paths: string[]; pathCount: number };
+  | { event: "import_clamped"; resumeId: string; paths: string[]; pathCount: number }
+  // Export refusals and failures (spec 0006, AC-8). Never a resume id,
+  // content or URL path. `anon` is left out for `cross_site`: that check
+  // runs before the session is read.
+  | {
+      event: "export_refused";
+      reason: "cross_site" | "rate_limited" | "already_running";
+      format: ExportLogFormat;
+      anon?: boolean;
+    }
+  // `error` is the error's name only, never its message.
+  | { event: "export_failed"; reason: "timeout"; format: ExportLogFormat }
+  | { event: "export_failed"; reason: "error"; format: ExportLogFormat; error: string }
+  // A subresource the print page asked for and the render refused.
+  // `origin` is the scheme and host only, never a path or query.
+  | { event: "export_request_blocked"; origin: string };
+
+export type ExportLogFormat = "pdf" | "cover_letter_pdf" | "docx";
 
 export type DocxRejectReason =
   | "zip_structure"

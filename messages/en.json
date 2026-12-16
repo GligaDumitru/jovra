@@ -134,7 +134,6 @@
     "exportDocx": "Export DOCX",
     "exportingPdf": "Exporting PDF…",
     "exportingDocx": "Exporting DOCX…",
-    "exportFailed": "Couldn't export your resume. Try again.",
     "sectionCapError": "This section can hold up to {max} entries.",
     "htmlTooLongError": "This text is too long. Keep it under {max, number} characters."
   },
@@ -194,5 +193,15 @@
     "signInFailed": "Something went wrong signing you in. Try again.",
     "sizeHint": "Files up to {max} MB.",
     "fileKindsHint": "DOCX or PDF. Files up to {max} MB."
+  },
+  "Export": {
+    "failedTitle": "EXPORT FAILED",
+    "alreadyRunning": "An export is already running. Wait for it to finish, then try again.",
+    "tooMany": "{minutes, plural, one {Too many exports for now. Try again in # minute.} other {Too many exports for now. Try again in # minutes.}}",
+    "tooManySoon": "Too many exports for now. Try again in a little while.",
+    "timedOut": "The export took too long. Try again.",
+    "resumeFailed": "Couldn't export your resume. Try again.",
+    "coverLetterFailed": "Couldn't export your cover letter. Try again.",
+    "docxFailed": "Couldn't export your resume as DOCX. Try again."
   }
 }
