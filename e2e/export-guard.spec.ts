@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
 
 import type { Page } from "@playwright/test";
 
@@ -178,4 +178,47 @@ test("an export for a resume that does not exist answers 404 and keeps its charg
 
   expect(missing.status()).toBe(404);
   expect(await exportCount(address)).toBe(1);
+});
+
+// covers: spec 0006 AC-3, AC-8, AC-15
+test("a third PDF export while two render gets 503 busy and spends nothing", async ({
+  playwright,
+}) => {
+  // Three separate callers, so no lease or budget is shared: only the
+  // server's two render slots are.
+  const callers = await Promise.all(
+    [1, 2, 3].map(async () => {
+      const anonId = `e2e-export-guard-${randomUUID()}`;
+      const address = `10.${randomInt(256)}.${randomInt(256)}.${randomInt(1, 255)}`;
+      await ResumeModel.create({
+        anonId,
+        name: "Export guard",
+        templateId: "minimal",
+        personalDetails: { fullName: "Export Guard" },
+      });
+      const api = await playwright.request.newContext({
+        baseURL: E2E_BASE_URL,
+        extraHTTPHeaders: { "x-forwarded-for": address, cookie: `jovra_anon_draft=${anonId}` },
+      });
+      return { anonId, address, api };
+    }),
+  );
+  try {
+    const responses = await Promise.all(
+      callers.map((caller) => caller.api.get("/api/resumes/export")),
+    );
+    const statuses = responses.map((response) => response.status());
+    expect([...statuses].sort()).toEqual([200, 200, 503]);
+
+    const refused = statuses.indexOf(503);
+    const { address, api } = callers[refused]!;
+    expect(await responses[refused]!.json()).toEqual({ error: "busy" });
+    expect(await exportCount(address)).toBe(0);
+    expect(await ExportLeaseModel.exists({ _id: `ip:${address}` })).toBeNull();
+    // Once the two renders end, the refused caller gets a file.
+    expect((await api.get("/api/resumes/export")).status()).toBe(200);
+  } finally {
+    await Promise.all(callers.map((caller) => caller.api.dispose()));
+    await ResumeModel.deleteMany({ anonId: { $in: callers.map((caller) => caller.anonId) } });
+  }
 });
