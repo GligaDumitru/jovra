@@ -172,8 +172,8 @@ Prompt injection from resume content, cost abuse, rate limits and what user data
 
 ### 8. Security: HTTP surface, config, dependencies · needs a decision
 
-Headers and CSP, env handling, rate limiting by IP, JSON route error handling, cross site requests, CI checks and dependency advisories. Includes H-4 (bad JSON gives 500, not 400), H-5 (cross site POST to JSON routes), H-8 (trusting the leftmost `x-forwarded-for`; callers without the header share one rate limit bucket).
-**Done when:** H-4, H-5, H-8 closed; `pnpm audit --prod` clean; security headers covered by the e2e spec.
+Headers and CSP, env handling, rate limiting by IP, JSON route error handling, cross site requests, CI checks and dependency advisories. Includes H-4 (bad JSON gives 500, not 400), H-5 (cross site POST to JSON routes), H-8 (trusting the leftmost `x-forwarded-for`; callers without the header share one rate limit bucket). Also includes the preview `APP_URL` gap (found 2026-12-16 in section 6): the Preview environment's `APP_URL` is the production domain, so on a preview every link built from it (sign in, verify email, reset password, the PDF export's print page) points at production, and a preview export fails as `export_failed` / `timeout`. Planned fix: on a preview deployment the app uses the address Vercel gives that deployment, and production still uses `APP_URL`.
+**Done when:** H-4, H-5, H-8 closed; `pnpm audit --prod` clean; security headers covered by the e2e spec; on a preview, sign in links and PDF export use the preview's own address while production keeps `APP_URL`, and the section 6 photo export step in `verify.md` passes on a preview.
 
 - [ ] Design it (spec): `/architect security http surface`
 
