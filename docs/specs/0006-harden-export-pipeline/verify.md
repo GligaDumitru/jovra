@@ -35,3 +35,8 @@ _Steps derived from spec 0006 acceptance criteria. `/check verify` runs these; `
 - [ ] `pnpm test src/lib/i18n/format.test.ts` → `formatPlural` matches next-intl for every catalog's `tooMany`, 1 to 60 minutes → AC-9
 
 Two mechanisms changed during the build, now recorded in AC-7, AC-9 and `rationale.md`: the export messages reach `useExportDownload` as a prop from `getExportMessages()` (no `NextIntlClientProvider` in this app) and the one plural is formatted by `formatPlural`; WebSockets are stopped by an init script that removes `WebSocket`, `WebTransport`, `Worker`, `SharedWorker` and `EventSource`, because `Network.setBlockedURLs` did not block a socket in Chromium.
+
+## Added by /develop · 2026-12-16 (task 4b and close out)
+
+- [ ] `pnpm test:e2e e2e/render-lockdown.spec.ts` → the hostile page also reports `rtc` and `serviceWorker` as `blocked`: no WebRTC peer connection and no service worker registration (the init script now also removes `WebSocketStream`, `RTCPeerConnection`, `webkitRTCPeerConnection` and `navigator.serviceWorker`) → AC-7
+- [ ] The "Vercel preview, export a resume with a photo" step above: run it on production for now. The preview's `APP_URL` is the production domain, so a preview export opens production's print page with a session production does not accept, and ends as `export_failed` / `timeout`. Passed on production on 2026-12-16 after #209 merged. Move it back to the preview once section 8 fixes the preview `APP_URL` → AC-12
