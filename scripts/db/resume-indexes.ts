@@ -1,7 +1,9 @@
-// Reports the indexes of the `resumes` collection and the largest entry
-// count per capped section, and with --apply puts the managed indexes in
-// place (the TTL indexes archived_ttl and anon_draft_ttl, and
-// photo_pathname_1; see src/models/Resume.ts).
+// Reports the indexes of the `resumes` and `exportleases` collections and
+// the largest entry count per capped resume section, and with --apply puts
+// the managed indexes in place (the TTL indexes archived_ttl and
+// anon_draft_ttl, and photo_pathname_1, see src/models/Resume.ts; the TTL
+// index expires_ttl, see src/models/ExportLease.ts). The `ratelimits`
+// index stays out of scope.
 //
 //   pnpm db:resume-indexes            report only, changes nothing
 //   pnpm db:resume-indexes --apply    report, then make the changes listed
@@ -39,6 +41,13 @@ try {
 const { env } = await import("../../src/lib/env");
 const { ANON_DRAFT_RETENTION_SECONDS, ARCHIVED_RESUME_RETENTION_SECONDS, ResumeModel } =
   await import("../../src/models/Resume");
+const { ExportLeaseModel } = await import("../../src/models/ExportLease");
+
+// Every collection whose managed indexes this script owns.
+const COLLECTIONS = [
+  { collection: "resumes", model: ResumeModel },
+  { collection: "exportleases", model: ExportLeaseModel },
+] as const;
 
 // This script decides what gets built, not Mongoose: with autoIndex on,
 // just connecting would build the TTL indexes without --apply.
@@ -56,19 +65,9 @@ try {
   console.log(`Database: ${db.databaseName}`);
   console.log(apply ? "Mode: --apply (changes will be made)\n" : "Mode: report only\n");
 
-  const live = (await resumes.indexes()) as unknown as IndexDefinition[];
-  const declared = toIndexDefinitions(
-    ResumeModel.schema.indexes() as [Record<string, unknown>, Record<string, unknown>][],
-  );
-
-  console.log("Live indexes on resumes:");
-  for (const index of live) {
-    console.log(`  ${describeIndex(index)}`);
-  }
-
   const [counts] = await resumes.aggregate(sectionCountPipeline()).toArray();
   console.log(
-    `\nLargest entry count per section (${await resumes.estimatedDocumentCount()} resumes):`,
+    `Largest entry count per section (${await resumes.estimatedDocumentCount()} resumes):`,
   );
   let overCap = false;
   for (const { section, largest, cap } of checkCaps(counts)) {
@@ -90,15 +89,31 @@ try {
     `  resumes archived over 30 days ago     ${await resumes.countDocuments(filters.archived)}`,
   );
 
-  const plan = planIndexChanges(live, declared);
-  for (const note of plan.notes) {
-    console.log(`\nNote: ${note}`);
-  }
+  for (const { collection: name, model } of COLLECTIONS) {
+    const collection = db.collection(name);
+    // A collection nothing has written to yet does not exist (autoCreate
+    // is off), and has no indexes; creating the first index creates it.
+    const exists = (await db.listCollections({ name }, { nameOnly: true }).toArray()).length > 0;
+    const live = exists ? ((await collection.indexes()) as unknown as IndexDefinition[]) : [];
+    const declared = toIndexDefinitions(
+      model.schema.indexes() as [Record<string, unknown>, Record<string, unknown>][],
+    );
 
-  if (plan.changes.length === 0) {
-    console.log("\nIndexes: nothing to change.");
-  } else {
-    console.log(apply ? "\nApplying:" : "\n--apply would:");
+    console.log(`\nLive indexes on ${name}${exists ? "" : " (collection does not exist yet)"}:`);
+    for (const index of live) {
+      console.log(`  ${describeIndex(index)}`);
+    }
+
+    const plan = planIndexChanges(live, declared);
+    for (const note of plan.notes) {
+      console.log(`Note: ${note}`);
+    }
+
+    if (plan.changes.length === 0) {
+      console.log(`Indexes on ${name}: nothing to change.`);
+      continue;
+    }
+    console.log(apply ? `Applying on ${name}:` : `--apply would, on ${name}:`);
     for (const change of plan.changes) {
       const what =
         change.kind === "drop" ? `drop ${change.name}` : `create ${describeIndex(change.index)}`;
@@ -107,10 +122,10 @@ try {
         continue;
       }
       if (change.kind === "drop") {
-        await resumes.dropIndex(change.name);
+        await collection.dropIndex(change.name);
       } else {
         const { key, ...options } = change.index;
-        await resumes.createIndex(key as Record<string, 1>, options);
+        await collection.createIndex(key as Record<string, 1>, options);
       }
       console.log("    done");
     }

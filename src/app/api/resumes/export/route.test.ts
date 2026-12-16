@@ -3,8 +3,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("next/headers", () => ({ headers: vi.fn() }));
 vi.mock("@/lib/env", () => ({ env: { APP_URL: "https://jovra.test" } }));
 vi.mock("@/lib/pdf/render-pdf", () => ({ renderPdf: vi.fn() }));
+vi.mock("@/lib/auth/dal", () => ({ getSession: vi.fn() }));
+vi.mock("@/lib/auth/security-log", () => ({ logSecurityEvent: vi.fn() }));
+vi.mock("@/lib/pdf/export-lease", () => ({
+  acquireExportLease: vi.fn(),
+  releaseExportLease: vi.fn(),
+}));
+vi.mock("@/i18n/request", () => ({ LOCALE_COOKIE: "locale" }));
 vi.mock("@/lib/rate-limit", () => ({
-  consumeRateLimitForCaller: vi.fn(),
+  callerIp: vi.fn(),
+  consumeRateLimit: vi.fn(),
+  refundRateLimit: vi.fn(),
   rateLimitResponse: vi.fn(),
 }));
 vi.mock("@/lib/resume/service", () => ({
@@ -14,9 +23,11 @@ vi.mock("@/lib/resume/service", () => ({
 
 import { headers } from "next/headers";
 
-import { GET } from "@/app/api/resumes/export/route";
+import { GET, maxDuration } from "@/app/api/resumes/export/route";
+import { getSession } from "@/lib/auth/dal";
+import { acquireExportLease, releaseExportLease } from "@/lib/pdf/export-lease";
 import { renderPdf } from "@/lib/pdf/render-pdf";
-import { consumeRateLimitForCaller, rateLimitResponse } from "@/lib/rate-limit";
+import { consumeRateLimit, rateLimitResponse, refundRateLimit } from "@/lib/rate-limit";
 import { getActiveResume, markResumeExported } from "@/lib/resume/service";
 
 const EXPORTED_ID = "6740000000000000000000c1";
@@ -28,13 +39,17 @@ function resume(overrides: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(consumeRateLimitForCaller).mockResolvedValue({
+  vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
+  vi.mocked(consumeRateLimit).mockResolvedValue({
     allowed: true,
     limit: 30,
     remaining: 29,
     retryAfterSeconds: 0,
   });
-  vi.mocked(headers).mockResolvedValue(new Headers({ cookie: "session=abc" }) as never);
+  vi.mocked(headers).mockResolvedValue(
+    new Headers({ cookie: "_ga=GA1.2; authjs.session-token=abc; other=1" }) as never,
+  );
+  vi.mocked(acquireExportLease).mockResolvedValue("lease-token");
   vi.mocked(renderPdf).mockResolvedValue(Buffer.from("%PDF") as never);
   vi.mocked(markResumeExported).mockResolvedValue(undefined);
 });
@@ -83,7 +98,7 @@ describe("GET /api/resumes/export", () => {
     expect(renderPdf).toHaveBeenCalledWith(
       expect.objectContaining({
         url: `https://jovra.test/print/resume?resumeId=${REQUESTED_ID}`,
-        cookieHeader: "session=abc",
+        cookieHeader: "authjs.session-token=abc",
       }),
     );
   });
@@ -128,7 +143,7 @@ describe("GET /api/resumes/export", () => {
 
   it("refuses before reading any resume when the export limit is used up", async () => {
     const limited = { allowed: false, limit: 30, remaining: 0, retryAfterSeconds: 60 };
-    vi.mocked(consumeRateLimitForCaller).mockResolvedValue(limited);
+    vi.mocked(consumeRateLimit).mockResolvedValue(limited);
     vi.mocked(rateLimitResponse).mockReturnValue(new Response(null, { status: 429 }));
 
     const response = await GET(new Request("http://localhost/api/resumes/export"));
@@ -137,5 +152,57 @@ describe("GET /api/resumes/export", () => {
     expect(rateLimitResponse).toHaveBeenCalledWith(limited);
     expect(getActiveResume).not.toHaveBeenCalled();
     expect(renderPdf).not.toHaveBeenCalled();
+  });
+
+  // covers: spec 0006 AC-1
+  it("refuses a cross site request before any budget, lookup or render", async () => {
+    const response = await GET(
+      new Request("http://localhost/api/resumes/export", {
+        headers: { "Sec-Fetch-Site": "cross-site" },
+      }),
+    );
+
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ error: "cross_site" });
+    expect(consumeRateLimit).not.toHaveBeenCalled();
+    expect(getActiveResume).not.toHaveBeenCalled();
+    expect(renderPdf).not.toHaveBeenCalled();
+  });
+
+  // covers: spec 0006 AC-2
+  it("charges a signed in caller's PDF to the export bucket on their account", async () => {
+    vi.mocked(getActiveResume).mockResolvedValue(resume() as never);
+
+    await GET(new Request("http://localhost/api/resumes/export"));
+
+    expect(consumeRateLimit).toHaveBeenCalledWith("export", "user:u1");
+  });
+
+  // covers: spec 0006 AC-3
+  it("gives the unit back when no resume is found", async () => {
+    vi.mocked(getActiveResume).mockResolvedValue(null);
+
+    await GET(new Request("http://localhost/api/resumes/export?resumeId=zzz"));
+
+    expect(refundRateLimit).toHaveBeenCalledWith("export", "user:u1");
+    expect(acquireExportLease).not.toHaveBeenCalled();
+  });
+
+  // covers: spec 0006 AC-4
+  it("holds the caller's lease around the render and releases it after", async () => {
+    vi.mocked(getActiveResume).mockResolvedValue(resume() as never);
+
+    await GET(new Request("http://localhost/api/resumes/export"));
+
+    expect(acquireExportLease).toHaveBeenCalledWith("user:u1");
+    expect(releaseExportLease).toHaveBeenCalledWith("user:u1", "lease-token");
+    expect(vi.mocked(renderPdf).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(releaseExportLease).mock.invocationCallOrder[0],
+    );
+  });
+
+  // covers: spec 0006 AC-5
+  it("allows the function 60 seconds, the lease length", () => {
+    expect(maxDuration).toBe(60);
   });
 });

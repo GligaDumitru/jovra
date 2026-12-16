@@ -10,6 +10,7 @@ import {
   toIndexDefinitions,
 } from "@/lib/resume/index-plan";
 import { SECTION_CAPS } from "@/lib/validations/resume";
+import { ExportLeaseModel } from "@/models/ExportLease";
 import { ResumeModel } from "@/models/Resume";
 
 // Spec 0003 AC-9: the plan behind scripts/db/resume-indexes.ts.
@@ -171,5 +172,31 @@ describe("expiryFilters", () => {
       updatedAt: { $lt: new Date("2026-09-16T00:00:00.000Z") },
     });
     expect(archived).toEqual({ archivedAt: { $lt: new Date("2026-11-15T00:00:00.000Z") } });
+  });
+});
+
+// Spec 0006 AC-4: the same script builds the export lease TTL index.
+describe("planIndexChanges on exportleases", () => {
+  const leaseIndexes = toIndexDefinitions(
+    ExportLeaseModel.schema.indexes() as [Record<string, unknown>, Record<string, unknown>][],
+  );
+
+  it("declares expires_ttl, deleting a lease once it expires", () => {
+    expect(leaseIndexes).toEqual([
+      { name: "expires_ttl", key: { expiresAt: 1 }, expireAfterSeconds: 0 },
+    ]);
+  });
+
+  it("creates expires_ttl on a collection that does not exist yet", () => {
+    expect(planIndexChanges([], leaseIndexes).changes).toEqual([
+      { kind: "create", index: leaseIndexes[0], reason: "missing" },
+    ]);
+  });
+
+  it("changes nothing once it is in place", () => {
+    expect(planIndexChanges([ID, ...leaseIndexes], leaseIndexes)).toEqual({
+      changes: [],
+      notes: [],
+    });
   });
 });

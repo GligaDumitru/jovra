@@ -4,6 +4,7 @@ import { Suspense } from "react";
 
 import { BuilderRouteSkeleton } from "@/components/builder/builder-route-skeleton";
 import { CoverLetterShell } from "@/components/builder/cover-letter-shell";
+import { getExportMessages } from "@/lib/i18n/export-messages";
 import {
   getActiveResume,
   resolveDefaultResumeId,
@@ -32,13 +33,14 @@ async function CoverLetterData() {
     redirect(`/builder/${defaultResumeId}/cover-letter`);
   }
 
-  const resume = await getActiveResume();
+  const [resume, exportMessages] = await Promise.all([getActiveResume(), getExportMessages()]);
 
   return (
     <CoverLetterShell
       initialCoverLetter={resume?.coverLetter ?? defaultCoverLetter}
       personalDetails={resolvePersonalDetails(resume?.personalDetails)}
       links={resume ? resolveLinks(resume) : []}
+      exportMessages={exportMessages}
       initialUpdatedAt={resume?.updatedAt ? resume.updatedAt.toISOString() : null}
     />
   );

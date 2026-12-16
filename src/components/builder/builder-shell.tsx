@@ -297,7 +297,7 @@ export function BuilderShell({
   const exportDocxHref = resumeId
     ? `/api/resumes/export-docx?resumeId=${resumeId}`
     : "/api/resumes/export-docx";
-  const { pending: exportPending, exportFile } = useExportDownload();
+  const { pending: exportPending, exportFile } = useExportDownload(labels.exportMessages);
   // Real physical page width, not an arbitrary panel size — must match the
   // exported PDF exactly, or the paginated preview's page count drifts
   // from the real export's (text wrapping is width-dependent).
@@ -561,7 +561,7 @@ export function BuilderShell({
                   variant="outline"
                   size="sm"
                   disabled={exportPending === "pdf"}
-                  onClick={() => exportFile("pdf", exportHref, labels.exportFailed)}
+                  onClick={() => exportFile("pdf", exportHref, "resume")}
                 >
                   {exportPending === "pdf" ? labels.exportingPdf : labels.exportPdf}
                 </Button>
@@ -574,7 +574,7 @@ export function BuilderShell({
                     variant="outline"
                     size="sm"
                     disabled={exportPending === "docx"}
-                    onClick={() => exportFile("docx", exportDocxHref, labels.exportFailed)}
+                    onClick={() => exportFile("docx", exportDocxHref, "docx")}
                   >
                     {exportPending === "docx" ? labels.exportingDocx : labels.exportDocx}
                   </Button>

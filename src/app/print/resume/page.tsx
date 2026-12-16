@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
@@ -8,6 +9,10 @@ import {
   defaultSectionOrder,
   defaultTextSettings,
 } from "@/lib/validations/resume";
+
+// Only the export's headless browser opens this page; it is never meant to
+// be found by a search engine (spec 0006, AC-10).
+export const metadata: Metadata = { robots: { index: false } };
 
 // Puppeteer navigates here (render-pdf.ts) so PDF export renders through
 // the same page as the live preview; Suspense wraps the cookie read for

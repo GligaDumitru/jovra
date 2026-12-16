@@ -29,6 +29,8 @@ export type RateLimitBucket =
   | "email-send"
   | "email-source"
   | "export"
+  | "export-anon"
+  | "export-docx"
   | "signup"
   | "upload";
 
@@ -76,8 +78,16 @@ const POLICIES: Record<RateLimitBucket, BucketPolicy> = {
   // at thousands of addresses never trips the per-recipient bucket. Set
   // far above any human's use of a sign-in form.
   "email-source": { limit: 200, windowMs: HOUR },
-  // Each one launches Chromium.
+  // Each one launches Chromium. Signed in PDF exports (resume and cover
+  // letter share it), keyed on the account.
   export: { limit: 30, windowMs: HOUR },
+  // The same Chromium launch for signed out callers, keyed on the address
+  // and kept lower: an address is cheap to share and costs nothing to make
+  // a new draft from. Spec 0006, AC-2.
+  "export-anon": { limit: 10, windowMs: HOUR },
+  // DOCX is built in process with no browser, so it gets its own, higher
+  // ceiling and never spends the PDF budget.
+  "export-docx": { limit: 60, windowMs: HOUR },
   // Account creation, including the onboarding claim path.
   signup: { limit: 50, windowMs: HOUR },
   // Up to 10 MB apiece, and each one feeds the AI pipeline.

@@ -4,6 +4,7 @@ import { Suspense } from "react";
 
 import { BuilderRouteSkeleton } from "@/components/builder/builder-route-skeleton";
 import { CoverLetterShell } from "@/components/builder/cover-letter-shell";
+import { getExportMessages } from "@/lib/i18n/export-messages";
 import { getActiveResume, resolveLinks, resolvePersonalDetails } from "@/lib/resume/service";
 import { defaultCoverLetter } from "@/lib/validations/resume";
 
@@ -26,7 +27,10 @@ export default function CoverLetterResumePage({
 
 async function CoverLetterData({ params }: { params: Promise<{ resumeId: string }> }) {
   const { resumeId } = await params;
-  const resume = await getActiveResume(resumeId);
+  const [resume, exportMessages] = await Promise.all([
+    getActiveResume(resumeId),
+    getExportMessages(),
+  ]);
   if (!resume) {
     notFound();
   }
@@ -37,6 +41,7 @@ async function CoverLetterData({ params }: { params: Promise<{ resumeId: string 
       initialCoverLetter={resume.coverLetter ?? defaultCoverLetter}
       personalDetails={resolvePersonalDetails(resume.personalDetails)}
       links={resolveLinks(resume)}
+      exportMessages={exportMessages}
       initialUpdatedAt={resume.updatedAt ? resume.updatedAt.toISOString() : null}
     />
   );

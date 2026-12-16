@@ -134,7 +134,6 @@
     "exportDocx": "Exportar DOCX",
     "exportingPdf": "Exportando PDF…",
     "exportingDocx": "Exportando DOCX…",
-    "exportFailed": "No se pudo exportar tu currículum. Inténtalo de nuevo.",
     "sectionCapError": "Esta sección admite hasta {max} entradas.",
     "htmlTooLongError": "Este texto es demasiado largo. Mantenlo por debajo de {max, number} caracteres."
   },
@@ -194,5 +193,15 @@
     "signInFailed": "Algo salió mal al iniciar sesión. Inténtalo de nuevo.",
     "sizeHint": "Archivos de hasta {max} MB.",
     "fileKindsHint": "DOCX o PDF. Archivos de hasta {max} MB."
+  },
+  "Export": {
+    "failedTitle": "ERROR AL EXPORTAR",
+    "alreadyRunning": "Ya hay una exportación en curso. Espera a que termine y vuelve a intentarlo.",
+    "tooMany": "{minutes, plural, one {Demasiadas exportaciones por ahora. Inténtalo de nuevo en # minuto.} other {Demasiadas exportaciones por ahora. Inténtalo de nuevo en # minutos.}}",
+    "tooManySoon": "Demasiadas exportaciones por ahora. Inténtalo de nuevo en un rato.",
+    "timedOut": "La exportación tardó demasiado. Inténtalo de nuevo.",
+    "resumeFailed": "No se pudo exportar tu currículum. Inténtalo de nuevo.",
+    "coverLetterFailed": "No se pudo exportar tu carta de presentación. Inténtalo de nuevo.",
+    "docxFailed": "No se pudo exportar tu currículum en DOCX. Inténtalo de nuevo."
   }
 }

@@ -20,11 +20,20 @@ describe("getBuilderLabels", () => {
     expect(labels.share).toBe("ShareDialog.share");
     expect(labels.shareTitle).toBe("ShareDialog.title");
     expect(labels.upload.sizeHint).toBe("Uploads.sizeHint");
+    // Raw, for useExportDownload to format on the client (spec 0006, AC-9).
+    expect(labels.exportMessages).toEqual({
+      locale: "en",
+      messages: expect.objectContaining({ tooMany: "Export.tooMany" }),
+    });
   });
 
   it("leaves no field unresolved", async () => {
-    const { upload, ...labels } = await getBuilderLabels();
-    for (const value of [...Object.values(labels), ...Object.values(upload)]) {
+    const { upload, exportMessages, ...labels } = await getBuilderLabels();
+    for (const value of [
+      ...Object.values(labels),
+      ...Object.values(upload),
+      ...Object.values(exportMessages.messages),
+    ]) {
       expect(typeof value).toBe("string");
       expect(value.length).toBeGreaterThan(0);
     }

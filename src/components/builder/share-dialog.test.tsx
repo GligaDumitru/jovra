@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { EN_EXPORT_MESSAGES } from "@/lib/test/export-messages";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -39,7 +40,6 @@ const labels: BuilderLabels = {
   exportDocx: "Export DOCX",
   exportingPdf: "Exporting PDF…",
   exportingDocx: "Exporting DOCX…",
-  exportFailed: "Couldn't export your resume. Try again.",
   share: "Share",
   shared: "Shared",
   shareTitle: "Share this resume",
@@ -53,6 +53,7 @@ const labels: BuilderLabels = {
   shareNewLinkCreated: "New link created",
   shareExpiresHint: "Links expire 90 days after sharing is turned on.",
   upload: TEST_UPLOAD_LABELS,
+  exportMessages: EN_EXPORT_MESSAGES,
 };
 
 beforeEach(() => {

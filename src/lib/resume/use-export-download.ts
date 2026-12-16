@@ -3,16 +3,55 @@
 import { useState } from "react";
 
 import { toast } from "@/components/ui/toast";
-import { downloadFile } from "@/lib/download-file";
+import { downloadFile, ExportDownloadError } from "@/lib/download-file";
+import type { ExportMessages } from "@/lib/i18n/export-message-keys";
+import { formatPlural } from "@/lib/i18n/format";
+
+export type ExportKind = "resume" | "coverLetter" | "docx";
+
+const FAILED_KEY = {
+  resume: "resumeFailed",
+  coverLetter: "coverLetterFailed",
+  docx: "docxFailed",
+} as const;
 
 // One `pending` slot, keyed by an arbitrary caller-chosen id (e.g. "pdf" /
 // "docx") — shared across every export button on a page so exporting one
 // format doesn't need its own useState wired up at every call site, while
 // still only disabling/relabeling the specific button that was clicked.
-export function useExportDownload() {
+//
+// A refusal gets its own translated message (spec 0006, AC-9): 409 is an
+// export already running, 429 says how long to wait from Retry-After, 504
+// is a timeout, and anything else (403, 404, 500, no network) falls back
+// to the message for the kind of file. The messages arrive as a prop
+// (the app has no NextIntlClientProvider); the one plural message is
+// formatted here with formatPlural.
+export function useExportDownload({ locale, messages }: ExportMessages) {
   const [pending, setPending] = useState<string | null>(null);
 
-  async function exportFile(id: string, url: string, errorMessage: string) {
+  function messageFor(error: unknown, kind: ExportKind): string {
+    if (error instanceof ExportDownloadError) {
+      if (error.status === 409) {
+        return messages.alreadyRunning;
+      }
+      if (error.status === 429) {
+        return error.retryAfterSeconds === null
+          ? messages.tooManySoon
+          : formatPlural(
+              messages.tooMany,
+              locale,
+              "minutes",
+              Math.max(1, Math.ceil(error.retryAfterSeconds / 60)),
+            );
+      }
+      if (error.status === 504) {
+        return messages.timedOut;
+      }
+    }
+    return messages[FAILED_KEY[kind]];
+  }
+
+  async function exportFile(id: string, url: string, kind: ExportKind) {
     setPending(id);
     try {
       await downloadFile(url);
@@ -21,8 +60,8 @@ export function useExportDownload() {
       toast.add({
         id: `export-error-${id}`,
         type: "error",
-        title: "EXPORT FAILED",
-        description: errorMessage,
+        title: messages.failedTitle,
+        description: messageFor(error, kind),
         timeout: 4000,
       });
     } finally {

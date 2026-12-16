@@ -134,7 +134,6 @@
     "exportDocx": "Exporter en DOCX",
     "exportingPdf": "Export du PDF…",
     "exportingDocx": "Export du DOCX…",
-    "exportFailed": "Impossible d'exporter votre CV. Réessayez.",
     "sectionCapError": "Cette section peut contenir jusqu'à {max} éléments.",
     "htmlTooLongError": "Ce texte est trop long. Limitez-le à moins de {max, number} caractères."
   },
@@ -194,5 +193,15 @@
     "signInFailed": "Un problème est survenu lors de la connexion. Réessayez.",
     "sizeHint": "Fichiers jusqu'à {max} Mo.",
     "fileKindsHint": "DOCX ou PDF. Fichiers jusqu'à {max} Mo."
+  },
+  "Export": {
+    "failedTitle": "ÉCHEC DE L'EXPORT",
+    "alreadyRunning": "Un export est déjà en cours. Attendez qu'il se termine, puis réessayez.",
+    "tooMany": "{minutes, plural, one {Trop d'exports pour le moment. Réessayez dans # minute.} many {Trop d'exports pour le moment. Réessayez dans # minutes.} other {Trop d'exports pour le moment. Réessayez dans # minutes.}}",
+    "tooManySoon": "Trop d'exports pour le moment. Réessayez dans un petit moment.",
+    "timedOut": "L'export a pris trop de temps. Réessayez.",
+    "resumeFailed": "Impossible d'exporter votre CV. Réessayez.",
+    "coverLetterFailed": "Impossible d'exporter votre lettre de motivation. Réessayez.",
+    "docxFailed": "Impossible d'exporter votre CV en DOCX. Réessayez."
   }
 }

@@ -1,22 +1,28 @@
-import type { Browser } from "puppeteer-core";
+import type { Browser, Page } from "puppeteer-core";
 import "server-only";
 
+import { logSecurityEvent } from "@/lib/auth/security-log";
 import { env } from "@/lib/env";
 
 import { isAllowedRenderRequest, isSameOriginRequest } from "./allowed-render-request";
 import { PAGE_FORMAT_WIDTH_PX } from "./page-dimensions";
+import { withRenderDeadline } from "./render-deadline";
 
-// Every wait in this function is bounded. An export spawns a Chromium
-// process, and the endpoint is reachable by anonymous visitors through
-// the anon-draft cookie, so an unbounded navigation is a way to pin a
+// Every wait in this function is bounded, and withRenderDeadline puts one
+// ceiling over all of them together (spec 0006, AC-5). An export spawns a
+// Chromium process, and the endpoint is reachable by anonymous visitors
+// through the anon-draft cookie, so an unbounded render is a way to pin a
 // function instance open for as long as the platform allows.
 const NAVIGATION_TIMEOUT_MS = 20_000;
 const PDF_TIMEOUT_MS = 30_000;
 
+// The print page never downloads a file (spec 0006, AC-7).
+const DENY_DOWNLOADS = { policy: "deny" } as const;
+
 // @sparticuz/chromium's binary only runs on Vercel/Lambda, not local
 // `next start` — gate on VERCEL, not NODE_ENV, since both are "production"
 // locally too. Everything else falls through to full "puppeteer".
-async function launchBrowser(): Promise<Browser> {
+async function launchBrowser(timeout: number): Promise<Browser> {
   if (process.env.VERCEL) {
     const chromium = (await import("@sparticuz/chromium")).default;
     const puppeteer = await import("puppeteer-core");
@@ -24,12 +30,16 @@ async function launchBrowser(): Promise<Browser> {
       args: chromium.args,
       executablePath: await chromium.executablePath(),
       headless: true,
+      timeout,
+      downloadBehavior: DENY_DOWNLOADS,
     });
   }
 
   const puppeteer = await import("puppeteer");
   const browser = await puppeteer.launch({
     headless: true,
+    timeout,
+    downloadBehavior: DENY_DOWNLOADS,
     ...(process.env.CI && process.platform === "linux"
       ? { args: ["--no-sandbox", "--disable-setuid-sandbox"] }
       : {}),
@@ -37,10 +47,82 @@ async function launchBrowser(): Promise<Browser> {
   return browser as unknown as Browser;
 }
 
+// Scheme and host only: a blocked URL's path or query can carry anything
+// the document held.
+function originOf(url: string): string {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return "invalid";
+  }
+}
+
+// Locks for things the print page never needs (spec 0006, AC-7): other
+// tabs and popups, service workers, WebSockets and workers (request
+// interception does not see sockets) and dialogs. Downloads are denied at
+// launch.
+async function lockDown(browser: Browser, page: Page) {
+  const ownTarget = page.target();
+  browser.on("targetcreated", (target) => {
+    if (target === ownTarget || target.type() !== "page") {
+      return;
+    }
+    void target
+      .page()
+      .then((popup) => popup?.close())
+      .catch(() => {});
+  });
+  await page.setBypassServiceWorker(true);
+  // Network.setBlockedURLs does not stop WebSockets in Chromium (the e2e
+  // fixture showed a socket still reaching its server), so the
+  // constructors that open sockets or background connections are removed
+  // from every frame before any page script runs. The print page uses none
+  // of them. Workers go too, since a worker has its own WebSocket, and so
+  // does WebRTC, which opens peer connections the allowlist never sees.
+  await page.evaluateOnNewDocument(() => {
+    const lock = (target: object, name: string) => {
+      try {
+        Object.defineProperty(target, name, {
+          value: undefined,
+          configurable: false,
+          writable: false,
+        });
+      } catch {
+        // Not defined in this frame.
+      }
+    };
+    for (const name of [
+      "WebSocket",
+      "WebSocketStream",
+      "WebTransport",
+      "Worker",
+      "SharedWorker",
+      "EventSource",
+      "RTCPeerConnection",
+      "webkitRTCPeerConnection",
+    ]) {
+      lock(globalThis, name);
+    }
+    // Service worker registration lives on navigator (its getter on the
+    // prototype), so both are locked. Read through globalThis so the
+    // lock only touches the frame it runs in.
+    const scope = globalThis as { navigator?: object; Navigator?: { prototype: object } };
+    if (scope.Navigator) {
+      lock(scope.Navigator.prototype, "serviceWorker");
+    }
+    if (scope.navigator) {
+      lock(scope.navigator, "serviceWorker");
+    }
+  });
+  page.on("dialog", (dialog) => void dialog.dismiss().catch(() => {}));
+}
+
 // Navigates to a real page (src/app/print/*) rather than feeding Puppeteer a
 // hand-built HTML string. cookieHeader forwards the session/anon-draft
 // cookie so the print page's getActiveResume() resolves the same resume —
-// to this app's own origin only, see the request handler below.
+// to this app's own origin only, see the request handler below. The caller
+// passes it through renderCookieHeader, so it holds only the cookies the
+// print page reads.
 export async function renderPdf({
   url,
   cookieHeader,
@@ -59,9 +141,9 @@ export async function renderPdf({
   // padding since it also anchors Professional's sidebar background split.
   topBottomMarginPx?: number;
 }): Promise<Buffer> {
-  const browser = await launchBrowser();
-  try {
+  return withRenderDeadline(launchBrowser, async (browser) => {
     const page = await browser.newPage();
+    await lockDown(browser, page);
     // page.pdf() reflows text at this viewport's width, not an independent
     // print-media width, so every render of .resume-sheet must agree on
     // this exact number or the paginated preview's page count won't match
@@ -87,7 +169,7 @@ export async function renderPdf({
     page.on("request", (request) => {
       const requestUrl = request.url();
       if (!isAllowedRenderRequest(requestUrl, pageOrigin, env.BLOB_PUBLIC_HOSTNAME)) {
-        console.warn("Blocked a cross-origin request during PDF render", requestUrl);
+        logSecurityEvent({ event: "export_request_blocked", origin: originOf(requestUrl) });
         void request.abort();
         return;
       }
@@ -128,7 +210,5 @@ export async function renderPdf({
       timeout: PDF_TIMEOUT_MS,
     });
     return Buffer.from(pdf);
-  } finally {
-    await browser.close();
-  }
+  });
 }
