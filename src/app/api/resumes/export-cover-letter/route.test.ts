@@ -173,7 +173,11 @@ describe("GET /api/resumes/export-cover-letter", () => {
 
     await GET(new Request("http://localhost/api/resumes/export-cover-letter"));
 
-    expect(consumeRateLimit).toHaveBeenCalledWith("export-anon", "ip:203.0.113.9");
+    expect(consumeRateLimit).toHaveBeenCalledWith(
+      "export-anon",
+      "ip:203.0.113.9",
+      expect.any(Number),
+    );
     expect(acquireExportLease).toHaveBeenCalledWith("ip:203.0.113.9");
   });
 
@@ -183,7 +187,7 @@ describe("GET /api/resumes/export-cover-letter", () => {
 
     await GET(new Request("http://localhost/api/resumes/export-cover-letter"));
 
-    expect(consumeRateLimit).toHaveBeenCalledWith("export", "user:u1");
+    expect(consumeRateLimit).toHaveBeenCalledWith("export", "user:u1", expect.any(Number));
   });
 
   // covers: spec 0006 AC-3, AC-4
@@ -195,7 +199,7 @@ describe("GET /api/resumes/export-cover-letter", () => {
 
     expect(response.status).toBe(409);
     expect(await response.json()).toEqual({ error: "already_running" });
-    expect(refundRateLimit).toHaveBeenCalledWith("export", "user:u1");
+    expect(refundRateLimit).toHaveBeenCalledWith("export", "user:u1", expect.any(Number));
     expect(renderPdf).not.toHaveBeenCalled();
   });
 

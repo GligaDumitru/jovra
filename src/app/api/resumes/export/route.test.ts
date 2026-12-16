@@ -175,7 +175,7 @@ describe("GET /api/resumes/export", () => {
 
     await GET(new Request("http://localhost/api/resumes/export"));
 
-    expect(consumeRateLimit).toHaveBeenCalledWith("export", "user:u1");
+    expect(consumeRateLimit).toHaveBeenCalledWith("export", "user:u1", expect.any(Number));
   });
 
   // covers: spec 0006 AC-3
@@ -184,7 +184,7 @@ describe("GET /api/resumes/export", () => {
 
     await GET(new Request("http://localhost/api/resumes/export?resumeId=zzz"));
 
-    expect(refundRateLimit).toHaveBeenCalledWith("export", "user:u1");
+    expect(refundRateLimit).toHaveBeenCalledWith("export", "user:u1", expect.any(Number));
     expect(acquireExportLease).not.toHaveBeenCalled();
   });
 

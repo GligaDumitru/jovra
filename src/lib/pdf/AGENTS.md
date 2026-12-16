@@ -22,7 +22,7 @@ Turns a resume or cover letter into a PDF, and keeps the in app preview paged th
 
 ## Conventions
 
-- On Vercel (`process.env.VERCEL` set) use `@sparticuz/chromium` with `puppeteer-core`; anywhere else use full `puppeteer`. Gate on `VERCEL`, not `NODE_ENV`.
+- On Vercel (`env.VERCEL` set, read through `src/lib/env.ts`) use `@sparticuz/chromium` with `puppeteer-core`; anywhere else use full `puppeteer`. Gate on `VERCEL`, not `NODE_ENV`.
 - Cookies are attached per request, only for same origin requests (`isSameOriginRequest`), never as a blanket header.
 - Every new subresource the print page may load must pass `isAllowedRenderRequest`. Treat any URL a document can carry as a possible SSRF.
 - A new export route goes through `runExport` (`export-guard.ts`) and supplies only its lookup and render. Every refusal after the charge refunds it; a render that fails or times out keeps the charge. PDF routes take the lease, DOCX does not.

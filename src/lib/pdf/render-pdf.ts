@@ -23,7 +23,7 @@ const DENY_DOWNLOADS = { policy: "deny" } as const;
 // `next start` — gate on VERCEL, not NODE_ENV, since both are "production"
 // locally too. Everything else falls through to full "puppeteer".
 async function launchBrowser(timeout: number): Promise<Browser> {
-  if (process.env.VERCEL) {
+  if (env.VERCEL) {
     const chromium = (await import("@sparticuz/chromium")).default;
     const puppeteer = await import("puppeteer-core");
     return puppeteer.launch({
@@ -40,7 +40,7 @@ async function launchBrowser(timeout: number): Promise<Browser> {
     headless: true,
     timeout,
     downloadBehavior: DENY_DOWNLOADS,
-    ...(process.env.CI && process.platform === "linux"
+    ...(env.CI && process.platform === "linux"
       ? { args: ["--no-sandbox", "--disable-setuid-sandbox"] }
       : {}),
   });

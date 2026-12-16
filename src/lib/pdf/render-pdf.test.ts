@@ -115,8 +115,8 @@ function handle(handler: (request: unknown) => void, url: string) {
 }
 
 beforeEach(() => {
-  // launchBrowser() branches on VERCEL and would import @sparticuz/chromium.
-  delete process.env.VERCEL;
+  // launchBrowser() branches on env.VERCEL (unset in the stub), so the
+  // full puppeteer mock is used, not @sparticuz/chromium.
   stub.env.BLOB_PUBLIC_HOSTNAME = undefined;
   stub.page.setExtraHTTPHeaders.mockClear();
   stub.dialogHandlers.length = 0;
@@ -302,5 +302,21 @@ describe("renderPdf browser locks", () => {
 
     expect(() => stub.targetHandlers.at(-1)!(failing)).not.toThrow();
     await vi.waitFor(() => expect(failing.page).toHaveBeenCalled());
+  });
+});
+
+// Review 2026-12-16, finding 7: the Vercel switch comes from env.ts, not a
+// raw process.env read.
+describe("renderPdf browser choice", () => {
+  it("reads VERCEL through env.ts", async () => {
+    process.env.VERCEL = "1";
+    stub.launch.mockClear();
+    try {
+      await renderPdf({ url: `${ORIGIN}/print/resume?resumeId=abc` });
+    } finally {
+      delete process.env.VERCEL;
+    }
+
+    expect(stub.launch).toHaveBeenCalledTimes(1);
   });
 });

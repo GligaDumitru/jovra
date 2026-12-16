@@ -87,7 +87,7 @@ describe("GET /api/resumes/export-docx", () => {
 
     await GET(new Request("http://localhost/api/resumes/export-docx"));
 
-    expect(consumeRateLimit).toHaveBeenCalledWith("export-docx", "user:u1");
+    expect(consumeRateLimit).toHaveBeenCalledWith("export-docx", "user:u1", expect.any(Number));
   });
 
   // covers: spec 0006 AC-3
@@ -101,7 +101,7 @@ describe("GET /api/resumes/export-docx", () => {
     const response = await GET(new Request("http://localhost/api/resumes/export-docx"));
 
     expect(response.status).toBe(404);
-    expect(refundRateLimit).toHaveBeenCalledWith("export-docx", "user:u1");
+    expect(refundRateLimit).toHaveBeenCalledWith("export-docx", "user:u1", expect.any(Number));
     expect(renderResumeDocx).not.toHaveBeenCalled();
   });
 
