@@ -440,3 +440,26 @@ describe("export buckets", () => {
     expect(refundedIds()).toEqual(chargedIds());
   });
 });
+
+// Review 2026-12-16, finding 3: a refund that runs just after the window
+// rolls over must go back to the window it was charged in, not the new one.
+describe("refund across a window boundary", () => {
+  it("refunds the charged window when given the charge time", async () => {
+    vi.useFakeTimers();
+    try {
+      const hour = 60 * 60 * 1000;
+      const nextWindow = Math.ceil(Date.now() / hour) * hour + hour;
+      vi.setSystemTime(nextWindow - 1);
+      countReturns(1);
+      const chargedAt = Date.now();
+      await consumeRateLimit("export", "user:u1", chargedAt);
+
+      vi.setSystemTime(nextWindow + 1);
+      await refundRateLimit("export", "user:u1", chargedAt);
+
+      expect(refundedIds()).toEqual(chargedIds());
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

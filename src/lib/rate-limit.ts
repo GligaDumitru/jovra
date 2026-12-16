@@ -150,12 +150,14 @@ export async function callerKey(): Promise<string> {
   return userId ? `user:${userId}` : `ip:${await callerIp()}`;
 }
 
+// `now` is the charge time. A caller that may refund passes the same value
+// to refundRateLimit, so the refund finds this window even after it rolled.
 export async function consumeRateLimit(
   bucket: RateLimitBucket,
   key: string,
+  now: number = Date.now(),
 ): Promise<RateLimitResult> {
   const { limit, windowMs } = POLICIES[bucket];
-  const now = Date.now();
   const windowStart = Math.floor(now / windowMs) * windowMs;
   const resetAt = windowStart + windowMs;
 
@@ -191,9 +193,17 @@ export async function consumeRateLimit(
 //
 // No upsert: a refund against a window that no longer exists (it expired
 // between the two calls) should do nothing, not resurrect it.
-export async function refundRateLimit(bucket: RateLimitBucket, key: string): Promise<void> {
+//
+// `chargedAt` is the time the charge was made (see consumeRateLimit).
+// Without it the refund goes to the current window, which is a different
+// one when the window rolled over in between.
+export async function refundRateLimit(
+  bucket: RateLimitBucket,
+  key: string,
+  chargedAt: number = Date.now(),
+): Promise<void> {
   const { windowMs } = POLICIES[bucket];
-  const windowStart = Math.floor(Date.now() / windowMs) * windowMs;
+  const windowStart = Math.floor(chargedAt / windowMs) * windowMs;
 
   await connectToDatabase();
 

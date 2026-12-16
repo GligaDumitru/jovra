@@ -7,6 +7,7 @@ import {
   consumeRateLimit,
   type RateLimitBucket,
   rateLimitResponse,
+  type RateLimitResult,
   refundRateLimit,
 } from "@/lib/rate-limit";
 
@@ -81,8 +82,18 @@ export async function runExport<T>(
     return Response.json({ error: "cross_site" }, { status: 403 });
   }
 
-  const caller = await exportCaller(format);
-  const limit = await consumeRateLimit(caller.bucket, caller.key);
+  // A session read or a charge that fails is a 500 like any other export
+  // failure, logged and in the JSON the client maps. Nothing was charged
+  // yet, so there is nothing to refund.
+  const chargedAt = Date.now();
+  let caller: ExportCaller;
+  let limit: RateLimitResult;
+  try {
+    caller = await exportCaller(format);
+    limit = await consumeRateLimit(caller.bucket, caller.key, chargedAt);
+  } catch (error) {
+    return failed(format, error);
+  }
   if (!limit.allowed) {
     logSecurityEvent({
       event: "export_refused",
@@ -100,7 +111,7 @@ export async function runExport<T>(
   const refund = async () => {
     if (!refunded) {
       refunded = true;
-      await refundRateLimit(caller.bucket, caller.key);
+      await refundRateLimit(caller.bucket, caller.key, chargedAt);
     }
   };
 

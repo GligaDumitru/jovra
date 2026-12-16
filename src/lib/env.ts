@@ -28,6 +28,10 @@ const envSchema = z.object({
   // of any tenant's (lib/pdf/allowed-render-request.ts). Optional because
   // a wrong value would blank out avatars in every export: unset, the
   // renderer keeps matching the generic Vercel Blob hostname shape.
+  // Set by the platform, not by us. VERCEL picks the serverless Chromium
+  // build for PDF export; CI adds the Linux sandbox flags it needs there.
+  VERCEL: z.string().optional(),
+  CI: z.string().optional(),
   BLOB_PUBLIC_HOSTNAME: z
     .string()
     .regex(

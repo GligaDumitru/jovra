@@ -87,7 +87,7 @@ describe("runExport", () => {
 
     await runExport(request(), format, { prepare: found, produce: ok });
 
-    expect(consumeRateLimit).toHaveBeenCalledWith(bucket, key);
+    expect(consumeRateLimit).toHaveBeenCalledWith(bucket, key, expect.any(Number));
     expect(getSession).toHaveBeenCalledTimes(1);
   });
 
@@ -97,7 +97,11 @@ describe("runExport", () => {
 
     await runExport(request(), "pdf", { prepare: found, produce: ok });
 
-    expect(consumeRateLimit).toHaveBeenCalledWith("export-anon", "ip:203.0.113.7");
+    expect(consumeRateLimit).toHaveBeenCalledWith(
+      "export-anon",
+      "ip:203.0.113.7",
+      expect.any(Number),
+    );
   });
 
   // covers: spec 0006 AC-2, AC-8
@@ -132,7 +136,7 @@ describe("runExport", () => {
     });
 
     expect(response).toBe(notFound);
-    expect(refundRateLimit).toHaveBeenCalledWith("export", "user:u1");
+    expect(refundRateLimit).toHaveBeenCalledWith("export", "user:u1", expect.any(Number));
     expect(acquireExportLease).not.toHaveBeenCalled();
   });
 
@@ -147,7 +151,7 @@ describe("runExport", () => {
 
     expect(response.status).toBe(500);
     expect(await response.json()).toEqual({ error: "export_failed" });
-    expect(refundRateLimit).toHaveBeenCalledWith("export-docx", "user:u1");
+    expect(refundRateLimit).toHaveBeenCalledWith("export-docx", "user:u1", expect.any(Number));
     expect(produce).not.toHaveBeenCalled();
     expect(logSecurityEvent).toHaveBeenCalledWith({
       event: "export_failed",
@@ -179,7 +183,7 @@ describe("runExport", () => {
 
     expect(response.status).toBe(409);
     expect(await response.json()).toEqual({ error: "already_running" });
-    expect(refundRateLimit).toHaveBeenCalledWith("export", "user:u1");
+    expect(refundRateLimit).toHaveBeenCalledWith("export", "user:u1", expect.any(Number));
     expect(produce).not.toHaveBeenCalled();
     expect(releaseExportLease).not.toHaveBeenCalled();
     expect(logSecurityEvent).toHaveBeenCalledWith({
@@ -273,5 +277,50 @@ describe("runExport", () => {
     });
 
     expect(logSecurityEvent).toHaveBeenCalledWith(expect.objectContaining({ error: "unknown" }));
+  });
+
+  // Review 2026-12-16, finding 4: a database error while reading the
+  // caller or charging the budget still answers with the coded JSON 500
+  // and an export_failed event, never an uncaught throw.
+  it("answers a session read failure with a logged 500 and charges nothing", async () => {
+    vi.mocked(getSession).mockRejectedValue(new Error("db down"));
+
+    const response = await runExport(request(), "pdf", { prepare: found, produce: ok });
+
+    expect(response.status).toBe(500);
+    expect(await response.json()).toEqual({ error: "export_failed" });
+    expect(consumeRateLimit).not.toHaveBeenCalled();
+    expect(logSecurityEvent).toHaveBeenCalledWith({
+      event: "export_failed",
+      reason: "error",
+      format: "pdf",
+      error: "Error",
+    });
+  });
+
+  it("answers a budget failure with a logged 500 and refunds nothing", async () => {
+    vi.mocked(consumeRateLimit).mockRejectedValue(new Error("db down"));
+    const prepare = vi.fn(found);
+
+    const response = await runExport(request(), "docx", { prepare, produce: ok });
+
+    expect(response.status).toBe(500);
+    expect(await response.json()).toEqual({ error: "export_failed" });
+    expect(refundRateLimit).not.toHaveBeenCalled();
+    expect(prepare).not.toHaveBeenCalled();
+    expect(logSecurityEvent).toHaveBeenCalledWith(
+      expect.objectContaining({ event: "export_failed", format: "docx" }),
+    );
+  });
+
+  // Review 2026-12-16, finding 3
+  it("refunds to the same moment it charged, so both hit one window", async () => {
+    vi.mocked(acquireExportLease).mockResolvedValue(null);
+
+    await runExport(request(), "pdf", { prepare: found, produce: ok });
+
+    const chargedAt = vi.mocked(consumeRateLimit).mock.calls[0][2];
+    expect(typeof chargedAt).toBe("number");
+    expect(vi.mocked(refundRateLimit).mock.calls[0][2]).toBe(chargedAt);
   });
 });
