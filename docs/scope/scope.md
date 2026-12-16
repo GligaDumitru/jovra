@@ -158,10 +158,10 @@ Headless Chromium loads app pages with the user's cookies; review the request al
   - [x] Bounded render: 45 s deadline with process kill, 504/500, `maxDuration`, AC-5, AC-8
   - [x] Browser cookies and locks, print page `noindex`, DOCX safety tests, AC-6, AC-7, AC-10, AC-11
   - [x] Close out: full suites, baseline compare, index `--apply`, export with a photo, AC-12 (`--apply` on `jovra_preprod` on 2026-12-16; the preview export renders production's print page because the preview's `APP_URL` is the production domain, so the photo export was done on production after #209 merged, and it worked)
-- [ ] Verify it: `/check verify security export pipeline`
-- [ ] Test it: `/test security export pipeline`
-- [ ] Review it (fresh model): `/check review security export pipeline`
-- [ ] Document it: `/document security export pipeline`
+- [x] Verify it: `/check verify security export pipeline`
+- [x] Test it: `/test security export pipeline`
+- [x] Review it (fresh model): `/check review security export pipeline`
+- [x] Document it: `/document security export pipeline`
 
 ### 7. Security: AI features · needs a decision
 

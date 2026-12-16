@@ -23,11 +23,13 @@ vi.mock("@/lib/resume/service", () => ({
 
 import { headers } from "next/headers";
 
-import { GET } from "@/app/api/resumes/export-cover-letter/route";
+import { GET, maxDuration } from "@/app/api/resumes/export-cover-letter/route";
 import { getSession } from "@/lib/auth/dal";
-import { acquireExportLease } from "@/lib/pdf/export-lease";
+import { logSecurityEvent } from "@/lib/auth/security-log";
+import { acquireExportLease, releaseExportLease } from "@/lib/pdf/export-lease";
 import { renderPdf } from "@/lib/pdf/render-pdf";
-import { consumeRateLimit, rateLimitResponse } from "@/lib/rate-limit";
+import { RenderTimeoutError } from "@/lib/pdf/render-timeout";
+import { callerIp, consumeRateLimit, rateLimitResponse, refundRateLimit } from "@/lib/rate-limit";
 import { getActiveResume, markResumeExported } from "@/lib/resume/service";
 
 const EXPORTED_ID = "6740000000000000000000c1";
@@ -141,5 +143,96 @@ describe("GET /api/resumes/export-cover-letter", () => {
     expect(rateLimitResponse).toHaveBeenCalledWith(limited);
     expect(getActiveResume).not.toHaveBeenCalled();
     expect(renderPdf).not.toHaveBeenCalled();
+  });
+
+  // covers: spec 0006 AC-1
+  it("refuses a cross site request with 403 before any budget, lookup or render", async () => {
+    const response = await GET(
+      new Request("http://localhost/api/resumes/export-cover-letter", {
+        headers: { "Sec-Fetch-Site": "cross-site" },
+      }),
+    );
+
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ error: "cross_site" });
+    expect(consumeRateLimit).not.toHaveBeenCalled();
+    expect(getActiveResume).not.toHaveBeenCalled();
+    expect(renderPdf).not.toHaveBeenCalled();
+    expect(logSecurityEvent).toHaveBeenCalledWith({
+      event: "export_refused",
+      reason: "cross_site",
+      format: "cover_letter_pdf",
+    });
+  });
+
+  // covers: spec 0006 AC-2
+  it("charges a signed out caller to the anonymous PDF bucket on their address", async () => {
+    vi.mocked(getSession).mockResolvedValue(null as never);
+    vi.mocked(callerIp).mockResolvedValue("203.0.113.9");
+    vi.mocked(getActiveResume).mockResolvedValue(resume() as never);
+
+    await GET(new Request("http://localhost/api/resumes/export-cover-letter"));
+
+    expect(consumeRateLimit).toHaveBeenCalledWith("export-anon", "ip:203.0.113.9");
+    expect(acquireExportLease).toHaveBeenCalledWith("ip:203.0.113.9");
+  });
+
+  // covers: spec 0006 AC-2 (resume and cover letter share one PDF budget)
+  it("charges a signed in caller to the same export bucket as the resume PDF", async () => {
+    vi.mocked(getActiveResume).mockResolvedValue(resume() as never);
+
+    await GET(new Request("http://localhost/api/resumes/export-cover-letter"));
+
+    expect(consumeRateLimit).toHaveBeenCalledWith("export", "user:u1");
+  });
+
+  // covers: spec 0006 AC-3, AC-4
+  it("answers 409 and refunds when the caller already has a PDF export running", async () => {
+    vi.mocked(getActiveResume).mockResolvedValue(resume() as never);
+    vi.mocked(acquireExportLease).mockResolvedValue(null);
+
+    const response = await GET(new Request("http://localhost/api/resumes/export-cover-letter"));
+
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ error: "already_running" });
+    expect(refundRateLimit).toHaveBeenCalledWith("export", "user:u1");
+    expect(renderPdf).not.toHaveBeenCalled();
+  });
+
+  // covers: spec 0006 AC-4
+  it("releases its own lease after the render", async () => {
+    vi.mocked(getActiveResume).mockResolvedValue(resume() as never);
+
+    await GET(new Request("http://localhost/api/resumes/export-cover-letter"));
+
+    expect(releaseExportLease).toHaveBeenCalledWith("user:u1", "lease-token");
+    expect(vi.mocked(renderPdf).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(releaseExportLease).mock.invocationCallOrder[0],
+    );
+  });
+
+  // covers: spec 0006 AC-5
+  it("answers 504 on a render timeout, keeps the charge and still releases the lease", async () => {
+    vi.mocked(getActiveResume).mockResolvedValue(resume() as never);
+    vi.mocked(renderPdf).mockRejectedValue(new RenderTimeoutError());
+
+    const response = await GET(new Request("http://localhost/api/resumes/export-cover-letter"));
+
+    expect(response.status).toBe(504);
+    expect(await response.json()).toEqual({ error: "timeout" });
+    expect(refundRateLimit).not.toHaveBeenCalled();
+    expect(releaseExportLease).toHaveBeenCalledWith("user:u1", "lease-token");
+    expect(logSecurityEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: "export_failed",
+        reason: "timeout",
+        format: "cover_letter_pdf",
+      }),
+    );
+  });
+
+  // covers: spec 0006 AC-5
+  it("allows the function 60 seconds, the lease length", () => {
+    expect(maxDuration).toBe(60);
   });
 });
