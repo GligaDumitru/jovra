@@ -22,7 +22,8 @@ const FAILED_KEY = {
 //
 // A refusal gets its own translated message (spec 0006, AC-9): 409 is an
 // export already running, 429 says how long to wait from Retry-After, 504
-// is a timeout, and anything else (403, 404, 500, no network) falls back
+// is a timeout, 503 is a server instance busy with other renders (AC-15),
+// and anything else (403, 404, 500, no network) falls back
 // to the message for the kind of file. The messages arrive as a prop
 // (the app has no NextIntlClientProvider); the one plural message is
 // formatted here with formatPlural.
@@ -46,6 +47,9 @@ export function useExportDownload({ locale, messages }: ExportMessages) {
       }
       if (error.status === 504) {
         return messages.timedOut;
+      }
+      if (error.status === 503) {
+        return messages.busy;
       }
     }
     return messages[FAILED_KEY[kind]];

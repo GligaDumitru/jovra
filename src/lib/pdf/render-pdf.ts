@@ -19,6 +19,14 @@ const PDF_TIMEOUT_MS = 30_000;
 // The print page never downloads a file (spec 0006, AC-7).
 const DENY_DOWNLOADS = { policy: "deny" } as const;
 
+// Puppeteer adds --disable-popup-blocking to its default flags. Removing
+// just that one turns Chromium's own popup blocker back on, so a page
+// script cannot open a tab without a user gesture, and an export never
+// makes one (spec 0006, AC-13). Never `true`: that drops every default,
+// --headless included. renderPdf must not call page.click, page.mouse,
+// page.keyboard or CDP Input.dispatch*, which would grant a gesture.
+const POPUP_BLOCKER_ON = ["--disable-popup-blocking"];
+
 // @sparticuz/chromium's binary only runs on Vercel/Lambda, not local
 // `next start` — gate on VERCEL, not NODE_ENV, since both are "production"
 // locally too. Everything else falls through to full "puppeteer".
@@ -32,6 +40,7 @@ async function launchBrowser(timeout: number): Promise<Browser> {
       headless: true,
       timeout,
       downloadBehavior: DENY_DOWNLOADS,
+      ignoreDefaultArgs: POPUP_BLOCKER_ON,
     });
   }
 
@@ -40,6 +49,7 @@ async function launchBrowser(timeout: number): Promise<Browser> {
     headless: true,
     timeout,
     downloadBehavior: DENY_DOWNLOADS,
+    ignoreDefaultArgs: POPUP_BLOCKER_ON,
     ...(env.CI && process.platform === "linux"
       ? { args: ["--no-sandbox", "--disable-setuid-sandbox"] }
       : {}),
@@ -58,7 +68,7 @@ function originOf(url: string): string {
 }
 
 // Locks for things the print page never needs (spec 0006, AC-7): other
-// tabs and popups, service workers, WebSockets and workers (request
+// tabs and popups (a second layer behind the popup blocker, AC-13), service workers, WebSockets and workers (request
 // interception does not see sockets) and dialogs. Downloads are denied at
 // launch.
 async function lockDown(browser: Browser, page: Page) {

@@ -200,6 +200,7 @@
     "tooMany": "{minutes, plural, one {Too many exports for now. Try again in # minute.} other {Too many exports for now. Try again in # minutes.}}",
     "tooManySoon": "Too many exports for now. Try again in a little while.",
     "timedOut": "The export took too long. Try again.",
+    "busy": "The server is busy with other exports. Try again in a moment.",
     "resumeFailed": "Couldn't export your resume. Try again.",
     "coverLetterFailed": "Couldn't export your cover letter. Try again.",
     "docxFailed": "Couldn't export your resume as DOCX. Try again."

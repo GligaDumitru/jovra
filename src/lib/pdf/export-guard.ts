@@ -12,10 +12,11 @@ import {
 } from "@/lib/rate-limit";
 
 import { acquireExportLease, releaseExportLease } from "./export-lease";
+import { releaseRenderSlot, type RenderSlot, takeRenderSlot } from "./render-slots";
 import { RenderTimeoutError } from "./render-timeout";
 
 // One order for every export request (spec 0006): same site check, budget,
-// resume lookup, lease (PDF only), then the render. Nothing expensive runs
+// resume lookup, lease and a render slot (PDF only), then the render. Nothing expensive runs
 // until everything before it passed, and every refusal after the charge
 // gives the charge back. The three export routes only supply the lookup
 // and the render.
@@ -27,8 +28,12 @@ type ExportCaller = {
 };
 
 // What a route's lookup step returns: the value its render needs, or a
-// response that ends the export without a file (and so is refunded).
-export type Prepared<T> = { ok: true; value: T } | { ok: false; response: Response };
+// response that ends the export without a file. `refund` has no default,
+// so every refusal has to choose (spec 0006, AC-14): a resume that does
+// not exist keeps its charge (false), a template with no DOCX export gives
+// it back (true).
+export type Prepared<T> =
+  { ok: true; value: T } | { ok: false; response: Response; refund: boolean };
 
 // `same-origin` is the builder's own fetch; `none` is the user opening the
 // link directly; a missing header is an old browser or a script, which has
@@ -104,8 +109,10 @@ export async function runExport<T>(
     return rateLimitResponse(limit);
   }
 
-  // From here until the render starts, any way out gives the unit back:
-  // the caller got no file, and the reason was not the render. AC-3.
+  // From here until the render starts, a way out gives the unit back: the
+  // caller got no file, and the reason was not the render (AC-3). The one
+  // exception is a resume that does not exist, which keeps its charge so
+  // guessing ids is not free (AC-14).
   // At most once, so a refund that throws is not tried again in the catch.
   let refunded = false;
   const refund = async () => {
@@ -116,11 +123,14 @@ export async function runExport<T>(
   };
 
   let leaseToken: string | null = null;
+  let slot: RenderSlot | null = null;
   let value: T;
   try {
     const prepared = await steps.prepare();
     if (!prepared.ok) {
-      await refund();
+      if (prepared.refund) {
+        await refund();
+      }
       return prepared.response;
     }
     value = prepared.value;
@@ -138,22 +148,42 @@ export async function runExport<T>(
         });
         return Response.json({ error: "already_running" }, { status: 409 });
       }
+
+      // After the lease, so a caller with an export running gets 409 even
+      // when the instance is busy. AC-15.
+      slot = takeRenderSlot();
+      if (!slot) {
+        const token = leaseToken;
+        leaseToken = null;
+        await releaseExportLease(caller.key, token);
+        await refund();
+        logSecurityEvent({ event: "export_refused", reason: "busy", format, anon: caller.anon });
+        return Response.json({ error: "busy" }, { status: 503 });
+      }
     }
   } catch (error) {
     // Fails closed: a lookup or lease that could not be checked starts no
-    // Chromium.
+    // Chromium. A throw after the lease gives it back, so the caller is
+    // not locked out for 60 seconds.
+    if (leaseToken) {
+      await releaseExportLease(caller.key, leaseToken);
+    }
     await refund().catch(() => {});
     return failed(format, error);
   }
 
   // A render that fails or times out is not refunded: it used the server.
   // The renderer kills its browser before it returns or throws, so the
-  // lease is released only once that process is gone.
+  // slot and then the lease are released only once that process is gone.
+  // The slot goes first and synchronously, behind no await.
   try {
     return await steps.produce(value);
   } catch (error) {
     return failed(format, error);
   } finally {
+    if (slot) {
+      releaseRenderSlot(slot);
+    }
     if (leaseToken) {
       await releaseExportLease(caller.key, leaseToken);
     }

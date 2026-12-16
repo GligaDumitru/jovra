@@ -6,6 +6,7 @@ vi.mock("@/lib/pdf/render-pdf", () => ({ renderPdf: vi.fn() }));
 vi.mock("@/lib/auth/dal", () => ({ getSession: vi.fn() }));
 vi.mock("@/lib/auth/security-log", () => ({ logSecurityEvent: vi.fn() }));
 vi.mock("@/lib/pdf/export-lease", () => ({
+  EXPORT_LEASE_MS: 60_000,
   acquireExportLease: vi.fn(),
   releaseExportLease: vi.fn(),
 }));
@@ -78,7 +79,7 @@ describe("GET /api/resumes/export", () => {
     expect(markResumeExported).toHaveBeenCalledWith(EXPORTED_ID);
   });
 
-  // covers: AC-5
+  // covers: AC-5, spec 0006 AC-14
   it("returns the 404 JSON for a malformed id, the same as an unknown one, and renders nothing", async () => {
     vi.mocked(getActiveResume).mockResolvedValue(null);
 
@@ -88,6 +89,9 @@ describe("GET /api/resumes/export", () => {
     expect(await response.json()).toEqual({ error: "No resume to export yet" });
     expect(renderPdf).not.toHaveBeenCalled();
     expect(markResumeExported).not.toHaveBeenCalled();
+    // A resume that does not exist keeps its charge (spec 0006, AC-14).
+    expect(consumeRateLimit).toHaveBeenCalledTimes(1);
+    expect(refundRateLimit).not.toHaveBeenCalled();
   });
 
   it("points the print page at the requested resume and forwards the caller's cookie", async () => {
@@ -178,14 +182,36 @@ describe("GET /api/resumes/export", () => {
     expect(consumeRateLimit).toHaveBeenCalledWith("export", "user:u1", expect.any(Number));
   });
 
-  // covers: spec 0006 AC-3
-  it("gives the unit back when no resume is found", async () => {
+  // covers: spec 0006 AC-14 (changed from a refund on 2026-12-16)
+  it("keeps the unit when no resume is found, and takes no lease", async () => {
     vi.mocked(getActiveResume).mockResolvedValue(null);
 
     await GET(new Request("http://localhost/api/resumes/export?resumeId=zzz"));
 
-    expect(refundRateLimit).toHaveBeenCalledWith("export", "user:u1", expect.any(Number));
+    expect(consumeRateLimit).toHaveBeenCalledWith("export", "user:u1", expect.any(Number));
+    expect(refundRateLimit).not.toHaveBeenCalled();
     expect(acquireExportLease).not.toHaveBeenCalled();
+  });
+
+  // covers: spec 0006 AC-15
+  it("answers 503 busy and renders nothing while two renders hold the instance", async () => {
+    vi.mocked(getActiveResume).mockResolvedValue(resume() as never);
+    const far = Date.now() + 60_000;
+    globalThis.__jovraRenderSlots = [
+      { id: Symbol("a"), expiresAt: far },
+      { id: Symbol("b"), expiresAt: far },
+    ];
+    try {
+      const response = await GET(new Request("http://localhost/api/resumes/export"));
+
+      expect(response.status).toBe(503);
+      expect(await response.json()).toEqual({ error: "busy" });
+      expect(renderPdf).not.toHaveBeenCalled();
+      expect(refundRateLimit).toHaveBeenCalledWith("export", "user:u1", expect.any(Number));
+      expect(releaseExportLease).toHaveBeenCalledWith("user:u1", "lease-token");
+    } finally {
+      globalThis.__jovraRenderSlots = undefined;
+    }
   });
 
   // covers: spec 0006 AC-4

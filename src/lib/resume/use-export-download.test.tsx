@@ -95,6 +95,17 @@ describe("useExportDownload", () => {
     expect(toastArgs.description).toBe("The export took too long. Try again.");
   });
 
+  // covers: spec 0006 AC-15
+  it.each(["resume", "coverLetter", "docx"] as const)(
+    "says the server is busy on 503 for a %s export",
+    async (kind) => {
+      const toastArgs = await failWith(new ExportDownloadError(503, null), kind);
+      expect(toastArgs.description).toBe(
+        "The server is busy with other exports. Try again in a moment.",
+      );
+    },
+  );
+
   // covers: spec 0006 AC-9
   it.each([
     [1, "Try again in 1 minute."],

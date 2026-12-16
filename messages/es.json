@@ -200,6 +200,7 @@
     "tooMany": "{minutes, plural, one {Demasiadas exportaciones por ahora. Inténtalo de nuevo en # minuto.} other {Demasiadas exportaciones por ahora. Inténtalo de nuevo en # minutos.}}",
     "tooManySoon": "Demasiadas exportaciones por ahora. Inténtalo de nuevo en un rato.",
     "timedOut": "La exportación tardó demasiado. Inténtalo de nuevo.",
+    "busy": "El servidor está ocupado con otras exportaciones. Inténtalo de nuevo en un momento.",
     "resumeFailed": "No se pudo exportar tu currículum. Inténtalo de nuevo.",
     "coverLetterFailed": "No se pudo exportar tu carta de presentación. Inténtalo de nuevo.",
     "docxFailed": "No se pudo exportar tu currículum en DOCX. Inténtalo de nuevo."

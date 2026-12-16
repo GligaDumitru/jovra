@@ -19,15 +19,19 @@ export async function GET(request: Request) {
     prepare: async () => {
       const resume = await getActiveResume(resumeId);
       if (!resume) {
+        // No such resume keeps its charge (spec 0006, AC-14).
         return {
           ok: false,
+          refund: false,
           response: NextResponse.json({ error: "No resume to export yet" }, { status: 404 }),
         };
       }
       const templateId: TemplateId = resume.templateId ?? "minimal";
       if (!TEMPLATE_METADATA[templateId].supportsDocxExport) {
+        // Not the caller's fault: the unit goes back (spec 0006, AC-3).
         return {
           ok: false,
+          refund: true,
           response: NextResponse.json(
             { error: "DOCX export isn't available for this template yet." },
             { status: 404 },

@@ -6,6 +6,10 @@ vi.mock("@/lib/pdf/export-lease", () => ({
   acquireExportLease: vi.fn(),
   releaseExportLease: vi.fn(),
 }));
+vi.mock("@/lib/pdf/render-slots", () => ({
+  takeRenderSlot: vi.fn(),
+  releaseRenderSlot: vi.fn(),
+}));
 vi.mock("@/lib/rate-limit", () => ({
   callerIp: vi.fn(),
   consumeRateLimit: vi.fn(),
@@ -17,6 +21,7 @@ import { getSession } from "@/lib/auth/dal";
 import { logSecurityEvent } from "@/lib/auth/security-log";
 import { isCrossSiteRequest, runExport } from "@/lib/pdf/export-guard";
 import { acquireExportLease, releaseExportLease } from "@/lib/pdf/export-lease";
+import { releaseRenderSlot, takeRenderSlot } from "@/lib/pdf/render-slots";
 import { RenderTimeoutError } from "@/lib/pdf/render-timeout";
 import { callerIp, consumeRateLimit, rateLimitResponse, refundRateLimit } from "@/lib/rate-limit";
 
@@ -28,6 +33,8 @@ function request(site?: string) {
   });
 }
 
+const SLOT = { id: Symbol("slot"), expiresAt: 0 };
+
 const found = () => Promise.resolve({ ok: true as const, value: "resume" });
 const ok = () => Promise.resolve(new Response("file"));
 
@@ -37,6 +44,7 @@ beforeEach(() => {
   vi.mocked(callerIp).mockResolvedValue("203.0.113.7");
   vi.mocked(consumeRateLimit).mockResolvedValue(ALLOWED);
   vi.mocked(acquireExportLease).mockResolvedValue("token-1");
+  vi.mocked(takeRenderSlot).mockReturnValue(SLOT);
 });
 
 describe("isCrossSiteRequest", () => {
@@ -126,17 +134,31 @@ describe("runExport", () => {
     });
   });
 
-  // covers: spec 0006 AC-3
-  it("refunds and returns the route's response when the lookup finds nothing", async () => {
+  // covers: spec 0006 AC-14
+  it("keeps the charge and returns the route's response for a refusal with refund: false", async () => {
     const notFound = new Response(null, { status: 404 });
 
     const response = await runExport(request(), "pdf", {
-      prepare: () => Promise.resolve({ ok: false, response: notFound }),
+      prepare: () => Promise.resolve({ ok: false, response: notFound, refund: false }),
       produce: ok,
     });
 
     expect(response).toBe(notFound);
-    expect(refundRateLimit).toHaveBeenCalledWith("export", "user:u1", expect.any(Number));
+    expect(refundRateLimit).not.toHaveBeenCalled();
+    expect(acquireExportLease).not.toHaveBeenCalled();
+  });
+
+  // covers: spec 0006 AC-3
+  it("refunds and returns the route's response for a refusal with refund: true", async () => {
+    const unsupported = new Response(null, { status: 404 });
+
+    const response = await runExport(request(), "docx", {
+      prepare: () => Promise.resolve({ ok: false, response: unsupported, refund: true }),
+      produce: ok,
+    });
+
+    expect(response).toBe(unsupported);
+    expect(refundRateLimit).toHaveBeenCalledWith("export-docx", "user:u1", expect.any(Number));
     expect(acquireExportLease).not.toHaveBeenCalled();
   });
 
@@ -166,7 +188,8 @@ describe("runExport", () => {
     vi.mocked(refundRateLimit).mockRejectedValue(new Error("db down"));
 
     const response = await runExport(request(), "pdf", {
-      prepare: () => Promise.resolve({ ok: false, response: new Response(null, { status: 404 }) }),
+      prepare: () =>
+        Promise.resolve({ ok: false, response: new Response(null, { status: 404 }), refund: true }),
       produce: ok,
     });
 
@@ -322,5 +345,79 @@ describe("runExport", () => {
     const chargedAt = vi.mocked(consumeRateLimit).mock.calls[0][2];
     expect(typeof chargedAt).toBe("number");
     expect(vi.mocked(refundRateLimit).mock.calls[0][2]).toBe(chargedAt);
+  });
+
+  // covers: spec 0006 AC-3, AC-8, AC-15
+  it("answers 503 busy when the instance has no free slot: refund, lease released, no render", async () => {
+    vi.mocked(takeRenderSlot).mockReturnValue(null);
+    vi.mocked(getSession).mockResolvedValue(null as never);
+    const produce = vi.fn(ok);
+
+    const response = await runExport(request(), "pdf", { prepare: found, produce });
+
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: "busy" });
+    expect(response.headers.get("retry-after")).toBeNull();
+    expect(produce).not.toHaveBeenCalled();
+    expect(refundRateLimit).toHaveBeenCalledWith(
+      "export-anon",
+      "ip:203.0.113.7",
+      expect.any(Number),
+    );
+    expect(releaseExportLease).toHaveBeenCalledTimes(1);
+    expect(releaseExportLease).toHaveBeenCalledWith("ip:203.0.113.7", "token-1");
+    expect(releaseRenderSlot).not.toHaveBeenCalled();
+    expect(logSecurityEvent).toHaveBeenCalledWith({
+      event: "export_refused",
+      reason: "busy",
+      format: "pdf",
+      anon: true,
+    });
+  });
+
+  // covers: spec 0006 AC-15
+  it("checks the lease before the slot, so a running export still gets 409", async () => {
+    vi.mocked(acquireExportLease).mockResolvedValue(null);
+
+    const response = await runExport(request(), "pdf", { prepare: found, produce: ok });
+
+    expect(response.status).toBe(409);
+    expect(takeRenderSlot).not.toHaveBeenCalled();
+  });
+
+  // covers: spec 0006 AC-15
+  it("releases the lease when taking the slot throws, then refunds and answers 500", async () => {
+    vi.mocked(takeRenderSlot).mockImplementation(() => {
+      throw new Error("boom");
+    });
+
+    const response = await runExport(request(), "pdf", { prepare: found, produce: ok });
+
+    expect(response.status).toBe(500);
+    expect(releaseExportLease).toHaveBeenCalledWith("user:u1", "token-1");
+    expect(refundRateLimit).toHaveBeenCalledTimes(1);
+  });
+
+  // covers: spec 0006 AC-15
+  it.each([
+    ["a finished", ok],
+    ["a failed", () => Promise.reject(new Error("crash"))],
+    ["a timed out", () => Promise.reject(new RenderTimeoutError())],
+  ])("frees the slot after %s render, before the lease", async (_kind, produce) => {
+    await runExport(request(), "cover_letter_pdf", { prepare: found, produce });
+
+    expect(releaseRenderSlot).toHaveBeenCalledWith(SLOT);
+    const order = (fn: { mock: { invocationCallOrder: number[] } }) =>
+      fn.mock.invocationCallOrder[0];
+    expect(order(vi.mocked(takeRenderSlot))).toBeGreaterThan(order(vi.mocked(acquireExportLease)));
+    expect(order(vi.mocked(releaseRenderSlot))).toBeLessThan(order(vi.mocked(releaseExportLease)));
+  });
+
+  // covers: spec 0006 AC-15
+  it("takes no slot for DOCX", async () => {
+    await runExport(request(), "docx", { prepare: found, produce: ok });
+
+    expect(takeRenderSlot).not.toHaveBeenCalled();
+    expect(releaseRenderSlot).not.toHaveBeenCalled();
   });
 });

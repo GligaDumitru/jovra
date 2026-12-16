@@ -167,9 +167,9 @@ Review follow ups (2026-12-16): findings 3, 4 and 7 fixed in #212; findings 1, 2
 
 - [x] Design the follow ups (spec): `/architect export review findings`
 - [ ] Build the follow ups: `/develop security export pipeline review follow ups`
-  - [ ] Popup blocker on both launch paths, popup e2e counts 0, AC-13
-  - [ ] Charge a missing resume (`refund` on `Prepared`), AC-3, AC-14
-  - [ ] Two renders per instance, `busy` 503 and message, AC-3, AC-8, AC-15
+  - [x] Popup blocker on both launch paths, popup e2e counts 0, AC-13
+  - [x] Charge a missing resume (`refund` on `Prepared`), AC-3, AC-14
+  - [x] Two renders per instance, `busy` 503 and message, AC-3, AC-8, AC-15
   - [ ] Close out: full suites, production export with a photo, AC-13, AC-15
 - [ ] Verify the follow ups: `/check verify security export pipeline review follow ups`
 - [ ] Test the follow ups: `/test security export pipeline review follow ups`
