@@ -52,7 +52,10 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 1 : undefined,
+  // One worker everywhere. Every spec shares one server, and that server
+  // runs at most two PDF renders at once (spec 0006, AC-15), so parallel
+  // specs that export would fail each other with 503.
+  workers: 1,
   // Visual runs need the HTML report as well: it holds the diff images.
   reporter: isVisualRun
     ? [["list"], ["html", { open: "never" }]]

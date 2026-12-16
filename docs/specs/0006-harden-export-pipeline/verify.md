@@ -40,3 +40,11 @@ Two mechanisms changed during the build, now recorded in AC-7, AC-9 and `rationa
 
 - [x] `pnpm test:e2e e2e/render-lockdown.spec.ts` → the hostile page also reports `rtc` and `serviceWorker` as `blocked`: no WebRTC peer connection and no service worker registration (the init script now also removes `WebSocketStream`, `RTCPeerConnection`, `webkitRTCPeerConnection` and `navigator.serviceWorker`) → AC-7
 - [ ] The "Vercel preview, export a resume with a photo" step above: run it on production for now. The preview's `APP_URL` is the production domain, so a preview export opens production's print page with a session production does not accept, and ends as `export_failed` / `timeout`. Passed on production on 2026-12-16 after #209 merged. Move it back to the preview once section 8 fixes the preview `APP_URL` → AC-12
+
+## Review follow ups · verified 2026-12-16
+
+- [x] `pnpm test` → 2350 pass → AC-3, AC-13, AC-14, AC-15
+- [x] `pnpm test:e2e e2e/render-lockdown.spec.ts e2e/export-guard.spec.ts --workers=1` → 6 pass: popups send nothing, a missing resume is charged → AC-13, AC-14
+- [x] Three anonymous callers export at once on a production build → two PDFs and one 503 `busy`, not charged, lease released, next export works, `export_refused` `busy` in the server log → AC-3, AC-8, AC-15
+- [x] Builder shows the busy message on a 503 (response faked in the browser) → AC-15
+- [x] Production export of a resume with a photo, no popup blocker warning (owner). Runtime logs were empty, so `export_failed` could not be checked there → AC-13, AC-15
