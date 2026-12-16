@@ -153,7 +153,7 @@ Tracer Bullet: each slice runs end to end (route, client, messages, tests) and l
 4. **What the browser gets and may do**: `renderCookieHeader` and its table test, the AC-7 locks (the init script for sockets, workers, WebRTC and service worker registration), `export_request_blocked` replacing the `console.warn`, the print page `robots` metadata, the e2e fixture check, satisfies **AC-6**, **AC-7**, **AC-10**
    4b. **More locks from the cross check** (added and built 2026-12-16): add `WebSocketStream`, `RTCPeerConnection`, `webkitRTCPeerConnection` and `navigator.serviceWorker` to the init script in `render-pdf.ts`; extend `e2e/fixtures/render-lockdown.ts` so the hostile page also tries `new RTCPeerConnection()` and `navigator.serviceWorker.register(...)` and reports both as blocked; extend the stubbed lock test in `render-pdf.test.ts`, satisfies **AC-7**
 5. **DOCX record**: the escaping and timing tests in `render-docx.test.ts`, satisfies **AC-11**
-6. **Close out**: full suites, `pnpm baseline:compare`, confirm Fluid Compute is on for the Vercel project (Hobby plan), owner runs `pnpm db:resume-indexes --apply` on `jovra_preprod`, a preview export with a photo, update `src/lib/pdf/AGENTS.md` notes through `/sync`, satisfies **AC-12**
+6. **Close out** (built 2026-12-16; the photo export ran on production, see the scope note; the `AGENTS.md` notes are left for `/sync`): full suites, `pnpm baseline:compare`, confirm Fluid Compute is on for the Vercel project (Hobby plan), owner runs `pnpm db:resume-indexes --apply` on `jovra_preprod`, a preview export with a photo, update `src/lib/pdf/AGENTS.md` notes through `/sync`, satisfies **AC-12**
 
 ## Consequences
 

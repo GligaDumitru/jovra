@@ -388,3 +388,55 @@ describe("rateLimitResponse", () => {
     await expect(response.json()).resolves.toMatchObject({ error: expect.any(String) });
   });
 });
+
+// covers: spec 0006 AC-2. Anonymous PDF exports and DOCX exports each get
+// their own hourly ceiling, and neither refusal writes a rate_limited line:
+// the export guard already logs export_refused, a second line would repeat it.
+describe("export buckets", () => {
+  it.each([
+    ["export", 30],
+    ["export-anon", 10],
+    ["export-docx", 60],
+  ] as const)("allows %s up to %i an hour and refuses the next one", async (bucket, limit) => {
+    countReturns(limit);
+    await expect(consumeRateLimit(bucket, "ip:203.0.113.9")).resolves.toMatchObject({
+      allowed: true,
+      limit,
+      remaining: 0,
+    });
+
+    countReturns(limit + 1);
+    await expect(consumeRateLimit(bucket, "ip:203.0.113.9")).resolves.toMatchObject({
+      allowed: false,
+    });
+  });
+
+  it("keeps each export bucket in its own window for the same caller", async () => {
+    countReturns(1);
+    await consumeRateLimit("export", "ip:203.0.113.9");
+    await consumeRateLimit("export-anon", "ip:203.0.113.9");
+    await consumeRateLimit("export-docx", "ip:203.0.113.9");
+
+    expect(chargedIds().map((id) => id.split(":")[0])).toEqual([
+      "export",
+      "export-anon",
+      "export-docx",
+    ]);
+  });
+
+  it("does not log a rate_limited event when an export bucket refuses", async () => {
+    countReturns(1000);
+    await consumeRateLimit("export-anon", "ip:203.0.113.9");
+    await consumeRateLimit("export-docx", "user:u1");
+
+    expect(logSecurityEvent).not.toHaveBeenCalled();
+  });
+
+  it("refunds an anonymous export to the same window it charged", async () => {
+    countReturns(1);
+    await consumeRateLimit("export-anon", "ip:203.0.113.9");
+    await refundRateLimit("export-anon", "ip:203.0.113.9");
+
+    expect(refundedIds()).toEqual(chargedIds());
+  });
+});

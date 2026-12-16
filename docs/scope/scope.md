@@ -152,16 +152,16 @@ Headless Chromium loads app pages with the user's cookies; review the request al
 **Spec:** [0006](../specs/0006-harden-export-pipeline/index.md) · code in `src/lib/pdf/`, `src/app/api/resumes/`, `src/lib/rate-limit.ts`, `src/models/ExportLease.ts`, `src/lib/resume/use-export-download.ts`, `src/app/print/`, `scripts/db/`
 
 - [x] Design it (spec): `/architect security export pipeline`
-- [ ] Build it: `/develop security export pipeline`
+- [x] Build it: `/develop security export pipeline`
   - [x] Guard on all three routes: same site check, anon and DOCX budgets, refunds, translated `Export` messages, AC-1, AC-2, AC-3, AC-8, AC-9
   - [x] One PDF export per caller: `ExportLease`, index script, serial e2e, AC-3, AC-4, AC-12
   - [x] Bounded render: 45 s deadline with process kill, 504/500, `maxDuration`, AC-5, AC-8
   - [x] Browser cookies and locks, print page `noindex`, DOCX safety tests, AC-6, AC-7, AC-10, AC-11
-  - [ ] Close out: full suites, baseline compare, index `--apply`, preview export with a photo, AC-12
-- [ ] Verify it: `/check verify security export pipeline`
-- [ ] Test it: `/test security export pipeline`
-- [ ] Review it (fresh model): `/check review security export pipeline`
-- [ ] Document it: `/document security export pipeline`
+  - [x] Close out: full suites, baseline compare, index `--apply`, export with a photo, AC-12 (`--apply` on `jovra_preprod` on 2026-12-16; the preview export renders production's print page because the preview's `APP_URL` is the production domain, so the photo export was done on production after #209 merged, and it worked)
+- [x] Verify it: `/check verify security export pipeline`
+- [x] Test it: `/test security export pipeline`
+- [x] Review it (fresh model): `/check review security export pipeline`
+- [x] Document it: `/document security export pipeline`
 
 ### 7. Security: AI features · needs a decision
 
@@ -172,8 +172,8 @@ Prompt injection from resume content, cost abuse, rate limits and what user data
 
 ### 8. Security: HTTP surface, config, dependencies · needs a decision
 
-Headers and CSP, env handling, rate limiting by IP, JSON route error handling, cross site requests, CI checks and dependency advisories. Includes H-4 (bad JSON gives 500, not 400), H-5 (cross site POST to JSON routes), H-8 (trusting the leftmost `x-forwarded-for`; callers without the header share one rate limit bucket).
-**Done when:** H-4, H-5, H-8 closed; `pnpm audit --prod` clean; security headers covered by the e2e spec.
+Headers and CSP, env handling, rate limiting by IP, JSON route error handling, cross site requests, CI checks and dependency advisories. Includes H-4 (bad JSON gives 500, not 400), H-5 (cross site POST to JSON routes), H-8 (trusting the leftmost `x-forwarded-for`; callers without the header share one rate limit bucket). Also includes the preview `APP_URL` gap (found 2026-12-16 in section 6): the Preview environment's `APP_URL` is the production domain, so on a preview every link built from it (sign in, verify email, reset password, the PDF export's print page) points at production, and a preview export fails as `export_failed` / `timeout`. Planned fix: on a preview deployment the app uses the address Vercel gives that deployment, and production still uses `APP_URL`.
+**Done when:** H-4, H-5, H-8 closed; `pnpm audit --prod` clean; security headers covered by the e2e spec; on a preview, sign in links and PDF export use the preview's own address while production keeps `APP_URL`, and the section 6 photo export step in `verify.md` passes on a preview.
 
 - [ ] Design it (spec): `/architect security http surface`
 
