@@ -1,7 +1,7 @@
 # 0006. Harden the export pipeline in place
 
 **Date**: 2026-12-16
-**Status**: In Progress
+**Status**: Accepted
 
 ## Summary
 
