@@ -36,6 +36,7 @@ pnpm test:e2e:ui   # Playwright UI mode
 - The web server runs with `EMAIL_TRANSPORT=noop` so specs do not spend real Resend quota; `src/lib/env.ts` refuses `noop` outside localhost.
 - A local server is reused when already running (`reuseExistingServer`), so rebuild after code changes.
 - A spec that runs a node script (like `stored-html-script.spec.ts`) passes it `serverEnv` from `server-env.ts`: CI has no `.env.local`, so the script would miss variables such as `APP_URL`.
+- One account may hold only one PDF export at a time (spec 0006), so specs that export PDFs as the same user run `serial`, or a parallel one gets 409. `export-guard.spec.ts` gives each test its own anon id and address so budgets and leases never collide.
 - `run-filtered-server.mjs` passes output on block by block (at each blank line), so a one line log such as a security event shows only when a later block arrives or the server exits. Start `next start` yourself to watch those lines live.
 - The photo test uploads to the production Blob store but records the photo only in `jovra_e2e`, so the daily orphan sweep deletes any photo a run leaves behind after 24 hours.
 
