@@ -200,6 +200,7 @@
     "tooMany": "{minutes, plural, one {Trop d'exports pour le moment. Réessayez dans # minute.} many {Trop d'exports pour le moment. Réessayez dans # minutes.} other {Trop d'exports pour le moment. Réessayez dans # minutes.}}",
     "tooManySoon": "Trop d'exports pour le moment. Réessayez dans un petit moment.",
     "timedOut": "L'export a pris trop de temps. Réessayez.",
+    "busy": "Le serveur est occupé par d'autres exports. Réessayez dans un instant.",
     "resumeFailed": "Impossible d'exporter votre CV. Réessayez.",
     "coverLetterFailed": "Impossible d'exporter votre lettre de motivation. Réessayez.",
     "docxFailed": "Impossible d'exporter votre CV en DOCX. Réessayez."

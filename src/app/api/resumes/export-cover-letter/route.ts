@@ -23,6 +23,8 @@ export async function GET(request: Request) {
         ? { ok: true, value: resume }
         : {
             ok: false,
+            // No such resume keeps its charge (spec 0006, AC-14).
+            refund: false,
             response: NextResponse.json(
               { error: "No cover letter to export yet" },
               { status: 404 },

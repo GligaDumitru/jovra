@@ -64,6 +64,21 @@ describe("logSecurityEvent", () => {
     expect(JSON.parse(String(info.mock.calls[1][0]))).not.toHaveProperty("anon");
   });
 
+  // covers: spec 0006 AC-8, AC-15
+  it("logs a busy instance refusal with format and anon only", () => {
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+
+    logSecurityEvent({ event: "export_refused", reason: "busy", format: "pdf", anon: false });
+
+    expect(JSON.parse(String(info.mock.calls[0][0]))).toEqual({
+      type: "security",
+      event: "export_refused",
+      reason: "busy",
+      format: "pdf",
+      anon: false,
+    });
+  });
+
   // covers: spec 0006 AC-8
   it("logs an export failure with the error name only", () => {
     const info = vi.spyOn(console, "info").mockImplementation(() => {});

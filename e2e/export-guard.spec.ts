@@ -160,3 +160,22 @@ test("two PDF exports started together by one caller: one renders, the other get
     expect((await page.request.get("/api/resumes/export")).status()).toBe(200);
   });
 });
+
+// covers: spec 0006 AC-14
+test("an export for a resume that does not exist answers 404 and keeps its charge", async ({
+  page,
+  extraHTTPHeaders,
+}) => {
+  const address = addressOf(extraHTTPHeaders);
+  // A draft cookie that points at nothing, like an expired anon draft.
+  await page
+    .context()
+    .addCookies([
+      { name: "jovra_anon_draft", value: `e2e-missing-${randomUUID()}`, url: E2E_BASE_URL },
+    ]);
+
+  const missing = await page.request.get("/api/resumes/export");
+
+  expect(missing.status()).toBe(404);
+  expect(await exportCount(address)).toBe(1);
+});

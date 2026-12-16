@@ -6,6 +6,7 @@ vi.mock("@/lib/pdf/render-pdf", () => ({ renderPdf: vi.fn() }));
 vi.mock("@/lib/auth/dal", () => ({ getSession: vi.fn() }));
 vi.mock("@/lib/auth/security-log", () => ({ logSecurityEvent: vi.fn() }));
 vi.mock("@/lib/pdf/export-lease", () => ({
+  EXPORT_LEASE_MS: 60_000,
   acquireExportLease: vi.fn(),
   releaseExportLease: vi.fn(),
 }));
@@ -82,7 +83,7 @@ describe("GET /api/resumes/export-cover-letter", () => {
     expect(markResumeExported).toHaveBeenCalledWith(EXPORTED_ID);
   });
 
-  // covers: AC-5
+  // covers: AC-5, spec 0006 AC-14
   it("returns the 404 JSON for a malformed id, the same as an unknown one, and renders nothing", async () => {
     vi.mocked(getActiveResume).mockResolvedValue(null);
 
@@ -94,6 +95,9 @@ describe("GET /api/resumes/export-cover-letter", () => {
     expect(await response.json()).toEqual({ error: "No cover letter to export yet" });
     expect(renderPdf).not.toHaveBeenCalled();
     expect(markResumeExported).not.toHaveBeenCalled();
+    // A resume that does not exist keeps its charge (spec 0006, AC-14).
+    expect(consumeRateLimit).toHaveBeenCalledTimes(1);
+    expect(refundRateLimit).not.toHaveBeenCalled();
   });
 
   it("points the cover letter print page at the requested resume with its fixed margin", async () => {

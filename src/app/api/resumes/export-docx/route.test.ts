@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/auth/dal", () => ({ getSession: vi.fn() }));
 vi.mock("@/lib/auth/security-log", () => ({ logSecurityEvent: vi.fn() }));
 vi.mock("@/lib/pdf/export-lease", () => ({
+  EXPORT_LEASE_MS: 60_000,
   acquireExportLease: vi.fn(),
   releaseExportLease: vi.fn(),
 }));
@@ -62,6 +63,7 @@ describe("GET /api/resumes/export-docx", () => {
     expect(markResumeExported).toHaveBeenCalledWith(EXPORTED_ID);
   });
 
+  // covers: spec 0006 AC-14
   it("returns the 404 JSON when no resume resolves, including for a malformed id", async () => {
     vi.mocked(getActiveResume).mockResolvedValue(null);
 
@@ -71,6 +73,9 @@ describe("GET /api/resumes/export-docx", () => {
 
     expect(response.status).toBe(404);
     expect(markResumeExported).not.toHaveBeenCalled();
+    // A resume that does not exist keeps its charge (spec 0006, AC-14).
+    expect(consumeRateLimit).toHaveBeenCalledTimes(1);
+    expect(refundRateLimit).not.toHaveBeenCalled();
   });
 
   // covers: spec 0006 AC-2

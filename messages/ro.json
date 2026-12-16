@@ -200,6 +200,7 @@
     "tooMany": "{minutes, plural, one {Prea multe exporturi deocamdată. Încearcă din nou peste # minut.} few {Prea multe exporturi deocamdată. Încearcă din nou peste # minute.} other {Prea multe exporturi deocamdată. Încearcă din nou peste # de minute.}}",
     "tooManySoon": "Prea multe exporturi deocamdată. Încearcă din nou puțin mai târziu.",
     "timedOut": "Exportul a durat prea mult. Încearcă din nou.",
+    "busy": "Serverul este ocupat cu alte exporturi. Încearcă din nou peste câteva momente.",
     "resumeFailed": "CV-ul nu a putut fi exportat. Încearcă din nou.",
     "coverLetterFailed": "Scrisoarea de intenție nu a putut fi exportată. Încearcă din nou.",
     "docxFailed": "CV-ul nu a putut fi exportat ca DOCX. Încearcă din nou."

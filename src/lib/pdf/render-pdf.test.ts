@@ -14,7 +14,10 @@ const stub = vi.hoisted(() => {
   const dialogHandlers: ((dialog: unknown) => void)[] = [];
   const targetHandlers: ((target: unknown) => void)[] = [];
   const ownTarget = { type: () => "page" };
-  const env = { BLOB_PUBLIC_HOSTNAME: undefined as string | undefined };
+  const env = {
+    BLOB_PUBLIC_HOSTNAME: undefined as string | undefined,
+    VERCEL: undefined as string | undefined,
+  };
   const page = {
     setViewport: vi.fn().mockResolvedValue(undefined),
     setExtraHTTPHeaders: vi.fn().mockResolvedValue(undefined),
@@ -56,6 +59,18 @@ vi.mock("@/lib/env", () => ({ env: stub.env }));
 // render-pdf.ts calls `puppeteer.launch` off the namespace import, so the
 // named export is the one that has to exist; `default` mirrors it.
 vi.mock("puppeteer", () => ({ launch: stub.launch, default: { launch: stub.launch } }));
+// The Vercel path: puppeteer-core with @sparticuz/chromium's flags. Only
+// executablePath is stubbed (it unpacks a binary); args stay the real ones.
+vi.mock("puppeteer-core", () => ({ launch: stub.launch, default: { launch: stub.launch } }));
+vi.mock("@sparticuz/chromium", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@sparticuz/chromium")>();
+  return {
+    default: {
+      args: actual.default.args,
+      executablePath: vi.fn().mockResolvedValue("/tmp/chromium"),
+    },
+  };
+});
 vi.mock("@/lib/auth/security-log", () => ({ logSecurityEvent: vi.fn() }));
 
 import { logSecurityEvent } from "@/lib/auth/security-log";
@@ -302,6 +317,61 @@ describe("renderPdf browser locks", () => {
 
     expect(() => stub.targetHandlers.at(-1)!(failing)).not.toThrow();
     await vi.waitFor(() => expect(failing.page).toHaveBeenCalled());
+  });
+});
+
+// Review 2026-12-16, finding 1: puppeteer turns Chromium's popup blocker
+// off by default; both launch paths turn it back on.
+describe("renderPdf popup blocker", () => {
+  // covers: spec 0006 AC-13
+  it.each([
+    ["local puppeteer", undefined],
+    ["Vercel puppeteer-core", "1"],
+  ])("removes only --disable-popup-blocking on %s", async (_path, vercel) => {
+    stub.env.VERCEL = vercel;
+    stub.launch.mockClear();
+    try {
+      await renderPdf({ url: `${ORIGIN}/print/resume?resumeId=abc` });
+    } finally {
+      stub.env.VERCEL = undefined;
+    }
+
+    expect(stub.launch).toHaveBeenCalledTimes(1);
+    expect(stub.launch).toHaveBeenLastCalledWith(
+      expect.objectContaining({ ignoreDefaultArgs: ["--disable-popup-blocking"] }),
+    );
+  });
+
+  // covers: spec 0006 AC-13
+  it("gets no --disable-popup-blocking back from @sparticuz/chromium's own flags", async () => {
+    const chromium = (await import("@sparticuz/chromium")).default;
+
+    expect(chromium.args.length).toBeGreaterThan(0);
+    expect(chromium.args).not.toContain("--disable-popup-blocking");
+  });
+
+  // covers: spec 0006 AC-13
+  it("passes chromium's flags on Vercel, which ignoreDefaultArgs does not filter", async () => {
+    const chromium = (await import("@sparticuz/chromium")).default;
+    stub.env.VERCEL = "1";
+    stub.launch.mockClear();
+    try {
+      await renderPdf({ url: `${ORIGIN}/print/resume?resumeId=abc` });
+    } finally {
+      stub.env.VERCEL = undefined;
+    }
+
+    expect(stub.launch).toHaveBeenLastCalledWith(
+      expect.objectContaining({ args: chromium.args, executablePath: "/tmp/chromium" }),
+    );
+  });
+
+  // covers: spec 0006 AC-13: a gesture would let a popup through the blocker
+  it("never sends input that would count as a user gesture", async () => {
+    const source = (await import("node:fs")).readFileSync("src/lib/pdf/render-pdf.ts", "utf8");
+    const code = source.replace(/\/\/.*$/gm, "");
+
+    expect(code).not.toMatch(/\.click\(|\.mouse\b|\.keyboard\b|Input\.dispatch/);
   });
 });
 

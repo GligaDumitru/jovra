@@ -58,7 +58,7 @@ type SecurityEvent =
   // runs before the session is read.
   | {
       event: "export_refused";
-      reason: "cross_site" | "rate_limited" | "already_running";
+      reason: "cross_site" | "rate_limited" | "already_running" | "busy";
       format: ExportLogFormat;
       anon?: boolean;
     }
