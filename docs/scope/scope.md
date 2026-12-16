@@ -9,26 +9,26 @@ _These are recommendations to keep the audit orderly, not requirements. Skip any
 
 ## At a glance
 
-| #   | Feature                                         | Phase       | Status   |
-| --- | ----------------------------------------------- | ----------- | -------- |
-| A   | Accounts and sign in                            | Existing    | existing |
-| B   | Resume and cover letter builder                 | Existing    | existing |
-| C   | Export (PDF, DOCX) and sharing                  | Existing    | existing |
-| D   | Import, photo upload, AI tools                  | Existing    | existing |
-| E   | Dashboard, onboarding, marketing, i18n          | Existing    | existing |
-| 1   | Audit baseline and safety net                   | Foundation  | done     |
-| 2   | Security: auth and sessions                     | Security    | done     |
-| 3   | Security: resume data access and server actions | Security    | done     |
-| 4   | Security: user HTML, rich text, validation      | Security    | done     |
-| 5   | Security: uploads, import, photo                | Security    | done     |
-| 6   | Security: export pipeline                       | Security    | done     |
-| 7   | Security: AI features                           | Security    | planned  |
-| 8   | Security: HTTP surface, config, dependencies    | Security    | planned  |
-| 9   | Performance: server and data                    | Performance | planned  |
-| 10  | Performance: client and bundle                  | Performance | planned  |
-| 11  | Quality: server logic                           | Quality     | planned  |
-| 12  | Quality: builder UI and preview                 | Quality     | planned  |
-| 13  | Quality: remaining UI                           | Quality     | planned  |
+| #   | Feature                                         | Phase       | Status      |
+| --- | ----------------------------------------------- | ----------- | ----------- |
+| A   | Accounts and sign in                            | Existing    | existing    |
+| B   | Resume and cover letter builder                 | Existing    | existing    |
+| C   | Export (PDF, DOCX) and sharing                  | Existing    | existing    |
+| D   | Import, photo upload, AI tools                  | Existing    | existing    |
+| E   | Dashboard, onboarding, marketing, i18n          | Existing    | existing    |
+| 1   | Audit baseline and safety net                   | Foundation  | done        |
+| 2   | Security: auth and sessions                     | Security    | done        |
+| 3   | Security: resume data access and server actions | Security    | done        |
+| 4   | Security: user HTML, rich text, validation      | Security    | done        |
+| 5   | Security: uploads, import, photo                | Security    | done        |
+| 6   | Security: export pipeline                       | Security    | in-progress |
+| 7   | Security: AI features                           | Security    | planned     |
+| 8   | Security: HTTP surface, config, dependencies    | Security    | planned     |
+| 9   | Performance: server and data                    | Performance | planned     |
+| 10  | Performance: client and bundle                  | Performance | planned     |
+| 11  | Quality: server logic                           | Quality     | planned     |
+| 12  | Quality: builder UI and preview                 | Quality     | planned     |
+| 13  | Quality: remaining UI                           | Quality     | planned     |
 
 ## Already built (context)
 
@@ -145,7 +145,7 @@ File parsing and image processing run on the server with untrusted input: size a
 - [x] Review it (fresh model): `/check review security uploads`
 - [x] Document it: `/document security uploads`
 
-### 6. Security: export pipeline · done
+### 6. Security: export pipeline · in-progress
 
 Headless Chromium loads app pages with the user's cookies; review the request allowlist, timeouts, anonymous abuse and DOCX generation.
 **Done when:** the render allowlist, cookie scoping and time limits are confirmed by tests; anonymous export cannot be used to tie up servers.
@@ -162,6 +162,19 @@ Headless Chromium loads app pages with the user's cookies; review the request al
 - [x] Test it: `/test security export pipeline`
 - [x] Review it (fresh model): `/check review security export pipeline`
 - [x] Document it: `/document security export pipeline`
+
+Review follow ups (2026-12-16): findings 3, 4 and 7 fixed in #212; findings 1, 2 and 6 decided in spec 0006 (AC-13 to AC-15, build plan step 7); finding 5 stays as accepted in AC-2.
+
+- [x] Design the follow ups (spec): `/architect export review findings`
+- [ ] Build the follow ups: `/develop security export pipeline review follow ups`
+  - [ ] Popup blocker on both launch paths, popup e2e counts 0, AC-13
+  - [ ] Charge a missing resume (`refund` on `Prepared`), AC-3, AC-14
+  - [ ] Two renders per instance, `busy` 503 and message, AC-3, AC-8, AC-15
+  - [ ] Close out: full suites, production export with a photo, AC-13, AC-15
+- [ ] Verify the follow ups: `/check verify security export pipeline review follow ups`
+- [ ] Test the follow ups: `/test security export pipeline review follow ups`
+- [ ] Review the follow ups (fresh model): `/check review security export pipeline review follow ups`
+- [ ] Document the follow ups: `/document security export pipeline review follow ups`
 
 ### 7. Security: AI features · needs a decision
 
