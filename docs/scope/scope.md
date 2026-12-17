@@ -209,9 +209,9 @@ Headers and CSP, env handling, rate limiting by IP, JSON route error handling, c
   - [x] Headers (CORP, no `preload`, wider e2e), CI read only token, AC-7, AC-8
   - [ ] Close out: owner turns on the automation bypass, full suites, baseline, audit, preview checks, AC-9, AC-10
 - [ ] Verify it: `/check verify security http surface`
-- [ ] Test it: `/test security http surface`
+- [x] Test it: `/test security http surface`
 - [x] Review it (fresh model): `/check review security http surface`
-- [ ] Document it: `/document security http surface`
+- [x] Document it: `/document security http surface`
 
 ## Performance
 
