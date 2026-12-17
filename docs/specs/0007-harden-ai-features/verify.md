@@ -4,11 +4,11 @@ _Steps derived from spec 0007 acceptance criteria. `/check verify` runs these; `
 
 ## UI / manual
 
-- [ ] Signed in, on a preview with AI configured: bullet rewrite, AI feedback, keyword gap and cover letter draft each work as before → AC-15
-- [ ] Signed in, dashboard import of one PDF and one DOCX works as before → AC-13, AC-15
+- [x] Signed in, on a preview with AI configured: bullet rewrite, AI feedback, keyword gap and cover letter draft each work as before (owner, PR #217 preview, 2026-12-17) → AC-15
+- [ ] Signed in, dashboard import of one PDF and one DOCX works as before → AC-13, AC-15. One file imported fine on the PR #217 preview (owner, 2026-12-17); the other format is not checked yet.
 - [ ] Signed out builder: each of the four tools shows the translated sign in message as a link to `/login` → AC-1
 - [ ] Switch the language to Español (then Français, Română): the sign in and "too many" messages are in that language → AC-12
-- [ ] Cover letter: paste a job ad that asks the model to add `<img src=x onerror=alert(1)>` and generate: no alert, no broken image in the preview → AC-5, AC-8
+- [x] Cover letter: paste a job ad that asks the model to add `<img src=x onerror=alert(1)>` and generate: no alert, no broken image in the preview (owner, PR #217 preview, 2026-12-17) → AC-5, AC-8
 - [ ] Rewrite a bullet that holds `R&D <5%`, accept it: the field and preview show `R&D <5%` as text → AC-6
 - [ ] Builder, employment description: add a link, a coloured word and a highlight; the preview shows all three as before, and the preview's HTML (browser dev tools) holds no `class`, `target` or `rel` on them → AC-8
 - [ ] Cover letter preview with the Tiptap highlight: the highlight colour shows; dev tools show `style="background-color:#…"` only, no `color:inherit` → AC-8
@@ -27,11 +27,11 @@ _Steps derived from spec 0007 acceptance criteria. `/check verify` runs these; `
 - [ ] Same scan against the production database before the production deploy: ____ → AC-8
 - [x] `pnpm exec vitest run src/lib/clean-html src/lib/html-allowlist.test.ts src/lib/sanitize-html` → parity, server pass through, `filterStyle`, style and idempotence tests pass; the guard test lists only `clean-html.tsx` and `cover-letter-preview.tsx` as raw HTML sinks, each through `cleanHtml` (in the full run, 2026-12-16) → AC-8
 - [ ] `pnpm dev`, open the builder on a resume with a link, a coloured word, a highlight and a line break: no hydration warning in the console → AC-8
-- [ ] Preview: each builder tool finishes within its output cap with thinking off; note any cap raised → AC-4
+- [x] Preview: each builder tool finishes within its output cap with thinking off; no cap raised (owner saw full answers from all four tools, PR #217 preview, 2026-12-17) → AC-4
 
 ## Owner steps
 
-- [ ] Set a monthly budget for this project in the Vercel AI Gateway. Amount: ____ · date: ____ → AC-14
+- [x] Set a monthly budget for this project in the Vercel AI Gateway. Amount: none set; the cap is the free tier credit (Hobby plan, $4.51 free credit left, no bought credit, auto reload off, no BYOK keys), checked by the owner in the dashboard · date: 2026-12-17 → AC-14
 
 ## Value sourcing checks
 
