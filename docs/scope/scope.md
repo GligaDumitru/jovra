@@ -210,7 +210,7 @@ Headers and CSP, env handling, rate limiting by IP, JSON route error handling, c
   - [ ] Close out: owner turns on the automation bypass, full suites, baseline, audit, preview checks, AC-9, AC-10
 - [ ] Verify it: `/check verify security http surface`
 - [ ] Test it: `/test security http surface`
-- [ ] Review it (fresh model): `/check review security http surface`
+- [x] Review it (fresh model): `/check review security http surface`
 - [ ] Document it: `/document security http surface`
 
 ## Performance
