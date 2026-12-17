@@ -2,6 +2,15 @@ import sanitize from "sanitize-html";
 import "server-only";
 
 import { logSecurityEvent } from "@/lib/auth/security-log";
+import {
+  ALLOWED_ATTRIBUTES,
+  ALLOWED_SCHEMES,
+  ALLOWED_STYLES,
+  ALLOWED_TAGS,
+  filterDataColor,
+  filterStyle,
+  rewriteProtocolRelativeHref,
+} from "@/lib/html-allowlist";
 import { safeLinkUrl } from "@/lib/validations/resume";
 
 // Two walls (spec 0004): stored HTML is sanitized here before it is
@@ -16,77 +25,75 @@ import { safeLinkUrl } from "@/lib/validations/resume";
 // by a shared "use server" actions file, that crash took down every
 // action in the file.
 //
-// The allowlist matches every node the cover-letter editor's StarterKit
-// can produce — no attributes allowed on any of these tags, since none
-// of that editor's extensions ever need one.
-const ALLOWED_TAGS = [
-  "p",
-  "br",
-  "strong",
-  "b",
-  "em",
-  "i",
-  "s",
-  "u",
-  "code",
-  "pre",
-  "blockquote",
-  "hr",
-  "ul",
-  "ol",
-  "li",
-  "h1",
-  "h2",
-  "h3",
-  "h4",
-  "h5",
-  "h6",
-];
-
-// `a`/`span`/`mark` are what DescriptionEditor's extra extensions add
-// beyond the cover-letter editor's set above — they need specific
-// attributes to render (href/style), so they can't share the blanket
-// "no attributes" rule. `allowedSchemes` blocks `javascript:`/`data:`
-// hrefs; `allowedStyles` restricts inline `style` to exactly the
-// hex-color properties Tiptap's Color/Highlight extensions emit.
-const HEX_COLOR = /^#[0-9a-f]{3,8}$/i;
-
-// A protocol relative link (`//evil.com`) inherits the page's scheme and
-// sends a share page visitor to another host by surprise. Browsers read
-// any mix of `/` and `\` as the start of one, skip leading whitespace and
-// control characters, and drop tabs and newlines inside a URL, so the
-// match allows all of those (spec 0004, AC-1).
-const PROTOCOL_RELATIVE = /^[\s\u0000-\u001f]*[\\/][\t\n\r]*[\\/]/;
-// The whole leading run that the browser would fold into `//`.
-const PROTOCOL_RELATIVE_PREFIX = /^[\s\u0000-\u001f\\/]+/;
-
-// Rewrites a protocol relative `href` to an explicit `https://` link.
-// sanitize-html runs this before its scheme check, so the result is then
-// checked as `https:`. The text of the link is never touched.
-function rewriteProtocolRelative(tagName: string, attribs: sanitize.Attributes) {
+// The allowlist itself lives in `html-allowlist.ts`, shared with the
+// browser cleaner in `clean-html.ts` (spec 0007, AC-8).
+// Runs the protocol relative rewrite before sanitize-html's scheme check,
+// so the result is then checked as `https:`. The link text is never
+// touched; any form the rewrite misses loses its `href` to the
+// `allowProtocolRelative: false` backstop.
+function rewriteLink(tagName: string, attribs: sanitize.Attributes) {
   const href = attribs.href;
-  if (typeof href !== "string" || !PROTOCOL_RELATIVE.test(href)) {
+  if (typeof href !== "string") {
     return { tagName, attribs };
   }
-  return {
-    tagName,
-    attribs: { ...attribs, href: href.replace(PROTOCOL_RELATIVE_PREFIX, "https://") },
-  };
+  return { tagName, attribs: { ...attribs, href: rewriteProtocolRelativeHref(href) } };
 }
+
+// Applies the shared `filterStyle` rule to `style`. sanitize-html runs
+// this before its own style check, so `allowedStyles` below is a backstop
+// over the filtered value. Every other attribute passes on to
+// sanitize-html's attribute check untouched.
+function filterStyleAttribute(tagName: string, attribs: sanitize.Attributes) {
+  if (!Object.hasOwn(attribs, "style")) {
+    return { tagName, attribs };
+  }
+  const { style, ...rest } = attribs;
+  const filtered = filterStyle(tagName, style ?? "");
+  return { tagName, attribs: filtered === null ? rest : { ...rest, style: filtered } };
+}
+
+// `mark` also keeps `data-color` only when it is a hex colour, through the
+// shared `filterDataColor` rule (spec 0007, AC-8). The value is written
+// back in place, so the attribute order (and with it a clean stored row)
+// does not change.
+function filterMarkAttributes(tagName: string, attribs: sanitize.Attributes) {
+  const styled = filterStyleAttribute(tagName, attribs);
+  if (!Object.hasOwn(styled.attribs, "data-color")) {
+    return styled;
+  }
+  const filtered = filterDataColor(styled.attribs["data-color"] ?? "");
+  const kept: sanitize.Attributes = {};
+  for (const [name, value] of Object.entries(styled.attribs)) {
+    if (name !== "data-color") {
+      kept[name] = value;
+    } else if (filtered !== null) {
+      kept[name] = filtered;
+    }
+  }
+  return { tagName, attribs: kept };
+}
+
+const ALLOWED_STYLE_OPTIONS = Object.fromEntries(
+  Object.entries(ALLOWED_STYLES).map(([tag, properties]) => [
+    tag,
+    Object.fromEntries(Object.entries(properties).map(([property, rule]) => [property, [rule]])),
+  ]),
+);
 
 export function sanitizeHtml(html: string) {
   return sanitize(html, {
-    allowedTags: [...ALLOWED_TAGS, "a", "span", "mark"],
-    allowedAttributes: { a: ["href"], span: ["style"], mark: ["style", "data-color"] },
-    allowedSchemes: ["http", "https", "mailto"],
-    // Backstop: any protocol relative form the rewrite misses loses its
-    // `href` and keeps its text.
+    allowedTags: [...ALLOWED_TAGS],
+    allowedAttributes: Object.fromEntries(
+      Object.entries(ALLOWED_ATTRIBUTES).map(([tag, attributes]) => [tag, [...attributes]]),
+    ),
+    allowedSchemes: [...ALLOWED_SCHEMES],
     allowProtocolRelative: false,
-    allowedStyles: {
-      span: { color: [HEX_COLOR] },
-      mark: { "background-color": [HEX_COLOR] },
+    allowedStyles: ALLOWED_STYLE_OPTIONS,
+    transformTags: {
+      a: rewriteLink,
+      span: filterStyleAttribute,
+      mark: filterMarkAttributes,
     },
-    transformTags: { a: rewriteProtocolRelative },
   });
 }
 

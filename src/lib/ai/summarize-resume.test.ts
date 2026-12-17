@@ -15,7 +15,6 @@ const basePersonalDetails = {
 function summarize(overrides: Partial<Parameters<typeof summarizeResumeForPrompt>[0]> = {}) {
   return summarizeResumeForPrompt({
     personalDetails: basePersonalDetails,
-    links: [],
     employment: [],
     education: [],
     skills: [],
@@ -26,11 +25,27 @@ function summarize(overrides: Partial<Parameters<typeof summarizeResumeForPrompt
 }
 
 describe("summarizeResumeForPrompt", () => {
-  it("joins email/phone/location/link urls into one contact line", () => {
-    const result = summarize({
-      links: [{ id: "1", label: "", url: "https://x.com", type: "other" }],
-    });
-    expect(result.contactLine).toBe("a@b.com · +1 555 · NYC · https://x.com");
+  // Spec 0007, AC-9: the model gets the name and the resume content, never
+  // the contact fields. A whole resume, links included, is handed in the
+  // way a careless caller might, and none of the four values come out.
+  it("leaves email, phone, location and links out of the prompt", () => {
+    const wholeResume = {
+      personalDetails: { ...basePersonalDetails, fullName: "Ada Lovelace" },
+      links: [{ id: "1", label: "Site", url: "https://ada.example", type: "other" }],
+      employment: [],
+      education: [],
+      skills: [],
+      customSections: [],
+      sectionOrder: [],
+    } as Parameters<typeof summarizeResumeForPrompt>[0];
+
+    const json = JSON.stringify(summarizeResumeForPrompt(wholeResume));
+
+    for (const value of ["a@b.com", "+1 555", "NYC", "https://ada.example"]) {
+      expect(json).not.toContain(value);
+    }
+    expect(json).toContain("Ada Lovelace");
+    expect(json).not.toContain("contactLine");
   });
 
   it("excludes dateOfBirth and maritalStatus from the prompt (culturally-sensitive fields)", () => {

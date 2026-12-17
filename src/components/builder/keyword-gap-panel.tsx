@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { analyzeJobDescriptionAction } from "@/app/actions/ai";
+import { type AiError, AiErrorMessage, toAiError } from "@/components/builder/ai-error";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { LoadingSkeleton } from "@/components/ui/loading";
@@ -35,7 +36,7 @@ function KeywordChips({ keywords, tone }: { keywords: string[]; tone: "matched" 
 export function KeywordGapPanel() {
   const [jobDescription, setJobDescription] = useState("");
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<AiError | null>(null);
   const [result, setResult] = useState<KeywordGap | null>(null);
   const resumeId = useResumeId();
 
@@ -44,8 +45,9 @@ export function KeywordGapPanel() {
     setError(null);
     const response = await analyzeJobDescriptionAction(jobDescription, resumeId);
     setLoading(false);
-    if (response.error) {
-      setError(response.error);
+    const failure = toAiError(response);
+    if (failure) {
+      setError(failure);
       return;
     }
     if (response.data) {
@@ -74,9 +76,7 @@ export function KeywordGapPanel() {
         {loading ? "Analyzing…" : "Analyze"}
       </Button>
       {error && (
-        <p role="alert" aria-live="polite" className="t-caption text-destructive">
-          {error}
-        </p>
+        <AiErrorMessage error={error} role="alert" aria-live="polite" className="t-caption" />
       )}
       {loading && (
         <div aria-live="polite" className="flex flex-col gap-3">

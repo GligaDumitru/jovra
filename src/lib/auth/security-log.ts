@@ -67,7 +67,23 @@ type SecurityEvent =
   | { event: "export_failed"; reason: "error"; format: ExportLogFormat; error: string }
   // A subresource the print page asked for and the render refused.
   // `origin` is the scheme and host only, never a path or query.
-  | { event: "export_request_blocked"; origin: string };
+  | { event: "export_request_blocked"; origin: string }
+  // AI refusals and failures (spec 0007, AC-11). Never a prompt, model
+  // output, resume text, file name or email address. `error` is the
+  // error's name only (or EmptyOutput / OutputTooLong), and `status` the
+  // provider's numeric status code.
+  | { event: "ai_refused"; reason: "sign_in"; feature: AiFeature }
+  | { event: "ai_refused"; reason: "rate_limited"; feature: AiFeature; scope: "account" | "ip" }
+  | {
+      event: "ai_failed";
+      reason: "timeout" | "error";
+      feature: AiFeature;
+      error: string;
+      status?: number;
+    };
+
+export type AiFeature =
+  "rewrite" | "critique" | "keyword_gap" | "cover_letter" | "import" | "upload_cv";
 
 export type ExportLogFormat = "pdf" | "cover_letter_pdf" | "docx";
 

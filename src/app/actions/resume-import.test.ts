@@ -7,9 +7,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const AuthError = vi.hoisted(() => class AuthError extends Error {});
 vi.mock("next-auth", () => ({ AuthError }));
 vi.mock("@/auth", () => ({ signIn: vi.fn() }));
-vi.mock("ai", () => ({ generateObject: vi.fn() }));
+// The real "ai" module is kept for APICallError (classifyAiError reads it).
+vi.mock("ai", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("ai")>()),
+  generateObject: vi.fn(),
+}));
 vi.mock("mammoth", () => ({ default: { extractRawText: vi.fn() } }));
 vi.mock("@/lib/ai/client", () => ({ AI_MODEL: "fake-model", isAiConfigured: vi.fn() }));
+vi.mock("@/lib/ai/charge", () => ({ chargeAi: vi.fn() }));
 vi.mock("@/lib/auth/dal", () => ({ requireUser: vi.fn() }));
 vi.mock("@/lib/auth/service", () => ({ claimEmail: vi.fn() }));
 vi.mock("@/lib/resume/service", () => ({ createResumeFromImport: vi.fn() }));
@@ -31,12 +36,14 @@ vi.mock("@/lib/rate-limit", () => ({
   refundEmailRateLimit: vi.fn(),
 }));
 
-import { generateObject } from "ai";
+import { APICallError, generateObject } from "ai";
 import mammoth from "mammoth";
 
 import { importResumeAction, uploadCvAction } from "@/app/actions/resume-import";
 import { signIn } from "@/auth";
+import { chargeAi } from "@/lib/ai/charge";
 import { isAiConfigured } from "@/lib/ai/client";
+import { UNTRUSTED_DATA_RULE } from "@/lib/ai/prompt";
 import { requireUser } from "@/lib/auth/dal";
 import { logSecurityEvent } from "@/lib/auth/security-log";
 import { claimEmail } from "@/lib/auth/service";
@@ -84,6 +91,8 @@ beforeEach(() => {
   // importResumeAction is the signed-in dashboard path; the one spec that
   // cares about the signed-out case overrides this.
   vi.mocked(requireUser).mockResolvedValue({ id: "u1" } as never);
+  // The import budget (spec 0007, AC-16) allows by default.
+  vi.mocked(chargeAi).mockResolvedValue({ ok: true });
   // The limiter defaults to "allowed" for every spec that isn't about
   // rate limiting.
   const allowed = { allowed: true, limit: 20, remaining: 19, retryAfterSeconds: 0 };
@@ -139,6 +148,60 @@ describe("importResumeAction", () => {
     vi.mocked(isAiConfigured).mockResolvedValue(false);
     const result = await importResumeAction(formDataWith("resume", fakePdf()));
     expect(result).toEqual({ error: "aiNotConfigured" });
+    expect(chargeAi).not.toHaveBeenCalled();
+  });
+
+  // Spec 0007, AC-16: the signed in import is charged on the `upload`
+  // budget, after every free check and before the model call.
+  describe("import budget", () => {
+    beforeEach(() => {
+      vi.mocked(isAiConfigured).mockResolvedValue(true);
+      vi.mocked(generateObject).mockResolvedValue({ object: { personalDetails: {} } } as never);
+      vi.mocked(createResumeFromImport).mockResolvedValue("new-id");
+    });
+
+    it("charges the user's `upload` budget once, before the model call", async () => {
+      await importResumeAction(formDataWith("resume", fakePdf()));
+
+      expect(chargeAi).toHaveBeenCalledTimes(1);
+      expect(chargeAi).toHaveBeenCalledWith("import", "u1", {
+        account: "upload",
+        address: "upload",
+      });
+      expect(vi.mocked(chargeAi).mock.invocationCallOrder[0]).toBeLessThan(
+        vi.mocked(generateObject).mock.invocationCallOrder[0],
+      );
+    });
+
+    it("a refused charge returns tooManyUploads and calls no model", async () => {
+      vi.mocked(chargeAi).mockResolvedValue({ ok: false });
+
+      const result = await importResumeAction(formDataWith("resume", fakePdf()));
+
+      expect(result).toEqual({ error: "tooManyUploads" });
+      expect(generateObject).not.toHaveBeenCalled();
+      expect(createResumeFromImport).not.toHaveBeenCalled();
+    });
+
+    it("a bad file, a signed out caller and a missing config are never charged", async () => {
+      await importResumeAction(formDataWith("resume", fakePdf({ type: "image/png" })));
+      await importResumeAction(formDataWith("resume", fakePdf({ size: UPLOAD_MAX_BYTES + 1 })));
+      vi.mocked(requireUser).mockResolvedValueOnce(null);
+      await importResumeAction(formDataWith("resume", fakePdf()));
+      vi.mocked(isAiConfigured).mockResolvedValueOnce(false);
+      await importResumeAction(formDataWith("resume", fakePdf()));
+
+      expect(chargeAi).not.toHaveBeenCalled();
+    });
+
+    it("a failed model call keeps the charge and returns importFailed", async () => {
+      vi.mocked(generateObject).mockRejectedValue(new Error("model unavailable"));
+
+      const result = await importResumeAction(formDataWith("resume", fakePdf()));
+
+      expect(result).toEqual({ error: "importFailed" });
+      expect(chargeAi).toHaveBeenCalledTimes(1);
+    });
   });
 
   it("creates a resume from an extracted PDF and revalidates the dashboard", async () => {
@@ -174,6 +237,52 @@ describe("importResumeAction", () => {
     const result = await importResumeAction(formDataWith("resume", fakePdf()));
 
     expect(result).toEqual({ error: "importFailed" });
+    expect(logSecurityEvent).toHaveBeenCalledWith({
+      event: "ai_failed",
+      reason: "error",
+      feature: "import",
+      error: "Error",
+    });
+  });
+
+  // covers: spec 0007 AC-11, AC-13 (a provider error carries the request
+  // body, which holds the document: only its name and status are logged)
+  it("logs a provider failure without the document, and a timeout as a timeout", async () => {
+    vi.mocked(isAiConfigured).mockResolvedValue(true);
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.mocked(generateObject).mockRejectedValue(
+      new APICallError({
+        message: "bad",
+        url: "https://gateway.example",
+        requestBodyValues: { pdf: "JVBERi0xLjcgYWRhQGV4YW1wbGUuY29t" },
+        statusCode: 402,
+      }),
+    );
+
+    expect(await importResumeAction(formDataWith("resume", fakePdf()))).toEqual({
+      error: "importFailed",
+    });
+    expect(logSecurityEvent).toHaveBeenLastCalledWith({
+      event: "ai_failed",
+      reason: "error",
+      feature: "import",
+      error: "AI_APICallError",
+      status: 402,
+    });
+    expect(JSON.stringify(vi.mocked(logSecurityEvent).mock.calls)).not.toContain("JVBERi0");
+
+    vi.mocked(generateObject).mockRejectedValue(new DOMException("t", "TimeoutError"));
+    expect(await importResumeAction(formDataWith("resume", fakePdf()))).toEqual({
+      error: "importFailed",
+    });
+    expect(logSecurityEvent).toHaveBeenLastCalledWith({
+      event: "ai_failed",
+      reason: "timeout",
+      feature: "import",
+      error: "TimeoutError",
+    });
+    expect(consoleError).not.toHaveBeenCalled();
+    consoleError.mockRestore();
   });
 });
 
@@ -237,6 +346,26 @@ describe("upload rate limiting", () => {
 });
 
 describe("uploadCvAction", () => {
+  // Spec 0007, AC-16: the homepage upload keeps its own `upload` charges
+  // (before its file checks, spec 0005) and never goes through chargeAi.
+  it("never charges through chargeAi, even on a full successful upload (AC-16)", async () => {
+    vi.mocked(isAiConfigured).mockResolvedValue(true);
+    vi.mocked(claimEmail).mockResolvedValue({
+      claimed: true,
+      user: { _id: "u1" },
+      claimToken: "claim-token",
+    } as never);
+    vi.mocked(signIn).mockResolvedValue(undefined as never);
+    vi.mocked(generateObject).mockResolvedValue({ object: { personalDetails: {} } } as never);
+    vi.mocked(createResumeFromImport).mockResolvedValue("new-id");
+
+    await uploadCvAction(formDataWithEmail(fakePdf(), "new@b.com"));
+
+    expect(generateObject).toHaveBeenCalledTimes(1);
+    expect(chargeAi).not.toHaveBeenCalled();
+    expect(consumeRateLimitForCaller).toHaveBeenCalledWith("upload");
+  });
+
   it("rejects when no file is provided", async () => {
     const result = await uploadCvAction(formDataWithEmail(undefined, "a@b.com"));
     expect(result).toEqual({ error: "noFile" });
@@ -326,7 +455,7 @@ describe("uploadCvAction", () => {
 
     expect(mammoth.extractRawText).toHaveBeenCalled();
     const call = vi.mocked(generateObject).mock.calls[0][0] as { messages: { content: string }[] };
-    expect(call.messages[0].content).toContain("Ada Lovelace");
+    expect(call.messages[0].content).toContain("<document>\nAda Lovelace\nEngineer\n</document>");
     expect(result).toEqual({ id: "new-id" });
   });
 
@@ -349,6 +478,12 @@ describe("uploadCvAction", () => {
     const result = await uploadCvAction(formDataWithEmail(fakePdf(), "new@b.com"));
 
     expect(result).toEqual({ error: "importFailedSignedIn" });
+    expect(logSecurityEvent).toHaveBeenCalledWith({
+      event: "ai_failed",
+      reason: "error",
+      feature: "upload_cv",
+      error: "Error",
+    });
   });
 
   // covers: AC-5, AC-13 (a good file still meets the email budget before any claim)
@@ -537,8 +672,11 @@ describe("import file checks", () => {
     await importResumeAction(formDataWith("resume", fakePdf()));
     await importResumeAction(formDataWith("resume", fakeDocx()));
 
+    // Spec 0007, AC-13: one paid call, bounded in time, data rule in place.
     for (const [options] of vi.mocked(generateObject).mock.calls) {
-      expect(options).toMatchObject({ maxOutputTokens: 16_000 });
+      expect(options).toMatchObject({ maxOutputTokens: 16_000, maxRetries: 0 });
+      expect(options.abortSignal).toBeInstanceOf(AbortSignal);
+      expect(options.system).toContain(UNTRUSTED_DATA_RULE);
     }
     expect(generateObject).toHaveBeenCalledTimes(2);
   });

@@ -204,5 +204,19 @@
     "resumeFailed": "CV-ul nu a putut fi exportat. Încearcă din nou.",
     "coverLetterFailed": "Scrisoarea de intenție nu a putut fi exportată. Încearcă din nou.",
     "docxFailed": "CV-ul nu a putut fi exportat ca DOCX. Încearcă din nou."
+  },
+  "Ai": {
+    "signIn": "Conectează-te pentru a folosi instrumentele AI.",
+    "tooManyRequests": "Prea multe cereri. Încearcă din nou puțin mai târziu.",
+    "notConfigured": "Instrumentele AI nu sunt disponibile momentan.",
+    "failed": "Nu am putut obține un răspuns de la AI. Încearcă din nou peste puțin timp.",
+    "timeout": "AI-ul a răspuns prea greu. Încearcă din nou peste puțin timp.",
+    "bulletTooLong": "Scurtează textul la {max} caractere mai întâi.",
+    "jobDescriptionTooLong": "Anunțul de angajare este prea lung. Scurtează-l la {max} caractere.",
+    "nothingToRewrite": "Nu este încă nimic de rescris.",
+    "pasteJobDescription": "Lipește mai întâi un anunț de angajare.",
+    "noResumeCritique": "Nu este încă nimic de evaluat. Completează mai întâi CV-ul.",
+    "noResumeKeywords": "Completează mai întâi CV-ul.",
+    "noResumeCoverLetter": "Completează mai întâi CV-ul. Ciorna se scrie pe baza lui."
   }
 }

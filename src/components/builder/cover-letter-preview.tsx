@@ -1,3 +1,4 @@
+import { cleanHtml } from "@/lib/clean-html";
 import { getCoverLetterCss } from "@/lib/pdf/template-styles";
 import type {
   CoverLetterTemplateId,
@@ -48,12 +49,19 @@ export function CoverLetterPreview({
       )}
       <p className="date">{date}</p>
       {body ? (
-        // Sanitized via DOMPurify at write time (saveCoverLetterAction), not
-        // just trusted because it's self-authored — safe even though this is
-        // now also the exact markup that gets rendered for PDF export.
-        // dir="auto" (PRD §6.9/§6.10 — per-field directionality) so a
-        // right-to-left letter body flows/aligns correctly.
-        <div className="body" dir="auto" dangerouslySetInnerHTML={{ __html: body }} />
+        // Cleaned on the server when saved, read and drafted by the AI, and
+        // again here in the browser (spec 0007, AC-8). On the server, as for
+        // the PDF print page, cleanHtml passes through: that data came
+        // through sanitizeStoredResume. dir="auto" (PRD §6.9/§6.10) so a
+        // right to left letter body flows and aligns correctly. The two
+        // serialisations can differ slightly, and hydration keeps the
+        // server markup, so the warning is suppressed (see CleanHtml).
+        <div
+          className="body"
+          dir="auto"
+          suppressHydrationWarning
+          dangerouslySetInnerHTML={{ __html: cleanHtml(body) }}
+        />
       ) : (
         <p className="t-body text-muted-foreground">Your cover letter will appear here.</p>
       )}

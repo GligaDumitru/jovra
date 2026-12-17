@@ -22,6 +22,7 @@ import { RateLimitModel } from "@/models/RateLimit";
 
 export type RateLimitBucket =
   | "ai"
+  | "ai-ip"
   | "anon-draft"
   | "auth-attempt"
   | "auth-attempt-account"
@@ -47,8 +48,13 @@ const AUTH_ATTEMPT_WINDOW_MS = 15 * MINUTE;
 // seconds of CPU, a magic-link request is an email someone else receives,
 // and a failed sign-in is neither.
 const POLICIES: Record<RateLimitBucket, BucketPolicy> = {
-  // Each call is a model invocation billed to this account.
+  // Each call is a model invocation billed to this account. The builder AI
+  // tools need a session (spec 0007, AC-1), so the key is always `user:<id>`.
   ai: { limit: 20, windowMs: HOUR },
+  // The same calls keyed on the address, so a caller with many accounts is
+  // still bounded. Three accounts' worth, to clear a shared office address.
+  // A cost ceiling, not a security bucket: `ai_refused` logs it.
+  "ai-ip": { limit: 60, windowMs: HOUR },
   // New signed out drafts, keyed on the address. Each one is a stored
   // document nobody owns yet; saves into a draft that already exists never
   // count. Abuse prevention rather than an account attack, so it is not a

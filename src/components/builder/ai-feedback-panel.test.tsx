@@ -40,6 +40,16 @@ describe("AiFeedbackPanel", () => {
     ).toBeInTheDocument();
   });
 
+  // Spec 0007, AC-1.
+  it("shows a signed out visitor a sign in link", async () => {
+    vi.mocked(critiqueResumeAction).mockResolvedValue({ error: "Sign in first.", signIn: true });
+    render(<AiFeedbackPanel />);
+    expect(await screen.findByRole("link", { name: "Sign in first." })).toHaveAttribute(
+      "href",
+      "/login",
+    );
+  });
+
   it("hides the loading state once resolved", async () => {
     vi.mocked(critiqueResumeAction).mockResolvedValue({
       data: {

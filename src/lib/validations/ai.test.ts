@@ -124,3 +124,34 @@ describe("importedResumeSchema", () => {
     expect(result.success).toBe(true);
   });
 });
+
+// Spec 0007, AC-7: an oversized model answer fails validation instead of
+// reaching the UI.
+describe("AI output caps", () => {
+  const score = (feedback: string) => ({ score: 5, feedback });
+  const critique = (feedback: string, suggestion: string) => ({
+    clarity: score(feedback),
+    impact: score("x"),
+    length: score("x"),
+    suggestions: [suggestion],
+  });
+
+  it("caps critique feedback at 500 and suggestions at 300 characters", () => {
+    expect(resumeCritiqueSchema.safeParse(critique("a".repeat(500), "b".repeat(300))).success).toBe(
+      true,
+    );
+    expect(resumeCritiqueSchema.safeParse(critique("a".repeat(501), "b")).success).toBe(false);
+    expect(resumeCritiqueSchema.safeParse(critique("a", "b".repeat(301))).success).toBe(false);
+  });
+
+  it("caps each keyword at 60 characters", () => {
+    expect(
+      keywordGapSchema.safeParse({ matchedKeywords: ["a".repeat(60)], missingKeywords: [] })
+        .success,
+    ).toBe(true);
+    expect(
+      keywordGapSchema.safeParse({ matchedKeywords: [], missingKeywords: ["a".repeat(61)] })
+        .success,
+    ).toBe(false);
+  });
+});

@@ -204,5 +204,19 @@
     "resumeFailed": "No se pudo exportar tu currículum. Inténtalo de nuevo.",
     "coverLetterFailed": "No se pudo exportar tu carta de presentación. Inténtalo de nuevo.",
     "docxFailed": "No se pudo exportar tu currículum en DOCX. Inténtalo de nuevo."
+  },
+  "Ai": {
+    "signIn": "Inicia sesión para usar las herramientas de IA.",
+    "tooManyRequests": "Demasiadas solicitudes. Inténtalo de nuevo dentro de un rato.",
+    "notConfigured": "Las herramientas de IA no están disponibles en este momento.",
+    "failed": "No se pudo obtener una respuesta de la IA. Inténtalo de nuevo en un momento.",
+    "timeout": "La IA tardó demasiado en responder. Inténtalo de nuevo en un momento.",
+    "bulletTooLong": "Recórtalo a {max} caracteres primero.",
+    "jobDescriptionTooLong": "Esa oferta de empleo es demasiado larga. Recórtala a {max} caracteres.",
+    "nothingToRewrite": "Todavía no hay nada que reescribir.",
+    "pasteJobDescription": "Pega primero una oferta de empleo.",
+    "noResumeCritique": "Todavía no hay nada que revisar. Completa primero tu currículum.",
+    "noResumeKeywords": "Completa primero tu currículum.",
+    "noResumeCoverLetter": "Completa primero tu currículum. El borrador se crea a partir de él."
   }
 }

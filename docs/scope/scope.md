@@ -180,18 +180,19 @@ Review follow ups (2026-12-16): findings 3, 4 and 7 fixed in #212; findings 1, 2
 
 Prompt injection from resume content, cost abuse, rate limits and what user data is sent to the model.
 **Done when:** AI routes are rate limited and authorized before any model call; model output is treated as untrusted when rendered.
-**Spec:** [0007](../specs/0007-harden-ai-features/index.md) · code in `src/app/actions/ai.ts`, `src/app/actions/resume-import.ts`, `src/lib/ai/`, `src/lib/rate-limit.ts`, `src/lib/sanitize-html.ts`, `src/lib/rich-text.ts`, `src/lib/i18n/`, `src/components/builder/`, `messages/`
+**Spec:** [0007](../specs/0007-harden-ai-features/index.md) · code in `src/app/actions/ai.ts`, `src/app/actions/resume-import.ts`, `src/lib/ai/`, `src/lib/rate-limit.ts`, `src/lib/sanitize-html.ts`, `src/lib/html-allowlist.ts`, `src/lib/clean-html.ts`, `src/lib/rich-text.ts`, `src/lib/i18n/`, `src/components/builder/`, `messages/`
 
 - [x] Design it (spec): `/architect security ai features`
-- [ ] Build it: `/develop security ai features`
-  - [ ] Cover letter thread: sign in gate, `chargeAi` with the `ai-ip` budget, bounded call, server cleaning, closed log events, `Ai` messages, AC-1, AC-2, AC-3, AC-4, AC-5, AC-10, AC-11, AC-12
-  - [ ] Rewrite, critique and keyword gap on the same shape, plain text rewrite, schema caps, AC-6, AC-7
-  - [ ] No contact details in prompts; import paths bounded and logged, AC-9, AC-13
-  - [ ] E2E for signed out and the new texts; preview cleaning wall behind the bundle spike, AC-1, AC-8
-  - [ ] Close out: full suites, baseline, AI Gateway budget, preview check of every tool, AC-14, AC-15
-- [ ] Verify it: `/check verify security ai features`
-- [ ] Test it: `/test security ai features`
-- [ ] Review it (fresh model): `/check review security ai features`
+- [x] Build it: `/develop security ai features`
+  - [x] Cover letter thread: sign in gate, `chargeAi` with the `ai-ip` budget, bounded call, server cleaning, closed log events, `Ai` messages, AC-1, AC-2, AC-3, AC-4, AC-5, AC-10, AC-11, AC-12
+  - [x] Rewrite, critique and keyword gap on the same shape, plain text rewrite, schema caps, AC-6, AC-7
+  - [x] No contact details in prompts; import paths bounded and logged, AC-9, AC-13
+  - [x] E2E for signed out and the new texts; preview cleaning wall (DOMPurify in the browser, one shared allowlist and `filterStyle`, parity test), AC-1, AC-8 (built 2026-12-16; `pnpm db:stored-html` on `jovra_preprod`, the database production uses, found 0 rows to change)
+  - [x] Close out: full suites, baseline, AI Gateway budget, preview check of every tool, AC-14, AC-15 (2026-12-17: 2,528 unit and 147 e2e pass, 25/25 screenshots match; the about 13 KB DOMPurify bundle increase accepted by the owner; cap is the Hobby free credit with no bought credit, auto reload or BYOK; all four tools, one import and the injection check worked on the PR #217 preview)
+  - [x] Review follow ups (spec 0007 build plan step 8, decided 2026-12-17): signed in import charged on the `upload` budget, user id passed into `chargeAi`, hex only `data-color` in both cleaners and `hexStyleColors`, pinning tests, one `db:stored-html` scan, AC-2, AC-6, AC-8, AC-16 (built 2026-12-17: 2,571 unit tests pass; e2e import, upload and AI tool specs pass; the scan on `jovra_preprod` found 0 rows to change)
+- [x] Verify it: `/check verify security ai features`
+- [x] Test it: `/test security ai features`
+- [x] Review it (fresh model): `/check review security ai features`
 - [ ] Document it: `/document security ai features`
 
 ### 8. Security: HTTP surface, config, dependencies · needs a decision

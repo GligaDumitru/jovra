@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 
 import { generateCoverLetterAction } from "@/app/actions/ai";
 import { saveCoverLetterAction } from "@/app/actions/resume";
+import { type AiError, AiErrorMessage, toAiError } from "@/components/builder/ai-error";
 import { CoverLetterEditor } from "@/components/builder/cover-letter-editor";
 import { CoverLetterPreview } from "@/components/builder/cover-letter-preview";
 import { Button } from "@/components/ui/button";
@@ -72,15 +73,16 @@ export function CoverLetterShell({
   const [jobDescription, setJobDescription] = useState("");
   const [tone, setTone] = useState<CoverLetterTone | null>(null);
   const [generating, setGenerating] = useState(false);
-  const [generateError, setGenerateError] = useState<string | null>(null);
+  const [generateError, setGenerateError] = useState<AiError | null>(null);
 
   async function handleGenerate() {
     setGenerating(true);
     setGenerateError(null);
     const result = await generateCoverLetterAction(jobDescription, resumeId, tone ?? undefined);
     setGenerating(false);
-    if (result.error) {
-      setGenerateError(result.error);
+    const error = toAiError(result);
+    if (error) {
+      setGenerateError(error);
       return;
     }
     if (result.data) {
@@ -187,7 +189,7 @@ export function CoverLetterShell({
                   >
                     {generating ? "Generating…" : "Generate draft"}
                   </Button>
-                  {generateError && <p className="t-caption text-destructive">{generateError}</p>}
+                  {generateError && <AiErrorMessage error={generateError} className="t-caption" />}
                 </CardContent>
               </Card>
 

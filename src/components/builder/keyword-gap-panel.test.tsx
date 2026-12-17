@@ -49,6 +49,20 @@ describe("KeywordGapPanel", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Paste a job description first.");
   });
 
+  // Spec 0007, AC-1.
+  it("shows a signed out visitor a sign in link", async () => {
+    vi.mocked(analyzeJobDescriptionAction).mockResolvedValue({
+      error: "Sign in first.",
+      signIn: true,
+    });
+    render(<KeywordGapPanel />);
+    await userEvent.click(screen.getByRole("button", { name: "Analyze" }));
+    expect(await screen.findByRole("link", { name: "Sign in first." })).toHaveAttribute(
+      "href",
+      "/login",
+    );
+  });
+
   it("disables the Analyze button while loading", async () => {
     vi.mocked(analyzeJobDescriptionAction).mockReturnValue(new Promise(() => {}));
     render(<KeywordGapPanel />);

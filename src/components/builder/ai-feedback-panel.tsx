@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { critiqueResumeAction } from "@/app/actions/ai";
+import { type AiError, AiErrorMessage, toAiError } from "@/components/builder/ai-error";
 import { LoadingSkeleton } from "@/components/ui/loading";
 import { useResumeId } from "@/lib/resume/resume-id-context";
 import type { ResumeCritique } from "@/lib/validations/ai";
@@ -38,7 +39,7 @@ function ScoreRow({ label, score, feedback }: { label: string; score: number; fe
 // dialog rather than owning its own toggle button/Card chrome.
 export function AiFeedbackPanel() {
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<AiError | null>(null);
   const [critique, setCritique] = useState<ResumeCritique | null>(null);
   const resumeId = useResumeId();
 
@@ -52,8 +53,9 @@ export function AiFeedbackPanel() {
         return;
       }
       setLoading(false);
-      if (result.error) {
-        setError(result.error);
+      const failure = toAiError(result);
+      if (failure) {
+        setError(failure);
         return;
       }
       if (result.data) {
@@ -76,7 +78,7 @@ export function AiFeedbackPanel() {
           <ScoreRowSkeleton />
         </>
       )}
-      {error && <p className="t-body text-destructive">{error}</p>}
+      {error && <AiErrorMessage error={error} className="t-body" />}
       {critique && (
         <>
           <ScoreRow

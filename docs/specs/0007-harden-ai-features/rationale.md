@@ -32,13 +32,37 @@ The model reads text the user did not write: a job ad pasted from another site, 
 
 - **Clean on the server only.** Pros: one place, small change. Cons: any future path that puts unsaved HTML in builder state is unprotected.
 - **Clean in the previews only.** Pros: covers every source of HTML. Cons: the action still hands raw HTML to the client, and anything else that reads it is exposed.
-- **Both (chosen).** Pros: two walls, matching spec 0004's "clean on save and on read". Cons: `sanitize-html` ships to the client, and previews spend time cleaning.
+- **Both (chosen).** Pros: two walls, matching spec 0004's "clean on save and on read". Cons: a cleaner ships to the client (DOMPurify, see _Preview cleaner size_), and previews spend time cleaning.
 
-For the preview cleaner, `sanitize-html` was picked over DOMPurify because the previews also render on the server (print pages, share page, homepage), where there is no DOM; spec 0004 already moved off `isomorphic-dompurify` because jsdom broke production bundling. One shared allowlist in `clean-html.ts` keeps the server and the previews in step. A cross check on 2026-12-16 flagged that `sanitize-html` pulls in `postcss`, which has Node only imports, so the preview wall became the last build step, behind a spike that measures the client build and bundle; once AC-5 and AC-6 clean AI output on the server, this wall guards only future paths, so it can wait for that evidence.
+For the preview cleaner, `sanitize-html` was picked over DOMPurify because the previews also render on the server (print pages, share page, homepage), where there is no DOM; spec 0004 already moved off `isomorphic-dompurify` because jsdom broke production bundling. One shared allowlist in `clean-html.ts` keeps the server and the previews in step. A cross check on 2026-12-16 flagged that `sanitize-html` pulls in `postcss`, which has Node only imports, so the preview wall became the last build step, behind a spike that measures the client build and bundle; once AC-5 and AC-6 clean AI output on the server, this wall guards only future paths, so it can wait for that evidence. The spike then measured 64.4 KB gzipped; see _Preview cleaner size_ below for what replaced it.
+
+### Preview cleaner size (decided 2026-12-16)
+
+The spike built fine but added 64.4 KB gzipped to the builder's client chunks (604.1 → 668.5 KB; the new chunk with `sanitize-html` and `postcss` was 73.5 KB), more than twice the 30 KB limit. Every input that reaches the previews today is already cleaned or escaped (AC-5, AC-6, the spec 0004 read wall, and Tiptap's schema), so the wall guards future paths only.
+
+- **DOMPurify in the browser, `sanitize-html` on the server, one shared allowlist (chosen).** Pros: keeps the second wall where HTML becomes live DOM, for about 9 KB; DOMPurify is the most used browser HTML cleaner and uses the browser's own parser, so it cleans what the browser will actually build. The jsdom problem from spec 0004 does not apply, since the plain `dompurify` package in the browser never loads jsdom. Cons: two cleaners and one small hook for the per tag rules DOMPurify lacks; a parity test keeps them in step. Server renders get no third pass, which is fine because their data comes through `sanitizeStoredResume`.
+- **Drop the preview wall**, with a test that fails if `dangerouslySetInnerHTML` appears outside the two preview files. Pros: 0 KB, simplest. Cons: no second wall in the browser; the next path that puts unsaved HTML in builder state is exposed until someone notices. Runner up.
+- **Accept 64.4 KB.** Pros: one cleaner, one config. Cons: about 11% more for every builder visit, to guard paths that do not exist yet.
+- **DOMPurify for parsing only, with our own walk over the nodes** (raised by the cross check). Pros: the rules are written once as data. Cons: about 30 more lines we own; the hook plus the parity test already keep the cleaners in step. Not chosen.
+- **Browser Sanitizer API (`Element.setHTML`).** Pros: 0 KB, built in. Cons: not in every browser the app supports yet. Kept as a follow up.
+
+### One style rule for both cleaners (decided 2026-12-16)
+
+While building step 6, `/develop` ran the parity style fixtures through `sanitize-html` and found it does not follow the rules the spec gave `filterStyle`. Its CSS parser (`postcss`) treats property names as case sensitive (`COLOR` is dropped), keeps `!important` when the value passes, keeps every repeat of a property, and strips comments, then keeps what is left. So the spec asked for two things that cannot both hold: `filterStyle` with those rules, and parity with an unchanged server.
+
+- **One shared filter (chosen).** `sanitize-html` calls `filterStyle` in `transformTags` for `span` and `mark`, which it runs before its own style check (checked by a probe), so both cleaners apply the same function and match by design, not only on the fixtures the test lists. Pros: one rule written once; the stricter rules (`!important`, comments, repeats) now hold on the server too. Cons: server output changes for four inputs, none of which an editor produces; a stored row holding one is cleaned again on read and logged, which spec 0004's read wall already handles.
+- **Make `filterStyle` copy `sanitize-html`.** Pros: no server change. Cons: a hand written copy of how `postcss` reads CSS (comments anywhere, escapes, quotes) matches only where the test looks; edge cases could still differ. Runner up.
+- **List the four as accepted differences.** Pros: least work. Cons: the parity guard checks less, and the browser would be stricter than the server for no recorded reason.
+
+A cross check on another model found the design sound and 9 open points, all applied: validity before repeats (the first valid pair wins); `filterStyle` lowercases the tag; the exact `transformTags` contract (keep other attributes, no empty `style`); one `HEX_COLOR` check replacing the drop list; a fifth changed input (`/*;*/color:#f00`) and the rules for pieces with no `:` and for value case; no `g` flag on `HEX_COLOR`; more parity fixtures (`mark`, hostile `data-color`, duplicate and empty `style`, uppercase tags); an idempotence test and one `db:stored-html` scan before deploy; `mark` coverage in the server tests.
 
 ### Cross check (2026-12-16)
 
 An independent read on another model found 12 gaps, all applied: one error classifier (`classifyAiError`) instead of an unspecified "abort maps to timeout"; the rewrite is one line (newlines collapse); the UI error state and sign in link shape; skip the address charge when the address is unknown; one `chargeAi` helper; removing `links` and `contactLine` from the summary type; the exact `wrapUntrusted` regex repeated until nothing changes; tag echo in the rewrite; "renders the same" instead of "unchanged"; `<CleanHtml>` for hooks inside loops and inline cleaning in the server rendered cover letter preview; named limit constants plus Gemini thinking tokens counting toward the cap; `{max}` formatting and who writes the translations.
+
+### Cross check of the DOMPurify change (2026-12-16)
+
+A second read on another model found 8 gaps, all applied: the first paint is covered by the read wall, not the browser wall (stated, accepted); DOMPurify's `aria-*` default and the exact config; the hook runs before the link check (pinned by a test); the exact link regex with a two slash backstop; a pure `filterStyle`; DOMPurify's stricter removal of tag content kept as accepted differences; how the parity test loads `sanitize-html.ts`; a private DOMPurify instance so hot reload cannot stack hooks.
 
 ### Overall ceiling (F3)
 
@@ -77,6 +101,17 @@ An independent read on another model found 12 gaps, all applied: one error class
 
 - **Name only, drop contact details (chosen).** None of the four tools needs them; the cover letter header comes from the resume, not the model.
 - **Drop email and phone only.** Cons: location and links still go out for little gain.
+
+### Review follow ups (2026-12-17)
+
+The fresh model review (`docs/reviews/2026-12-17-feat-security-ai-features.md`) found one major gap and five minor points. The owner decided each:
+
+- **Signed in import budget (AC-16).** AC-13 had kept the import budgets as they were, which left `importResumeAction` as the one paid AI call with no budget. Options: the `upload` buckets (chosen), or the builder's `ai` buckets through `chargeAi`. The `upload` buckets won because the homepage upload runs the same extraction and already uses them (20 per hour per account and per address), the message `tooManyUploads` already exists in four languages, and import is roughly ten times the cost of a builder call, so sharing the builder budget (and its 60 per hour address cap) would let imports eat the builder tools' room at a higher ceiling. `chargeAi` gains a bucket pair so the order, refund and logging are written once.
+- **File check before the import charge (AC-16, second review).** The reviewer noted that `checkImportFile` (mammoth on a DOCX) runs before the charge, so a signed in caller can loop bad files for free CPU. Options: charge first, as `uploadCvAction` does, or accept the cost. Charging first was built and then dropped: the cost is small (most bad files stop at the type, size or signature check; only a DOCX is unpacked, within the size cap and zip checks; no model call; a known account), it broke the rule that a refusal before the charge is free, and in CI, which has no AI credentials, the "AI not configured" check would have hidden the file check from the import e2e test. Accepted and noted in the action.
+- **User id passed into the charge (AC-2).** `chargeAi` used to read the session a second time; if the session ended in between, the account charge fell onto an `ip:` key. Passing `user.id` from the check removes the second read.
+- **`data-color` value rule (AC-8).** Options: hex only (chosen), or drop the attribute. Hex only keeps Tiptap's highlight output unchanged and makes every allowed attribute carry a value rule; dropping it would change every stored highlight on its next read.
+- **Model written links in the cover letter.** Options: keep and record (chosen), or strip `<a>` from drafts. Kept: links cannot run script after the two cleaners, the user edits the letter before sending it, and real links are useful. Recorded in Consequences.
+- **Double decode in `htmlToPlainText` and `rgba(` in `hexStyleColors`.** Both accepted with a pinning test, since neither reaches the page as HTML and the pickers give opaque hex.
 
 ## Rationale
 

@@ -204,5 +204,19 @@
     "resumeFailed": "Couldn't export your resume. Try again.",
     "coverLetterFailed": "Couldn't export your cover letter. Try again.",
     "docxFailed": "Couldn't export your resume as DOCX. Try again."
+  },
+  "Ai": {
+    "signIn": "Sign in to use the AI tools.",
+    "tooManyRequests": "Too many requests. Try again in a little while.",
+    "notConfigured": "The AI tools aren't available right now.",
+    "failed": "Couldn't get an answer from the AI. Try again in a moment.",
+    "timeout": "The AI took too long to answer. Try again in a moment.",
+    "bulletTooLong": "Trim this to {max} characters first.",
+    "jobDescriptionTooLong": "That job description is too long. Trim it to {max} characters.",
+    "nothingToRewrite": "Nothing to rewrite yet.",
+    "pasteJobDescription": "Paste a job description first.",
+    "noResumeCritique": "Nothing to critique yet. Fill in your resume first.",
+    "noResumeKeywords": "Fill in your resume first.",
+    "noResumeCoverLetter": "Fill in your resume first. The draft is built from it."
   }
 }

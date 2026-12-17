@@ -51,4 +51,18 @@ describe("CoverLetterPreview", () => {
     );
     expect(container.querySelector(".body strong")).toHaveTextContent("there");
   });
+
+  it("cleans a raw AI draft in the browser before rendering it (spec 0007, AC-8)", () => {
+    const { container } = render(
+      <CoverLetterPreview
+        personalDetails={defaultPersonalDetails}
+        links={[]}
+        body="<p>Hi</p><img src=x onerror=alert(1)><script>x</script>"
+        templateId="formal"
+      />,
+    );
+    const body = container.querySelector(".body");
+    expect(body?.innerHTML).toBe("<p>Hi</p>");
+    expect(body?.querySelector("img, script")).toBeNull();
+  });
 });

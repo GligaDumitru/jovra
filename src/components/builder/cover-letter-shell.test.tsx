@@ -101,6 +101,21 @@ describe("CoverLetterShell", () => {
     expect(screen.getByText("editor-body:")).toBeInTheDocument();
   });
 
+  // Spec 0007, AC-1.
+  it("shows a signed out visitor a sign in link", async () => {
+    vi.mocked(generateCoverLetterAction).mockResolvedValue({
+      error: "Sign in first.",
+      signIn: true,
+    });
+    renderShell();
+    await userEvent.click(screen.getByRole("button", { name: "Generate draft" }));
+    expect(await screen.findByRole("link", { name: "Sign in first." })).toHaveAttribute(
+      "href",
+      "/login",
+    );
+    expect(screen.getByText("editor-body:")).toBeInTheDocument();
+  });
+
   it("exporting downloads the cover letter export endpoint for this resume", async () => {
     vi.mocked(downloadFile).mockResolvedValue(undefined);
     renderShell();
