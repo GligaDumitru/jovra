@@ -135,7 +135,7 @@ describe("step order and charging", () => {
     await calls[f]();
 
     expect(chargeAi).toHaveBeenCalledTimes(1);
-    expect(chargeAi).toHaveBeenCalledWith(f);
+    expect(chargeAi).toHaveBeenCalledWith(f, "u1");
     const model = f === "critique" || f === "keyword_gap" ? generateObject : generateText;
     expect(vi.mocked(chargeAi).mock.invocationCallOrder[0]).toBeLessThan(
       vi.mocked(model).mock.invocationCallOrder[0],
@@ -338,14 +338,24 @@ describe("bullet rewrite output", () => {
     );
   });
 
-  // Known edge, accepted in the spec: the regex stripper reads `< 5 and y >`
-  // as a tag. Recorded so a change to it is noticed.
-  it("records how a comparison with < and > is stripped", async () => {
+  // Only tag shaped runs are stripped, so a comparison keeps its words.
+  it("keeps a comparison with < and > in either order", async () => {
     vi.mocked(generateText).mockResolvedValue({ text: "x > 3 and y < 5" } as never);
-
     expect(await rewriteBulletAction("did a thing")).toEqual({ data: "x > 3 and y < 5" });
-    vi.mocked(generateText).mockResolvedValue({ text: "y < 5 and x > 3" } as never);
-    expect(await rewriteBulletAction("did a thing")).toEqual({ data: "y 3" });
+
+    vi.mocked(generateText).mockResolvedValue({
+      text: "Cut latency to <50ms and grew usage >20%",
+    } as never);
+    expect(await rewriteBulletAction("did a thing")).toEqual({
+      data: "Cut latency to <50ms and grew usage >20%",
+    });
+  });
+
+  // Known edge, accepted: `<` right before a letter still reads as a tag.
+  // Recorded so a change to it is noticed.
+  it("records that <word ... > is still read as a tag", async () => {
+    vi.mocked(generateText).mockResolvedValue({ text: "a <b and c> d" } as never);
+    expect(await rewriteBulletAction("did a thing")).toEqual({ data: "a d" });
   });
 });
 

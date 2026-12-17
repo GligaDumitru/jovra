@@ -50,6 +50,8 @@ describe("cleanHtml in the browser (spec 0007, AC-8)", () => {
     ['<p style="color:#f00">x</p>', "<p>x</p>"],
     ['<span href="https://ok.com">x</span>', "<span>x</span>"],
     ['<span data-color="#f00">x</span>', "<span>x</span>"],
+    ['<mark data-color="red">x</mark>', "<mark>x</mark>"],
+    ['<mark data-color=" #FF0 ">x</mark>', '<mark data-color="#FF0">x</mark>'],
     ['<span style="position:fixed">x</span>', "<span>x</span>"],
     ['<p aria-label="x" data-x="y">x</p>', "<p>x</p>"],
   ])("cleans %j to %j", (input, expected) => {

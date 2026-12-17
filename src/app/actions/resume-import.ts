@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { signIn } from "@/auth";
+import { chargeAi } from "@/lib/ai/charge";
 import { AI_MODEL, isAiConfigured } from "@/lib/ai/client";
 import { classifyAiError } from "@/lib/ai/errors";
 import { AI_IMPORT_TIMEOUT_MS, AI_MAX_RETRIES } from "@/lib/ai/limits";
@@ -121,6 +122,11 @@ export async function importResumeAction(
 
   // Every file check before the (much more expensive) AI check: a
   // malformed upload should say so, not report an unrelated config problem.
+  // Free to the caller, unlike uploadCvAction, which meters first. The CPU
+  // cost is accepted (spec 0007, AC-16): most bad files stop at the type,
+  // size or signature check, only a DOCX is unpacked (bounded by the size
+  // cap and the zip checks), no model is called, and the caller is a known
+  // signed in account.
   const file = formData.get("resume");
   if (!(file instanceof File)) {
     return { error: t("noFile") };
@@ -132,6 +138,15 @@ export async function importResumeAction(
 
   if (!(await isAiConfigured())) {
     return { error: t("aiNotConfigured") };
+  }
+
+  // The most expensive AI call (a whole document in, up to 16,000 tokens
+  // out), so it is charged like the builder tools, after every free check.
+  // It shares the `upload` budget with the homepage upload, which runs the
+  // same extraction, so one address has one import budget (spec 0007,
+  // AC-16). A failed call keeps the charge.
+  if (!(await chargeAi("import", user.id, { account: "upload", address: "upload" })).ok) {
+    return { error: t("tooManyUploads") };
   }
 
   try {

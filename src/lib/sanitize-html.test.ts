@@ -108,6 +108,46 @@ describe("sanitizeHtml styles through filterStyle (spec 0007, AC-8)", () => {
     ).toBe('<mark data-color="#ff0" style="background-color:#ff0">x</mark>');
   });
 
+  it.each([
+    ['<mark data-color="red">x</mark>', "<mark>x</mark>"],
+    ['<mark data-color="rgb(1,2,3)">x</mark>', "<mark>x</mark>"],
+    ['<mark data-color="&quot;&gt;&lt;script&gt;x">x</mark>', "<mark>x</mark>"],
+    ['<mark data-color=" #FF0 ">x</mark>', '<mark data-color="#FF0">x</mark>'],
+    ['<mark data-color="#ff0">x</mark>', '<mark data-color="#ff0">x</mark>'],
+  ])("keeps data-color only as hex: %j", (html, expected) => {
+    expect(sanitizeHtml(html)).toBe(expected);
+    expect(sanitizeHtml(expected)).toBe(expected);
+  });
+
+  // A clean stored row must come back byte for byte the same, or every
+  // read logs `stored_html_changed` (spec 0004). The data-color filter
+  // writes its value back in place, so attribute order never moves (AC-8).
+  it.each([
+    '<mark data-color="#ff0" style="background-color:#ff0">x</mark>',
+    '<p><mark data-color="#ffff00" style="background-color:#ffff00">hl</mark></p>',
+  ])("keeps a clean highlight unchanged, attribute order included: %j (AC-8)", (html) => {
+    expect(sanitizeHtml(html)).toBe(html);
+  });
+
+  // Any other order may be rewritten once, on the save that first cleans
+  // it; after that the stored form never changes on read.
+  it("is stable after one pass when style comes before data-color (AC-8)", () => {
+    const once = sanitizeHtml('<mark style="background-color:#ff0" data-color="#ff0">x</mark>');
+    expect(sanitizeHtml(once)).toBe(once);
+  });
+
+  it("drops a bad data-color but keeps the valid style on the same mark (AC-8)", () => {
+    expect(sanitizeHtml('<mark data-color="red" style="background-color:#ff0">x</mark>')).toBe(
+      '<mark style="background-color:#ff0">x</mark>',
+    );
+  });
+
+  it("keeps a valid data-color when the style is dropped (AC-8)", () => {
+    expect(sanitizeHtml('<mark data-color="#ff0" style="position:fixed">x</mark>')).toBe(
+      '<mark data-color="#ff0">x</mark>',
+    );
+  });
+
   it("drops background-color on a span", () => {
     expect(sanitizeHtml('<span style="background-color:#ff0">x</span>')).toBe("<span>x</span>");
   });

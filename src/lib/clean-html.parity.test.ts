@@ -59,6 +59,12 @@ const SAME: [string, string][] = [
   ["style on p", '<p style="color:#f00">x</p>'],
   ["href on span", '<span href="https://ok.com">x</span>'],
   ["data-color on span", '<span data-color="#f00">x</span>'],
+  // `data-color` on `mark` is kept only as hex (`filterDataColor`); the
+  // `mark` and its text stay.
+  ["hostile data-color", '<mark data-color="&quot;&gt;<script>x</script>">x</mark>'],
+  ["named data-color", '<mark data-color="red">x</mark>'],
+  ["rgb data-color", '<mark data-color="rgb(1,2,3)">x</mark>'],
+  ["spaced hex data-color", '<mark data-color=" #FF0 ">x</mark>'],
   ["onclick", '<p onclick="alert(1)">x</p>'],
   ["data-x", '<p data-x="y">x</p>'],
   ["aria-label", '<p aria-label="y">x</p>'],
@@ -73,10 +79,6 @@ const BROWSER_STRICTER: [string, string][] = [
   ["noscript", "<p>a</p><noscript><p>b</p></noscript>"],
   ["iframe", "<p>a</p><iframe>b</iframe>"],
   ["title", "<p>a</p><title>b</title>"],
-  // DOMPurify drops any attribute value that could close a raw text
-  // element (`</script`); sanitize-html keeps it as inert attribute text.
-  // Neither cleaner reads `data-color` as CSS or HTML.
-  ["hostile data-color", '<mark data-color="&quot;&gt;<script>x</script>">x</mark>'],
 ];
 
 describe("sanitizeHtml and cleanHtml parity (spec 0007, AC-8)", () => {

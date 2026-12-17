@@ -26,7 +26,9 @@ export const AI_MAX_OUTPUT_TOKENS = {
 
 // Gemini 2.5 Flash counts its "thinking" tokens toward maxOutputTokens,
 // which could cut a structured answer short. These tasks are short enough
-// to need none, and skipping it is cheaper and faster.
+// to need none, and skipping it is cheaper and faster. Keyed `google`,
+// the real provider, not `gateway`: the AI Gateway forwards options under
+// the provider's own name (its docs, "Provider-Specific Options").
 export const AI_NO_THINKING = { google: { thinkingConfig: { thinkingBudget: 0 } } } as const;
 
 // The rewritten bullet is one line of plain text. The input cap is

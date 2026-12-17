@@ -7,6 +7,7 @@ import {
   ALLOWED_SCHEMES,
   ALLOWED_STYLES,
   ALLOWED_TAGS,
+  filterDataColor,
   filterStyle,
   rewriteProtocolRelativeHref,
 } from "@/lib/html-allowlist";
@@ -26,8 +27,6 @@ import { safeLinkUrl } from "@/lib/validations/resume";
 //
 // The allowlist itself lives in `html-allowlist.ts`, shared with the
 // browser cleaner in `clean-html.ts` (spec 0007, AC-8).
-const STYLED_TAGS = ["span", "mark"] as const;
-
 // Runs the protocol relative rewrite before sanitize-html's scheme check,
 // so the result is then checked as `https:`. The link text is never
 // touched; any form the rewrite misses loses its `href` to the
@@ -42,8 +41,8 @@ function rewriteLink(tagName: string, attribs: sanitize.Attributes) {
 
 // Applies the shared `filterStyle` rule to `style`. sanitize-html runs
 // this before its own style check, so `allowedStyles` below is a backstop
-// over the filtered value. Every other attribute (`data-color`) passes on
-// to sanitize-html's attribute check untouched.
+// over the filtered value. Every other attribute passes on to
+// sanitize-html's attribute check untouched.
 function filterStyleAttribute(tagName: string, attribs: sanitize.Attributes) {
   if (!Object.hasOwn(attribs, "style")) {
     return { tagName, attribs };
@@ -51,6 +50,27 @@ function filterStyleAttribute(tagName: string, attribs: sanitize.Attributes) {
   const { style, ...rest } = attribs;
   const filtered = filterStyle(tagName, style ?? "");
   return { tagName, attribs: filtered === null ? rest : { ...rest, style: filtered } };
+}
+
+// `mark` also keeps `data-color` only when it is a hex colour, through the
+// shared `filterDataColor` rule (spec 0007, AC-8). The value is written
+// back in place, so the attribute order (and with it a clean stored row)
+// does not change.
+function filterMarkAttributes(tagName: string, attribs: sanitize.Attributes) {
+  const styled = filterStyleAttribute(tagName, attribs);
+  if (!Object.hasOwn(styled.attribs, "data-color")) {
+    return styled;
+  }
+  const filtered = filterDataColor(styled.attribs["data-color"] ?? "");
+  const kept: sanitize.Attributes = {};
+  for (const [name, value] of Object.entries(styled.attribs)) {
+    if (name !== "data-color") {
+      kept[name] = value;
+    } else if (filtered !== null) {
+      kept[name] = filtered;
+    }
+  }
+  return { tagName, attribs: kept };
 }
 
 const ALLOWED_STYLE_OPTIONS = Object.fromEntries(
@@ -71,7 +91,8 @@ export function sanitizeHtml(html: string) {
     allowedStyles: ALLOWED_STYLE_OPTIONS,
     transformTags: {
       a: rewriteLink,
-      ...Object.fromEntries(STYLED_TAGS.map((tag) => [tag, filterStyleAttribute])),
+      span: filterStyleAttribute,
+      mark: filterMarkAttributes,
     },
   });
 }

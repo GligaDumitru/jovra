@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { filterStyle, HEX_COLOR, rewriteProtocolRelativeHref } from "@/lib/html-allowlist";
+import {
+  filterDataColor,
+  filterStyle,
+  HEX_COLOR,
+  rewriteProtocolRelativeHref,
+} from "@/lib/html-allowlist";
 
 describe("filterStyle (spec 0007, AC-8)", () => {
   it.each([
@@ -59,6 +64,23 @@ describe("rewriteProtocolRelativeHref", () => {
     "leaves %j unchanged",
     (href) => {
       expect(rewriteProtocolRelativeHref(href)).toBe(href);
+    },
+  );
+});
+
+describe("filterDataColor (spec 0007, AC-8)", () => {
+  it.each([
+    ["#ff0", "#ff0"],
+    [" #FF0 ", "#FF0"],
+    ["#ffff00", "#ffff00"],
+  ])("keeps %j as %j", (value, expected) => {
+    expect(filterDataColor(value)).toBe(expected);
+  });
+
+  it.each(["red", "rgb(1,2,3)", '"><script>x</script>', "", "#ff0;x", "#ggg"])(
+    "drops %j",
+    (value) => {
+      expect(filterDataColor(value)).toBeNull();
     },
   );
 });

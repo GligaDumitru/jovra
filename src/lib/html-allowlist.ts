@@ -73,6 +73,15 @@ export function rewriteProtocolRelativeHref(href: string): string {
   return href.replace(PROTOCOL_RELATIVE_PREFIX, "https://");
 }
 
+// The value rule for `data-color` on `mark` (spec 0007, AC-8): the
+// trimmed value when it is a hex colour, else `null`, and the attribute is
+// removed (the `mark` and its text stay). Both cleaners write the result
+// back.
+export function filterDataColor(value: string): string | null {
+  const trimmed = value.trim();
+  return HEX_COLOR.test(trimmed) ? trimmed : null;
+}
+
 // The one style rule for both cleaners (spec 0007, AC-8). Returns the
 // allowed `style` value for `tag`, written as `property:value` pairs
 // joined by `;`, or `null` when nothing is left. A `;` inside a comment or

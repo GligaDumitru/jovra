@@ -53,8 +53,15 @@ export function CoverLetterPreview({
         // again here in the browser (spec 0007, AC-8). On the server, as for
         // the PDF print page, cleanHtml passes through: that data came
         // through sanitizeStoredResume. dir="auto" (PRD §6.9/§6.10) so a
-        // right to left letter body flows and aligns correctly.
-        <div className="body" dir="auto" dangerouslySetInnerHTML={{ __html: cleanHtml(body) }} />
+        // right to left letter body flows and aligns correctly. The two
+        // serialisations can differ slightly, and hydration keeps the
+        // server markup, so the warning is suppressed (see CleanHtml).
+        <div
+          className="body"
+          dir="auto"
+          suppressHydrationWarning
+          dangerouslySetInnerHTML={{ __html: cleanHtml(body) }}
+        />
       ) : (
         <p className="t-body text-muted-foreground">Your cover letter will appear here.</p>
       )}

@@ -4,6 +4,7 @@ import {
   ALLOWED_ATTRIBUTES,
   ALLOWED_SCHEMES,
   ALLOWED_TAGS,
+  filterDataColor,
   filterStyle,
   rewriteProtocolRelativeHref,
 } from "@/lib/html-allowlist";
@@ -18,7 +19,12 @@ import {
 // DOMPurify's default link shape cut to the allowed schemes, so relative
 // links (`/x`, `#x`, `?q`) stay as in sanitize-html, plus a lookahead that
 // refuses any link still starting with two slashes (the browser's copy of
-// `allowProtocolRelative: false`).
+// `allowProtocolRelative: false`). With today's schemes the built pattern
+// reads, case insensitive:
+//   ^(?![\\/]{2})(?:(?:http|https|mailto):|[^a-z]|[a-z+.\-]+(?:[^a-z+.\-:]|$))
+// that is: no leading `//` or `\\`, then an allowed scheme, or a first
+// character that is not a letter (`/x`, `#x`, `?q`), or a word with no
+// colon after it (a relative path like `page.html`).
 const ALLOWED_URI_REGEXP = new RegExp(
   `^(?![\\\\/]{2})(?:(?:${ALLOWED_SCHEMES.join("|")}):|[^a-z]|[a-z+.\\-]+(?:[^a-z+.\\-:]|$))`,
   "i",
@@ -62,6 +68,13 @@ function getPurify(): DOMPurify {
         data.keepAttr = false;
       } else {
         data.attrValue = style;
+      }
+    } else if (data.attrName === "data-color") {
+      const color = filterDataColor(data.attrValue);
+      if (color === null) {
+        data.keepAttr = false;
+      } else {
+        data.attrValue = color;
       }
     }
   });

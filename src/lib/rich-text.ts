@@ -2,10 +2,20 @@
 // character counter — raw HTML length would make the soft-limit
 // meaningless. Regex-based rather than `DOMParser`, since these forms
 // render once server-side during SSR where `DOMParser` doesn't exist.
+//
+// Only tag shaped runs are stripped (`<` then a letter, `/`, `!` or `?`),
+// so plain text such as "cut latency to <50ms, usage >20%" in an AI bullet
+// keeps its words. Text like "a <b and c>" still reads as a tag.
+//
+// Not a decoder to trust for HTML: entities are decoded one after another,
+// so `&amp;lt;` comes out as `<` (decoded twice). Its output is only ever
+// shown as text or escaped again (`plainTextToHtml`), spec 0007, AC-6.
+const TAG_LIKE = /<(?:\/?[a-z]|[!?])[^>]*>/gi;
+
 export function htmlToPlainText(html: string): string {
   return html
     .replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, "")
-    .replace(/<[^>]+>/g, " ")
+    .replace(TAG_LIKE, " ")
     .replace(/&nbsp;/gi, " ")
     .replace(/&amp;/gi, "&")
     .replace(/&lt;/gi, "<")
@@ -41,24 +51,33 @@ function toHexChannel(value: string): string {
 // the browser hands colours back as `rgb(r, g, b)`, even for the hex the
 // colour inputs give. The shared allowlist keeps hex colours only
 // (`HEX_COLOR` in html-allowlist.ts), so this writes them back as
-// `#rrggbb` before the HTML leaves the editor. Only `style` attributes
-// change, read from the parsed DOM, so text that looks like a style is
-// never touched. Browser only: it runs from the editor's onUpdate.
+// `#rrggbb` before the HTML leaves the editor. The highlight's
+// `data-color` gets the same rewrite: when Tiptap parses an older
+// highlight that has only a `style`, it reads `data-color` from
+// `style.backgroundColor`, which is `rgb(...)` too (spec 0007, AC-8). Only
+// these two attributes change, read from the parsed DOM, so text that
+// looks like a colour is never touched. `rgba(...)` is left as it is, and
+// the server wall then drops it (accepted: no picker writes one). Browser
+// only: it runs from the editor's onUpdate.
+const COLOR_ATTRIBUTES = ["style", "data-color"] as const;
+
 export function hexStyleColors(html: string): string {
-  if (!html.includes("rgb(")) {
+  if (!/rgb\(/i.test(html)) {
     return html;
   }
   const template = document.createElement("template");
   template.innerHTML = html;
-  for (const element of Array.from(template.content.querySelectorAll("[style]"))) {
-    const style = element.getAttribute("style") ?? "";
-    element.setAttribute(
-      "style",
-      style.replace(
-        RGB_COLOR,
-        (_, r, g, b) => `#${toHexChannel(r)}${toHexChannel(g)}${toHexChannel(b)}`,
-      ),
-    );
+  for (const attribute of COLOR_ATTRIBUTES) {
+    for (const element of Array.from(template.content.querySelectorAll(`[${attribute}]`))) {
+      const value = element.getAttribute(attribute) ?? "";
+      element.setAttribute(
+        attribute,
+        value.replace(
+          RGB_COLOR,
+          (_, r, g, b) => `#${toHexChannel(r)}${toHexChannel(g)}${toHexChannel(b)}`,
+        ),
+      );
+    }
   }
   return template.innerHTML;
 }

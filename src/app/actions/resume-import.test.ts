@@ -14,6 +14,7 @@ vi.mock("ai", async (importOriginal) => ({
 }));
 vi.mock("mammoth", () => ({ default: { extractRawText: vi.fn() } }));
 vi.mock("@/lib/ai/client", () => ({ AI_MODEL: "fake-model", isAiConfigured: vi.fn() }));
+vi.mock("@/lib/ai/charge", () => ({ chargeAi: vi.fn() }));
 vi.mock("@/lib/auth/dal", () => ({ requireUser: vi.fn() }));
 vi.mock("@/lib/auth/service", () => ({ claimEmail: vi.fn() }));
 vi.mock("@/lib/resume/service", () => ({ createResumeFromImport: vi.fn() }));
@@ -40,6 +41,7 @@ import mammoth from "mammoth";
 
 import { importResumeAction, uploadCvAction } from "@/app/actions/resume-import";
 import { signIn } from "@/auth";
+import { chargeAi } from "@/lib/ai/charge";
 import { isAiConfigured } from "@/lib/ai/client";
 import { UNTRUSTED_DATA_RULE } from "@/lib/ai/prompt";
 import { requireUser } from "@/lib/auth/dal";
@@ -89,6 +91,8 @@ beforeEach(() => {
   // importResumeAction is the signed-in dashboard path; the one spec that
   // cares about the signed-out case overrides this.
   vi.mocked(requireUser).mockResolvedValue({ id: "u1" } as never);
+  // The import budget (spec 0007, AC-16) allows by default.
+  vi.mocked(chargeAi).mockResolvedValue({ ok: true });
   // The limiter defaults to "allowed" for every spec that isn't about
   // rate limiting.
   const allowed = { allowed: true, limit: 20, remaining: 19, retryAfterSeconds: 0 };
@@ -144,6 +148,60 @@ describe("importResumeAction", () => {
     vi.mocked(isAiConfigured).mockResolvedValue(false);
     const result = await importResumeAction(formDataWith("resume", fakePdf()));
     expect(result).toEqual({ error: "aiNotConfigured" });
+    expect(chargeAi).not.toHaveBeenCalled();
+  });
+
+  // Spec 0007, AC-16: the signed in import is charged on the `upload`
+  // budget, after every free check and before the model call.
+  describe("import budget", () => {
+    beforeEach(() => {
+      vi.mocked(isAiConfigured).mockResolvedValue(true);
+      vi.mocked(generateObject).mockResolvedValue({ object: { personalDetails: {} } } as never);
+      vi.mocked(createResumeFromImport).mockResolvedValue("new-id");
+    });
+
+    it("charges the user's `upload` budget once, before the model call", async () => {
+      await importResumeAction(formDataWith("resume", fakePdf()));
+
+      expect(chargeAi).toHaveBeenCalledTimes(1);
+      expect(chargeAi).toHaveBeenCalledWith("import", "u1", {
+        account: "upload",
+        address: "upload",
+      });
+      expect(vi.mocked(chargeAi).mock.invocationCallOrder[0]).toBeLessThan(
+        vi.mocked(generateObject).mock.invocationCallOrder[0],
+      );
+    });
+
+    it("a refused charge returns tooManyUploads and calls no model", async () => {
+      vi.mocked(chargeAi).mockResolvedValue({ ok: false });
+
+      const result = await importResumeAction(formDataWith("resume", fakePdf()));
+
+      expect(result).toEqual({ error: "tooManyUploads" });
+      expect(generateObject).not.toHaveBeenCalled();
+      expect(createResumeFromImport).not.toHaveBeenCalled();
+    });
+
+    it("a bad file, a signed out caller and a missing config are never charged", async () => {
+      await importResumeAction(formDataWith("resume", fakePdf({ type: "image/png" })));
+      await importResumeAction(formDataWith("resume", fakePdf({ size: UPLOAD_MAX_BYTES + 1 })));
+      vi.mocked(requireUser).mockResolvedValueOnce(null);
+      await importResumeAction(formDataWith("resume", fakePdf()));
+      vi.mocked(isAiConfigured).mockResolvedValueOnce(false);
+      await importResumeAction(formDataWith("resume", fakePdf()));
+
+      expect(chargeAi).not.toHaveBeenCalled();
+    });
+
+    it("a failed model call keeps the charge and returns importFailed", async () => {
+      vi.mocked(generateObject).mockRejectedValue(new Error("model unavailable"));
+
+      const result = await importResumeAction(formDataWith("resume", fakePdf()));
+
+      expect(result).toEqual({ error: "importFailed" });
+      expect(chargeAi).toHaveBeenCalledTimes(1);
+    });
   });
 
   it("creates a resume from an extracted PDF and revalidates the dashboard", async () => {
@@ -288,6 +346,26 @@ describe("upload rate limiting", () => {
 });
 
 describe("uploadCvAction", () => {
+  // Spec 0007, AC-16: the homepage upload keeps its own `upload` charges
+  // (before its file checks, spec 0005) and never goes through chargeAi.
+  it("never charges through chargeAi, even on a full successful upload (AC-16)", async () => {
+    vi.mocked(isAiConfigured).mockResolvedValue(true);
+    vi.mocked(claimEmail).mockResolvedValue({
+      claimed: true,
+      user: { _id: "u1" },
+      claimToken: "claim-token",
+    } as never);
+    vi.mocked(signIn).mockResolvedValue(undefined as never);
+    vi.mocked(generateObject).mockResolvedValue({ object: { personalDetails: {} } } as never);
+    vi.mocked(createResumeFromImport).mockResolvedValue("new-id");
+
+    await uploadCvAction(formDataWithEmail(fakePdf(), "new@b.com"));
+
+    expect(generateObject).toHaveBeenCalledTimes(1);
+    expect(chargeAi).not.toHaveBeenCalled();
+    expect(consumeRateLimitForCaller).toHaveBeenCalledWith("upload");
+  });
+
   it("rejects when no file is provided", async () => {
     const result = await uploadCvAction(formDataWithEmail(undefined, "a@b.com"));
     expect(result).toEqual({ error: "noFile" });

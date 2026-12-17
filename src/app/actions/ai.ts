@@ -124,7 +124,8 @@ export async function rewriteBulletAction(text: string): Promise<AiResult<string
   if (!parsed.success) {
     return { error: t("bulletTooLong") };
   }
-  if (!(await requireUser())) {
+  const user = await requireUser();
+  if (!user) {
     return refuseSignedOut("rewrite", t);
   }
   if (!parsed.data.trim()) {
@@ -133,7 +134,7 @@ export async function rewriteBulletAction(text: string): Promise<AiResult<string
   if (!(await isAiConfigured())) {
     return { error: t("notConfigured") };
   }
-  if (!(await chargeAi("rewrite")).ok) {
+  if (!(await chargeAi("rewrite", user.id)).ok) {
     return { error: t("tooManyRequests") };
   }
 
@@ -167,7 +168,8 @@ export async function critiqueResumeAction(resumeId?: string): Promise<AiResult<
   if (!parsedId.success) {
     return { error: t("noResumeCritique") };
   }
-  if (!(await requireUser())) {
+  const user = await requireUser();
+  if (!user) {
     return refuseSignedOut("critique", t);
   }
   if (!(await isAiConfigured())) {
@@ -177,7 +179,7 @@ export async function critiqueResumeAction(resumeId?: string): Promise<AiResult<
   if (!data) {
     return { error: t("noResumeCritique") };
   }
-  if (!(await chargeAi("critique")).ok) {
+  if (!(await chargeAi("critique", user.id)).ok) {
     return { error: t("tooManyRequests") };
   }
 
@@ -210,7 +212,8 @@ export async function analyzeJobDescriptionAction(
   if (!parsedId.success) {
     return { error: t("noResumeKeywords") };
   }
-  if (!(await requireUser())) {
+  const user = await requireUser();
+  if (!user) {
     return refuseSignedOut("keyword_gap", t);
   }
   if (!parsed.data.trim()) {
@@ -223,7 +226,7 @@ export async function analyzeJobDescriptionAction(
   if (!data) {
     return { error: t("noResumeKeywords") };
   }
-  if (!(await chargeAi("keyword_gap")).ok) {
+  if (!(await chargeAi("keyword_gap", user.id)).ok) {
     return { error: t("tooManyRequests") };
   }
 
@@ -262,7 +265,8 @@ export async function generateCoverLetterAction(
   // produces it is cosmetic next to the letter itself.
   const validTone = coverLetterToneSchema.safeParse(tone).data;
 
-  if (!(await requireUser())) {
+  const user = await requireUser();
+  if (!user) {
     return refuseSignedOut("cover_letter", t);
   }
   if (!parsed.data.trim()) {
@@ -275,7 +279,7 @@ export async function generateCoverLetterAction(
   if (!data) {
     return { error: t("noResumeCoverLetter") };
   }
-  if (!(await chargeAi("cover_letter")).ok) {
+  if (!(await chargeAi("cover_letter", user.id)).ok) {
     return { error: t("tooManyRequests") };
   }
 
