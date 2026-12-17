@@ -2,7 +2,7 @@
 
 **Date**: 2026-12-16
 **Updated**: 2026-12-17 (review follow ups: a budget for the signed in import, the user id passed into the charge, a value rule for `data-color`, three accepted edges recorded)
-**Status**: In Progress
+**Status**: Accepted
 
 ## Summary
 

@@ -9,26 +9,26 @@ _These are recommendations to keep the audit orderly, not requirements. Skip any
 
 ## At a glance
 
-| #   | Feature                                         | Phase       | Status      |
-| --- | ----------------------------------------------- | ----------- | ----------- |
-| A   | Accounts and sign in                            | Existing    | existing    |
-| B   | Resume and cover letter builder                 | Existing    | existing    |
-| C   | Export (PDF, DOCX) and sharing                  | Existing    | existing    |
-| D   | Import, photo upload, AI tools                  | Existing    | existing    |
-| E   | Dashboard, onboarding, marketing, i18n          | Existing    | existing    |
-| 1   | Audit baseline and safety net                   | Foundation  | done        |
-| 2   | Security: auth and sessions                     | Security    | done        |
-| 3   | Security: resume data access and server actions | Security    | done        |
-| 4   | Security: user HTML, rich text, validation      | Security    | done        |
-| 5   | Security: uploads, import, photo                | Security    | done        |
-| 6   | Security: export pipeline                       | Security    | done        |
-| 7   | Security: AI features                           | Security    | in-progress |
-| 8   | Security: HTTP surface, config, dependencies    | Security    | planned     |
-| 9   | Performance: server and data                    | Performance | planned     |
-| 10  | Performance: client and bundle                  | Performance | planned     |
-| 11  | Quality: server logic                           | Quality     | planned     |
-| 12  | Quality: builder UI and preview                 | Quality     | planned     |
-| 13  | Quality: remaining UI                           | Quality     | planned     |
+| #   | Feature                                         | Phase       | Status   |
+| --- | ----------------------------------------------- | ----------- | -------- |
+| A   | Accounts and sign in                            | Existing    | existing |
+| B   | Resume and cover letter builder                 | Existing    | existing |
+| C   | Export (PDF, DOCX) and sharing                  | Existing    | existing |
+| D   | Import, photo upload, AI tools                  | Existing    | existing |
+| E   | Dashboard, onboarding, marketing, i18n          | Existing    | existing |
+| 1   | Audit baseline and safety net                   | Foundation  | done     |
+| 2   | Security: auth and sessions                     | Security    | done     |
+| 3   | Security: resume data access and server actions | Security    | done     |
+| 4   | Security: user HTML, rich text, validation      | Security    | done     |
+| 5   | Security: uploads, import, photo                | Security    | done     |
+| 6   | Security: export pipeline                       | Security    | done     |
+| 7   | Security: AI features                           | Security    | done     |
+| 8   | Security: HTTP surface, config, dependencies    | Security    | planned  |
+| 9   | Performance: server and data                    | Performance | planned  |
+| 10  | Performance: client and bundle                  | Performance | planned  |
+| 11  | Quality: server logic                           | Quality     | planned  |
+| 12  | Quality: builder UI and preview                 | Quality     | planned  |
+| 13  | Quality: remaining UI                           | Quality     | planned  |
 
 ## Already built (context)
 
@@ -109,7 +109,7 @@ Check that every action, route and share link only reaches data the caller owns 
 - [x] Review it (fresh model): `/check review security resume data access`
 - [x] Document it: `/document security resume data access`
 
-### 4. Security: user HTML, rich text, validation
+### 4. Security: user HTML, rich text, validation · done
 
 Stored HTML is rendered raw, so the sanitizer is the main defense against script injection. Includes H-9 (protocol relative links allowed; CSP still allows inline scripts).
 **Done when:** every raw HTML render goes through the sanitizer; H-9 closed or accepted with a reason; tests cover known bypass patterns.
@@ -176,7 +176,7 @@ Review follow ups (2026-12-16): findings 3, 4 and 7 fixed in #212; findings 1, 2
 - [x] Review the follow ups (fresh model): `/check review security export pipeline review follow ups`
 - [x] Document the follow ups: `/document security export pipeline review follow ups`
 
-### 7. Security: AI features · in-progress
+### 7. Security: AI features · done
 
 Prompt injection from resume content, cost abuse, rate limits and what user data is sent to the model.
 **Done when:** AI routes are rate limited and authorized before any model call; model output is treated as untrusted when rendered.
@@ -193,7 +193,7 @@ Prompt injection from resume content, cost abuse, rate limits and what user data
 - [x] Verify it: `/check verify security ai features`
 - [x] Test it: `/test security ai features`
 - [x] Review it (fresh model): `/check review security ai features`
-- [ ] Document it: `/document security ai features`
+- [x] Document it: `/document security ai features`
 
 ### 8. Security: HTTP surface, config, dependencies · needs a decision
 
