@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 // 0008, AC-2). The one that did, PATCH /api/users/me, answered bad JSON
 // with a 500 and took cross site calls (H-4, H-5), and nothing called it.
 // Mutations are Server Actions, which get Next's own Origin check. This
-// walks every route.ts under src/app/api, so a new write route has to be
+// walks every route file (.ts, .tsx, .js, .jsx, .mjs) under src/app/api, so a new write route has to be
 // added here on purpose, with its guards in place.
 
 const API = join(process.cwd(), "src", "app", "api");
@@ -30,8 +30,16 @@ const WRITE_EXPORT_PATTERNS = [
   new RegExp(`export\\s*\\{[^}]*\\b${WRITE_METHOD}\\b[^}]*\\}`),
 ];
 
+// `export * from "./handlers"` hides which methods it re-exports, so the
+// guard counts it as a writer: name the exports instead.
+const STAR_REEXPORT = /export\s*\*\s*from\b/;
+
+const ROUTE_FILE = /^route\.(?:ts|tsx|js|jsx|mjs)$/;
+
 function exportsWriteMethod(source: string): boolean {
-  return WRITE_EXPORT_PATTERNS.some((pattern) => pattern.test(source));
+  return (
+    STAR_REEXPORT.test(source) || WRITE_EXPORT_PATTERNS.some((pattern) => pattern.test(source))
+  );
 }
 
 function routeFiles(dir: string = API): string[] {
@@ -40,7 +48,7 @@ function routeFiles(dir: string = API): string[] {
     if (entry.isDirectory()) {
       return routeFiles(full);
     }
-    return entry.name === "route.ts" ? [full] : [];
+    return ROUTE_FILE.test(entry.name) ? [full] : [];
   });
 }
 
@@ -79,6 +87,16 @@ describe("write route guard (spec 0008, AC-2)", () => {
   });
 });
 
+describe("the guard's route file match", () => {
+  it.each(["route.ts", "route.tsx", "route.js", "route.jsx", "route.mjs"])("scans %s", (name) => {
+    expect(ROUTE_FILE.test(name)).toBe(true);
+  });
+
+  it.each(["route.test.ts", "routes.ts", "page.tsx", "route.d.ts"])("skips %s", (name) => {
+    expect(ROUTE_FILE.test(name)).toBe(false);
+  });
+});
+
 describe("the guard's own export detection", () => {
   it.each([
     "export async function POST(request: Request) {",
@@ -87,6 +105,7 @@ describe("the guard's own export detection", () => {
     "export const { GET, POST } = handlers;",
     "export const {\n  GET,\n  PUT,\n} = handlers;",
     "export { handler as POST };",
+    'export * from "./handlers";',
   ])("flags %j", (source) => {
     expect(exportsWriteMethod(source)).toBe(true);
   });

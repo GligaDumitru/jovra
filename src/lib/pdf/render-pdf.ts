@@ -33,9 +33,14 @@ const POPUP_BLOCKER_ON = ["--disable-popup-blocking"];
 const BYPASS_HEADER = "x-vercel-protection-bypass";
 
 // The secret to send, or null outside a preview. Production and local runs
-// never send it, even when it is set.
-function previewBypassSecret(): string | null {
-  if (env.VERCEL_ENV !== "preview") {
+// never send it, even when it is set. It goes only to the preview's own
+// deployment origin: if VERCEL_URL were missing, appUrl() falls back to
+// APP_URL (production), which needs no bypass, so the header is skipped.
+function previewBypassSecret(pageOrigin: string): string | null {
+  if (env.VERCEL_ENV !== "preview" || !env.VERCEL_URL) {
+    return null;
+  }
+  if (pageOrigin !== `https://${env.VERCEL_URL}`) {
     return null;
   }
   return env.VERCEL_AUTOMATION_BYPASS_SECRET ?? null;
@@ -169,8 +174,7 @@ export async function renderPdf({
   // padding since it also anchors Professional's sidebar background split.
   topBottomMarginPx?: number;
 }): Promise<Buffer> {
-  const bypassSecret = previewBypassSecret();
-  if (env.VERCEL_ENV === "preview" && !bypassSecret) {
+  if (env.VERCEL_ENV === "preview" && !env.VERCEL_AUTOMATION_BYPASS_SECRET) {
     logSecurityEvent({ event: "render_bypass_missing", format: logFormat });
     throw new RenderBypassMissingError();
   }
@@ -199,6 +203,7 @@ export async function renderPdf({
     // future widening of what can land in a photo URL a one-step session
     // leak to a store of the attacker's choosing.
     const pageOrigin = new URL(url).origin;
+    const bypassSecret = previewBypassSecret(pageOrigin);
     await page.setRequestInterception(true);
     page.on("request", (request) => {
       const requestUrl = request.url();
