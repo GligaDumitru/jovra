@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } fr
 // stored resume to a render cleans its HTML again and reports a dirty row.
 // Mongoose and the session are mocked, as in service.test.ts.
 vi.mock("@/lib/db", () => ({ connectToDatabase: vi.fn().mockResolvedValue(undefined) }));
+// rate-limit.ts reads env.VERCEL for its ip_missing log (spec 0008, AC-3).
+vi.mock("@/lib/env", () => ({ env: {} }));
 vi.mock("@/lib/auth/dal", () => ({ getSession: vi.fn(), requireUser: vi.fn() }));
 vi.mock("next/headers", () => ({ cookies: vi.fn() }));
 vi.mock("@/models/Resume", () => ({

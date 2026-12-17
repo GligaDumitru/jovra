@@ -21,6 +21,7 @@ import { getSession } from "@/lib/auth/dal";
 import { logSecurityEvent } from "@/lib/auth/security-log";
 import { isCrossSiteRequest, runExport } from "@/lib/pdf/export-guard";
 import { acquireExportLease, releaseExportLease } from "@/lib/pdf/export-lease";
+import { RenderBypassMissingError } from "@/lib/pdf/render-bypass-missing";
 import { releaseRenderSlot, takeRenderSlot } from "@/lib/pdf/render-slots";
 import { RenderTimeoutError } from "@/lib/pdf/render-timeout";
 import { callerIp, consumeRateLimit, rateLimitResponse, refundRateLimit } from "@/lib/rate-limit";
@@ -290,6 +291,26 @@ describe("runExport", () => {
       error: "RangeError",
     });
     expect(JSON.stringify(vi.mocked(logSecurityEvent).mock.calls)).not.toContain("secret");
+  });
+
+  // covers: spec 0008 AC-6
+  it("maps a preview with no bypass secret to export_failed, keeping the charge", async () => {
+    const response = await runExport(request(), "cover_letter_pdf", {
+      prepare: found,
+      produce: () => Promise.reject(new RenderBypassMissingError()),
+    });
+
+    expect(response.status).toBe(500);
+    expect(await response.json()).toEqual({ error: "export_failed" });
+    expect(refundRateLimit).not.toHaveBeenCalled();
+    expect(releaseRenderSlot).toHaveBeenCalled();
+    expect(releaseExportLease).toHaveBeenCalledWith("user:u1", "token-1");
+    expect(logSecurityEvent).toHaveBeenCalledWith({
+      event: "export_failed",
+      reason: "error",
+      format: "cover_letter_pdf",
+      error: "RenderBypassMissingError",
+    });
   });
 
   // covers: spec 0006 AC-5

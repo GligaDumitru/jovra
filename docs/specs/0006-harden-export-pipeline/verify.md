@@ -10,7 +10,7 @@ _Steps derived from spec 0006 acceptance criteria. `/check verify` runs these; `
 - [x] Switch the language to Español (then Français, Română) and repeat the step above: the message is in that language → AC-9
 - [x] From a page on another origin, open `/api/resumes/export` as a link (top level navigation): 403, and the next export from the builder still has its full budget → AC-1, AC-3
 - [x] Open `/api/resumes/export` directly in the address bar: the PDF downloads (`Sec-Fetch-Site: none`) → AC-1
-- [ ] Vercel preview, export a resume with a photo: the PDF has the photo → AC-12
+- [x] Vercel preview, export a resume with a photo: the PDF has the photo (passed on the spec 0008 PR preview on 2026-12-17, with the automation bypass) → AC-12
 
 ## Commands
 
@@ -39,7 +39,7 @@ Two mechanisms changed during the build, now recorded in AC-7, AC-9 and `rationa
 ## Added by /develop · 2026-12-16 (task 4b and close out)
 
 - [x] `pnpm test:e2e e2e/render-lockdown.spec.ts` → the hostile page also reports `rtc` and `serviceWorker` as `blocked`: no WebRTC peer connection and no service worker registration (the init script now also removes `WebSocketStream`, `RTCPeerConnection`, `webkitRTCPeerConnection` and `navigator.serviceWorker`) → AC-7
-- [ ] The "Vercel preview, export a resume with a photo" step above: run it on production for now. The preview's `APP_URL` is the production domain, so a preview export opens production's print page with a session production does not accept, and ends as `export_failed` / `timeout`. Passed on production on 2026-12-16 after #209 merged. Move it back to the preview once section 8 fixes the preview `APP_URL` → AC-12
+- [x] The "Vercel preview, export a resume with a photo" step above: run it on production for now. The preview's `APP_URL` is the production domain, so a preview export opens production's print page with a session production does not accept, and ends as `export_failed` / `timeout`. Passed on production on 2026-12-16 after #209 merged. Move it back to the preview once section 8 fixes the preview `APP_URL`. Moved back: section 8 (spec 0008) fixed it, and the step passed on the preview on 2026-12-17 → AC-12
 
 ## Review follow ups · verified 2026-12-16
 

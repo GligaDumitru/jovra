@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 
-import { env } from "@/lib/env";
+import { appUrl } from "@/lib/app-url";
 import { runExport } from "@/lib/pdf/export-guard";
 import { renderCookieHeader } from "@/lib/pdf/render-cookies";
 import { renderPdf } from "@/lib/pdf/render-pdf";
@@ -33,7 +33,7 @@ export async function GET(request: Request) {
     },
     produce: async (resume) => {
       const cookieHeader = renderCookieHeader((await headers()).get("cookie"));
-      const printUrl = new URL(`${env.APP_URL}/print/cover-letter`);
+      const printUrl = new URL(`${appUrl()}/print/cover-letter`);
       if (resumeId) {
         printUrl.searchParams.set("resumeId", resumeId);
       }
@@ -42,6 +42,7 @@ export async function GET(request: Request) {
       const pdf = await renderPdf({
         url: printUrl.toString(),
         cookieHeader,
+        logFormat: "cover_letter_pdf",
         topBottomMarginPx: 56,
       });
       await markResumeExported(String(resume._id)).catch((error: unknown) => console.error(error));

@@ -68,6 +68,12 @@ type SecurityEvent =
   // A subresource the print page asked for and the render refused.
   // `origin` is the scheme and host only, never a path or query.
   | { event: "export_request_blocked"; origin: string }
+  // A preview export with no automation bypass secret, refused before
+  // Chromium launches (spec 0008, AC-6). Never the secret or a URL.
+  | { event: "render_bypass_missing"; format: ExportLogFormat }
+  // callerIp() found neither x-real-ip nor x-forwarded-for on Vercel,
+  // which sets both (spec 0008, AC-3). Never an address.
+  | { event: "ip_missing" }
   // AI refusals and failures (spec 0007, AC-11). Never a prompt, model
   // output, resume text, file name or email address. `error` is the
   // error's name only (or EmptyOutput / OutputTooLong), and `status` the

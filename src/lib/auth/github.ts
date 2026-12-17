@@ -3,9 +3,9 @@ import "server-only";
 
 import { z } from "zod";
 
+import { appUrl } from "@/lib/app-url";
 import { connectToDatabase } from "@/lib/db";
 import { sendGithubLinkedEmail } from "@/lib/email";
-import { env } from "@/lib/env";
 import { UserModel } from "@/models/User";
 
 import { logSecurityEvent } from "./security-log";
@@ -80,7 +80,7 @@ async function recordGithubLinked(
   const userId = user._id.toString();
   logSecurityEvent({ event: "github_linked", method, userId });
   try {
-    await sendGithubLinkedEmail(user.email, new Date(), `${env.APP_URL}/forgot-password`);
+    await sendGithubLinkedEmail(user.email, new Date(), `${appUrl()}/forgot-password`);
   } catch {
     // Without the error itself: Resend's messages can quote an address.
     console.error("Failed to send the GitHub linked email", userId);

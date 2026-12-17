@@ -17,6 +17,9 @@ const stub = vi.hoisted(() => {
   const env = {
     BLOB_PUBLIC_HOSTNAME: undefined as string | undefined,
     VERCEL: undefined as string | undefined,
+    VERCEL_ENV: undefined as "production" | "preview" | "development" | undefined,
+    VERCEL_URL: undefined as string | undefined,
+    VERCEL_AUTOMATION_BYPASS_SECRET: undefined as string | undefined,
   };
   const page = {
     setViewport: vi.fn().mockResolvedValue(undefined),
@@ -76,7 +79,8 @@ vi.mock("@/lib/auth/security-log", () => ({ logSecurityEvent: vi.fn() }));
 import { logSecurityEvent } from "@/lib/auth/security-log";
 import { renderPdf } from "@/lib/pdf/render-pdf";
 
-const ORIGIN = "https://jovra.example.com";
+const ORIGIN_HOST = "jovra.example.com";
+const ORIGIN = `https://${ORIGIN_HOST}`;
 const COOKIE = "authjs.session-token=secret-session-value";
 const BLOB_URL = "https://store.public.blob.vercel-storage.com/resume-photos/a.jpg";
 const OTHER_BLOB_URL = "https://someone-else.public.blob.vercel-storage.com/x.jpg";
@@ -118,7 +122,7 @@ class FakeRequest {
 // Runs an export and returns the single request handler it registered.
 async function renderAndCaptureHandler(cookieHeader?: string | null) {
   stub.handlers.length = 0;
-  await renderPdf({ url: `${ORIGIN}/print/resume?resumeId=abc`, cookieHeader });
+  await renderPdf({ url: `${ORIGIN}/print/resume?resumeId=abc`, cookieHeader, logFormat: "pdf" });
   expect(stub.handlers).toHaveLength(1);
   return stub.handlers[0];
 }
@@ -133,6 +137,10 @@ beforeEach(() => {
   // launchBrowser() branches on env.VERCEL (unset in the stub), so the
   // full puppeteer mock is used, not @sparticuz/chromium.
   stub.env.BLOB_PUBLIC_HOSTNAME = undefined;
+  stub.env.VERCEL_ENV = undefined;
+  stub.env.VERCEL_URL = undefined;
+  stub.env.VERCEL_AUTOMATION_BYPASS_SECRET = undefined;
+  stub.launch.mockClear();
   stub.page.setExtraHTTPHeaders.mockClear();
   stub.dialogHandlers.length = 0;
   stub.targetHandlers.length = 0;
@@ -331,7 +339,7 @@ describe("renderPdf popup blocker", () => {
     stub.env.VERCEL = vercel;
     stub.launch.mockClear();
     try {
-      await renderPdf({ url: `${ORIGIN}/print/resume?resumeId=abc` });
+      await renderPdf({ url: `${ORIGIN}/print/resume?resumeId=abc`, logFormat: "pdf" });
     } finally {
       stub.env.VERCEL = undefined;
     }
@@ -356,7 +364,7 @@ describe("renderPdf popup blocker", () => {
     stub.env.VERCEL = "1";
     stub.launch.mockClear();
     try {
-      await renderPdf({ url: `${ORIGIN}/print/resume?resumeId=abc` });
+      await renderPdf({ url: `${ORIGIN}/print/resume?resumeId=abc`, logFormat: "pdf" });
     } finally {
       stub.env.VERCEL = undefined;
     }
@@ -382,11 +390,140 @@ describe("renderPdf browser choice", () => {
     process.env.VERCEL = "1";
     stub.launch.mockClear();
     try {
-      await renderPdf({ url: `${ORIGIN}/print/resume?resumeId=abc` });
+      await renderPdf({ url: `${ORIGIN}/print/resume?resumeId=abc`, logFormat: "pdf" });
     } finally {
       delete process.env.VERCEL;
     }
 
     expect(stub.launch).toHaveBeenCalledTimes(1);
+  });
+});
+
+// Spec 0008: on a preview, the print page sits behind Vercel's SSO
+// protection, so Chromium sends the automation bypass header, and only to
+// the app's own origin.
+describe("renderPdf preview bypass", () => {
+  const SECRET = "bypass-secret-value";
+  const BYPASS = "x-vercel-protection-bypass";
+
+  function bypassOf(request: FakeRequest) {
+    return request.continued === "not-called" ? undefined : request.continued?.headers?.[BYPASS];
+  }
+
+  // covers: spec 0008 AC-5
+  it("sends the bypass with the cookie to the app's own origin on a preview", async () => {
+    stub.env.VERCEL_ENV = "preview";
+    stub.env.VERCEL_URL = ORIGIN_HOST;
+    stub.env.VERCEL_AUTOMATION_BYPASS_SECRET = SECRET;
+    const handler = await renderAndCaptureHandler(COOKIE);
+
+    const request = handle(handler, `${ORIGIN}/print/resume?resumeId=abc`);
+
+    expect(bypassOf(request)).toBe(SECRET);
+    expect(request.sentCookie).toBe(COOKIE);
+    expect(request.continued).not.toBe("not-called");
+    expect(request.continued !== "not-called" && request.continued?.headers?.["user-agent"]).toBe(
+      "chrome",
+    );
+  });
+
+  // covers: spec 0008 AC-5: the bypass never depends on a cookie
+  it("sends the bypass on a same origin request with no cookie", async () => {
+    stub.env.VERCEL_ENV = "preview";
+    stub.env.VERCEL_URL = ORIGIN_HOST;
+    stub.env.VERCEL_AUTOMATION_BYPASS_SECRET = SECRET;
+    const handler = await renderAndCaptureHandler(null);
+
+    const request = handle(handler, `${ORIGIN}/_next/static/chunk.js`);
+
+    expect(bypassOf(request)).toBe(SECRET);
+    expect(request.sentCookie).toBeUndefined();
+  });
+
+  // covers: spec 0008 AC-5: the leak case
+  it("never sends the bypass to the blob host", async () => {
+    stub.env.VERCEL_ENV = "preview";
+    stub.env.VERCEL_URL = ORIGIN_HOST;
+    stub.env.VERCEL_AUTOMATION_BYPASS_SECRET = SECRET;
+    const handler = await renderAndCaptureHandler(COOKIE);
+
+    const request = handle(handler, BLOB_URL);
+
+    expect(request.aborted).toBe(false);
+    expect(bypassOf(request)).toBeUndefined();
+    expect(request.sentCookie).toBeUndefined();
+  });
+
+  // covers: spec 0008 AC-5: never outside a preview
+  it.each(["production", "development", undefined] as const)(
+    "never sends the bypass when VERCEL_ENV is %s, even with the secret set",
+    async (vercelEnv) => {
+      stub.env.VERCEL_ENV = vercelEnv;
+      stub.env.VERCEL_URL = ORIGIN_HOST;
+      stub.env.VERCEL_AUTOMATION_BYPASS_SECRET = SECRET;
+      const handler = await renderAndCaptureHandler(null);
+
+      const request = handle(handler, `${ORIGIN}/print/resume?resumeId=abc`);
+
+      expect(bypassOf(request)).toBeUndefined();
+      expect(request.continued).toBeUndefined();
+    },
+  );
+
+  // covers: spec 0008 AC-5: only the preview's own deployment origin
+  it.each([
+    ["VERCEL_URL is missing (print page falls back to APP_URL)", undefined],
+    ["the print origin is not the VERCEL_URL host", "my-app-git-branch.vercel.app"],
+  ])("never sends the bypass when %s", async (_label, vercelUrl) => {
+    stub.env.VERCEL_ENV = "preview";
+    stub.env.VERCEL_URL = vercelUrl;
+    stub.env.VERCEL_AUTOMATION_BYPASS_SECRET = SECRET;
+    const handler = await renderAndCaptureHandler(COOKIE);
+
+    const request = handle(handler, `${ORIGIN}/print/resume?resumeId=abc`);
+
+    expect(bypassOf(request)).toBeUndefined();
+    expect(request.sentCookie).toBe(COOKIE);
+  });
+
+  // covers: spec 0008 AC-5: the secret is never logged
+  it("never puts the secret in a log line", async () => {
+    stub.env.VERCEL_ENV = "preview";
+    stub.env.VERCEL_URL = ORIGIN_HOST;
+    stub.env.VERCEL_AUTOMATION_BYPASS_SECRET = SECRET;
+    const handler = await renderAndCaptureHandler(COOKIE);
+    handle(handler, "https://evil.example.com/x");
+
+    expect(JSON.stringify(vi.mocked(logSecurityEvent).mock.calls)).not.toContain(SECRET);
+  });
+
+  // covers: spec 0008 AC-6
+  it.each(["pdf", "cover_letter_pdf"] as const)(
+    "fails fast on a preview without the secret, before Chromium launches (%s)",
+    async (logFormat) => {
+      stub.env.VERCEL_ENV = "preview";
+
+      await expect(
+        renderPdf({ url: `${ORIGIN}/print/resume?resumeId=abc`, logFormat }),
+      ).rejects.toMatchObject({ name: "RenderBypassMissingError" });
+
+      expect(stub.launch).not.toHaveBeenCalled();
+      expect(logSecurityEvent).toHaveBeenCalledWith({
+        event: "render_bypass_missing",
+        format: logFormat,
+      });
+    },
+  );
+
+  // covers: spec 0008 AC-6: production and local runs never check the secret
+  it("renders without the secret outside a preview", async () => {
+    stub.env.VERCEL_ENV = "production";
+
+    await expect(
+      renderPdf({ url: `${ORIGIN}/print/resume?resumeId=abc`, logFormat: "pdf" }),
+    ).resolves.toBeInstanceOf(Buffer);
+    expect(logSecurityEvent).not.toHaveBeenCalledWith(
+      expect.objectContaining({ event: "render_bypass_missing" }),
+    );
   });
 });

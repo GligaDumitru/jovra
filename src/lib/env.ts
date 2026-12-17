@@ -32,6 +32,20 @@ const envSchema = z.object({
   // build for PDF export; CI adds the Linux sandbox flags it needs there.
   VERCEL: z.string().optional(),
   CI: z.string().optional(),
+  // Also set by the platform. On a preview, appUrl() (lib/app-url.ts)
+  // builds links from VERCEL_URL instead of APP_URL, which names the
+  // production domain (spec 0008, AC-4). VERCEL_URL is a bare host, so a
+  // malformed value fails here at boot instead of in `new URL()` later.
+  VERCEL_ENV: z.enum(["production", "preview", "development"]).optional(),
+  VERCEL_URL: z
+    .string()
+    .regex(/^[a-z0-9.-]+$/, "VERCEL_URL must be a bare hostname, with no scheme or path")
+    .optional(),
+  // Appears once Protection Bypass for Automation is on in the Vercel
+  // project. Headless Chromium sends it to the app's own origin on a
+  // preview, so the print page loads past SSO protection (spec 0008, AC-5).
+  // Never logged.
+  VERCEL_AUTOMATION_BYPASS_SECRET: z.string().min(1).optional(),
   BLOB_PUBLIC_HOSTNAME: z
     .string()
     .regex(

@@ -5,6 +5,11 @@ on:
   push:
     branches: [main]
 
+# Every job only checks out, builds, tests and uploads artifacts, so the
+# token gets read access and nothing more (spec 0008, AC-8).
+permissions:
+  contents: read
+
 jobs:
   # Decides whether the browser jobs need to run. A change that touches
   # only Markdown files or docs/ (the scope, specs, AGENTS.md) cannot

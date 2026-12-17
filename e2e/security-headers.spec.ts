@@ -11,20 +11,38 @@ const EXPECTED = {
   "x-content-type-options": "nosniff",
   "x-frame-options": "DENY",
   "referrer-policy": "strict-origin-when-cross-origin",
+  "strict-transport-security": "max-age=63072000; includeSubDomains",
+  "permissions-policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+  "cross-origin-opener-policy": "same-origin",
+  "cross-origin-resource-policy": "same-origin",
 };
 
-test("every response carries the security headers", async ({ request }) => {
-  const response = await request.get("/");
-  expect(response.status()).toBe(200);
+// A page, a route handler and the print page Chromium renders for export
+// (spec 0008, AC-7). Headers only, not status: signed out, the session
+// endpoint answers 200 with null and /print/resume answers 404 (no resume),
+// and both still carry the full set.
+for (const path of ["/", "/api/auth/session", "/print/resume"]) {
+  test(`${path} carries the full security header set`, async ({ request }) => {
+    const headers = (await request.get(path, { maxRedirects: 0 })).headers();
 
-  const headers = response.headers();
-  for (const [name, value] of Object.entries(EXPECTED)) {
-    expect(headers[name], name).toBe(value);
-  }
+    for (const [name, value] of Object.entries(EXPECTED)) {
+      expect(headers[name], name).toBe(value);
+    }
+    expect(headers["strict-transport-security"]).not.toContain("preload");
 
-  expect(headers["strict-transport-security"]).toContain("max-age=");
-  expect(headers["permissions-policy"]).toContain("camera=()");
-});
+    const csp = headers["content-security-policy"] ?? "";
+    expect(csp, "content-security-policy").toContain("default-src 'self'");
+    // `script-src 'unsafe-inline'` is an accepted risk (spec 0004). This
+    // pins it exactly, so any change to it fails here on purpose.
+    const scriptSrc = csp
+      .split(";")
+      .map((directive) => directive.trim())
+      .find((directive) => directive.startsWith("script-src "));
+    expect(scriptSrc).toBe("script-src 'self' 'unsafe-inline'");
+    // No CSP reporting route exists (spec 0008, Follow-up).
+    expect(csp).not.toMatch(/report-uri|report-to/);
+  });
+}
 
 test("the CSP denies framing and restricts where content may come from", async ({ request }) => {
   const csp = (await request.get("/")).headers()["content-security-policy"];
