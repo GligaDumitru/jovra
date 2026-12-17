@@ -77,8 +77,9 @@ export const linkGithubAccountSchema = z.object({
 
 export type LinkGithubAccountInput = z.infer<typeof linkGithubAccountSchema>;
 
-// .strict() rejects unknown keys — the field allowlist for PATCH /api/users/me
-// lives in the schema shape itself, not just in what the handler happens to read.
+// .strict() rejects unknown keys, so the field allowlist for updateNameAction
+// (src/app/actions/auth.ts) lives in the schema shape itself, not just in
+// what the action happens to read.
 export const updateUserSchema = z
   .object({
     name: z.string().trim().min(1, "Name is required"),

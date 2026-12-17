@@ -1,11 +1,12 @@
 import type { Browser, Page } from "puppeteer-core";
 import "server-only";
 
-import { logSecurityEvent } from "@/lib/auth/security-log";
+import { type ExportLogFormat, logSecurityEvent } from "@/lib/auth/security-log";
 import { env } from "@/lib/env";
 
 import { isAllowedRenderRequest, isSameOriginRequest } from "./allowed-render-request";
 import { PAGE_FORMAT_WIDTH_PX } from "./page-dimensions";
+import { RenderBypassMissingError } from "./render-bypass-missing";
 import { withRenderDeadline } from "./render-deadline";
 
 // Every wait in this function is bounded, and withRenderDeadline puts one
@@ -26,6 +27,19 @@ const DENY_DOWNLOADS = { policy: "deny" } as const;
 // --headless included. renderPdf must not call page.click, page.mouse,
 // page.keyboard or CDP Input.dispatch*, which would grant a gesture.
 const POPUP_BLOCKER_ON = ["--disable-popup-blocking"];
+
+// A preview sits behind Vercel's SSO protection, so the print page loads
+// only with the automation bypass header (spec 0008, AC-5).
+const BYPASS_HEADER = "x-vercel-protection-bypass";
+
+// The secret to send, or null outside a preview. Production and local runs
+// never send it, even when it is set.
+function previewBypassSecret(): string | null {
+  if (env.VERCEL_ENV !== "preview") {
+    return null;
+  }
+  return env.VERCEL_AUTOMATION_BYPASS_SECRET ?? null;
+}
 
 // @sparticuz/chromium's binary only runs on Vercel/Lambda, not local
 // `next start` — gate on VERCEL, not NODE_ENV, since both are "production"
@@ -136,11 +150,15 @@ async function lockDown(browser: Browser, page: Page) {
 export async function renderPdf({
   url,
   cookieHeader,
+  logFormat,
   format = "a4",
   topBottomMarginPx = 48,
 }: {
   url: string;
   cookieHeader?: string | null;
+  // Which export this is, for the log line a preview without the bypass
+  // secret writes (spec 0008, AC-6).
+  logFormat: Exclude<ExportLogFormat, "docx">;
   // Cover letters don't get page-format control — only resume export
   // passes its own pageFormat through; this defaults to "a4" otherwise.
   format?: "a4" | "letter";
@@ -151,6 +169,12 @@ export async function renderPdf({
   // padding since it also anchors Professional's sidebar background split.
   topBottomMarginPx?: number;
 }): Promise<Buffer> {
+  const bypassSecret = previewBypassSecret();
+  if (env.VERCEL_ENV === "preview" && !bypassSecret) {
+    logSecurityEvent({ event: "render_bypass_missing", format: logFormat });
+    throw new RenderBypassMissingError();
+  }
+
   return withRenderDeadline(launchBrowser, async (browser) => {
     const page = await browser.newPage();
     await lockDown(browser, page);
@@ -184,9 +208,22 @@ export async function renderPdf({
         return;
       }
 
-      if (cookieHeader && isSameOriginRequest(requestUrl, pageOrigin)) {
-        void request.continue({ headers: { ...request.headers(), cookie: cookieHeader } });
-        return;
+      // One header set for a same origin request: the cookie and the
+      // preview bypass are each added on their own, so the bypass never
+      // depends on a cookie being present. Neither ever goes to the blob
+      // host or any other origin.
+      if (isSameOriginRequest(requestUrl, pageOrigin)) {
+        const extra: Record<string, string> = {};
+        if (cookieHeader) {
+          extra.cookie = cookieHeader;
+        }
+        if (bypassSecret) {
+          extra[BYPASS_HEADER] = bypassSecret;
+        }
+        if (Object.keys(extra).length > 0) {
+          void request.continue({ headers: { ...request.headers(), ...extra } });
+          return;
+        }
       }
       void request.continue();
     });

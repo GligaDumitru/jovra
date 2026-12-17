@@ -375,10 +375,9 @@ export async function logoutAction() {
   await signOut({ redirectTo: "/" });
 }
 
-// The /account page's own edit form — reuses the same updateProfile()
-// service function the PATCH /api/users/me route already calls, so both
-// surfaces share one real update mechanism rather than the page
-// reimplementing it against the REST route.
+// The /account page's own edit form, and the only way to change the
+// account name: it validates with updateUserSchema and writes through the
+// updateProfile() service function.
 export async function updateNameAction(input: UpdateUserInput): Promise<ActionResult> {
   const parsed = updateUserSchema.safeParse(input);
   if (!parsed.success) {

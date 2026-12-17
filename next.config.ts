@@ -43,10 +43,9 @@ const CONTENT_SECURITY_POLICY = [
 
 const SECURITY_HEADERS = [
   { key: "Content-Security-Policy", value: CONTENT_SECURITY_POLICY },
-  {
-    key: "Strict-Transport-Security",
-    value: "max-age=63072000; includeSubDomains; preload",
-  },
+  // No `preload`: this is a subdomain, which cannot go on the browser
+  // preload list from its own header (spec 0008, AC-7).
+  { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "DENY" },
   // Keeps the magic-link token in /api/auth/login-link?token=... out of
@@ -59,6 +58,10 @@ const SECURITY_HEADERS = [
   // Served from this origin only; no reason for a browser to let another
   // site read a response cross-origin.
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+  // No other site embeds this app's images or files, so no other site may
+  // load them (spec 0008, AC-7). A future email image or embed widget
+  // would need its own exception.
+  { key: "Cross-Origin-Resource-Policy", value: "same-origin" },
 ];
 
 const nextConfig: NextConfig = {

@@ -5,6 +5,8 @@ vi.mock("next/headers", () => ({ headers: vi.fn() }));
 vi.mock("@/lib/auth/dal", () => ({ getSession: vi.fn() }));
 vi.mock("@/lib/auth/security-log", () => ({ logSecurityEvent: vi.fn() }));
 vi.mock("@/lib/db", () => ({ connectToDatabase: vi.fn().mockResolvedValue(undefined) }));
+const env = vi.hoisted(() => ({ VERCEL: undefined as string | undefined }));
+vi.mock("@/lib/env", () => ({ env }));
 vi.mock("@/models/RateLimit", () => ({
   RateLimitModel: { findById: vi.fn(), findOneAndUpdate: vi.fn(), updateOne: vi.fn() },
 }));
@@ -49,19 +51,55 @@ beforeEach(() => {
 });
 
 describe("callerIp", () => {
-  it("takes the leftmost x-forwarded-for entry, which is the client as the edge saw it", async () => {
+  // covers: spec 0008 AC-3, the "no x-real-ip" case
+  it("takes the leftmost x-forwarded-for entry when there is no x-real-ip", async () => {
     vi.mocked(headers).mockResolvedValue(
       headerJar({ "x-forwarded-for": "203.0.113.7, 70.41.3.18, 150.172.238.178" }) as never,
     );
     expect(await callerIp()).toBe("203.0.113.7");
   });
 
-  it("falls back to x-real-ip, then to a constant", async () => {
+  // covers: spec 0008 AC-3, the spoofing case
+  it("prefers x-real-ip over a client supplied x-forwarded-for", async () => {
+    vi.mocked(headers).mockResolvedValue(
+      headerJar({ "x-forwarded-for": "1.2.3.4", "x-real-ip": "198.51.100.4" }) as never,
+    );
+    expect(await callerIp()).toBe("198.51.100.4");
+  });
+
+  it("reads x-real-ip alone", async () => {
     vi.mocked(headers).mockResolvedValue(headerJar({ "x-real-ip": "198.51.100.4" }) as never);
     expect(await callerIp()).toBe("198.51.100.4");
+  });
 
-    vi.mocked(headers).mockResolvedValue(headerJar({}) as never);
+  // covers: spec 0008 AC-3
+  it("returns unknown with no address, logging nothing off Vercel", async () => {
+    env.VERCEL = undefined;
+    vi.mocked(headers).mockResolvedValue(headerJar({ "x-forwarded-for": " , " }) as never);
     expect(await callerIp()).toBe("unknown");
+    expect(logSecurityEvent).not.toHaveBeenCalled();
+  });
+
+  // covers: spec 0008 AC-3
+  it("logs ip_missing when there is no address on Vercel", async () => {
+    env.VERCEL = "1";
+    try {
+      expect(await callerIp()).toBe("unknown");
+    } finally {
+      env.VERCEL = undefined;
+    }
+    expect(logSecurityEvent).toHaveBeenCalledWith({ event: "ip_missing" });
+  });
+
+  it("does not log on Vercel when an address is present", async () => {
+    env.VERCEL = "1";
+    vi.mocked(headers).mockResolvedValue(headerJar({ "x-real-ip": "198.51.100.4" }) as never);
+    try {
+      await callerIp();
+    } finally {
+      env.VERCEL = undefined;
+    }
+    expect(logSecurityEvent).not.toHaveBeenCalled();
   });
 });
 

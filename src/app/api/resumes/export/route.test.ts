@@ -103,6 +103,7 @@ describe("GET /api/resumes/export", () => {
       expect.objectContaining({
         url: `https://jovra.test/print/resume?resumeId=${REQUESTED_ID}`,
         cookieHeader: "authjs.session-token=abc",
+        logFormat: "pdf",
       }),
     );
   });

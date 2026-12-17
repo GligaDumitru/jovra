@@ -93,7 +93,7 @@ await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
 const { port } = server.address() as AddressInfo;
 
 try {
-  const pdf = await renderPdf({ url: `http://127.0.0.1:${port}/print` });
+  const pdf = await renderPdf({ url: `http://127.0.0.1:${port}/print`, logFormat: "pdf" });
   // Popups are fire and forget: give one that slipped through time to land.
   await new Promise((resolve) => setTimeout(resolve, 1500));
   console.log(

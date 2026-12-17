@@ -110,6 +110,7 @@ describe("GET /api/resumes/export-cover-letter", () => {
     expect(renderPdf).toHaveBeenCalledWith({
       url: `https://jovra.test/print/cover-letter?resumeId=${REQUESTED_ID}`,
       cookieHeader: "authjs.session-token=abc",
+      logFormat: "cover_letter_pdf",
       topBottomMarginPx: 56,
     });
   });

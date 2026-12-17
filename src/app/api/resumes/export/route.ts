@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 
-import { env } from "@/lib/env";
+import { appUrl } from "@/lib/app-url";
 import { runExport } from "@/lib/pdf/export-guard";
 import { renderCookieHeader } from "@/lib/pdf/render-cookies";
 import { renderPdf } from "@/lib/pdf/render-pdf";
@@ -40,13 +40,14 @@ export async function GET(request: Request) {
     },
     produce: async (resume) => {
       const cookieHeader = renderCookieHeader((await headers()).get("cookie"));
-      const printUrl = new URL(`${env.APP_URL}/print/resume`);
+      const printUrl = new URL(`${appUrl()}/print/resume`);
       if (resumeId) {
         printUrl.searchParams.set("resumeId", resumeId);
       }
       const pdf = await renderPdf({
         url: printUrl.toString(),
         cookieHeader,
+        logFormat: "pdf",
         format: resume.layoutSettings?.pageFormat ?? "a4",
         // Mirrors resume-preview.tsx's --margin-tb fallback (48px); a custom
         // marginTopBottom is stored in inches, converted here to px.

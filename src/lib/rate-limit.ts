@@ -5,6 +5,7 @@ import "server-only";
 import { getSession } from "@/lib/auth/dal";
 import { logSecurityEvent } from "@/lib/auth/security-log";
 import { connectToDatabase } from "@/lib/db";
+import { env } from "@/lib/env";
 import { RateLimitModel } from "@/models/RateLimit";
 
 // Nothing in this app was metered. Registration, password reset, magic
@@ -131,12 +132,22 @@ export type RateLimitResult = {
   retryAfterSeconds: number;
 };
 
-// Vercel sets x-forwarded-for and x-real-ip; the leftmost entry is the
-// client as seen by the edge. A caller can send their own header, but on
-// Vercel the platform overwrites it, so this is the client address rather
-// than a value the client picked.
+// Vercel sets both x-real-ip and x-forwarded-for to the client address and
+// overwrites any value the client sent, so neither is a value the caller
+// picked (spec 0008, AC-3). x-real-ip comes first: it is one address, with
+// no list to read the wrong end of. The leftmost x-forwarded-for entry is
+// the fallback, which is also what the e2e suite sends.
+//
+// "unknown" keys every such caller on one shared `ip:unknown` bucket, which
+// fails closed. On Vercel it should never happen, so there it leaves an
+// `ip_missing` log line; off Vercel (local runs, e2e) it is normal and logs
+// nothing. One request can call this several times and log several lines.
 export async function callerIp(): Promise<string> {
   const headerList = await headers();
+  const realIp = headerList.get("x-real-ip")?.trim();
+  if (realIp) {
+    return realIp;
+  }
   const forwarded = headerList.get("x-forwarded-for");
   if (forwarded) {
     const first = forwarded.split(",")[0]?.trim();
@@ -144,7 +155,10 @@ export async function callerIp(): Promise<string> {
       return first;
     }
   }
-  return headerList.get("x-real-ip") ?? "unknown";
+  if (env.VERCEL) {
+    logSecurityEvent({ event: "ip_missing" });
+  }
+  return "unknown";
 }
 
 // Signed-in callers are limited per account, so one office behind a single

@@ -7,6 +7,8 @@ import { describe, expect, it, vi } from "vitest";
 // importing the module at all runs those top-level imports regardless of
 // which exports a given test actually calls.
 vi.mock("@/lib/db", () => ({ connectToDatabase: vi.fn() }));
+// rate-limit.ts reads env.VERCEL for its ip_missing log (spec 0008, AC-3).
+vi.mock("@/lib/env", () => ({ env: {} }));
 vi.mock("@/lib/auth/dal", () => ({ getSession: vi.fn(), requireUser: vi.fn() }));
 
 import {

@@ -3,7 +3,7 @@ import { SiteHeader } from "@/components/site-header";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/toast";
 import { VercelInsights } from "@/components/vercel-insights";
-import { env } from "@/lib/env";
+import { appUrl } from "@/lib/app-url";
 import { interFont, latoFont, loraFont } from "@/lib/resume/fonts";
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, Instrument_Serif, Manrope } from "next/font/google";
@@ -34,7 +34,7 @@ const instrumentSerifFont = Instrument_Serif({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL(env.APP_URL),
+  metadataBase: new URL(appUrl()),
   title: { default: "Jovra", template: "%s | Jovra" },
   description: "Build a resume, cover letter, and career story worth sharing.",
 };

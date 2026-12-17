@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import "server-only";
 
+import { appUrl } from "@/lib/app-url";
 import { connectToDatabase } from "@/lib/db";
 import {
   sendLoginLinkEmail,
@@ -8,7 +9,6 @@ import {
   sendPasswordResetEmail,
   sendVerificationEmail,
 } from "@/lib/email";
-import { env } from "@/lib/env";
 import { consumeAccountAttempt, refundAccountAttempt } from "@/lib/rate-limit";
 import type {
   LinkGithubAccountInput,
@@ -55,7 +55,7 @@ export async function registerUser(input: RegisterInput) {
 
   // A page with a button, so opening the link changes nothing by itself: see
   // components/auth/verify-email-form.tsx.
-  const verifyUrl = `${env.APP_URL}/verify-email?token=${raw}`;
+  const verifyUrl = `${appUrl()}/verify-email?token=${raw}`;
   try {
     await sendVerificationEmail(input.email, verifyUrl);
   } catch (error) {
@@ -119,7 +119,7 @@ export async function requestPasswordReset(email: string) {
   user.passwordResetTokenExpiresAt = new Date(Date.now() + RESET_TOKEN_TTL_MS);
   await user.save();
 
-  const resetUrl = `${env.APP_URL}/reset-password?token=${raw}`;
+  const resetUrl = `${appUrl()}/reset-password?token=${raw}`;
   try {
     await sendPasswordResetEmail(email, resetUrl);
   } catch (error) {
@@ -193,7 +193,7 @@ export async function resetPassword(input: ResetPasswordInput) {
   }
 
   try {
-    await sendPasswordChangedEmail(user.email, now, `${env.APP_URL}/forgot-password`);
+    await sendPasswordChangedEmail(user.email, now, `${appUrl()}/forgot-password`);
   } catch {
     // Without the error itself: Resend's messages can quote an address.
     console.error("Failed to send the password changed email", userId);
@@ -246,7 +246,7 @@ export async function requestLoginLink(email: string) {
 
   // Points at the confirmation page, not a Route Handler that would
   // sign the visitor in on GET — see components/auth/login-link-form.tsx.
-  const loginUrl = `${env.APP_URL}/login-link?token=${raw}`;
+  const loginUrl = `${appUrl()}/login-link?token=${raw}`;
   try {
     await sendLoginLinkEmail(email, loginUrl);
   } catch (error) {
