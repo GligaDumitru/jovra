@@ -43,7 +43,8 @@ export const ALLOWED_ATTRIBUTES: Readonly<Record<string, readonly string[]>> = {
 
 export const ALLOWED_SCHEMES: readonly string[] = ["http", "https", "mailto"];
 
-// Exactly the hex colors Tiptap's Color and Highlight extensions write.
+// Hex colors only. In the browser Tiptap writes `rgb(...)`; the editor turns
+// that back into hex before saving (`hexStyleColors` in rich-text.ts).
 // No `g` or `y` flag, so `.test` keeps no state between calls.
 export const HEX_COLOR = /^#[0-9a-f]{3,8}$/i;
 

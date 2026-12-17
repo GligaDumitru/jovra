@@ -30,3 +30,35 @@ const HTML_ESCAPES: Record<string, string> = {
 export function plainTextToHtml(text: string): string {
   return `<p>${text.replace(/[&<>"']/g, (char) => HTML_ESCAPES[char])}</p>`;
 }
+
+const RGB_COLOR = /rgb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)/gi;
+
+function toHexChannel(value: string): string {
+  return Math.min(255, Number(value)).toString(16).padStart(2, "0");
+}
+
+// Tiptap's getHTML() writes a mark's style through `style.cssText`, and
+// the browser hands colours back as `rgb(r, g, b)`, even for the hex the
+// colour inputs give. The shared allowlist keeps hex colours only
+// (`HEX_COLOR` in html-allowlist.ts), so this writes them back as
+// `#rrggbb` before the HTML leaves the editor. Only `style` attributes
+// change, read from the parsed DOM, so text that looks like a style is
+// never touched. Browser only: it runs from the editor's onUpdate.
+export function hexStyleColors(html: string): string {
+  if (!html.includes("rgb(")) {
+    return html;
+  }
+  const template = document.createElement("template");
+  template.innerHTML = html;
+  for (const element of Array.from(template.content.querySelectorAll("[style]"))) {
+    const style = element.getAttribute("style") ?? "";
+    element.setAttribute(
+      "style",
+      style.replace(
+        RGB_COLOR,
+        (_, r, g, b) => `#${toHexChannel(r)}${toHexChannel(g)}${toHexChannel(b)}`,
+      ),
+    );
+  }
+  return template.innerHTML;
+}

@@ -11,6 +11,7 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { hexStyleColors } from "@/lib/rich-text";
 import { cn } from "@/lib/utils";
 
 function ToolbarButton({
@@ -84,7 +85,7 @@ export function DescriptionEditor({
         ...(placeholder ? { "data-placeholder": placeholder } : {}),
       },
     },
-    onUpdate: ({ editor: current }) => onChange(current.getHTML()),
+    onUpdate: ({ editor: current }) => onChange(hexStyleColors(current.getHTML())),
   });
 
   function applyLink() {
