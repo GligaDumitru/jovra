@@ -6,26 +6,27 @@ Turns a resume or cover letter into a PDF, and keeps the in app preview paged th
 
 ## Key files
 
-| File                                                                    | Owns                                                                                                                   |
-| ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `render-pdf.ts`                                                         | Launches Chromium, navigates to the print page, calls `pdf()`; every wait is time bounded                              |
-| `allowed-render-request.ts`                                             | Request allowlist during export: only this app's origin and the Vercel Blob host                                       |
-| `page-dimensions.ts`                                                    | Page size constants (A4 / Letter widths in px) shared by preview and export                                            |
-| `template-styles.ts`                                                    | Per template styling used by both preview and print                                                                    |
-| `use-paged-preview.ts`, `use-one-page-fit.ts`, `use-container-scale.ts` | Client hooks that page and scale the live preview                                                                      |
-| `src/app/print/resume/page.tsx`, `src/app/print/cover-letter/page.tsx`  | The pages Chromium renders                                                                                             |
-| `src/app/api/resumes/export*/route.ts`                                  | Export endpoints (PDF, cover letter PDF, DOCX)                                                                         |
-| `export-guard.ts`                                                       | `runExport`: the one order every export route follows (same site check, budget, lookup, lease, render) and the refunds |
-| `export-lease.ts`, `src/models/ExportLease.ts`                          | One PDF export at a time per caller: a Mongo lease, 60 s, freed by token or by the `expires_ttl` index                 |
-| `render-deadline.ts`                                                    | `withRenderDeadline`: one 45 s ceiling over the whole render, then the browser process is killed                       |
-| `render-cookies.ts`                                                     | `renderCookieHeader`: only the session, anon draft and locale cookies reach Chromium                                   |
+| File                                                                    | Owns                                                                                                                         |
+| ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `render-pdf.ts`                                                         | Launches Chromium, navigates to the print page, calls `pdf()`; every wait is time bounded                                    |
+| `allowed-render-request.ts`                                             | Request allowlist during export: only this app's origin and the Vercel Blob host                                             |
+| `page-dimensions.ts`                                                    | Page size constants (A4 / Letter widths in px) shared by preview and export                                                  |
+| `template-styles.ts`                                                    | Per template styling used by both preview and print                                                                          |
+| `use-paged-preview.ts`, `use-one-page-fit.ts`, `use-container-scale.ts` | Client hooks that page and scale the live preview                                                                            |
+| `src/app/print/resume/page.tsx`, `src/app/print/cover-letter/page.tsx`  | The pages Chromium renders                                                                                                   |
+| `src/app/api/resumes/export*/route.ts`                                  | Export endpoints (PDF, cover letter PDF, DOCX)                                                                               |
+| `export-guard.ts`                                                       | `runExport`: the one order every export route follows (same site check, budget, lookup, lease, render) and the refunds       |
+| `export-lease.ts`, `src/models/ExportLease.ts`                          | One PDF export at a time per caller: a Mongo lease, 60 s, freed by token or by the `expires_ttl` index                       |
+| `render-slots.ts`                                                       | At most `MAX_RENDERS_PER_INSTANCE` (2) PDF renders per server instance, kept on `global`; a full instance answers 503 `busy` |
+| `render-deadline.ts`                                                    | `withRenderDeadline`: one 45 s ceiling over the whole render, then the browser process is killed                             |
+| `render-cookies.ts`                                                     | `renderCookieHeader`: only the session, anon draft and locale cookies reach Chromium                                         |
 
 ## Conventions
 
 - On Vercel (`env.VERCEL` set, read through `src/lib/env.ts`) use `@sparticuz/chromium` with `puppeteer-core`; anywhere else use full `puppeteer`. Gate on `VERCEL`, not `NODE_ENV`.
 - Cookies are attached per request, only for same origin requests (`isSameOriginRequest`), never as a blanket header.
 - Every new subresource the print page may load must pass `isAllowedRenderRequest`. Treat any URL a document can carry as a possible SSRF.
-- A new export route goes through `runExport` (`export-guard.ts`) and supplies only its lookup and render. Every refusal after the charge refunds it; a render that fails or times out keeps the charge. PDF routes take the lease, DOCX does not.
+- A new export route goes through `runExport` (`export-guard.ts`) and supplies only its lookup and render. Every refusal after the charge refunds it, except where the lookup returns `refund: false` (a resume that does not exist, so guessing ids is not free); a render that fails or times out keeps the charge. PDF routes take the lease and then a render slot, DOCX takes neither.
 - Keep `EXPORT_LEASE_MS` equal to the PDF routes' `maxDuration` (60) and above the render deadline plus the close bound (45 s + 5 s).
 - Pass the user's cookies through `renderCookieHeader` before `renderPdf`, so Chromium never sees cookies the print page does not read.
 - Export error toasts use the `Export` namespace, loaded by `getExportMessages()` (`src/lib/i18n/export-messages.ts`) and passed to `useExportDownload` as a prop; this app has no `NextIntlClientProvider`. A new key goes in `EXPORT_MESSAGE_KEYS` and all four catalogs.

@@ -9,26 +9,26 @@ _These are recommendations to keep the audit orderly, not requirements. Skip any
 
 ## At a glance
 
-| #   | Feature                                         | Phase       | Status   |
-| --- | ----------------------------------------------- | ----------- | -------- |
-| A   | Accounts and sign in                            | Existing    | existing |
-| B   | Resume and cover letter builder                 | Existing    | existing |
-| C   | Export (PDF, DOCX) and sharing                  | Existing    | existing |
-| D   | Import, photo upload, AI tools                  | Existing    | existing |
-| E   | Dashboard, onboarding, marketing, i18n          | Existing    | existing |
-| 1   | Audit baseline and safety net                   | Foundation  | done     |
-| 2   | Security: auth and sessions                     | Security    | done     |
-| 3   | Security: resume data access and server actions | Security    | done     |
-| 4   | Security: user HTML, rich text, validation      | Security    | done     |
-| 5   | Security: uploads, import, photo                | Security    | done     |
-| 6   | Security: export pipeline                       | Security    | done     |
-| 7   | Security: AI features                           | Security    | planned  |
-| 8   | Security: HTTP surface, config, dependencies    | Security    | planned  |
-| 9   | Performance: server and data                    | Performance | planned  |
-| 10  | Performance: client and bundle                  | Performance | planned  |
-| 11  | Quality: server logic                           | Quality     | planned  |
-| 12  | Quality: builder UI and preview                 | Quality     | planned  |
-| 13  | Quality: remaining UI                           | Quality     | planned  |
+| #   | Feature                                         | Phase       | Status      |
+| --- | ----------------------------------------------- | ----------- | ----------- |
+| A   | Accounts and sign in                            | Existing    | existing    |
+| B   | Resume and cover letter builder                 | Existing    | existing    |
+| C   | Export (PDF, DOCX) and sharing                  | Existing    | existing    |
+| D   | Import, photo upload, AI tools                  | Existing    | existing    |
+| E   | Dashboard, onboarding, marketing, i18n          | Existing    | existing    |
+| 1   | Audit baseline and safety net                   | Foundation  | done        |
+| 2   | Security: auth and sessions                     | Security    | done        |
+| 3   | Security: resume data access and server actions | Security    | done        |
+| 4   | Security: user HTML, rich text, validation      | Security    | done        |
+| 5   | Security: uploads, import, photo                | Security    | done        |
+| 6   | Security: export pipeline                       | Security    | done        |
+| 7   | Security: AI features                           | Security    | in-progress |
+| 8   | Security: HTTP surface, config, dependencies    | Security    | planned     |
+| 9   | Performance: server and data                    | Performance | planned     |
+| 10  | Performance: client and bundle                  | Performance | planned     |
+| 11  | Quality: server logic                           | Quality     | planned     |
+| 12  | Quality: builder UI and preview                 | Quality     | planned     |
+| 13  | Quality: remaining UI                           | Quality     | planned     |
 
 ## Already built (context)
 
@@ -176,12 +176,23 @@ Review follow ups (2026-12-16): findings 3, 4 and 7 fixed in #212; findings 1, 2
 - [x] Review the follow ups (fresh model): `/check review security export pipeline review follow ups`
 - [x] Document the follow ups: `/document security export pipeline review follow ups`
 
-### 7. Security: AI features · needs a decision
+### 7. Security: AI features · in-progress
 
 Prompt injection from resume content, cost abuse, rate limits and what user data is sent to the model.
 **Done when:** AI routes are rate limited and authorized before any model call; model output is treated as untrusted when rendered.
+**Spec:** [0007](../specs/0007-harden-ai-features/index.md) · code in `src/app/actions/ai.ts`, `src/app/actions/resume-import.ts`, `src/lib/ai/`, `src/lib/rate-limit.ts`, `src/lib/sanitize-html.ts`, `src/lib/rich-text.ts`, `src/lib/i18n/`, `src/components/builder/`, `messages/`
 
-- [ ] Design it (spec): `/architect security ai features`
+- [x] Design it (spec): `/architect security ai features`
+- [ ] Build it: `/develop security ai features`
+  - [ ] Cover letter thread: sign in gate, `chargeAi` with the `ai-ip` budget, bounded call, server cleaning, closed log events, `Ai` messages, AC-1, AC-2, AC-3, AC-4, AC-5, AC-10, AC-11, AC-12
+  - [ ] Rewrite, critique and keyword gap on the same shape, plain text rewrite, schema caps, AC-6, AC-7
+  - [ ] No contact details in prompts; import paths bounded and logged, AC-9, AC-13
+  - [ ] E2E for signed out and the new texts; preview cleaning wall behind the bundle spike, AC-1, AC-8
+  - [ ] Close out: full suites, baseline, AI Gateway budget, preview check of every tool, AC-14, AC-15
+- [ ] Verify it: `/check verify security ai features`
+- [ ] Test it: `/test security ai features`
+- [ ] Review it (fresh model): `/check review security ai features`
+- [ ] Document it: `/document security ai features`
 
 ### 8. Security: HTTP surface, config, dependencies · needs a decision
 
@@ -233,6 +244,7 @@ Dashboard, onboarding, marketing, account and shared UI. Coordinate with the pla
 
 - **Unique anon draft index** (from spec 0003): two concurrent first saves from one anon cookie can create two drafts; add a unique partial index on `anonId` once the index script shows no live duplicates.
 - **Caps on AI import** (from spec 0003): `createResumeFromImport` writes AI output without the section 3 entry caps; apply them in section 5, together with the 20,000 character HTML cap from spec 0004.
+- **AI privacy** (from spec 0007): zero data retention for model calls through the AI Gateway if the provider and plan allow it, and a privacy policy page naming the AI provider (the upload dialog links one that does not exist).
 - **Account controls** (from spec 0002): delete my account, sign out everywhere, and change password while signed in. New features, so outside this audit.
 
 ## Legend
