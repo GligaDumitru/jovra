@@ -1,7 +1,7 @@
 # 0008. Harden the HTTP surface, config and dependencies
 
 **Date**: 2026-12-17
-**Status**: In Progress
+**Status**: Accepted
 
 ## Summary
 

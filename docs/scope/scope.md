@@ -9,26 +9,26 @@ _These are recommendations to keep the audit orderly, not requirements. Skip any
 
 ## At a glance
 
-| #   | Feature                                         | Phase       | Status      |
-| --- | ----------------------------------------------- | ----------- | ----------- |
-| A   | Accounts and sign in                            | Existing    | existing    |
-| B   | Resume and cover letter builder                 | Existing    | existing    |
-| C   | Export (PDF, DOCX) and sharing                  | Existing    | existing    |
-| D   | Import, photo upload, AI tools                  | Existing    | existing    |
-| E   | Dashboard, onboarding, marketing, i18n          | Existing    | existing    |
-| 1   | Audit baseline and safety net                   | Foundation  | done        |
-| 2   | Security: auth and sessions                     | Security    | done        |
-| 3   | Security: resume data access and server actions | Security    | done        |
-| 4   | Security: user HTML, rich text, validation      | Security    | done        |
-| 5   | Security: uploads, import, photo                | Security    | done        |
-| 6   | Security: export pipeline                       | Security    | done        |
-| 7   | Security: AI features                           | Security    | done        |
-| 8   | Security: HTTP surface, config, dependencies    | Security    | in-progress |
-| 9   | Performance: server and data                    | Performance | planned     |
-| 10  | Performance: client and bundle                  | Performance | planned     |
-| 11  | Quality: server logic                           | Quality     | planned     |
-| 12  | Quality: builder UI and preview                 | Quality     | planned     |
-| 13  | Quality: remaining UI                           | Quality     | planned     |
+| #   | Feature                                         | Phase       | Status   |
+| --- | ----------------------------------------------- | ----------- | -------- |
+| A   | Accounts and sign in                            | Existing    | existing |
+| B   | Resume and cover letter builder                 | Existing    | existing |
+| C   | Export (PDF, DOCX) and sharing                  | Existing    | existing |
+| D   | Import, photo upload, AI tools                  | Existing    | existing |
+| E   | Dashboard, onboarding, marketing, i18n          | Existing    | existing |
+| 1   | Audit baseline and safety net                   | Foundation  | done     |
+| 2   | Security: auth and sessions                     | Security    | done     |
+| 3   | Security: resume data access and server actions | Security    | done     |
+| 4   | Security: user HTML, rich text, validation      | Security    | done     |
+| 5   | Security: uploads, import, photo                | Security    | done     |
+| 6   | Security: export pipeline                       | Security    | done     |
+| 7   | Security: AI features                           | Security    | done     |
+| 8   | Security: HTTP surface, config, dependencies    | Security    | done     |
+| 9   | Performance: server and data                    | Performance | planned  |
+| 10  | Performance: client and bundle                  | Performance | planned  |
+| 11  | Quality: server logic                           | Quality     | planned  |
+| 12  | Quality: builder UI and preview                 | Quality     | planned  |
+| 13  | Quality: remaining UI                           | Quality     | planned  |
 
 ## Already built (context)
 
@@ -195,23 +195,23 @@ Prompt injection from resume content, cost abuse, rate limits and what user data
 - [x] Review it (fresh model): `/check review security ai features`
 - [x] Document it: `/document security ai features`
 
-### 8. Security: HTTP surface, config, dependencies · in-progress
+### 8. Security: HTTP surface, config, dependencies · done
 
 Headers and CSP, env handling, rate limiting by IP, JSON route error handling, cross site requests, CI checks and dependency advisories. Includes H-4 (bad JSON gives 500, not 400), H-5 (cross site POST to JSON routes), H-8 (trusting the leftmost `x-forwarded-for`; callers without the header share one rate limit bucket). Also includes the preview `APP_URL` gap (found 2026-12-16 in section 6): the Preview environment's `APP_URL` is the production domain, so on a preview every link built from it (sign in, verify email, reset password, the PDF export's print page) points at production, and a preview export fails as `export_failed` / `timeout`. Planned fix: on a preview deployment the app uses the address Vercel gives that deployment, and production still uses `APP_URL`.
 **Done when:** H-4, H-5, H-8 closed; `pnpm audit --prod` clean; security headers covered by the e2e spec; on a preview, sign in links and PDF export use the preview's own address while production keeps `APP_URL`, and the section 6 photo export step in `verify.md` passes on a preview.
 **Spec:** [0008](../specs/0008-harden-http-surface/index.md) · code in `src/lib/app-url.ts`, `src/lib/env.ts`, `src/lib/rate-limit.ts`, `src/lib/pdf/render-pdf.ts`, `src/lib/auth/`, `src/app/api/`, `src/app/layout.tsx`, `next.config.ts`, `e2e/security-headers.spec.ts`, `.github/workflows/ci.yml`
 
 - [x] Design it (spec): `/architect security http surface`
-- [ ] Build it: `/develop security http surface`
+- [x] Build it: `/develop security http surface`
   - [x] Preview thread: `appUrl()` for every link and print page, bypass header to the app's own origin, fail fast without the secret, guard test, AC-4, AC-5, AC-6
   - [x] Remove `/api/users/me` and the write route guard test (H-4, H-5), AC-1, AC-2
   - [x] `callerIp()` read order and `ip_missing` (H-8), AC-3
   - [x] Headers (CORP, no `preload`, wider e2e), CI read only token, AC-7, AC-8
-  - [ ] Close out: owner turns on the automation bypass, full suites, baseline, audit, preview checks, AC-9, AC-10
-- [ ] Verify it: `/check verify security http surface`
-- [ ] Test it: `/test security http surface`
+  - [x] Close out: owner turns on the automation bypass, full suites, baseline, audit, preview checks, AC-9, AC-10 (2026-12-17: bypass on, preview checks passed, PR #219 merged, production magic link and headers checked, 2,631 unit tests, audit clean)
+- [x] Verify it: `/check verify security http surface`
+- [x] Test it: `/test security http surface`
 - [x] Review it (fresh model): `/check review security http surface`
-- [ ] Document it: `/document security http surface`
+- [x] Document it: `/document security http surface`
 
 ## Performance
 
