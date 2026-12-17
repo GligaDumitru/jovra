@@ -2,13 +2,25 @@
 
 import { generateObject, generateText } from "ai";
 
+import { chargeAi } from "@/lib/ai/charge";
 import { AI_MODEL, isAiConfigured } from "@/lib/ai/client";
-import { summarizeResumeForPrompt } from "@/lib/ai/summarize-resume";
-import { consumeRateLimitForCaller } from "@/lib/rate-limit";
-import { getActiveResume, resolveLinks } from "@/lib/resume/service";
+import { classifyAiError } from "@/lib/ai/errors";
 import {
-  AI_BULLET_MAX_CHARS,
-  AI_JOB_DESCRIPTION_MAX_CHARS,
+  AI_BULLET_OUTPUT_MAX_CHARS,
+  AI_MAX_OUTPUT_TOKENS,
+  AI_MAX_RETRIES,
+  AI_NO_THINKING,
+  AI_TIMEOUT_MS,
+} from "@/lib/ai/limits";
+import { UNTRUSTED_DATA_RULE, wrapUntrusted } from "@/lib/ai/prompt";
+import { summarizeResumeForPrompt } from "@/lib/ai/summarize-resume";
+import { requireUser } from "@/lib/auth/dal";
+import { logSecurityEvent, type AiFeature } from "@/lib/auth/security-log";
+import { getAiMessages, type AiMessage } from "@/lib/i18n/ai-messages";
+import { getActiveResume } from "@/lib/resume/service";
+import { htmlToPlainText } from "@/lib/rich-text";
+import { sanitizeHtml } from "@/lib/sanitize-html";
+import {
   aiBulletSchema,
   aiJobDescriptionSchema,
   coverLetterToneSchema,
@@ -18,7 +30,17 @@ import {
   type ResumeCritique,
 } from "@/lib/validations/ai";
 import { optionalResumeIdSchema } from "@/lib/validations/ids";
-import { defaultSectionOrder, type CoverLetterTone } from "@/lib/validations/resume";
+import {
+  defaultSectionOrder,
+  HTML_FIELD_MAX,
+  type CoverLetterTone,
+} from "@/lib/validations/resume";
+
+// Every builder AI action runs the same steps in the same order and stops
+// at the first refusal (spec 0007, AC-2): parse the inputs, require a
+// session, check the input is not empty, check AI is configured, load the
+// resume, charge the account and the address, then make one bounded model
+// call. Nothing before the charge costs the caller anything.
 
 // Each tone appends one extra instruction line to the base system prompt
 // below rather than replacing it.
@@ -30,16 +52,50 @@ const TONE_INSTRUCTIONS: Record<CoverLetterTone, string> = {
     "Tone: brief — as short as the letter can be while still making the case (2 short paragraphs, not 3-4).",
 };
 
-export type AiResult<T> = { data?: T; error?: string };
+export type AiResult<T> = { data?: T; error?: string; signIn?: true };
 
-const JOB_DESCRIPTION_TOO_LONG_ERROR = `That job description is too long — trim it to ${AI_JOB_DESCRIPTION_MAX_CHARS.toLocaleString("en-US")} characters.`;
+// The options every builder model call shares (AC-4): one paid call per
+// charge, a timeout, and no "thinking" tokens eating the output cap.
+function boundedCall() {
+  return {
+    model: AI_MODEL,
+    maxRetries: AI_MAX_RETRIES,
+    abortSignal: AbortSignal.timeout(AI_TIMEOUT_MS),
+    providerOptions: AI_NO_THINKING,
+  };
+}
 
-const NOT_CONFIGURED_ERROR =
-  "AI features aren't configured yet (missing AI_GATEWAY_API_KEY) — see docs/REBUILD_BACKLOG.md Epic 7.";
+function systemPrompt(task: string) {
+  return `${task}\n${UNTRUSTED_DATA_RULE}`;
+}
+
+// A signed out caller learns to sign in, and spends nothing (AC-1).
+function refuseSignedOut(feature: AiFeature, t: AiMessage): AiResult<never> {
+  logSecurityEvent({ event: "ai_refused", reason: "sign_in", feature });
+  return { error: t("signIn"), signIn: true };
+}
+
+// A failed, timed out or refused model answer keeps both charges: the
+// provider was used (AC-3). Only the error's name and status are logged.
+function failed(feature: AiFeature, error: unknown, t: AiMessage): AiResult<never> {
+  const classified = classifyAiError(error);
+  logSecurityEvent({ event: "ai_failed", feature, ...classified });
+  return { error: t(classified.reason === "timeout" ? "timeout" : "failed") };
+}
+
+// Output the action itself refuses after a successful call (AC-5, AC-6).
+function badOutput(
+  feature: AiFeature,
+  error: "EmptyOutput" | "OutputTooLong",
+  t: AiMessage,
+): AiResult<never> {
+  logSecurityEvent({ event: "ai_failed", reason: "error", feature, error });
+  return { error: t("failed") };
+}
 
 // resumeId threaded through so these features operate on the resume open
 // in the builder, not silently on the user's most-recent one once they
-// have more than one.
+// have more than one. The summary holds no contact details (AC-9).
 async function loadResumeData(resumeId?: string) {
   const resume = await getActiveResume(resumeId);
   if (!resume) {
@@ -47,7 +103,6 @@ async function loadResumeData(resumeId?: string) {
   }
   return summarizeResumeForPrompt({
     personalDetails: resume.personalDetails,
-    links: resolveLinks(resume),
     employment: resume.employment,
     education: resume.education,
     skills: resume.skills,
@@ -56,78 +111,89 @@ async function loadResumeData(resumeId?: string) {
   });
 }
 
+function resumeBlock(data: NonNullable<Awaited<ReturnType<typeof loadResumeData>>>) {
+  return wrapUntrusted("resume", JSON.stringify(data));
+}
+
 export async function rewriteBulletAction(text: string): Promise<AiResult<string>> {
+  const t = await getAiMessages();
   // Parsed first, not just trimmed: `text` is typed `string` for the UI's
   // benefit, but a Server Action is a public endpoint that can be handed
   // anything, of any length.
   const parsed = aiBulletSchema.safeParse(text);
   if (!parsed.success) {
-    return {
-      error: `Trim this to ${AI_BULLET_MAX_CHARS.toLocaleString("en-US")} characters first.`,
-    };
+    return { error: t("bulletTooLong") };
   }
-
-  // Each call below is a model invocation billed to this account, and
-  // Server Actions are callable directly rather than only through the UI.
-  const limit = await consumeRateLimitForCaller("ai");
-  if (!limit.allowed) {
-    return { error: "Too many requests. Try again in a little while." };
-  }
-
-  if (!(await isAiConfigured())) {
-    return { error: NOT_CONFIGURED_ERROR };
+  if (!(await requireUser())) {
+    return refuseSignedOut("rewrite", t);
   }
   if (!parsed.data.trim()) {
-    return { error: "Nothing to rewrite yet." };
+    return { error: t("nothingToRewrite") };
+  }
+  if (!(await isAiConfigured())) {
+    return { error: t("notConfigured") };
+  }
+  if (!(await chargeAi("rewrite")).ok) {
+    return { error: t("tooManyRequests") };
   }
 
+  let rewritten: string;
   try {
-    const { text: rewritten } = await generateText({
-      model: AI_MODEL,
-      system:
-        "You rewrite weak resume bullet points into strong, quantified, action-verb-led bullets. Return only the rewritten bullet — no preamble, no quotes, no markdown.",
-      prompt: parsed.data,
+    const result = await generateText({
+      ...boundedCall(),
+      maxOutputTokens: AI_MAX_OUTPUT_TOKENS.rewrite,
+      system: systemPrompt(
+        "You rewrite weak resume bullet points into strong, quantified, action-verb-led bullets. Return only the rewritten bullet as one line of plain text — no preamble, no quotes, no markdown, no HTML.",
+      ),
+      prompt: wrapUntrusted("bullet", parsed.data),
     });
-    return { data: rewritten.trim() };
+    rewritten = result.text;
   } catch (error) {
-    console.error(error);
-    return { error: "Couldn't reach the AI provider. Try again in a moment." };
+    return failed("rewrite", error, t);
   }
+
+  // One line of plain text, whatever came back (AC-6): markup and an echoed
+  // <bullet> tag are stripped, newlines collapsed, the length capped.
+  const line = htmlToPlainText(rewritten).trim().slice(0, AI_BULLET_OUTPUT_MAX_CHARS).trim();
+  if (!line) {
+    return badOutput("rewrite", "EmptyOutput", t);
+  }
+  return { data: line };
 }
 
 export async function critiqueResumeAction(resumeId?: string): Promise<AiResult<ResumeCritique>> {
-  const NO_RESUME = "Nothing to critique yet — fill in your resume first.";
+  const t = await getAiMessages();
   const parsedId = optionalResumeIdSchema.safeParse(resumeId);
   if (!parsedId.success) {
-    return { error: NO_RESUME };
+    return { error: t("noResumeCritique") };
   }
-
-  const limit = await consumeRateLimitForCaller("ai");
-  if (!limit.allowed) {
-    return { error: "Too many requests. Try again in a little while." };
+  if (!(await requireUser())) {
+    return refuseSignedOut("critique", t);
   }
-
   if (!(await isAiConfigured())) {
-    return { error: NOT_CONFIGURED_ERROR };
+    return { error: t("notConfigured") };
   }
-
   const data = await loadResumeData(parsedId.data);
   if (!data) {
-    return { error: NO_RESUME };
+    return { error: t("noResumeCritique") };
+  }
+  if (!(await chargeAi("critique")).ok) {
+    return { error: t("tooManyRequests") };
   }
 
   try {
     const { object } = await generateObject({
-      model: AI_MODEL,
+      ...boundedCall(),
+      maxOutputTokens: AI_MAX_OUTPUT_TOKENS.critique,
       schema: resumeCritiqueSchema,
-      system:
+      system: systemPrompt(
         "You are a career coach reviewing a resume. Score clarity, impact, and length from 1-10 each with one-sentence feedback, plus up to 5 concrete, specific improvement suggestions.",
-      prompt: JSON.stringify(data),
+      ),
+      prompt: resumeBlock(data),
     });
     return { data: object };
   } catch (error) {
-    console.error(error);
-    return { error: "Couldn't reach the AI provider. Try again in a moment." };
+    return failed("critique", error, t);
   }
 }
 
@@ -135,45 +201,45 @@ export async function analyzeJobDescriptionAction(
   jobDescription: string,
   resumeId?: string,
 ): Promise<AiResult<KeywordGap>> {
-  const NO_RESUME = "Fill in your resume first.";
+  const t = await getAiMessages();
   const parsed = aiJobDescriptionSchema.safeParse(jobDescription);
   if (!parsed.success) {
-    return { error: JOB_DESCRIPTION_TOO_LONG_ERROR };
+    return { error: t("jobDescriptionTooLong") };
   }
   const parsedId = optionalResumeIdSchema.safeParse(resumeId);
   if (!parsedId.success) {
-    return { error: NO_RESUME };
+    return { error: t("noResumeKeywords") };
   }
-
-  const limit = await consumeRateLimitForCaller("ai");
-  if (!limit.allowed) {
-    return { error: "Too many requests. Try again in a little while." };
-  }
-
-  if (!(await isAiConfigured())) {
-    return { error: NOT_CONFIGURED_ERROR };
+  if (!(await requireUser())) {
+    return refuseSignedOut("keyword_gap", t);
   }
   if (!parsed.data.trim()) {
-    return { error: "Paste a job description first." };
+    return { error: t("pasteJobDescription") };
   }
-
+  if (!(await isAiConfigured())) {
+    return { error: t("notConfigured") };
+  }
   const data = await loadResumeData(parsedId.data);
   if (!data) {
-    return { error: NO_RESUME };
+    return { error: t("noResumeKeywords") };
+  }
+  if (!(await chargeAi("keyword_gap")).ok) {
+    return { error: t("tooManyRequests") };
   }
 
   try {
     const { object } = await generateObject({
-      model: AI_MODEL,
+      ...boundedCall(),
+      maxOutputTokens: AI_MAX_OUTPUT_TOKENS.keywordGap,
       schema: keywordGapSchema,
-      system:
+      system: systemPrompt(
         "Compare the job description's key skills/requirements against the resume content. Return matchedKeywords (skills/terms present in both) and missingKeywords (skills/terms the job description emphasizes that the resume doesn't mention). Keep each list to specific, concrete terms — not generic filler words.",
-      prompt: `Resume:\n${JSON.stringify(data)}\n\nJob description:\n${parsed.data}`,
+      ),
+      prompt: `${resumeBlock(data)}\n\n${wrapUntrusted("job_description", parsed.data)}`,
     });
     return { data: object };
   } catch (error) {
-    console.error(error);
-    return { error: "Couldn't reach the AI provider. Try again in a moment." };
+    return failed("keyword_gap", error, t);
   }
 }
 
@@ -182,49 +248,63 @@ export async function generateCoverLetterAction(
   resumeId?: string,
   tone?: CoverLetterTone,
 ): Promise<AiResult<string>> {
-  const NO_RESUME = "Fill in your resume first — the draft is built from it.";
+  const t = await getAiMessages();
   const parsed = aiJobDescriptionSchema.safeParse(jobDescription);
   if (!parsed.success) {
-    return { error: JOB_DESCRIPTION_TOO_LONG_ERROR };
+    return { error: t("jobDescriptionTooLong") };
   }
   const parsedId = optionalResumeIdSchema.safeParse(resumeId);
   if (!parsedId.success) {
-    return { error: NO_RESUME };
+    return { error: t("noResumeCoverLetter") };
   }
   // An unrecognised tone falls back to the base prompt rather than
   // failing the request: the tone is a refinement, and the chip that
   // produces it is cosmetic next to the letter itself.
   const validTone = coverLetterToneSchema.safeParse(tone).data;
 
-  const limit = await consumeRateLimitForCaller("ai");
-  if (!limit.allowed) {
-    return { error: "Too many requests. Try again in a little while." };
-  }
-
-  if (!(await isAiConfigured())) {
-    return { error: NOT_CONFIGURED_ERROR };
+  if (!(await requireUser())) {
+    return refuseSignedOut("cover_letter", t);
   }
   if (!parsed.data.trim()) {
-    return { error: "Paste a job description first." };
+    return { error: t("pasteJobDescription") };
   }
-
+  if (!(await isAiConfigured())) {
+    return { error: t("notConfigured") };
+  }
   const data = await loadResumeData(parsedId.data);
   if (!data) {
-    return { error: NO_RESUME };
+    return { error: t("noResumeCoverLetter") };
+  }
+  if (!(await chargeAi("cover_letter")).ok) {
+    return { error: t("tooManyRequests") };
   }
 
   const baseSystem =
-    "You write concise, specific cover letters (3-4 short paragraphs) grounded only in the candidate's actual resume content below — never invent experience they don't have. Return clean HTML using only <p> tags, no markdown, no preamble, no code fences.";
+    "You write concise, specific cover letters (3-4 short paragraphs) grounded only in the candidate's actual resume content — never invent experience they don't have. Return clean HTML using only <p> tags, no markdown, no preamble, no code fences.";
 
+  let text: string;
   try {
-    const { text } = await generateText({
-      model: AI_MODEL,
-      system: validTone ? `${baseSystem}\n${TONE_INSTRUCTIONS[validTone]}` : baseSystem,
-      prompt: `Resume:\n${JSON.stringify(data)}\n\nJob description:\n${parsed.data}`,
+    const result = await generateText({
+      ...boundedCall(),
+      maxOutputTokens: AI_MAX_OUTPUT_TOKENS.coverLetter,
+      system: systemPrompt(
+        validTone ? `${baseSystem}\n${TONE_INSTRUCTIONS[validTone]}` : baseSystem,
+      ),
+      prompt: `${resumeBlock(data)}\n\n${wrapUntrusted("job_description", parsed.data)}`,
     });
-    return { data: text.trim() };
+    text = result.text;
   } catch (error) {
-    console.error(error);
-    return { error: "Couldn't reach the AI provider. Try again in a moment." };
+    return failed("cover_letter", error, t);
   }
+
+  // The model's HTML is untrusted: a job ad can steer it into writing
+  // markup. It is cleaned here and never returned uncleaned (AC-5).
+  const clean = sanitizeHtml(text.trim());
+  if (!htmlToPlainText(clean)) {
+    return badOutput("cover_letter", "EmptyOutput", t);
+  }
+  if (clean.length > HTML_FIELD_MAX) {
+    return badOutput("cover_letter", "OutputTooLong", t);
+  }
+  return { data: clean };
 }

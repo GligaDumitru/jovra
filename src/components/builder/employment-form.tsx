@@ -21,6 +21,7 @@ import { z } from "zod";
 
 import { rewriteBulletAction } from "@/app/actions/ai";
 import { recordDeletedEntryAction, saveEmploymentAction } from "@/app/actions/resume";
+import { AiErrorMessage, toAiError, type AiError } from "@/components/builder/ai-error";
 import { CharacterCounter } from "@/components/builder/character-counter";
 import { DescriptionEditor } from "@/components/builder/description-editor";
 import { FieldLabel } from "@/components/builder/field-label";
@@ -35,7 +36,7 @@ import { getBulletExamples } from "@/lib/resume/phrase-library";
 import { useResumeId } from "@/lib/resume/resume-id-context";
 import { useAutosave } from "@/lib/resume/use-autosave";
 import { useUndoableRemove } from "@/lib/resume/use-undoable-remove";
-import { htmlToPlainText } from "@/lib/rich-text";
+import { htmlToPlainText, plainTextToHtml } from "@/lib/rich-text";
 import {
   SOFT_TEXT_LIMIT,
   defaultEmploymentEntry,
@@ -130,7 +131,7 @@ export function EmploymentForm({
   });
 
   const [rewritingIndex, setRewritingIndex] = useState<number | null>(null);
-  const [rewriteError, setRewriteError] = useState<{ index: number; message: string } | null>(null);
+  const [rewriteError, setRewriteError] = useState<{ index: number; error: AiError } | null>(null);
   // Keyed by field.id, not index, since a pending suggestion belongs to a
   // specific entry even if reordering changes its index. A rewrite's
   // result lands here first as a proposal; Accept is what applies it.
@@ -182,8 +183,9 @@ export function EmploymentForm({
       htmlToPlainText(getValues(`items.${index}.description`)),
     );
     setRewritingIndex(null);
-    if (result.error) {
-      setRewriteError({ index, message: result.error });
+    const error = toAiError(result);
+    if (error) {
+      setRewriteError({ index, error });
       return;
     }
     if (result.data) {
@@ -197,7 +199,9 @@ export function EmploymentForm({
     if (!text) {
       return;
     }
-    setValue(`items.${index}.description`, text, { shouldDirty: true });
+    // The suggestion is plain text (spec 0007, AC-6), escaped into the
+    // field's HTML here so nothing the model wrote can become markup.
+    setValue(`items.${index}.description`, plainTextToHtml(text), { shouldDirty: true });
     onValuesChange(getValues("items"));
     remountDescriptionEditor(fieldId);
     dismissSuggestion(fieldId);
@@ -374,7 +378,7 @@ export function EmploymentForm({
                         max={SOFT_TEXT_LIMIT}
                       />
                       {rewriteError?.index === index && (
-                        <p className="t-caption text-destructive">{rewriteError.message}</p>
+                        <AiErrorMessage error={rewriteError.error} className="t-caption" />
                       )}
                     </div>
                   </CardContent>

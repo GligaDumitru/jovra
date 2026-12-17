@@ -2,7 +2,6 @@ import type {
   CustomSectionInput,
   EducationEntryInput,
   EmploymentEntryInput,
-  LinkEntryInput,
   PersonalDetailsInput,
   SkillEntryInput,
 } from "@/lib/validations/resume";
@@ -17,7 +16,6 @@ type SummarySection =
 export type ResumeSummary = {
   fullName: string;
   headline: string;
-  contactLine: string;
   summary: string;
   sections: SummarySection[];
 };
@@ -31,27 +29,18 @@ function formatDateRange(start: string, end: string, current: boolean) {
 
 export function summarizeResumeForPrompt(resume: {
   personalDetails: PersonalDetailsInput;
-  links: LinkEntryInput[];
   employment: EmploymentEntryInput[];
   education: EducationEntryInput[];
   skills: SkillEntryInput[];
   customSections: CustomSectionInput[];
   sectionOrder: string[];
 }): ResumeSummary {
-  const { personalDetails, links, employment, education, skills, customSections, sectionOrder } =
-    resume;
+  const { personalDetails, employment, education, skills, customSections, sectionOrder } = resume;
 
-  // Deliberately excludes dateOfBirth/maritalStatus even when shown on
-  // the resume — culturally-sensitive fields an AI prompt has no
-  // legitimate need for. Don't widen this to a blanket spread.
-  const contactLine = [
-    personalDetails.email,
-    personalDetails.phone,
-    personalDetails.location,
-    ...links.map((link) => link.url),
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  // Only the name and what the user wrote about their work reach the model
+  // (spec 0007, AC-9): no email, phone, location or links, and never date
+  // of birth or marital status, even when the resume shows them. Don't
+  // widen this to a blanket spread.
 
   const customById = new Map(customSections.map((section) => [section.id, section]));
   const missingCustomKeys = customSections
@@ -112,7 +101,6 @@ export function summarizeResumeForPrompt(resume: {
   return {
     fullName: personalDetails.fullName || "Your name",
     headline: personalDetails.headline,
-    contactLine,
     summary: personalDetails.summary,
     sections,
   };

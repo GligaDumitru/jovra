@@ -112,7 +112,36 @@ describe("EmploymentForm", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Accept" }));
     expect((screen.getByLabelText("Description") as HTMLTextAreaElement).value).toBe(
-      "Shipped a killer feature.",
+      "<p>Shipped a killer feature.</p>",
+    );
+  });
+
+  // Spec 0007, AC-6: the suggestion is plain text, escaped on accept.
+  it("accepting a suggestion escapes it instead of parsing it as HTML", async () => {
+    vi.mocked(rewriteBulletAction).mockResolvedValue({ data: "Led R&D <5%" });
+    render(
+      <EmploymentForm
+        defaultValues={[makeEntry({ description: "<p>did a thing</p>" })]}
+        onValuesChange={vi.fn()}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Rewrite with AI" }));
+    expect(await screen.findByText("Led R&D <5%")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Accept" }));
+    expect((screen.getByLabelText("Description") as HTMLTextAreaElement).value).toBe(
+      "<p>Led R&amp;D &lt;5%</p>",
+    );
+  });
+
+  // Spec 0007, AC-1.
+  it("shows a signed out visitor a sign in link", async () => {
+    vi.mocked(rewriteBulletAction).mockResolvedValue({ error: "Sign in first.", signIn: true });
+    render(<EmploymentForm defaultValues={[makeEntry()]} onValuesChange={vi.fn()} />);
+    await userEvent.click(screen.getByRole("button", { name: "Rewrite with AI" }));
+    expect(await screen.findByRole("link", { name: "Sign in first." })).toHaveAttribute(
+      "href",
+      "/login",
     );
   });
 

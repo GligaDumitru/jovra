@@ -35,9 +35,11 @@ function repoPath(absolute: string) {
 
 // The components that genuinely render stored HTML. Adding one here is a
 // deliberate act that needs a sanitized write path behind it.
+// Each sink renders through the browser cleaning wall, `cleanHtml`
+// (spec 0007, AC-8); the second test below checks that.
 const ALLOWED_RAW_HTML_SINKS = [
+  "components/builder/clean-html.tsx",
   "components/builder/cover-letter-preview.tsx",
-  "components/builder/resume-preview.tsx",
 ];
 
 // The HTML-bearing fields. A write to one of these has to go through
@@ -118,6 +120,19 @@ describe("stored-HTML invariant", () => {
       .sort();
 
     expect(sinks).toEqual([...ALLOWED_RAW_HTML_SINKS].sort());
+  });
+
+  it("cleans in the browser at every raw HTML sink (spec 0007, AC-8)", () => {
+    for (const sink of ALLOWED_RAW_HTML_SINKS) {
+      const source = readFileSync(join(SRC, sink), "utf8");
+      const sinkLines = source
+        .split("\n")
+        .filter((line) => !isComment(line) && /dangerouslySetInnerHTML\s*[=:]/.test(line));
+      for (const line of sinkLines) {
+        expect(line, sink).toMatch(/__html:\s*(cleanHtml\(|clean\b)/);
+      }
+      expect(source, sink).toMatch(/from "@\/lib\/clean-html"/);
+    }
   });
 
   it("sanitizes every description/body and whole-entry write in every file that persists resume data", () => {

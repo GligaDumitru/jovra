@@ -214,6 +214,17 @@ describe("ResumePreview — employment section", () => {
     expect(desc?.innerHTML).toBe("<p>Did stuff</p>");
   });
 
+  it("cleans the description again in the browser (spec 0007, AC-8)", () => {
+    const { container } = renderPreview({
+      employment: [
+        { ...entry, description: "<p>Did stuff</p><img src=x onerror=alert(1)><script>x</script>" },
+      ],
+    });
+    const desc = container.querySelector(".entry-desc");
+    expect(desc?.innerHTML).toBe("<p>Did stuff</p>");
+    expect(desc?.querySelector("img, script")).toBeNull();
+  });
+
   it("only shows a location span when the entry has one", () => {
     const { container, rerender } = renderPreview({ employment: [entry] });
     expect(container.querySelector(".entry-location")).toBeNull();

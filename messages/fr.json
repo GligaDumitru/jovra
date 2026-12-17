@@ -204,5 +204,19 @@
     "resumeFailed": "Impossible d'exporter votre CV. Réessayez.",
     "coverLetterFailed": "Impossible d'exporter votre lettre de motivation. Réessayez.",
     "docxFailed": "Impossible d'exporter votre CV en DOCX. Réessayez."
+  },
+  "Ai": {
+    "signIn": "Connectez-vous pour utiliser les outils d'IA.",
+    "tooManyRequests": "Trop de demandes. Réessayez dans un moment.",
+    "notConfigured": "Les outils d'IA ne sont pas disponibles pour le moment.",
+    "failed": "Impossible d'obtenir une réponse de l'IA. Réessayez dans un instant.",
+    "timeout": "L'IA a mis trop de temps à répondre. Réessayez dans un instant.",
+    "bulletTooLong": "Raccourcissez ce texte à {max} caractères d'abord.",
+    "jobDescriptionTooLong": "Cette offre d'emploi est trop longue. Raccourcissez-la à {max} caractères.",
+    "nothingToRewrite": "Rien à reformuler pour l'instant.",
+    "pasteJobDescription": "Collez d'abord une offre d'emploi.",
+    "noResumeCritique": "Rien à évaluer pour l'instant. Remplissez d'abord votre CV.",
+    "noResumeKeywords": "Remplissez d'abord votre CV.",
+    "noResumeCoverLetter": "Remplissez d'abord votre CV. Le brouillon est rédigé à partir de celui-ci."
   }
 }

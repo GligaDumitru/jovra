@@ -2,6 +2,7 @@
 
 import { type CSSProperties, useEffect, useRef } from "react";
 
+import { CleanHtml } from "@/components/builder/clean-html";
 import { getTemplateCss } from "@/lib/pdf/template-styles";
 import { useOnePageFit } from "@/lib/pdf/use-one-page-fit";
 import { usePagedPreview } from "@/lib/pdf/use-paged-preview";
@@ -175,16 +176,10 @@ function EmploymentSection({
               {dateRange(item.startDate, item.endDate, item.current, dateFormat)}
             </span>
           </div>
-          {/* Sanitized HTML at write time (saveEmploymentAction). dir="auto"
-          lets a right-to-left bullet align correctly without assuming the
-          whole document's direction. */}
-          {item.description && (
-            <div
-              className="entry-desc"
-              dir="auto"
-              dangerouslySetInnerHTML={{ __html: item.description }}
-            />
-          )}
+          {/* Cleaned on save and read on the server, and again here in the
+          browser (spec 0007, AC-8). CleanHtml sets dir="auto" so a right to
+          left bullet aligns without assuming the document's direction. */}
+          {item.description && <CleanHtml className="entry-desc" html={item.description} />}
         </div>
       ))}
     </section>
@@ -216,13 +211,7 @@ function EducationSection({
               {dateRange(item.startDate, item.endDate, item.current, dateFormat)}
             </span>
           </div>
-          {item.description && (
-            <div
-              className="entry-desc"
-              dir="auto"
-              dangerouslySetInnerHTML={{ __html: item.description }}
-            />
-          )}
+          {item.description && <CleanHtml className="entry-desc" html={item.description} />}
         </div>
       ))}
     </section>
@@ -376,13 +365,7 @@ function CustomSection({ section }: { section: CustomSectionInput }) {
             </span>
             {item.dateRange && <span className="entry-meta">{item.dateRange}</span>}
           </div>
-          {item.description && (
-            <div
-              className="entry-desc"
-              dir="auto"
-              dangerouslySetInnerHTML={{ __html: item.description }}
-            />
-          )}
+          {item.description && <CleanHtml className="entry-desc" html={item.description} />}
         </div>
       ))}
     </section>

@@ -74,6 +74,59 @@ describe("sanitizeHtml", () => {
   });
 });
 
+// The five inputs no editor writes whose output changed when styles moved
+// to the shared `filterStyle` (spec 0007, AC-8).
+const STYLE_FIXTURES = [
+  "color:#f00",
+  "color: #ff0000;",
+  "COLOR: #F00 ;",
+  "color:#f00 !important",
+  "color:#f00;color:#0f0",
+  "color:red;color:#0f0",
+  "color:#f00/*x*/",
+  "/*;*/color:#f00",
+  "color:#f00;position:fixed",
+  "color:url(x)",
+  "background-color:#ff0",
+  "",
+];
+
+describe("sanitizeHtml styles through filterStyle (spec 0007, AC-8)", () => {
+  it.each([
+    ["COLOR: #F00 ;", '<span style="color:#F00">x</span>'],
+    ["color:#f00 !important", "<span>x</span>"],
+    ["color:#f00;color:#0f0", '<span style="color:#f00">x</span>'],
+    ["color:#f00/*x*/", "<span>x</span>"],
+    ["/*;*/color:#f00", "<span>x</span>"],
+  ])("span style %j comes out as %j", (style, expected) => {
+    expect(sanitizeHtml(`<span style="${style}">x</span>`)).toBe(expected);
+  });
+
+  it("keeps only background-color and data-color on Tiptap's highlight", () => {
+    expect(
+      sanitizeHtml('<mark data-color="#ff0" style="background-color:#ff0;color:inherit">x</mark>'),
+    ).toBe('<mark data-color="#ff0" style="background-color:#ff0">x</mark>');
+  });
+
+  it("drops background-color on a span", () => {
+    expect(sanitizeHtml('<span style="background-color:#ff0">x</span>')).toBe("<span>x</span>");
+  });
+
+  it("leaves a span with no style attribute alone", () => {
+    expect(sanitizeHtml("<span>x</span>")).toBe("<span>x</span>");
+  });
+
+  it.each(
+    STYLE_FIXTURES.flatMap((style) => [
+      [`span ${style}`, "span", style],
+      [`mark ${style}`, "mark", style],
+    ]),
+  )("is idempotent on %j", (_name, tag, style) => {
+    const once = sanitizeHtml(`<${tag} style="${style}">x</${tag}>`);
+    expect(sanitizeHtml(once)).toBe(once);
+  });
+});
+
 describe("sanitizeHtmlFields", () => {
   it("sanitizes a description without touching the other fields", () => {
     expect(

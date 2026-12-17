@@ -26,18 +26,30 @@ export const aiJobDescriptionSchema = z.string().max(AI_JOB_DESCRIPTION_MAX_CHAR
 // and makes the prompt construction total.
 export const coverLetterToneSchema = z.enum(COVER_LETTER_TONES);
 
+// Model output is capped in its schema (spec 0007, AC-7): an oversized
+// answer fails validation, and the action reports a failure, instead of
+// reaching the UI. Each cap is several times what a good answer needs.
+const CRITIQUE_FEEDBACK_MAX_CHARS = 500;
+const CRITIQUE_SUGGESTION_MAX_CHARS = 300;
+const KEYWORD_MAX_CHARS = 60;
+
+const critiqueScoreSchema = z.object({
+  score: z.number().min(1).max(10),
+  feedback: z.string().max(CRITIQUE_FEEDBACK_MAX_CHARS),
+});
+
 export const resumeCritiqueSchema = z.object({
-  clarity: z.object({ score: z.number().min(1).max(10), feedback: z.string() }),
-  impact: z.object({ score: z.number().min(1).max(10), feedback: z.string() }),
-  length: z.object({ score: z.number().min(1).max(10), feedback: z.string() }),
-  suggestions: z.array(z.string()).max(5),
+  clarity: critiqueScoreSchema,
+  impact: critiqueScoreSchema,
+  length: critiqueScoreSchema,
+  suggestions: z.array(z.string().max(CRITIQUE_SUGGESTION_MAX_CHARS)).max(5),
 });
 
 export type ResumeCritique = z.infer<typeof resumeCritiqueSchema>;
 
 export const keywordGapSchema = z.object({
-  matchedKeywords: z.array(z.string()).max(20),
-  missingKeywords: z.array(z.string()).max(20),
+  matchedKeywords: z.array(z.string().max(KEYWORD_MAX_CHARS)).max(20),
+  missingKeywords: z.array(z.string().max(KEYWORD_MAX_CHARS)).max(20),
 });
 
 export type KeywordGap = z.infer<typeof keywordGapSchema>;

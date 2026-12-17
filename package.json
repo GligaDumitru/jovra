@@ -79,6 +79,7 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "docx": "^9.16.2",
+    "dompurify": "^3.5.1",
     "lucide-react": "^1.87.0",
     "mammoth": "^1.13.0",
     "mongoose": "^9.13.2",

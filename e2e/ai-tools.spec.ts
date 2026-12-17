@@ -16,7 +16,10 @@ import { E2E_BUILDER_USER } from "./env";
 // same dual-environment split e2e/import.spec.ts's own AI-dependent test
 // already establishes. Assert whichever outcome the actual environment
 // produces rather than requiring CI to hold a real, paid AI credential.
-const NOT_CONFIGURED_TEXT = "AI features aren't configured yet";
+// The `Ai` catalog's English text (spec 0007, AC-12): "not configured", and
+// the two answers a live call can fail with (a provider error or a timeout).
+const NOT_CONFIGURED_TEXT = "The AI tools aren't available right now.";
+const FAILED_TEXT = /Couldn't get an answer from the AI|The AI took too long to answer/;
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/login");
@@ -59,7 +62,7 @@ test("AI feedback is the default tab and produces real critique content", async 
   // outcome here, not a bug in this feature.
   await expect(page.getByText("Reviewing your resume…")).toBeHidden({ timeout: 30_000 });
   await expect(
-    page.getByText("Clarity", { exact: true }).or(page.getByText("Couldn't reach the AI provider")),
+    page.getByText("Clarity", { exact: true }).or(page.getByText(FAILED_TEXT)),
   ).toBeVisible();
 });
 
@@ -93,9 +96,7 @@ test("switching to the keyword gap tab shows its own form and analyze action", a
     timeout: 30_000,
   });
   await expect(
-    activePanel
-      .getByText("Already on your resume")
-      .or(activePanel.getByText("Couldn't reach the AI provider")),
+    activePanel.getByText("Already on your resume").or(activePanel.getByText(FAILED_TEXT)),
   ).toBeVisible();
 });
 

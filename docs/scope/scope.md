@@ -180,14 +180,14 @@ Review follow ups (2026-12-16): findings 3, 4 and 7 fixed in #212; findings 1, 2
 
 Prompt injection from resume content, cost abuse, rate limits and what user data is sent to the model.
 **Done when:** AI routes are rate limited and authorized before any model call; model output is treated as untrusted when rendered.
-**Spec:** [0007](../specs/0007-harden-ai-features/index.md) · code in `src/app/actions/ai.ts`, `src/app/actions/resume-import.ts`, `src/lib/ai/`, `src/lib/rate-limit.ts`, `src/lib/sanitize-html.ts`, `src/lib/rich-text.ts`, `src/lib/i18n/`, `src/components/builder/`, `messages/`
+**Spec:** [0007](../specs/0007-harden-ai-features/index.md) · code in `src/app/actions/ai.ts`, `src/app/actions/resume-import.ts`, `src/lib/ai/`, `src/lib/rate-limit.ts`, `src/lib/sanitize-html.ts`, `src/lib/html-allowlist.ts`, `src/lib/clean-html.ts`, `src/lib/rich-text.ts`, `src/lib/i18n/`, `src/components/builder/`, `messages/`
 
 - [x] Design it (spec): `/architect security ai features`
 - [ ] Build it: `/develop security ai features`
-  - [ ] Cover letter thread: sign in gate, `chargeAi` with the `ai-ip` budget, bounded call, server cleaning, closed log events, `Ai` messages, AC-1, AC-2, AC-3, AC-4, AC-5, AC-10, AC-11, AC-12
-  - [ ] Rewrite, critique and keyword gap on the same shape, plain text rewrite, schema caps, AC-6, AC-7
-  - [ ] No contact details in prompts; import paths bounded and logged, AC-9, AC-13
-  - [ ] E2E for signed out and the new texts; preview cleaning wall behind the bundle spike, AC-1, AC-8
+  - [x] Cover letter thread: sign in gate, `chargeAi` with the `ai-ip` budget, bounded call, server cleaning, closed log events, `Ai` messages, AC-1, AC-2, AC-3, AC-4, AC-5, AC-10, AC-11, AC-12
+  - [x] Rewrite, critique and keyword gap on the same shape, plain text rewrite, schema caps, AC-6, AC-7
+  - [x] No contact details in prompts; import paths bounded and logged, AC-9, AC-13
+  - [x] E2E for signed out and the new texts; preview cleaning wall (DOMPurify in the browser, one shared allowlist and `filterStyle`, parity test), AC-1, AC-8 (built 2026-12-16; `pnpm db:stored-html` on preprod found 0 rows to change; production scan still owed before its deploy)
   - [ ] Close out: full suites, baseline, AI Gateway budget, preview check of every tool, AC-14, AC-15
 - [ ] Verify it: `/check verify security ai features`
 - [ ] Test it: `/test security ai features`
