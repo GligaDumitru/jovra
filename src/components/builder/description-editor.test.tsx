@@ -121,4 +121,35 @@ describe("DescriptionEditor", () => {
     await userEvent.click(screen.getByRole("button", { name: "Apply" }));
     expect(screen.queryByLabelText("Link URL")).not.toBeInTheDocument();
   });
+
+  // covers: AC-8. The browser writes mark colours as rgb(); the editor must
+  // hand the form hex, or both cleaners drop the colour.
+  it("hands the form hex colours when the editor writes rgb on update", async () => {
+    const { useEditor } = await import("@tiptap/react");
+    const onChange = vi.fn();
+    render(<DescriptionEditor defaultValue="<p>x</p>" onChange={onChange} />);
+    const options = vi.mocked(useEditor).mock.calls.at(-1)?.[0];
+
+    options?.onUpdate?.({
+      editor: {
+        getHTML: () =>
+          '<p><span style="color: rgb(255, 0, 0);">R</span> <mark style="background-color: rgb(255, 255, 0);">M</mark></p>',
+      },
+    } as never);
+
+    expect(onChange).toHaveBeenCalledWith(
+      '<p><span style="color: #ff0000;">R</span> <mark style="background-color: #ffff00;">M</mark></p>',
+    );
+  });
+
+  it("hands the form the editor HTML unchanged when it holds no rgb colour", async () => {
+    const { useEditor } = await import("@tiptap/react");
+    const onChange = vi.fn();
+    render(<DescriptionEditor defaultValue="<p>x</p>" onChange={onChange} />);
+    const options = vi.mocked(useEditor).mock.calls.at(-1)?.[0];
+
+    options?.onUpdate?.({ editor: { getHTML: () => "<p>plain</p>" } } as never);
+
+    expect(onChange).toHaveBeenCalledWith("<p>plain</p>");
+  });
 });
