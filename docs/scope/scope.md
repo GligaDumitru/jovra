@@ -189,9 +189,10 @@ Prompt injection from resume content, cost abuse, rate limits and what user data
   - [x] No contact details in prompts; import paths bounded and logged, AC-9, AC-13
   - [x] E2E for signed out and the new texts; preview cleaning wall (DOMPurify in the browser, one shared allowlist and `filterStyle`, parity test), AC-1, AC-8 (built 2026-12-16; `pnpm db:stored-html` on `jovra_preprod`, the database production uses, found 0 rows to change)
   - [x] Close out: full suites, baseline, AI Gateway budget, preview check of every tool, AC-14, AC-15 (2026-12-17: 2,528 unit and 147 e2e pass, 25/25 screenshots match; the about 13 KB DOMPurify bundle increase accepted by the owner; cap is the Hobby free credit with no bought credit, auto reload or BYOK; all four tools, one import and the injection check worked on the PR #217 preview)
+  - [x] Review follow ups (spec 0007 build plan step 8, decided 2026-12-17): signed in import charged on the `upload` budget, user id passed into `chargeAi`, hex only `data-color` in both cleaners and `hexStyleColors`, pinning tests, one `db:stored-html` scan, AC-2, AC-6, AC-8, AC-16 (built 2026-12-17: 2,571 unit tests pass; e2e import, upload and AI tool specs pass; the scan on `jovra_preprod` found 0 rows to change)
 - [x] Verify it: `/check verify security ai features`
 - [x] Test it: `/test security ai features`
-- [ ] Review it (fresh model): `/check review security ai features`
+- [x] Review it (fresh model): `/check review security ai features`
 - [ ] Document it: `/document security ai features`
 
 ### 8. Security: HTTP surface, config, dependencies · needs a decision

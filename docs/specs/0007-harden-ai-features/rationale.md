@@ -102,6 +102,17 @@ A second read on another model found 8 gaps, all applied: the first paint is cov
 - **Name only, drop contact details (chosen).** None of the four tools needs them; the cover letter header comes from the resume, not the model.
 - **Drop email and phone only.** Cons: location and links still go out for little gain.
 
+### Review follow ups (2026-12-17)
+
+The fresh model review (`docs/reviews/2026-12-17-feat-security-ai-features.md`) found one major gap and five minor points. The owner decided each:
+
+- **Signed in import budget (AC-16).** AC-13 had kept the import budgets as they were, which left `importResumeAction` as the one paid AI call with no budget. Options: the `upload` buckets (chosen), or the builder's `ai` buckets through `chargeAi`. The `upload` buckets won because the homepage upload runs the same extraction and already uses them (20 per hour per account and per address), the message `tooManyUploads` already exists in four languages, and import is roughly ten times the cost of a builder call, so sharing the builder budget (and its 60 per hour address cap) would let imports eat the builder tools' room at a higher ceiling. `chargeAi` gains a bucket pair so the order, refund and logging are written once.
+- **File check before the import charge (AC-16, second review).** The reviewer noted that `checkImportFile` (mammoth on a DOCX) runs before the charge, so a signed in caller can loop bad files for free CPU. Options: charge first, as `uploadCvAction` does, or accept the cost. Charging first was built and then dropped: the cost is small (most bad files stop at the type, size or signature check; only a DOCX is unpacked, within the size cap and zip checks; no model call; a known account), it broke the rule that a refusal before the charge is free, and in CI, which has no AI credentials, the "AI not configured" check would have hidden the file check from the import e2e test. Accepted and noted in the action.
+- **User id passed into the charge (AC-2).** `chargeAi` used to read the session a second time; if the session ended in between, the account charge fell onto an `ip:` key. Passing `user.id` from the check removes the second read.
+- **`data-color` value rule (AC-8).** Options: hex only (chosen), or drop the attribute. Hex only keeps Tiptap's highlight output unchanged and makes every allowed attribute carry a value rule; dropping it would change every stored highlight on its next read.
+- **Model written links in the cover letter.** Options: keep and record (chosen), or strip `<a>` from drafts. Kept: links cannot run script after the two cleaners, the user edits the letter before sending it, and real links are useful. Recorded in Consequences.
+- **Double decode in `htmlToPlainText` and `rgba(` in `hexStyleColors`.** Both accepted with a pinning test, since neither reaches the page as HTML and the pickers give opaque hex.
+
 ## Rationale
 
 The common thread is that model output and model cost were trusted in places where everything else in this app is checked. The fix follows the patterns the earlier sections already set rather than inventing new ones: one fixed order of checks before anything expensive (spec 0006's `runExport`), two cleaning walls for HTML (spec 0004), closed log events (specs 0005 and 0006), translated messages through a server helper (spec 0005's `getUploadMessages`), and per account plus per address budgets (spec 0002 and `uploadCvAction`).
