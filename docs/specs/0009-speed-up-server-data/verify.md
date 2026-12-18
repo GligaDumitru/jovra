@@ -25,15 +25,15 @@ _Steps derived from spec 0009 acceptance criteria. `/check verify` runs these; `
 
 ### UI / manual
 
-- [ ] On the PR preview deploy, sign in, open a resume with a photo and export the PDF → the download starts, the PDF shows the photo → AC-8, AC-9
-- [ ] On the same preview, export the PDF again right away → it is faster than the first (warm browser); in Vercel logs the second call shows no Chromium launch → AC-8
+- [x] On the PR preview deploy, sign in, open a resume with a photo and export the PDF → the download starts, the PDF shows the photo → AC-8, AC-9 (owner, PR #222 preview, 2026-12-18)
+- [x] On the same preview, export the PDF again right away → it is faster than the first (warm browser); in Vercel logs the second call shows no Chromium launch → AC-8 (owner: first about 12 s, second 3 to 4 s)
 - [ ] On the preview, export the cover letter PDF → it downloads and reads correctly → AC-8, AC-11
 - [ ] Locally, export as user A, then sign in as user B in another browser and export → B's PDF shows B's resume, never A's → AC-8
 - [ ] Export a resume set to US Letter with a custom top and bottom margin → the PDF is Letter size with that margin, and the file is named after the full name → AC-11
 
 ### Commands
 
-- [ ] `pnpm test:visual` → all 16 template screenshots unchanged → AC-9
+- [x] `pnpm test:visual` → all 16 template screenshots unchanged → AC-9 (25 of 25, 2026-12-18)
 - [ ] `pnpm exec playwright test e2e/export-guard.spec.ts e2e/render-lockdown.spec.ts e2e/photo-ssrf.spec.ts --workers=1` → all pass (busy 503, lease 409, popups and sockets still blocked with the shared browser) → AC-8
 - [ ] `pnpm exec vitest run src/lib/pdf` → warm browser tests pass: one launch for back to back and concurrent renders, retire after 50 with drain, 5 minute idle close, relaunch after disconnect or kill → AC-8
 - [ ] `pnpm baseline:compare` (after the slice 1 baseline is committed) → the `PDF export` median row, compared with the baseline → AC-8, AC-12
