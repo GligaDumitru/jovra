@@ -9,6 +9,7 @@ Sign in and account security, built on Auth.js (`next-auth` v5 beta) with JWT se
 | File                 | Owns                                                                                          |
 | -------------------- | --------------------------------------------------------------------------------------------- |
 | `src/auth.ts`        | Auth.js config: providers, JWT session, callbacks                                             |
+| `src/auth.config.ts` | `proxyAuthConfig`: the light config `src/proxy.ts` runs, with no database call                |
 | `dal.ts`             | `getSession` (request cached) and `requireUser`, the authoritative check                      |
 | `service.ts`         | Register, verify email, reset password, login link flows                                      |
 | `github.ts`          | GitHub sign in: verified email lookup, linking, takeover of unverified accounts               |
@@ -21,6 +22,7 @@ Sign in and account security, built on Auth.js (`next-auth` v5 beta) with JWT se
 ## Conventions
 
 - Every Route Handler and Server Action calls `requireUser()` (or resolves the anon draft) itself. `src/proxy.ts` is a UX redirect only, never the security check.
+- `src/proxy.ts` never imports `src/auth.ts` or anything that reaches the database (spec 0009, AC-3); `src/proxy.test.ts` checks it.
 - Run the authorization check before any expensive work (rendering, AI calls, uploads).
 - Store only token hashes; the raw token goes only into the emailed link.
 - Claim a token in the same query that matches it (`findOneAndUpdate`), never read then clear.
