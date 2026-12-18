@@ -2,6 +2,7 @@ import {
   COVERAGE_KEYS,
   KEY_ROUTES,
   LIGHTHOUSE_PAGES,
+  SERVER_TIMING_KEYS,
   SEVERITIES,
   type AuditResult,
   type Baseline,
@@ -152,6 +153,20 @@ export function compareMeasurements(
     row("CLS", "cls", "", "info");
     row("FCP", "fcpMs", " ms", "info");
     row("script transfer", "scriptBytes", " B", "info");
+  }
+
+  // Spec 0009, AC-2: a human judges these, so a slower median only warns.
+  for (const key of SERVER_TIMING_KEYS) {
+    const before = baseline.server[key].medianMs;
+    const after = current.server[key].medianMs;
+    const change = percentChange(before, after);
+    rows.push({
+      metric: `server ${key} median`,
+      baseline: `${before} ms`,
+      current: `${after} ms`,
+      delta: `${signed(after - before, " ms")} (${signed(round(change, 1), "%")})`,
+      verdict: change > tolerances.serverIncreasePercent ? "warn" : "pass",
+    });
   }
   return rows;
 }
