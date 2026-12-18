@@ -7,6 +7,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/db", () => ({ connectToDatabase: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("@/lib/auth/dal", () => ({ getSession: vi.fn(), requireUser: vi.fn() }));
 vi.mock("next/headers", () => ({ cookies: vi.fn() }));
+// The share page's cached read calls cacheLife; outside Next it is a no op.
+vi.mock("next/cache", () => ({ cacheLife: vi.fn() }));
 vi.mock("@/models/Resume", () => ({
   ResumeModel: {
     exists: vi.fn(),
@@ -868,14 +870,27 @@ describe("markResumeExported", () => {
 });
 
 describe("getSharedResume", () => {
-  it("only matches an enabled, non-archived, unexpired share", async () => {
-    vi.mocked(ResumeModel.findOne).mockReturnValue(
-      queryMock({ _id: "6740000000000000000000a1" }) as never,
+  const ID = "6740000000000000000000a1";
+  const UPDATED_AT = new Date("2026-03-04T05:06:07.000Z");
+
+  // First findOne is the gate, the second the cached full read.
+  function mockShareReads(resume: Record<string, unknown> | null) {
+    const gate = queryMock(
+      resume && { _id: new mongoose.Types.ObjectId(ID), updatedAt: UPDATED_AT },
     );
+    const full = queryMock(resume);
+    vi.mocked(ResumeModel.findOne)
+      .mockReturnValueOnce(gate as never)
+      .mockReturnValueOnce(full as never);
+    return { gate, full };
+  }
+
+  it("gates on an enabled, non-archived, unexpired share, projected to _id and updatedAt", async () => {
+    const { gate } = mockShareReads({ _id: ID });
 
     await service.getSharedResume("share-1");
 
-    expect(ResumeModel.findOne).toHaveBeenCalledWith({
+    expect(ResumeModel.findOne).toHaveBeenNthCalledWith(1, {
       shareId: "share-1",
       sharingEnabled: true,
       archivedAt: null,
@@ -886,6 +901,64 @@ describe("getSharedResume", () => {
         { shareExpiresAt: mongoose.trusted({ $gt: expect.any(Date) }) },
       ],
     });
+    expect(gate.select).toHaveBeenCalledWith("_id updatedAt");
+  });
+
+  it("reads the full resume by the gate's _id only when the gate matches", async () => {
+    mockShareReads({ _id: ID });
+    await service.getSharedResume("share-1");
+    expect(ResumeModel.findOne).toHaveBeenNthCalledWith(2, { _id: ID });
+
+    vi.mocked(ResumeModel.findOne).mockReset();
+    mockShareReads(null);
+    expect(await service.getSharedResume("share-1")).toBeNull();
+    expect(ResumeModel.findOne).toHaveBeenCalledTimes(1);
+  });
+
+  it("never returns a hidden date of birth, marital status or photo (spec 0003, AC-1)", async () => {
+    mockShareReads({
+      _id: ID,
+      personalDetails: {
+        fullName: "Ada",
+        dateOfBirth: "1990-01-01",
+        showDateOfBirth: false,
+        maritalStatus: "Married",
+        showMaritalStatus: false,
+        photo: null,
+        showPhoto: false,
+      },
+    });
+
+    const result = await service.getSharedResume("share-1");
+
+    expect(result?.personalDetails).toMatchObject({
+      fullName: "Ada",
+      dateOfBirth: "",
+      maritalStatus: "",
+      photo: null,
+    });
+  });
+
+  it("returns plain JSON with defaults filled, no ObjectId, no Date, no private fields", async () => {
+    mockShareReads({
+      _id: new mongoose.Types.ObjectId(ID),
+      shareId: "share-1",
+      anonId: null,
+      userId: new mongoose.Types.ObjectId(),
+      coverLetter: { body: "<p>Private</p>" },
+      updatedAt: UPDATED_AT,
+      employment: [{ _id: new mongoose.Types.ObjectId(ID), id: "e1", company: "Acme" }],
+    });
+
+    const result = await service.getSharedResume("share-1");
+
+    expect(result).toEqual(JSON.parse(JSON.stringify(result)));
+    expect(result?.employment).toEqual([{ _id: ID, id: "e1", company: "Acme" }]);
+    expect(result?.templateId).toBe("minimal");
+    expect(result?.skills).toEqual([]);
+    for (const key of ["coverLetter", "shareId", "anonId", "userId", "updatedAt", "_id"]) {
+      expect(result).not.toHaveProperty(key);
+    }
   });
 });
 
@@ -1423,6 +1496,20 @@ describe("dashboard functions (signed-in only)", () => {
     expect(result).toEqual([{ _id: "6740000000000000000000a1" }]);
   });
 
+  // Spec 0009, AC-6: the cards render a full thumbnail, so only the fields
+  // no card reads are left out.
+  it("listUserResumes leaves out the fields no dashboard card reads", async () => {
+    vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
+    const q = queryMock([]);
+    vi.mocked(ResumeModel.find).mockReturnValue(q as never);
+
+    await service.listUserResumes();
+
+    expect(q.select).toHaveBeenCalledWith(
+      "-coverLetter -shareId -sharingEnabled -shareExpiresAt -anonId -archivedAt",
+    );
+  });
+
   it("listArchivedResumes returns an empty list when signed out", async () => {
     vi.mocked(getSession).mockResolvedValue(null);
     expect(await service.listArchivedResumes()).toEqual([]);
@@ -1438,6 +1525,16 @@ describe("dashboard functions (signed-in only)", () => {
       userId: "u1",
       archivedAt: mongoose.trusted({ $ne: null }),
     });
+  });
+
+  it("listArchivedResumes reads only what the archived summary shows", async () => {
+    vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
+    const q = queryMock([]);
+    vi.mocked(ResumeModel.find).mockReturnValue(q as never);
+
+    await service.listArchivedResumes();
+
+    expect(q.select).toHaveBeenCalledWith("_id name templateId updatedAt lastExportedAt");
   });
 
   it("createResume throws when signed out", async () => {

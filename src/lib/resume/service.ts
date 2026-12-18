@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { cacheLife } from "next/cache";
 import { cookies } from "next/headers";
 import { randomBytes, randomUUID } from "node:crypto";
 import "server-only";
@@ -23,7 +24,10 @@ import {
 import type { ImportedResume } from "@/lib/validations/ai";
 import { objectIdSchema } from "@/lib/validations/ids";
 import {
+  defaultLayoutSettings,
   defaultPersonalDetails,
+  defaultSectionOrder,
+  defaultTextSettings,
   safeLinkUrl,
   SECTION_CAPS,
   type CoverLetterInput,
@@ -631,22 +635,75 @@ export async function markResumeExported(resumeId: string) {
   await ResumeModel.updateOne(filter, { $set: { lastExportedAt: new Date() } });
 }
 
-// Public read — no auth. Only returns a resume matching shareId with
-// sharing currently enabled, so turning sharing off immediately 404s the
-// old link. Archived (soft-deleted) resumes are excluded too.
-export async function getSharedResume(shareId: string) {
+// Public read, no auth (spec 0009, AC-7). Two steps, so the live checks
+// are never cached:
+// 1. The gate, uncached: a resume matching shareId with sharing on, not
+//    archived and not expired, projected to _id and updatedAt. Turning
+//    sharing off, archiving or passing the expiry 404s the link on the
+//    very next request, on every instance.
+// 2. The full read, cached ('use cache', hours) and keyed by the resume id
+//    and updatedAt. Every write that changes what the page shows bumps
+//    updatedAt (service.updated-at.guard.test.ts), so an edit is a new key and
+//    shows on the next load. A cache hit skips the full read and the
+//    cleaning, so the stored HTML log fires only on a miss.
+export async function getSharedResume(shareId: string): Promise<SharedResume | null> {
   await connectToDatabase();
   // shareExpiresAt null means a link issued before expiry existed — those
   // keep working rather than breaking on deploy; every link issued since
   // carries a date and stops at it.
-  const resume = await ResumeModel.findOne({
+  const gate = await ResumeModel.findOne({
     shareId,
     sharingEnabled: true,
     archivedAt: null,
     $or: [{ shareExpiresAt: null }, { shareExpiresAt: mongoose.trusted({ $gt: new Date() }) }],
-  }).lean();
-  return cleanOnRead(resume, "getSharedResume");
+  })
+    .select("_id updatedAt")
+    .lean();
+  if (!gate) {
+    return null;
+  }
+  return readSharedResume(String(gate._id), gate.updatedAt?.toISOString() ?? "");
 }
+
+// The cached half. Reads by _id only: the gate above already decided the
+// link is live. The result is cleaned (spec 0004), stripped of the hidden
+// private fields (spec 0003, AC-1) and plain JSON, so the cache holds no
+// ObjectId or Date and nothing a visitor must not get.
+async function readSharedResume(resumeId: string, updatedAt: string) {
+  "use cache";
+  cacheLife("hours");
+  // updatedAt is only part of the cache key; the read does not need it.
+  void updatedAt;
+  await connectToDatabase();
+  const resume = cleanOnRead(
+    await ResumeModel.findOne({ _id: resumeId }).lean(),
+    "getSharedResume",
+  );
+  if (!resume) {
+    return null;
+  }
+  const shared = {
+    personalDetails: toSharedPersonalDetails(resolvePersonalDetails(resume.personalDetails)),
+    links: resolveLinks(resume),
+    employment: resume.employment ?? [],
+    education: resume.education ?? [],
+    skills: resume.skills ?? [],
+    skillsShowLevel: resume.skillsShowLevel ?? true,
+    languages: resume.languages ?? [],
+    languagesShowLevel: resume.languagesShowLevel ?? true,
+    customSections: resume.customSections ?? [],
+    sectionOrder: resume.sectionOrder ?? defaultSectionOrder,
+    templateId: resume.templateId ?? "minimal",
+    accentColor: resume.accentColor ?? null,
+    textSettings: resume.textSettings ?? defaultTextSettings,
+    layoutSettings: resume.layoutSettings ?? defaultLayoutSettings,
+  };
+  // Round trip through JSON: subdocument ObjectIds become strings and any
+  // Date an ISO string, so the cached value is plain data.
+  return JSON.parse(JSON.stringify(shared)) as typeof shared;
+}
+
+export type SharedResume = NonNullable<Awaited<ReturnType<typeof readSharedResume>>>;
 
 // Durable half of the undo story — a separate, self-purging (TTL-indexed)
 // collection rather than a field on the resume itself. Fire-and-forget:
@@ -837,13 +894,20 @@ async function requireSignedInUserId(): Promise<string> {
   return session.user.id;
 }
 
+const DASHBOARD_EXCLUDED_FIELDS =
+  "-coverLetter -shareId -sharingEnabled -shareExpiresAt -anonId -archivedAt";
+
 export async function listUserResumes() {
   const session = await getSession();
   if (!session?.user) {
     return [];
   }
   await connectToDatabase();
+  // Served by user_active_updated, filter and sort (spec 0009, AC-6). The
+  // cards render a full thumbnail, so only the fields no card reads are
+  // left out.
   const resumes = await ResumeModel.find({ userId: session.user.id, archivedAt: null })
+    .select(DASHBOARD_EXCLUDED_FIELDS)
     .sort({ updatedAt: -1 })
     .lean();
   return resumes.map((resume) => cleanOnRead(resume, "listUserResumes")!);
@@ -855,7 +919,9 @@ export async function listArchivedResumes() {
     return [];
   }
   await connectToDatabase();
+  // Only what listArchivedResumesAction's summary reads (spec 0009, AC-6).
   return ResumeModel.find({ userId: session.user.id, archivedAt: mongoose.trusted({ $ne: null }) })
+    .select("_id name templateId updatedAt lastExportedAt")
     .sort({ archivedAt: -1 })
     .lean();
 }

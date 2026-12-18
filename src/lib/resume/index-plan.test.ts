@@ -59,9 +59,10 @@ describe("planIndexChanges", () => {
         { kind: "create", index: byName("archived_ttl"), reason: "replaces archivedAt_1" },
         { kind: "create", index: byName("anon_draft_ttl"), reason: "missing" },
         { kind: "create", index: byName("photo_pathname_1"), reason: "missing" },
+        { kind: "create", index: byName("user_active_updated"), reason: "missing" },
       ]),
     );
-    expect(changes).toHaveLength(4);
+    expect(changes).toHaveLength(5);
     expect(notes).toEqual([]);
   });
 

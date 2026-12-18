@@ -43,9 +43,33 @@ _Steps derived from spec 0009 acceptance criteria. `/check verify` runs these; `
 - [ ] Render count and last use live on `globalThis.__jovraWarmBrowser`; with a page route and a route handler in one instance, still one browser → AC-8
 - [ ] The PDF route's page format, margin and file name come from the projected lookup (`getExportTarget`), not a full read; a resume with no name downloads as `resume.pdf` → AC-11
 
+## Slices 5 and 6: dashboard index and projection, share page cache
+
+### UI / manual
+
+- [ ] Sign in with a few resumes, open `/dashboard` → every card shows its thumbnail, name, edit and export dates as before → AC-6
+- [ ] Open the Recently deleted list → archived resumes show with their name and dates → AC-6
+- [ ] Share a resume, open the link signed out twice, then turn sharing off in the builder → the next load shows the not found page → AC-7
+- [ ] Share again, open the link, edit the name in the builder, reload the link → the new name shows → AC-7
+- [ ] Share a resume with a hidden date of birth, marital status and photo, view the page source → none of the three is in it → AC-7
+
+### Commands
+
+- [x] `pnpm exec playwright test e2e/dashboard-index.spec.ts` → the dashboard query scans `user_active_updated`, no `SORT` stage → AC-6 (2026-12-18)
+- [x] `pnpm exec playwright test e2e/sharing.spec.ts` → unshare, archive and expiry 404 a cached page on the next request; an edit shows on the next load → AC-7 (2026-12-18)
+- [x] `pnpm test:visual e2e/visual/pages.visual.spec.ts` → dashboard and shared resume screenshots unchanged → AC-6, AC-7 (9 of 9, 2026-12-18)
+- [x] `pnpm db:resume-indexes` on `jovra_preprod` (report only) → lists `--apply would ... create user_active_updated`; then the owner runs it with `--apply` before merge → AC-6 (owner, 2026-12-18: created, done)
+- [ ] `pnpm baseline:compare` → the `/dashboard` and `/r/[shareId]` last byte rows, compared with the baseline → AC-6, AC-7, AC-12
+
+### Value sourcing
+
+- [ ] Share cache key: open a shared page, change a field the page does not show through a normal save (bumps `updatedAt`) → the next load reads again (one `getSharedResume` stored HTML log at most on a dirty row, only on a miss) → AC-7
+- [ ] Share expiry: a link whose `shareExpiresAt` passes while its page is cached → the next load is not found, because expiry is checked in the uncached gate → AC-7
+
 ## Acceptance criteria coverage
 
 - AC-1: slice 1 commands and value sourcing steps
 - AC-2: slice 1 compare steps and the recorded baseline
 - AC-8, AC-9, AC-11: slice 2 steps
-- AC-3 to AC-7, AC-10, AC-12: steps added as their slices land
+- AC-6, AC-7: slices 5 and 6 steps
+- AC-3 to AC-5, AC-10, AC-12: steps added as their slices land

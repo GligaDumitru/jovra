@@ -262,6 +262,10 @@ export const ARCHIVED_RESUME_RETENTION_SECONDS = 30 * DAY_SECONDS;
 export const ANON_DRAFT_RETENTION_SECONDS = 90 * DAY_SECONDS;
 
 resumeSchema.index({ userId: 1 }, { name: "userId_1" });
+// The dashboard list: a user's active resumes, newest first, filter and
+// sort from one index (spec 0009, AC-6). userId_1 stays for the other
+// lookups by owner.
+resumeSchema.index({ userId: 1, archivedAt: 1, updatedAt: -1 }, { name: "user_active_updated" });
 resumeSchema.index({ anonId: 1 }, { name: "anonId_1" });
 // Sparse, with no `default` on the field (see shareId above).
 resumeSchema.index({ shareId: 1 }, { name: "shareId_1", unique: true, sparse: true });
