@@ -6,7 +6,7 @@ _Steps derived from spec 0009 acceptance criteria. `/check verify` runs these; `
 
 Slices 2 to 6 are merged (PR #222, with the fix for a browser stuck opening a context). The 2026-12-18 verify run was BLOCKED only on the steps still unticked below. To continue:
 
-1. On a steady wifi connection, on `main`: run `pnpm baseline` (records `docs/audit/baseline.json` and `baseline.md` again; the copies in the working tree were recorded on the old branch), check CI is green on that commit, commit the baseline. This closes the slice 1 record step (AC-1, AC-2).
+1. On home wifi, on `main`: first `git restore docs/audit/baseline.*` (the uncommitted copies are a skewed phone hotspot run, never commit them), then run `pnpm baseline`. Sanity check the medians against the wifi trial (dashboard about 157 ms, builder 187, share 91, PDF 3000, DOCX 270, autosave 167). Commit it from a `main` commit with green CI. This closes the slice 1 record step (AC-1, AC-2). Note: PR #222 merged before this baseline, so the baseline now measures the faster code; the before numbers for AC-12 are the wifi trial medians above.
 2. Run `pnpm baseline:compare` for the three compare rows (PDF export, `/dashboard`, `/r/[shareId]`). On 2026-12-18 it failed with `querySrv ECONNREFUSED` (no Atlas DNS on that network).
 3. Run `/check verify performance server and data` again for what is left: the slice 1 baseline steps, the compare rows, and the two value sourcing checks not yet watched at runtime (one browser per instance on `globalThis`, and the share cache log count).
 4. Then `/test performance server and data` and `/document performance server and data`; the close out row (AC-12) in `docs/scope/scope.md` follows.
