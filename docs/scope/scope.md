@@ -9,26 +9,26 @@ _These are recommendations to keep the audit orderly, not requirements. Skip any
 
 ## At a glance
 
-| #   | Feature                                         | Phase       | Status   |
-| --- | ----------------------------------------------- | ----------- | -------- |
-| A   | Accounts and sign in                            | Existing    | existing |
-| B   | Resume and cover letter builder                 | Existing    | existing |
-| C   | Export (PDF, DOCX) and sharing                  | Existing    | existing |
-| D   | Import, photo upload, AI tools                  | Existing    | existing |
-| E   | Dashboard, onboarding, marketing, i18n          | Existing    | existing |
-| 1   | Audit baseline and safety net                   | Foundation  | done     |
-| 2   | Security: auth and sessions                     | Security    | done     |
-| 3   | Security: resume data access and server actions | Security    | done     |
-| 4   | Security: user HTML, rich text, validation      | Security    | done     |
-| 5   | Security: uploads, import, photo                | Security    | done     |
-| 6   | Security: export pipeline                       | Security    | done     |
-| 7   | Security: AI features                           | Security    | done     |
-| 8   | Security: HTTP surface, config, dependencies    | Security    | done     |
-| 9   | Performance: server and data                    | Performance | planned  |
-| 10  | Performance: client and bundle                  | Performance | planned  |
-| 11  | Quality: server logic                           | Quality     | planned  |
-| 12  | Quality: builder UI and preview                 | Quality     | planned  |
-| 13  | Quality: remaining UI                           | Quality     | planned  |
+| #   | Feature                                         | Phase       | Status      |
+| --- | ----------------------------------------------- | ----------- | ----------- |
+| A   | Accounts and sign in                            | Existing    | existing    |
+| B   | Resume and cover letter builder                 | Existing    | existing    |
+| C   | Export (PDF, DOCX) and sharing                  | Existing    | existing    |
+| D   | Import, photo upload, AI tools                  | Existing    | existing    |
+| E   | Dashboard, onboarding, marketing, i18n          | Existing    | existing    |
+| 1   | Audit baseline and safety net                   | Foundation  | done        |
+| 2   | Security: auth and sessions                     | Security    | done        |
+| 3   | Security: resume data access and server actions | Security    | done        |
+| 4   | Security: user HTML, rich text, validation      | Security    | done        |
+| 5   | Security: uploads, import, photo                | Security    | done        |
+| 6   | Security: export pipeline                       | Security    | done        |
+| 7   | Security: AI features                           | Security    | done        |
+| 8   | Security: HTTP surface, config, dependencies    | Security    | done        |
+| 9   | Performance: server and data                    | Performance | in-progress |
+| 10  | Performance: client and bundle                  | Performance | planned     |
+| 11  | Quality: server logic                           | Quality     | planned     |
+| 12  | Quality: builder UI and preview                 | Quality     | planned     |
+| 13  | Quality: remaining UI                           | Quality     | planned     |
 
 ## Already built (context)
 
@@ -215,12 +215,23 @@ Headers and CSP, env handling, rate limiting by IP, JSON route error handling, c
 
 ## Performance
 
-### 9. Performance: server and data · needs a decision
+### 9. Performance: server and data · in-progress
 
 Database queries and indexes, caching with `cacheComponents`, server action and export latency.
 **Done when:** slow queries have indexes or are reshaped; export and builder load times beat the baseline from section 1.
+**Spec:** [0009](../specs/0009-speed-up-server-data/index.md) · code in `scripts/baseline/`, `src/lib/pdf/`, `src/proxy.ts`, `src/auth.ts`, `src/auth.config.ts`, `src/lib/db.ts`, `src/lib/resume/service.ts`, `src/app/actions/resume.ts`, `src/app/builder/`, `src/app/r/`, `src/models/Resume.ts`, `scripts/db/`
 
-- [ ] Design it (spec): `/architect performance server and data`
+- [x] Design it (spec): `/architect performance server and data`
+- [ ] Build it: `/develop performance server and data`
+  - [ ] Server timings in the baseline, new baseline recorded on `main`, AC-1, AC-2
+  - [ ] PDF thread: warm Chromium per instance, context per export, faster page wait, `_id` only lookup, preview photo export, AC-8, AC-9, AC-11
+  - [ ] Request path and builder writes: light proxy config, pool settings, one trip autosave, anon cookie cleared after claim, AC-3, AC-4, AC-5, AC-10
+  - [ ] Dashboard index and projection (owner runs `--apply` on `jovra_preprod`), share page gate plus cache, AC-6, AC-7
+  - [ ] Close out: full suites, baseline compare, production PDF before and after, AC-12
+- [ ] Verify it: `/check verify performance server and data`
+- [ ] Test it: `/test performance server and data`
+- [ ] Review it (fresh model): `/check review performance server and data`
+- [ ] Document it: `/document performance server and data`
 
 ### 10. Performance: client and bundle · needs a decision
 
@@ -257,6 +268,8 @@ Dashboard, onboarding, marketing, account and shared UI. Coordinate with the pla
 - **Unique anon draft index** (from spec 0003): two concurrent first saves from one anon cookie can create two drafts; add a unique partial index on `anonId` once the index script shows no live duplicates.
 - **Caps on AI import** (from spec 0003): `createResumeFromImport` writes AI output without the section 3 entry caps; apply them in section 5, together with the 20,000 character HTML cap from spec 0004.
 - **AI privacy** (from spec 0007): zero data retention for model calls through the AI Gateway if the provider and plan allow it, and a privacy policy page naming the AI provider (the upload dialog links one that does not exist).
+- **Lighter dashboard cards** (from spec 0009): cards render full resume thumbnails, so the list read cannot be trimmed further without a UI change; fits section 10 or 12.
+- **Index script coverage** (from spec 0009): `pnpm db:resume-indexes` does not list the `deleteddresumeentries` and `ratelimits` indexes; fits section 11.
 - **Account controls** (from spec 0002): delete my account, sign out everywhere, and change password while signed in. New features, so outside this audit.
 
 ## Legend
