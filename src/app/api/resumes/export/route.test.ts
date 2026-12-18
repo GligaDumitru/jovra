@@ -18,7 +18,7 @@ vi.mock("@/lib/rate-limit", () => ({
   rateLimitResponse: vi.fn(),
 }));
 vi.mock("@/lib/resume/service", () => ({
-  getActiveResume: vi.fn(),
+  getExportTarget: vi.fn(),
   markResumeExported: vi.fn(),
 }));
 
@@ -29,7 +29,7 @@ import { getSession } from "@/lib/auth/dal";
 import { acquireExportLease, releaseExportLease } from "@/lib/pdf/export-lease";
 import { renderPdf } from "@/lib/pdf/render-pdf";
 import { consumeRateLimit, rateLimitResponse, refundRateLimit } from "@/lib/rate-limit";
-import { getActiveResume, markResumeExported } from "@/lib/resume/service";
+import { getExportTarget, markResumeExported } from "@/lib/resume/service";
 
 const EXPORTED_ID = "6740000000000000000000c1";
 const REQUESTED_ID = "6740000000000000000000b2";
@@ -58,30 +58,30 @@ beforeEach(() => {
 describe("GET /api/resumes/export", () => {
   // covers: AC-11
   it("stamps the resume it actually exported when no id is in the query string", async () => {
-    vi.mocked(getActiveResume).mockResolvedValue(resume() as never);
+    vi.mocked(getExportTarget).mockResolvedValue(resume() as never);
 
     const response = await GET(new Request("http://localhost/api/resumes/export"));
 
     expect(response.status).toBe(200);
-    expect(getActiveResume).toHaveBeenCalledWith(undefined);
+    expect(getExportTarget).toHaveBeenCalledWith(undefined);
     expect(markResumeExported).toHaveBeenCalledWith(EXPORTED_ID);
   });
 
   // covers: AC-11
   it("stamps the resolved document id, not the raw query parameter", async () => {
-    vi.mocked(getActiveResume).mockResolvedValue(
+    vi.mocked(getExportTarget).mockResolvedValue(
       resume({ _id: { toString: () => EXPORTED_ID } }) as never,
     );
 
     await GET(new Request(`http://localhost/api/resumes/export?resumeId=${REQUESTED_ID}`));
 
-    expect(getActiveResume).toHaveBeenCalledWith(REQUESTED_ID);
+    expect(getExportTarget).toHaveBeenCalledWith(REQUESTED_ID);
     expect(markResumeExported).toHaveBeenCalledWith(EXPORTED_ID);
   });
 
   // covers: AC-5, spec 0006 AC-14
   it("returns the 404 JSON for a malformed id, the same as an unknown one, and renders nothing", async () => {
-    vi.mocked(getActiveResume).mockResolvedValue(null);
+    vi.mocked(getExportTarget).mockResolvedValue(null);
 
     const response = await GET(new Request("http://localhost/api/resumes/export?resumeId=zzz"));
 
@@ -95,7 +95,7 @@ describe("GET /api/resumes/export", () => {
   });
 
   it("points the print page at the requested resume and forwards the caller's cookie", async () => {
-    vi.mocked(getActiveResume).mockResolvedValue(resume() as never);
+    vi.mocked(getExportTarget).mockResolvedValue(resume() as never);
 
     await GET(new Request(`http://localhost/api/resumes/export?resumeId=${REQUESTED_ID}`));
 
@@ -109,7 +109,7 @@ describe("GET /api/resumes/export", () => {
   });
 
   it("uses the stored page format and converts a custom margin from inches to pixels", async () => {
-    vi.mocked(getActiveResume).mockResolvedValue(
+    vi.mocked(getExportTarget).mockResolvedValue(
       resume({ layoutSettings: { pageFormat: "letter", marginTopBottom: 0.5 } }) as never,
     );
 
@@ -125,7 +125,7 @@ describe("GET /api/resumes/export", () => {
   });
 
   it("returns the PDF as a download named after the resume", async () => {
-    vi.mocked(getActiveResume).mockResolvedValue(resume() as never);
+    vi.mocked(getExportTarget).mockResolvedValue(resume() as never);
 
     const response = await GET(new Request("http://localhost/api/resumes/export"));
 
@@ -136,7 +136,7 @@ describe("GET /api/resumes/export", () => {
   });
 
   it("still returns the PDF when stamping the export fails", async () => {
-    vi.mocked(getActiveResume).mockResolvedValue(resume() as never);
+    vi.mocked(getExportTarget).mockResolvedValue(resume() as never);
     vi.mocked(markResumeExported).mockRejectedValue(new Error("db down"));
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
 
@@ -155,7 +155,7 @@ describe("GET /api/resumes/export", () => {
 
     expect(response.status).toBe(429);
     expect(rateLimitResponse).toHaveBeenCalledWith(limited);
-    expect(getActiveResume).not.toHaveBeenCalled();
+    expect(getExportTarget).not.toHaveBeenCalled();
     expect(renderPdf).not.toHaveBeenCalled();
   });
 
@@ -170,13 +170,13 @@ describe("GET /api/resumes/export", () => {
     expect(response.status).toBe(403);
     expect(await response.json()).toEqual({ error: "cross_site" });
     expect(consumeRateLimit).not.toHaveBeenCalled();
-    expect(getActiveResume).not.toHaveBeenCalled();
+    expect(getExportTarget).not.toHaveBeenCalled();
     expect(renderPdf).not.toHaveBeenCalled();
   });
 
   // covers: spec 0006 AC-2
   it("charges a signed in caller's PDF to the export bucket on their account", async () => {
-    vi.mocked(getActiveResume).mockResolvedValue(resume() as never);
+    vi.mocked(getExportTarget).mockResolvedValue(resume() as never);
 
     await GET(new Request("http://localhost/api/resumes/export"));
 
@@ -185,7 +185,7 @@ describe("GET /api/resumes/export", () => {
 
   // covers: spec 0006 AC-14 (changed from a refund on 2026-12-16)
   it("keeps the unit when no resume is found, and takes no lease", async () => {
-    vi.mocked(getActiveResume).mockResolvedValue(null);
+    vi.mocked(getExportTarget).mockResolvedValue(null);
 
     await GET(new Request("http://localhost/api/resumes/export?resumeId=zzz"));
 
@@ -196,7 +196,7 @@ describe("GET /api/resumes/export", () => {
 
   // covers: spec 0006 AC-15
   it("answers 503 busy and renders nothing while two renders hold the instance", async () => {
-    vi.mocked(getActiveResume).mockResolvedValue(resume() as never);
+    vi.mocked(getExportTarget).mockResolvedValue(resume() as never);
     const far = Date.now() + 60_000;
     globalThis.__jovraRenderSlots = [
       { id: Symbol("a"), expiresAt: far },
@@ -217,7 +217,7 @@ describe("GET /api/resumes/export", () => {
 
   // covers: spec 0006 AC-4
   it("holds the caller's lease around the render and releases it after", async () => {
-    vi.mocked(getActiveResume).mockResolvedValue(resume() as never);
+    vi.mocked(getExportTarget).mockResolvedValue(resume() as never);
 
     await GET(new Request("http://localhost/api/resumes/export"));
 

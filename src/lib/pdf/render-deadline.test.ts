@@ -3,10 +3,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BROWSER_CLOSE_MS, EXPORT_DEADLINE_MS, withRenderDeadline } from "./render-deadline";
 import { RenderTimeoutError } from "./render-timeout";
 
-function fakeBrowser({ closeHangs = false } = {}) {
-  const kill = vi.fn(() => true);
-  const close = vi.fn(() => (closeHangs ? new Promise<void>(() => {}) : Promise.resolve()));
-  return { close, kill, process: () => ({ kill }) };
+// A render's lease on the shared browser: its context and how to end it.
+function fakeLease({ closeHangs = false, closeFails = false } = {}) {
+  const context = { id: "context" };
+  const close = vi.fn(() =>
+    closeHangs
+      ? new Promise<void>(() => {})
+      : closeFails
+        ? Promise.reject(new Error("gone"))
+        : Promise.resolve(),
+  );
+  return { context, close, kill: vi.fn(), release: vi.fn() };
 }
 
 const never = () => new Promise<never>(() => {});
@@ -20,66 +27,81 @@ afterEach(() => {
 });
 
 describe("withRenderDeadline", () => {
-  // covers: spec 0006 AC-5
-  it("returns the render's result and closes the browser without killing it", async () => {
-    const browser = fakeBrowser();
+  // covers: spec 0006 AC-5, spec 0009 AC-8
+  it("returns the render's result, closes its context and gives the browser back", async () => {
+    const lease = fakeLease();
+    const run = vi.fn(() => Promise.resolve("pdf"));
 
-    const result = await withRenderDeadline(
-      () => Promise.resolve(browser),
-      () => Promise.resolve("pdf"),
-    );
+    const result = await withRenderDeadline(() => Promise.resolve(lease), run);
 
     expect(result).toBe("pdf");
-    expect(browser.close).toHaveBeenCalledTimes(1);
-    expect(browser.kill).not.toHaveBeenCalled();
+    expect(run).toHaveBeenCalledWith(lease.context);
+    expect(lease.close).toHaveBeenCalledTimes(1);
+    expect(lease.release).toHaveBeenCalledTimes(1);
+    expect(lease.kill).not.toHaveBeenCalled();
   });
 
   // covers: spec 0006 AC-5
-  it("gives the launch the whole deadline as its own timeout", async () => {
-    const launch = vi.fn(() => Promise.resolve(fakeBrowser()));
+  it("gives the open the whole deadline as its own timeout", async () => {
+    const open = vi.fn(() => Promise.resolve(fakeLease()));
 
-    await withRenderDeadline(launch, () => Promise.resolve("pdf"));
+    await withRenderDeadline(open, () => Promise.resolve("pdf"));
 
-    expect(launch).toHaveBeenCalledWith(EXPORT_DEADLINE_MS);
+    expect(open).toHaveBeenCalledWith(EXPORT_DEADLINE_MS);
     expect(EXPORT_DEADLINE_MS).toBe(45_000);
   });
 
-  // covers: spec 0006 AC-5
-  it("kills a render whose page never becomes ready at the deadline", async () => {
-    const browser = fakeBrowser();
+  // covers: spec 0009 AC-8: at the deadline the context closes, the browser lives
+  it("closes only the context of a render that hangs past the deadline", async () => {
+    const lease = fakeLease();
 
-    const rendering = withRenderDeadline(() => Promise.resolve(browser), never);
+    const rendering = withRenderDeadline(() => Promise.resolve(lease), never);
     const outcome = expect(rendering).rejects.toBeInstanceOf(RenderTimeoutError);
     await vi.advanceTimersByTimeAsync(EXPORT_DEADLINE_MS);
     await outcome;
 
-    expect(browser.kill).toHaveBeenCalledWith("SIGKILL");
-    expect(browser.close).toHaveBeenCalled();
+    expect(lease.close).toHaveBeenCalled();
+    expect(lease.kill).not.toHaveBeenCalled();
+    expect(lease.release).toHaveBeenCalled();
+  });
+
+  // covers: spec 0009 AC-8
+  it("kills the browser when the context close hangs past its bound", async () => {
+    const lease = fakeLease({ closeHangs: true });
+
+    const rendering = withRenderDeadline(() => Promise.resolve(lease), never);
+    const outcome = expect(rendering).rejects.toBeInstanceOf(RenderTimeoutError);
+    await vi.advanceTimersByTimeAsync(EXPORT_DEADLINE_MS + BROWSER_CLOSE_MS);
+    await outcome;
+
+    expect(lease.kill).toHaveBeenCalledTimes(1);
+    expect(lease.release).toHaveBeenCalled();
+  });
+
+  // covers: spec 0009 AC-8: a close that throws means the context is gone
+  it("does not kill the browser when the context close throws", async () => {
+    const lease = fakeLease({ closeFails: true });
+
+    await expect(
+      withRenderDeadline(
+        () => Promise.resolve(lease),
+        () => Promise.resolve("pdf"),
+      ),
+    ).resolves.toBe("pdf");
+
+    expect(lease.kill).not.toHaveBeenCalled();
+    expect(lease.release).toHaveBeenCalled();
   });
 
   // covers: spec 0006 AC-5
-  it("kills the process when close() hangs past its bound", async () => {
-    const browser = fakeBrowser({ closeHangs: true });
-
-    const rendering = withRenderDeadline(
-      () => Promise.resolve(browser),
-      () => Promise.resolve("pdf"),
-    );
-    await vi.advanceTimersByTimeAsync(BROWSER_CLOSE_MS);
-
-    await expect(rendering).resolves.toBe("pdf");
-    expect(browser.kill).toHaveBeenCalledWith("SIGKILL");
-  });
-
-  // covers: spec 0006 AC-5
-  it("times out a launch that never finishes, and kills the browser when it arrives late", async () => {
-    let arrive: (browser: ReturnType<typeof fakeBrowser>) => void = () => {};
-    const late = fakeBrowser();
+  it("times out an open that never finishes, and closes the context when it arrives late", async () => {
+    let arrive: (lease: ReturnType<typeof fakeLease>) => void = () => {};
+    const late = fakeLease();
     const run = vi.fn(() => Promise.resolve("pdf"));
 
     const rendering = withRenderDeadline(
       () =>
-        new Promise<ReturnType<typeof fakeBrowser>>((resolve) => {
+        new Promise<ReturnType<typeof fakeLease>>((resolve) => {
           arrive = resolve;
         }),
       run,
@@ -92,41 +114,41 @@ describe("withRenderDeadline", () => {
     await vi.advanceTimersByTimeAsync(0);
 
     expect(run).not.toHaveBeenCalled();
-    expect(late.kill).toHaveBeenCalledWith("SIGKILL");
     expect(late.close).toHaveBeenCalled();
+    expect(late.release).toHaveBeenCalled();
   });
 
   // covers: spec 0006 AC-5
   it("turns a puppeteer TimeoutError from a step into a RenderTimeoutError", async () => {
-    const browser = fakeBrowser();
+    const lease = fakeLease();
     const stepTimeout = Object.assign(new Error("Navigation timeout"), { name: "TimeoutError" });
 
     await expect(
       withRenderDeadline(
-        () => Promise.resolve(browser),
+        () => Promise.resolve(lease),
         () => Promise.reject(stepTimeout),
       ),
     ).rejects.toBeInstanceOf(RenderTimeoutError);
-    // Not past the deadline, so a normal close is enough.
-    expect(browser.kill).not.toHaveBeenCalled();
-    expect(browser.close).toHaveBeenCalled();
+    expect(lease.kill).not.toHaveBeenCalled();
+    expect(lease.close).toHaveBeenCalled();
   });
 
   // covers: spec 0006 AC-5
-  it("passes any other error through and still closes the browser", async () => {
-    const browser = fakeBrowser();
+  it("passes any other error through and still closes the context", async () => {
+    const lease = fakeLease();
 
     await expect(
       withRenderDeadline(
-        () => Promise.resolve(browser),
+        () => Promise.resolve(lease),
         () => Promise.reject(new RangeError("bad page")),
       ),
     ).rejects.toBeInstanceOf(RangeError);
-    expect(browser.close).toHaveBeenCalled();
+    expect(lease.close).toHaveBeenCalled();
+    expect(lease.release).toHaveBeenCalled();
   });
 
   // covers: spec 0006 AC-5
-  it("passes a failed launch through with no browser to close", async () => {
+  it("passes a failed launch through with nothing to close", async () => {
     await expect(
       withRenderDeadline(
         () => Promise.reject(new Error("no chromium")),
@@ -138,26 +160,10 @@ describe("withRenderDeadline", () => {
   // covers: spec 0006 AC-5
   it("leaves no timer behind once the render ends", async () => {
     await withRenderDeadline(
-      () => Promise.resolve(fakeBrowser()),
+      () => Promise.resolve(fakeLease()),
       () => Promise.resolve("pdf"),
     );
 
     expect(vi.getTimerCount()).toBe(0);
-  });
-
-  it("survives a process that is already gone", async () => {
-    const browser = {
-      close: vi.fn(() => Promise.resolve()),
-      process: () => ({
-        kill: () => {
-          throw new Error("ESRCH");
-        },
-      }),
-    };
-
-    const rendering = withRenderDeadline(() => Promise.resolve(browser), never);
-    const outcome = expect(rendering).rejects.toBeInstanceOf(RenderTimeoutError);
-    await vi.advanceTimersByTimeAsync(EXPORT_DEADLINE_MS);
-    await outcome;
   });
 });

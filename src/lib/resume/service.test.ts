@@ -87,6 +87,54 @@ beforeEach(() => {
   vi.resetAllMocks();
 });
 
+// covers: spec 0009 AC-11
+describe("getExportTarget", () => {
+  const FIELDS =
+    "_id layoutSettings.pageFormat layoutSettings.marginTopBottom personalDetails.fullName";
+
+  it("reads only the fields a PDF export needs, with the same ownership filter", async () => {
+    vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
+    const q = queryMock({ _id: "6740000000000000000000a1" });
+    vi.mocked(ResumeModel.findOne).mockReturnValue(q as never);
+
+    const result = await service.getExportTarget("6740000000000000000000a1");
+
+    expect(ResumeModel.findOne).toHaveBeenCalledWith({
+      _id: "6740000000000000000000a1",
+      userId: "u1",
+      archivedAt: null,
+    });
+    expect(q.select).toHaveBeenCalledWith(FIELDS);
+    expect(result).toEqual({ _id: "6740000000000000000000a1" });
+  });
+
+  it("projects the newest resume and the anon draft the same way", async () => {
+    vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
+    const newest = queryMock(null);
+    vi.mocked(ResumeModel.findOne).mockReturnValue(newest as never);
+    await service.getExportTarget();
+    expect(newest.sort).toHaveBeenCalledWith({ updatedAt: -1 });
+    expect(newest.select).toHaveBeenCalledWith(FIELDS);
+
+    vi.mocked(getSession).mockResolvedValue(null);
+    vi.mocked(cookies).mockResolvedValue(cookieJar({ jovra_anon_draft: "anon-1" }) as never);
+    const anon = queryMock(null);
+    vi.mocked(ResumeModel.findOne).mockReturnValue(anon as never);
+    await service.getExportTarget();
+    expect(ResumeModel.findOne).toHaveBeenLastCalledWith({ anonId: "anon-1" });
+    expect(anon.select).toHaveBeenCalledWith(FIELDS);
+  });
+
+  it("returns null for a malformed id without reading", async () => {
+    vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
+
+    expect(await service.getExportTarget("not-an-id")).toBeNull();
+    expect(ResumeModel.findOne).not.toHaveBeenCalled();
+  });
+});
+
 describe("getActiveResume", () => {
   it("returns null for a signed-out visitor with no anon-draft cookie", async () => {
     vi.mocked(getSession).mockResolvedValue(null);
@@ -133,6 +181,7 @@ describe("getActiveResume", () => {
 
     expect(ResumeModel.findOne).toHaveBeenCalledWith({ userId: "u1", archivedAt: null });
     expect(q.sort).toHaveBeenCalledWith({ updatedAt: -1 });
+    expect(q.select).not.toHaveBeenCalled();
     expect(result).toEqual({ _id: "latest" });
   });
 

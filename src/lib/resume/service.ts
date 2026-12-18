@@ -140,7 +140,8 @@ function cleanOnRead<T extends StoredHtmlFields & { _id: unknown }>(
 // to the signed-in user's most-recently-updated resume — never ambiguous
 // once someone has more than one. A malformed id (from a URL or a query
 // string) is the same "not found" as someone else's id, not a cast error.
-export async function getActiveResume(resumeId?: string) {
+// `fields` narrows the read to a projection; omitted, the whole document.
+async function findActiveResume(resumeId: string | undefined, fields?: string) {
   // Read the session (a dynamic API) before touching the DB, so Next
   // bails this route to dynamic rendering instead of hitting the DB at
   // build time.
@@ -150,20 +151,23 @@ export async function getActiveResume(resumeId?: string) {
   }
   await connectToDatabase();
 
+  const read = (filter: Record<string, unknown>, newest = false) => {
+    const query = ResumeModel.findOne(filter);
+    if (newest) {
+      query.sort({ updatedAt: -1 });
+    }
+    if (fields) {
+      query.select(fields);
+    }
+    return query.lean();
+  };
+
   if (session?.user) {
     await claimAnonDraftIfPresent(session.user.id);
     if (resumeId) {
-      const resume = await ResumeModel.findOne({
-        _id: resumeId,
-        userId: session.user.id,
-        archivedAt: null,
-      }).lean();
-      return cleanOnRead(resume, "getActiveResume");
+      return read({ _id: resumeId, userId: session.user.id, archivedAt: null });
     }
-    const newest = await ResumeModel.findOne({ userId: session.user.id, archivedAt: null })
-      .sort({ updatedAt: -1 })
-      .lean();
-    return cleanOnRead(newest, "getActiveResume");
+    return read({ userId: session.user.id, archivedAt: null }, true);
   }
 
   const anonId = (await cookies()).get(ANON_DRAFT_COOKIE)?.value;
@@ -171,7 +175,28 @@ export async function getActiveResume(resumeId?: string) {
     return null;
   }
 
-  return cleanOnRead(await ResumeModel.findOne({ anonId }).lean(), "getActiveResume");
+  return read({ anonId });
+}
+
+export async function getActiveResume(resumeId?: string) {
+  return cleanOnRead(await findActiveResume(resumeId), "getActiveResume");
+}
+
+// What a PDF export route needs before it renders (spec 0009, AC-11): proof
+// the resume exists for this caller, plus the page settings and the name
+// for the file. The print page does the full read. Carries no stored HTML,
+// so there is nothing to clean.
+export type ExportTarget = {
+  _id: mongoose.Types.ObjectId;
+  layoutSettings?: { pageFormat?: "a4" | "letter" | null; marginTopBottom?: number | null } | null;
+  personalDetails?: { fullName?: string | null } | null;
+};
+
+export async function getExportTarget(resumeId?: string): Promise<ExportTarget | null> {
+  return (await findActiveResume(
+    resumeId,
+    "_id layoutSettings.pageFormat layoutSettings.marginTopBottom personalDetails.fullName",
+  )) as ExportTarget | null;
 }
 
 // What the legacy no-id /builder routes redirect to for a signed-in

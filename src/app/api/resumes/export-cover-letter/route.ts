@@ -5,7 +5,7 @@ import { appUrl } from "@/lib/app-url";
 import { runExport } from "@/lib/pdf/export-guard";
 import { renderCookieHeader } from "@/lib/pdf/render-cookies";
 import { renderPdf } from "@/lib/pdf/render-pdf";
-import { getActiveResume, markResumeExported } from "@/lib/resume/service";
+import { getExportTarget, markResumeExported } from "@/lib/resume/service";
 
 // Same as app/api/resumes/export/route.ts (spec 0006, AC-5).
 export const maxDuration = 60;
@@ -18,7 +18,7 @@ export async function GET(request: Request) {
 
   return runExport(request, "cover_letter_pdf", {
     prepare: async () => {
-      const resume = await getActiveResume(resumeId);
+      const resume = await getExportTarget(resumeId);
       return resume
         ? { ok: true, value: resume }
         : {
@@ -47,7 +47,7 @@ export async function GET(request: Request) {
       });
       await markResumeExported(String(resume._id)).catch((error: unknown) => console.error(error));
 
-      const fullName = resume.personalDetails.fullName || "cover-letter";
+      const fullName = resume.personalDetails?.fullName || "cover-letter";
       return new Response(new Uint8Array(pdf), {
         headers: {
           "Content-Type": "application/pdf",
