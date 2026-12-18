@@ -32,6 +32,13 @@ const DENY_DOWNLOADS = { policy: "deny" } as const;
 // page.keyboard or CDP Input.dispatch*, which would grant a gesture.
 const POPUP_BLOCKER_ON = ["--disable-popup-blocking"];
 
+// @sparticuz/chromium runs Chromium as one process, and in that mode a
+// second browser context closes its page at once (TargetCloseError; the
+// package's README lists it). Every export needs its own context (spec
+// 0009, AC-8), so this one flag is dropped and Chromium runs its normal
+// processes.
+const SINGLE_PROCESS = "--single-process";
+
 // A preview sits behind Vercel's SSO protection, so the print page loads
 // only with the automation bypass header (spec 0008, AC-5).
 const BYPASS_HEADER = "x-vercel-protection-bypass";
@@ -58,7 +65,7 @@ async function launchBrowser(timeout: number): Promise<Browser> {
     const chromium = (await import("@sparticuz/chromium")).default;
     const puppeteer = await import("puppeteer-core");
     return puppeteer.launch({
-      args: chromium.args,
+      args: chromium.args.filter((arg) => arg !== SINGLE_PROCESS),
       executablePath: await chromium.executablePath(),
       headless: true,
       timeout,

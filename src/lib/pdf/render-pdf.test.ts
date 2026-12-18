@@ -392,8 +392,28 @@ describe("renderPdf popup blocker", () => {
     }
 
     expect(stub.launch).toHaveBeenLastCalledWith(
-      expect.objectContaining({ args: chromium.args, executablePath: "/tmp/chromium" }),
+      expect.objectContaining({
+        args: chromium.args.filter((arg) => arg !== "--single-process"),
+        executablePath: "/tmp/chromium",
+      }),
     );
+  });
+
+  // covers: spec 0009 AC-8: one process mode cannot open a context per export
+  it("drops only --single-process from chromium's flags on Vercel", async () => {
+    const chromium = (await import("@sparticuz/chromium")).default;
+    stub.env.VERCEL = "1";
+    stub.launch.mockClear();
+    try {
+      await renderPdf({ url: `${ORIGIN}/print/resume?resumeId=abc`, logFormat: "pdf" });
+    } finally {
+      stub.env.VERCEL = undefined;
+    }
+
+    const args = stub.launch.mock.calls.at(-1)?.[0].args as string[];
+    expect(chromium.args).toContain("--single-process");
+    expect(args).not.toContain("--single-process");
+    expect(args).toHaveLength(chromium.args.length - 1);
   });
 
   // covers: spec 0006 AC-13: a gesture would let a popup through the blocker
