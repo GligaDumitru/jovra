@@ -39,23 +39,41 @@ const stub = vi.hoisted(() => {
     setDefaultNavigationTimeout: vi.fn(),
     goto: vi.fn().mockResolvedValue(undefined),
     addStyleTag: vi.fn().mockResolvedValue(undefined),
-    waitForSelector: vi.fn().mockResolvedValue(undefined),
+    waitForFunction: vi.fn().mockResolvedValue(undefined),
     pdf: vi.fn().mockResolvedValue(Buffer.from("pdf")),
   };
-  const browser = {
+  // Each export gets its own context; the popup closer listens there.
+  const context = {
     newPage: vi.fn().mockResolvedValue(page),
     close: vi.fn().mockResolvedValue(undefined),
-    process: vi.fn(() => null),
     on: vi.fn((event: string, handler: (target: unknown) => void) => {
       if (event === "targetcreated") {
         targetHandlers.push(handler);
       }
     }),
   };
+  const browser = {
+    connected: true,
+    createBrowserContext: vi.fn().mockResolvedValue(context),
+    close: vi.fn().mockResolvedValue(undefined),
+    process: vi.fn(() => null),
+    once: vi.fn(),
+    on: vi.fn(),
+  };
   const launch = vi.fn<(options: Record<string, unknown>) => Promise<typeof browser>>(
     async () => browser,
   );
-  return { handlers, dialogHandlers, targetHandlers, ownTarget, env, page, browser, launch };
+  return {
+    handlers,
+    dialogHandlers,
+    targetHandlers,
+    ownTarget,
+    env,
+    page,
+    context,
+    browser,
+    launch,
+  };
 });
 
 vi.mock("@/lib/env", () => ({ env: stub.env }));
@@ -77,7 +95,9 @@ vi.mock("@sparticuz/chromium", async (importOriginal) => {
 vi.mock("@/lib/auth/security-log", () => ({ logSecurityEvent: vi.fn() }));
 
 import { logSecurityEvent } from "@/lib/auth/security-log";
+import { EXPORT_DEADLINE_MS } from "@/lib/pdf/render-deadline";
 import { renderPdf } from "@/lib/pdf/render-pdf";
+import { RenderTimeoutError } from "@/lib/pdf/render-timeout";
 
 const ORIGIN_HOST = "jovra.example.com";
 const ORIGIN = `https://${ORIGIN_HOST}`;
@@ -140,7 +160,11 @@ beforeEach(() => {
   stub.env.VERCEL_ENV = undefined;
   stub.env.VERCEL_URL = undefined;
   stub.env.VERCEL_AUTOMATION_BYPASS_SECRET = undefined;
+  // A fresh instance: no warm browser left over from the last test.
+  globalThis.__jovraWarmBrowser = undefined;
   stub.launch.mockClear();
+  stub.context.close.mockClear();
+  stub.browser.createBrowserContext.mockClear();
   stub.page.setExtraHTTPHeaders.mockClear();
   stub.dialogHandlers.length = 0;
   stub.targetHandlers.length = 0;
@@ -370,8 +394,28 @@ describe("renderPdf popup blocker", () => {
     }
 
     expect(stub.launch).toHaveBeenLastCalledWith(
-      expect.objectContaining({ args: chromium.args, executablePath: "/tmp/chromium" }),
+      expect.objectContaining({
+        args: chromium.args.filter((arg) => arg !== "--single-process"),
+        executablePath: "/tmp/chromium",
+      }),
     );
+  });
+
+  // covers: spec 0009 AC-8: one process mode cannot open a context per export
+  it("drops only --single-process from chromium's flags on Vercel", async () => {
+    const chromium = (await import("@sparticuz/chromium")).default;
+    stub.env.VERCEL = "1";
+    stub.launch.mockClear();
+    try {
+      await renderPdf({ url: `${ORIGIN}/print/resume?resumeId=abc`, logFormat: "pdf" });
+    } finally {
+      stub.env.VERCEL = undefined;
+    }
+
+    const args = stub.launch.mock.calls.at(-1)?.[0].args as string[];
+    expect(chromium.args).toContain("--single-process");
+    expect(args).not.toContain("--single-process");
+    expect(args).toHaveLength(chromium.args.length - 1);
   });
 
   // covers: spec 0006 AC-13: a gesture would let a popup through the blocker
@@ -525,5 +569,173 @@ describe("renderPdf preview bypass", () => {
     expect(logSecurityEvent).not.toHaveBeenCalledWith(
       expect.objectContaining({ event: "render_bypass_missing" }),
     );
+  });
+});
+
+// Spec 0009: one warm browser per instance, a context per export, and a
+// page wait that needs no fixed network quiet.
+describe("renderPdf warm browser", () => {
+  const url = `${ORIGIN}/print/resume?resumeId=abc`;
+
+  // covers: spec 0009 AC-8
+  it("reuses one browser for exports back to back, each in its own context", async () => {
+    await renderPdf({ url, cookieHeader: COOKIE, logFormat: "pdf" });
+    await renderPdf({ url, cookieHeader: "authjs.session-token=other", logFormat: "pdf" });
+
+    expect(stub.launch).toHaveBeenCalledTimes(1);
+    expect(stub.browser.createBrowserContext).toHaveBeenCalledTimes(2);
+    expect(stub.context.close).toHaveBeenCalledTimes(2);
+    expect(stub.browser.close).not.toHaveBeenCalled();
+  });
+
+  // covers: spec 0009 AC-8
+  it("denies downloads on each export's own context", async () => {
+    await renderPdf({ url, logFormat: "pdf" });
+
+    expect(stub.browser.createBrowserContext).toHaveBeenCalledWith({
+      downloadBehavior: { policy: "deny" },
+    });
+  });
+
+  // covers: spec 0009 AC-8: popups are closed per context, never browser wide
+  it("listens for popups on the context, not the browser", async () => {
+    await renderPdf({ url, logFormat: "pdf" });
+
+    expect(stub.context.on).toHaveBeenCalledWith("targetcreated", expect.any(Function));
+    expect(stub.browser.on).not.toHaveBeenCalledWith("targetcreated", expect.anything());
+  });
+
+  // covers: spec 0009 AC-8: a browser that hangs opening a context is
+  // killed at the deadline, so the next export launches a fresh one
+  it("kills a browser that never opens the context, and launches a fresh one next", async () => {
+    vi.useFakeTimers();
+    try {
+      const kill = vi.fn(() => true);
+      stub.browser.process.mockReturnValue({ kill } as never);
+      stub.browser.createBrowserContext.mockReturnValueOnce(new Promise<never>(() => {}));
+
+      const stuck = renderPdf({ url, logFormat: "pdf" });
+      const outcome = expect(stuck).rejects.toBeInstanceOf(RenderTimeoutError);
+      await vi.advanceTimersByTimeAsync(EXPORT_DEADLINE_MS);
+      await outcome;
+
+      expect(kill).toHaveBeenCalledWith("SIGKILL");
+
+      await renderPdf({ url, logFormat: "pdf" });
+      expect(stub.launch).toHaveBeenCalledTimes(2);
+    } finally {
+      stub.browser.process.mockReturnValue(null);
+      vi.useRealTimers();
+    }
+  });
+
+  // covers: spec 0009 AC-8: a launch that ends after the deadline is healthy,
+  // so it is given back, not killed, and the next export reuses it
+  it("keeps a browser whose launch finishes after the deadline", async () => {
+    vi.useFakeTimers();
+    try {
+      const kill = vi.fn(() => true);
+      stub.browser.process.mockReturnValue({ kill } as never);
+      let launched: (browser: typeof stub.browser) => void = () => {};
+      stub.launch.mockReturnValueOnce(
+        new Promise((resolve) => {
+          launched = resolve;
+        }),
+      );
+
+      const late = renderPdf({ url, logFormat: "pdf" });
+      const outcome = expect(late).rejects.toBeInstanceOf(RenderTimeoutError);
+      await vi.advanceTimersByTimeAsync(EXPORT_DEADLINE_MS);
+      await outcome;
+      launched(stub.browser);
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(kill).not.toHaveBeenCalled();
+      expect(stub.browser.createBrowserContext).not.toHaveBeenCalled();
+
+      await renderPdf({ url, logFormat: "pdf" });
+      expect(stub.launch).toHaveBeenCalledTimes(1);
+    } finally {
+      stub.browser.process.mockReturnValue(null);
+      vi.useRealTimers();
+    }
+  });
+
+  // covers: spec 0009 AC-8: once the context is open, a deadline during the
+  // render closes that context only; the open path never kills the browser
+  it("does not kill the browser when a render with an open context runs past the deadline", async () => {
+    vi.useFakeTimers();
+    try {
+      const kill = vi.fn(() => true);
+      stub.browser.process.mockReturnValue({ kill } as never);
+      stub.page.goto.mockReturnValueOnce(new Promise<never>(() => {}));
+
+      const slow = renderPdf({ url, logFormat: "pdf" });
+      const outcome = expect(slow).rejects.toBeInstanceOf(RenderTimeoutError);
+      await vi.advanceTimersByTimeAsync(EXPORT_DEADLINE_MS);
+      await outcome;
+
+      expect(stub.context.close).toHaveBeenCalledTimes(1);
+      expect(kill).not.toHaveBeenCalled();
+
+      await renderPdf({ url, logFormat: "pdf" });
+      expect(stub.launch).toHaveBeenCalledTimes(1);
+    } finally {
+      stub.browser.process.mockReturnValue(null);
+      vi.useRealTimers();
+    }
+  });
+
+  // covers: spec 0009 AC-9
+  it("navigates to load and waits for the settled sheet inside the 10 s bound", async () => {
+    await renderPdf({ url, logFormat: "pdf" });
+
+    expect(stub.page.goto).toHaveBeenLastCalledWith(url, {
+      waitUntil: "load",
+      timeout: 20_000,
+    });
+    expect(stub.page.waitForFunction).toHaveBeenLastCalledWith(expect.any(Function), {
+      timeout: 10_000,
+    });
+  });
+});
+
+// covers: spec 0009 AC-9: the check the page runs before pdf()
+describe("renderPdf sheet readiness", () => {
+  async function readinessCheck() {
+    await renderPdf({ url: `${ORIGIN}/print/resume?resumeId=abc`, logFormat: "pdf" });
+    return stub.page.waitForFunction.mock.calls.at(-1)?.[0] as () => Promise<boolean>;
+  }
+
+  function withDocument(sheet: { querySelectorAll: () => { complete: boolean }[] } | null) {
+    const fonts = { ready: Promise.resolve() };
+    const doc = { fonts, querySelector: vi.fn(() => sheet) };
+    vi.stubGlobal("document", doc);
+    return doc;
+  }
+
+  it("is not ready before the fit pass marks the sheet", async () => {
+    const check = await readinessCheck();
+    const doc = withDocument(null);
+
+    await expect(check()).resolves.toBe(false);
+    expect(doc.querySelector).toHaveBeenCalledWith(
+      '.resume-sheet[data-fit-ready="true"], .cover-letter-sheet',
+    );
+    vi.unstubAllGlobals();
+  });
+
+  it("waits for every image in the sheet, a photo included", async () => {
+    const check = await readinessCheck();
+
+    withDocument({ querySelectorAll: () => [{ complete: true }, { complete: false }] });
+    await expect(check()).resolves.toBe(false);
+
+    withDocument({ querySelectorAll: () => [{ complete: true }] });
+    await expect(check()).resolves.toBe(true);
+
+    withDocument({ querySelectorAll: () => [] });
+    await expect(check()).resolves.toBe(true);
+    vi.unstubAllGlobals();
   });
 });

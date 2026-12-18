@@ -291,3 +291,74 @@ test.describe("hidden private fields", () => {
     await expect(page.getByRole("heading", { name: "E2E Hidden Fields" })).toBeVisible();
   });
 });
+
+// Spec 0009, AC-7: the full read is cached, keyed by the resume id and
+// updatedAt, behind a live gate. A page already in the cache must still
+// 404 on the very next request once sharing, archive or expiry says so, and
+// an edit (which bumps updatedAt) must show on the next load.
+test.describe("cached share page", () => {
+  test.beforeAll(connectAccounts);
+  test.afterAll(disconnectAccounts);
+
+  async function sharedResume(label: string) {
+    const account = await createAccount(label);
+    const shareId = `e2ecache${randomBytes(6).toString("hex")}`;
+    const resume = await ResumeModel.create({
+      userId: account.id,
+      name: "Cached Share Resume",
+      templateId: "minimal",
+      personalDetails: { fullName: "E2E Cached Before" },
+      shareId,
+      sharingEnabled: true,
+      shareExpiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+    });
+    return { id: resume._id, shareId };
+  }
+
+  async function warm(request: import("@playwright/test").APIRequestContext, shareId: string) {
+    // Twice: the second is served from the cache.
+    for (let visit = 0; visit < 2; visit += 1) {
+      const response = await request.get(`/r/${shareId}`);
+      expect(response.status()).toBe(200);
+      expect(await response.text()).toContain("E2E Cached Before");
+    }
+  }
+
+  const killSwitches: [string, Record<string, unknown>][] = [
+    ["turning sharing off", { sharingEnabled: false }],
+    ["archiving", { archivedAt: new Date() }],
+    ["passing the expiry", { shareExpiresAt: new Date(Date.now() - 1000) }],
+  ];
+
+  for (const [what, change] of killSwitches) {
+    test(`${what} 404s a cached page on the next request`, async ({ page, request }) => {
+      const { id, shareId } = await sharedResume("share-cache-gate");
+      await warm(request, shareId);
+
+      await ResumeModel.updateOne({ _id: id }, { $set: change });
+
+      // The page streams inside Suspense, so the status is already 200 when
+      // notFound() runs; the not found page is what proves the gate.
+      await page.goto(`/r/${shareId}`);
+      await expect(
+        page.getByRole("heading", { name: "This page didn't make the cut" }),
+      ).toBeVisible();
+      await expect(page.getByText("E2E Cached Before")).toHaveCount(0);
+    });
+  }
+
+  test("an edit shows on the next load of a cached page", async ({ request }) => {
+    const { id, shareId } = await sharedResume("share-cache-edit");
+    await warm(request, shareId);
+
+    // Mongoose timestamps bump updatedAt, so the cache key changes.
+    await ResumeModel.updateOne(
+      { _id: id },
+      { $set: { "personalDetails.fullName": "E2E Cached After" } },
+    );
+
+    const body = await (await request.get(`/r/${shareId}`)).text();
+    expect(body).toContain("E2E Cached After");
+    expect(body).not.toContain("E2E Cached Before");
+  });
+});

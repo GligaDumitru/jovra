@@ -21,8 +21,55 @@ _Steps derived from spec 0009 acceptance criteria. `/check verify` runs these; `
 - [ ] Export timings hit `/api/resumes/export` and `/api/resumes/export-docx` with the minimal visual resume id and need a 200 → AC-1
 - [ ] Autosave timing runs from the Server Action request leaving the builder to its response finishing (the 800 ms debounce is not counted) → AC-1
 
+## Slice 2: PDF thread
+
+### UI / manual
+
+- [x] On the PR preview deploy, sign in, open a resume with a photo and export the PDF → the download starts, the PDF shows the photo → AC-8, AC-9 (owner, PR #222 preview, 2026-12-18)
+- [x] On the same preview, export the PDF again right away → it is faster than the first (warm browser); in Vercel logs the second call shows no Chromium launch → AC-8 (owner: first about 12 s, second 3 to 4 s)
+- [ ] On the preview, export the cover letter PDF → it downloads and reads correctly → AC-8, AC-11
+- [ ] Locally, export as user A, then sign in as user B in another browser and export → B's PDF shows B's resume, never A's → AC-8
+- [ ] Export a resume set to US Letter with a custom top and bottom margin → the PDF is Letter size with that margin, and the file is named after the full name → AC-11
+
+### Commands
+
+- [x] `pnpm test:visual` → all 16 template screenshots unchanged → AC-9 (25 of 25, 2026-12-18)
+- [ ] `pnpm exec playwright test e2e/export-guard.spec.ts e2e/render-lockdown.spec.ts e2e/photo-ssrf.spec.ts --workers=1` → all pass (busy 503, lease 409, popups and sockets still blocked with the shared browser) → AC-8
+- [ ] `pnpm exec vitest run src/lib/pdf` → warm browser tests pass: one launch for back to back and concurrent renders, retire after 50 with drain, 5 minute idle close, relaunch after disconnect or kill → AC-8
+- [ ] `pnpm baseline:compare` (after the slice 1 baseline is committed) → the `PDF export` median row, compared with the baseline → AC-8, AC-12
+
+### Value sourcing
+
+- [ ] Render count and last use live on `globalThis.__jovraWarmBrowser`; with a page route and a route handler in one instance, still one browser → AC-8
+- [ ] The PDF route's page format, margin and file name come from the projected lookup (`getExportTarget`), not a full read; a resume with no name downloads as `resume.pdf` → AC-11
+
+## Slices 5 and 6: dashboard index and projection, share page cache
+
+### UI / manual
+
+- [ ] Sign in with a few resumes, open `/dashboard` → every card shows its thumbnail, name, edit and export dates as before → AC-6
+- [ ] Open the Recently deleted list → archived resumes show with their name and dates → AC-6
+- [ ] Share a resume, open the link signed out twice, then turn sharing off in the builder → the next load shows the not found page → AC-7
+- [ ] Share again, open the link, edit the name in the builder, reload the link → the new name shows → AC-7
+- [ ] Share a resume with a hidden date of birth, marital status and photo, view the page source → none of the three is in it → AC-7
+
+### Commands
+
+- [x] `pnpm exec playwright test e2e/dashboard-index.spec.ts` → the dashboard query scans `user_active_updated`, no `SORT` stage → AC-6 (2026-12-18)
+- [x] `pnpm exec playwright test e2e/sharing.spec.ts` → unshare, archive and expiry 404 a cached page on the next request; an edit shows on the next load → AC-7 (2026-12-18)
+- [x] `pnpm test:visual e2e/visual/pages.visual.spec.ts` → dashboard and shared resume screenshots unchanged → AC-6, AC-7 (9 of 9, 2026-12-18)
+- [x] `pnpm db:resume-indexes` on `jovra_preprod` (report only) → lists `--apply would ... create user_active_updated`; then the owner runs it with `--apply` before merge → AC-6 (owner, 2026-12-18: created, done)
+- [ ] `pnpm baseline:compare` → the `/dashboard` and `/r/[shareId]` last byte rows, compared with the baseline → AC-6, AC-7, AC-12
+
+### Value sourcing
+
+- [ ] Share cache key: open a shared page, change a field the page does not show through a normal save (bumps `updatedAt`) → the next load reads again (one `getSharedResume` stored HTML log at most on a dirty row, only on a miss) → AC-7
+- [ ] Share expiry: a link whose `shareExpiresAt` passes while its page is cached → the next load is not found, because expiry is checked in the uncached gate → AC-7
+
 ## Acceptance criteria coverage
 
 - AC-1: slice 1 commands and value sourcing steps
 - AC-2: slice 1 compare steps and the recorded baseline
-- AC-3 to AC-12: steps added as their slices land
+- AC-8, AC-9, AC-11: slice 2 steps
+- AC-6, AC-7: slices 5 and 6 steps
+- AC-3 to AC-5, AC-10, AC-12: steps added as their slices land

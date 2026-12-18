@@ -4,8 +4,9 @@ import { Suspense } from "react";
 
 import { BuilderRouteSkeleton } from "@/components/builder/builder-route-skeleton";
 import { BuilderShell } from "@/components/builder/builder-shell";
+import { ClearAnonDraftCookie } from "@/components/builder/clear-anon-draft-cookie";
 import { getBuilderLabels } from "@/lib/resume/builder-labels";
-import { getActiveResume, resolveLinks, resolvePersonalDetails } from "@/lib/resume/service";
+import { getBuilderResume, resolveLinks, resolvePersonalDetails } from "@/lib/resume/service";
 import {
   DEFAULT_RESUME_NAME,
   defaultLayoutSettings,
@@ -31,36 +32,42 @@ export default function BuilderResumePage({ params }: { params: Promise<{ resume
 
 async function BuilderData({ params }: { params: Promise<{ resumeId: string }> }) {
   const { resumeId } = await params;
-  const [resume, labels] = await Promise.all([getActiveResume(resumeId), getBuilderLabels()]);
+  const [{ resume, anonDraftClaimed }, labels] = await Promise.all([
+    getBuilderResume(resumeId),
+    getBuilderLabels(),
+  ]);
   if (!resume) {
     notFound();
   }
 
   return (
-    <BuilderShell
-      resumeId={resumeId}
-      labels={labels}
-      initialName={resume.name ?? DEFAULT_RESUME_NAME}
-      initialPersonalDetails={resolvePersonalDetails(resume.personalDetails)}
-      initialLinks={resolveLinks(resume)}
-      initialEmployment={resume.employment ?? []}
-      initialEducation={resume.education ?? []}
-      initialSkills={resume.skills ?? []}
-      initialSkillsShowLevel={resume.skillsShowLevel ?? true}
-      initialLanguages={resume.languages ?? []}
-      initialLanguagesShowLevel={resume.languagesShowLevel ?? true}
-      initialCustomSections={resume.customSections ?? []}
-      initialSectionOrder={resume.sectionOrder ?? defaultSectionOrder}
-      initialTemplateId={resume.templateId ?? "minimal"}
-      initialAccentColor={resume.accentColor ?? null}
-      initialTextSettings={resume.textSettings ?? defaultTextSettings}
-      initialLayoutSettings={resume.layoutSettings ?? defaultLayoutSettings}
-      initialShareId={resume.shareId ?? null}
-      initialShareExpiresAt={
-        resume.shareExpiresAt ? new Date(resume.shareExpiresAt).toISOString() : null
-      }
-      initialSharingEnabled={resume.sharingEnabled ?? false}
-      initialUpdatedAt={resume.updatedAt ? resume.updatedAt.toISOString() : null}
-    />
+    <>
+      {anonDraftClaimed && <ClearAnonDraftCookie />}
+      <BuilderShell
+        resumeId={resumeId}
+        labels={labels}
+        initialName={resume.name ?? DEFAULT_RESUME_NAME}
+        initialPersonalDetails={resolvePersonalDetails(resume.personalDetails)}
+        initialLinks={resolveLinks(resume)}
+        initialEmployment={resume.employment ?? []}
+        initialEducation={resume.education ?? []}
+        initialSkills={resume.skills ?? []}
+        initialSkillsShowLevel={resume.skillsShowLevel ?? true}
+        initialLanguages={resume.languages ?? []}
+        initialLanguagesShowLevel={resume.languagesShowLevel ?? true}
+        initialCustomSections={resume.customSections ?? []}
+        initialSectionOrder={resume.sectionOrder ?? defaultSectionOrder}
+        initialTemplateId={resume.templateId ?? "minimal"}
+        initialAccentColor={resume.accentColor ?? null}
+        initialTextSettings={resume.textSettings ?? defaultTextSettings}
+        initialLayoutSettings={resume.layoutSettings ?? defaultLayoutSettings}
+        initialShareId={resume.shareId ?? null}
+        initialShareExpiresAt={
+          resume.shareExpiresAt ? new Date(resume.shareExpiresAt).toISOString() : null
+        }
+        initialSharingEnabled={resume.sharingEnabled ?? false}
+        initialUpdatedAt={resume.updatedAt ? resume.updatedAt.toISOString() : null}
+      />
+    </>
   );
 }

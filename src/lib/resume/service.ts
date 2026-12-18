@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { cacheLife } from "next/cache";
 import { cookies } from "next/headers";
 import { randomBytes, randomUUID } from "node:crypto";
 import "server-only";
@@ -23,7 +24,10 @@ import {
 import type { ImportedResume } from "@/lib/validations/ai";
 import { objectIdSchema } from "@/lib/validations/ids";
 import {
+  defaultLayoutSettings,
   defaultPersonalDetails,
+  defaultSectionOrder,
+  defaultTextSettings,
   safeLinkUrl,
   SECTION_CAPS,
   type CoverLetterInput,
@@ -85,18 +89,23 @@ async function upsertAnonDraft(
   anonId: string,
   isNew: boolean,
   update: Record<string, unknown>,
-  options: { runValidators?: boolean; context?: "query" } = {},
+  options: { runValidators?: boolean; context?: "query"; select?: string } = {},
 ) {
   if (isNew && !(await consumeRateLimitForIp("anon-draft")).allowed) {
     throw new RateLimitedError("anon-draft");
   }
   try {
-    const result = await ResumeModel.findOneAndUpdate({ anonId }, update, {
-      ...options,
+    const { select, ...writeOptions } = options;
+    const query = ResumeModel.findOneAndUpdate({ anonId }, update, {
+      ...writeOptions,
       upsert: true,
       new: true,
       includeResultMetadata: true,
-    }).lean();
+    });
+    if (select) {
+      query.select(select);
+    }
+    const result = await query.lean();
     if (isNew && result.lastErrorObject?.updatedExisting) {
       await refundRateLimitForIp("anon-draft");
     }
@@ -113,12 +122,18 @@ async function upsertAnonDraft(
 // in between is simply not found, instead of a save on a document that is
 // gone. Attaches as one more of this user's resumes rather than requiring
 // they have zero already.
+// True when the caller still carried the anon draft cookie and the claim
+// finished (a draft was claimed, or there was none left to claim): the
+// cookie has done its job, and the builder clears it so later loads skip
+// this write (spec 0009, AC-4). A claim that throws keeps the cookie, so the
+// next load tries again.
 async function claimAnonDraftIfPresent(userId: string) {
   const anonId = (await cookies()).get(ANON_DRAFT_COOKIE)?.value;
   if (!anonId) {
-    return;
+    return false;
   }
   await ResumeModel.findOneAndUpdate({ anonId }, { $set: { userId, anonId: null } });
+  return true;
 }
 
 // The read side wall (spec 0004, AC-2, AC-3): every loader that hands a
@@ -140,38 +155,74 @@ function cleanOnRead<T extends StoredHtmlFields & { _id: unknown }>(
 // to the signed-in user's most-recently-updated resume — never ambiguous
 // once someone has more than one. A malformed id (from a URL or a query
 // string) is the same "not found" as someone else's id, not a cast error.
-export async function getActiveResume(resumeId?: string) {
+// `fields` narrows the read to a projection; omitted, the whole document.
+// `anonDraftClaimed` reports the claim above (see claimAnonDraftIfPresent).
+async function findActiveResume(resumeId: string | undefined, fields?: string) {
   // Read the session (a dynamic API) before touching the DB, so Next
   // bails this route to dynamic rendering instead of hitting the DB at
   // build time.
   const session = await getSession();
   if (resumeId !== undefined && !objectIdSchema.safeParse(resumeId).success) {
-    return null;
+    return { doc: null, anonDraftClaimed: false };
   }
   await connectToDatabase();
 
-  if (session?.user) {
-    await claimAnonDraftIfPresent(session.user.id);
-    if (resumeId) {
-      const resume = await ResumeModel.findOne({
-        _id: resumeId,
-        userId: session.user.id,
-        archivedAt: null,
-      }).lean();
-      return cleanOnRead(resume, "getActiveResume");
+  const read = (filter: Record<string, unknown>, newest = false) => {
+    const query = ResumeModel.findOne(filter);
+    if (newest) {
+      query.sort({ updatedAt: -1 });
     }
-    const newest = await ResumeModel.findOne({ userId: session.user.id, archivedAt: null })
-      .sort({ updatedAt: -1 })
-      .lean();
-    return cleanOnRead(newest, "getActiveResume");
+    if (fields) {
+      query.select(fields);
+    }
+    return query.lean();
+  };
+
+  if (session?.user) {
+    const anonDraftClaimed = await claimAnonDraftIfPresent(session.user.id);
+    const doc = await (resumeId
+      ? read({ _id: resumeId, userId: session.user.id, archivedAt: null })
+      : read({ userId: session.user.id, archivedAt: null }, true));
+    return { doc, anonDraftClaimed };
   }
 
   const anonId = (await cookies()).get(ANON_DRAFT_COOKIE)?.value;
   if (!anonId) {
-    return null;
+    return { doc: null, anonDraftClaimed: false };
   }
 
-  return cleanOnRead(await ResumeModel.findOne({ anonId }).lean(), "getActiveResume");
+  return { doc: await read({ anonId }), anonDraftClaimed: false };
+}
+
+export async function getActiveResume(resumeId?: string) {
+  return cleanOnRead((await findActiveResume(resumeId)).doc, "getActiveResume");
+}
+
+// getActiveResume for the builder pages, which also learn whether this
+// load claimed the anon draft, so they can clear its cookie (spec 0009,
+// AC-4; see ClearAnonDraftCookie).
+export async function getBuilderResume(resumeId?: string) {
+  const { doc, anonDraftClaimed } = await findActiveResume(resumeId);
+  return { resume: cleanOnRead(doc, "getActiveResume"), anonDraftClaimed };
+}
+
+// What a PDF export route needs before it renders (spec 0009, AC-11): proof
+// the resume exists for this caller, plus the page settings and the name
+// for the file. The print page does the full read. Carries no stored HTML,
+// so there is nothing to clean.
+export type ExportTarget = {
+  _id: mongoose.Types.ObjectId;
+  layoutSettings?: { pageFormat?: "a4" | "letter" | null; marginTopBottom?: number | null } | null;
+  personalDetails?: { fullName?: string | null } | null;
+};
+
+export async function getExportTarget(resumeId?: string): Promise<ExportTarget | null> {
+  return (
+    await findActiveResume(
+      resumeId,
+      "_id layoutSettings.pageFormat layoutSettings.marginTopBottom personalDetails.fullName",
+    )
+  ).doc as ExportTarget | null;
 }
 
 // What the legacy no-id /builder routes redirect to for a signed-in
@@ -310,13 +361,13 @@ export type ResumeSectionUpdate = PersonalDetailsFieldUpdate & {
 // instead of creating one at a caller-supplied id.
 // `expectedUpdatedAt` backs stale-write detection across two tabs
 // editing the same document — advisory only: the write always proceeds
-// regardless of what the pre-read finds, it just warns the caller their
-// view was stale.
+// whatever the old updatedAt says, it just warns the caller their view was
+// stale.
 export async function saveResumeSection(
   input: ResumeSectionUpdate,
   resumeId?: string,
   expectedUpdatedAt?: string,
-) {
+): Promise<{ updatedAt: Date; conflict: boolean } | null> {
   const session = await getSession();
   await connectToDatabase();
 
@@ -332,10 +383,6 @@ export async function saveResumeSection(
     return null;
   }
 
-  const before = expectedUpdatedAt
-    ? await ResumeModel.findOne(filter).select("updatedAt").lean()
-    : null;
-
   // runValidators is off by default on findOneAndUpdate, which is what
   // lets Mongoose's `required: true` stay non-blocking mid-edit (e.g. a
   // blank startDate while title/company are still being typed) —
@@ -343,33 +390,56 @@ export async function saveResumeSection(
   // untouched fields, so it's scoped to only the skills path (needs its
   // dedup validator to actually fire).
   const runValidators = "skills" in input;
-  const saved = userId
-    ? await ResumeModel.findOneAndUpdate(
-        filter,
-        { $set: input },
-        { upsert: false, new: true, runValidators, context: "query" },
-      ).lean()
-    : await upsertAnonDraft(
-        anonId!,
-        !(await ResumeModel.exists({ anonId })),
-        { $set: input },
-        { runValidators, context: "query" },
-      );
 
+  if (userId) {
+    // One round trip (spec 0009, AC-5): the write hands back the document
+    // as it was before (`new: false`), so its old updatedAt answers the
+    // stale tab question without a read first. Timestamps are off for this
+    // one call and updatedAt is set here instead, so the new value is known
+    // without asking for the document again. Setting it is not optional:
+    // the share page cache is keyed by updatedAt (see
+    // service.updated-at.guard.test.ts).
+    const now = new Date();
+    const before = await ResumeModel.findOneAndUpdate(
+      filter,
+      { $set: { ...input, updatedAt: now } },
+      { upsert: false, new: false, timestamps: false, runValidators, context: "query" },
+    )
+      .select("updatedAt")
+      .lean();
+    if (!before) {
+      return null;
+    }
+    return { updatedAt: now, conflict: isStale(before.updatedAt, expectedUpdatedAt) };
+  }
+
+  // An anon caller keeps the upsert flow: its draft may not exist yet.
+  const before = expectedUpdatedAt
+    ? await ResumeModel.findOne(filter).select("updatedAt").lean()
+    : null;
+  const saved = await upsertAnonDraft(
+    anonId!,
+    !(await ResumeModel.exists({ anonId })),
+    { $set: input },
+    { runValidators, context: "query", select: "updatedAt" },
+  );
   if (!saved) {
     return null;
   }
+  return { updatedAt: saved.updatedAt, conflict: isStale(before?.updatedAt, expectedUpdatedAt) };
+}
 
-  // .getTime() on both sides, not string/Date equality — expectedUpdatedAt
-  // must be a real ISO string, since Date.prototype.toString() truncates
-  // to second precision and would false-positive on nearly every compare.
-  const conflict = Boolean(
+// Advisory only: the save has landed either way; this just tells the caller
+// their view was out of date. .getTime() on both sides, not string/Date
+// equality — expectedUpdatedAt must be a real ISO string, since
+// Date.prototype.toString() truncates to second precision and would
+// false-positive on nearly every compare.
+function isStale(previous: Date | undefined | null, expectedUpdatedAt: string | undefined) {
+  return Boolean(
     expectedUpdatedAt &&
-    before?.updatedAt &&
-    new Date(before.updatedAt).getTime() !== new Date(expectedUpdatedAt).getTime(),
+    previous &&
+    new Date(previous).getTime() !== new Date(expectedUpdatedAt).getTime(),
   );
-
-  return { ...saved, conflict };
 }
 
 // Long enough not to interrupt an active job hunt, short enough that a
@@ -565,22 +635,75 @@ export async function markResumeExported(resumeId: string) {
   await ResumeModel.updateOne(filter, { $set: { lastExportedAt: new Date() } });
 }
 
-// Public read — no auth. Only returns a resume matching shareId with
-// sharing currently enabled, so turning sharing off immediately 404s the
-// old link. Archived (soft-deleted) resumes are excluded too.
-export async function getSharedResume(shareId: string) {
+// Public read, no auth (spec 0009, AC-7). Two steps, so the live checks
+// are never cached:
+// 1. The gate, uncached: a resume matching shareId with sharing on, not
+//    archived and not expired, projected to _id and updatedAt. Turning
+//    sharing off, archiving or passing the expiry 404s the link on the
+//    very next request, on every instance.
+// 2. The full read, cached ('use cache', hours) and keyed by the resume id
+//    and updatedAt. Every write that changes what the page shows bumps
+//    updatedAt (service.updated-at.guard.test.ts), so an edit is a new key and
+//    shows on the next load. A cache hit skips the full read and the
+//    cleaning, so the stored HTML log fires only on a miss.
+export async function getSharedResume(shareId: string): Promise<SharedResume | null> {
   await connectToDatabase();
   // shareExpiresAt null means a link issued before expiry existed — those
   // keep working rather than breaking on deploy; every link issued since
   // carries a date and stops at it.
-  const resume = await ResumeModel.findOne({
+  const gate = await ResumeModel.findOne({
     shareId,
     sharingEnabled: true,
     archivedAt: null,
     $or: [{ shareExpiresAt: null }, { shareExpiresAt: mongoose.trusted({ $gt: new Date() }) }],
-  }).lean();
-  return cleanOnRead(resume, "getSharedResume");
+  })
+    .select("_id updatedAt")
+    .lean();
+  if (!gate) {
+    return null;
+  }
+  return readSharedResume(String(gate._id), gate.updatedAt?.toISOString() ?? "");
 }
+
+// The cached half. Reads by _id only: the gate above already decided the
+// link is live. The result is cleaned (spec 0004), stripped of the hidden
+// private fields (spec 0003, AC-1) and plain JSON, so the cache holds no
+// ObjectId or Date and nothing a visitor must not get.
+async function readSharedResume(resumeId: string, updatedAt: string) {
+  "use cache";
+  cacheLife("hours");
+  // updatedAt is only part of the cache key; the read does not need it.
+  void updatedAt;
+  await connectToDatabase();
+  const resume = cleanOnRead(
+    await ResumeModel.findOne({ _id: resumeId }).lean(),
+    "getSharedResume",
+  );
+  if (!resume) {
+    return null;
+  }
+  const shared = {
+    personalDetails: toSharedPersonalDetails(resolvePersonalDetails(resume.personalDetails)),
+    links: resolveLinks(resume),
+    employment: resume.employment ?? [],
+    education: resume.education ?? [],
+    skills: resume.skills ?? [],
+    skillsShowLevel: resume.skillsShowLevel ?? true,
+    languages: resume.languages ?? [],
+    languagesShowLevel: resume.languagesShowLevel ?? true,
+    customSections: resume.customSections ?? [],
+    sectionOrder: resume.sectionOrder ?? defaultSectionOrder,
+    templateId: resume.templateId ?? "minimal",
+    accentColor: resume.accentColor ?? null,
+    textSettings: resume.textSettings ?? defaultTextSettings,
+    layoutSettings: resume.layoutSettings ?? defaultLayoutSettings,
+  };
+  // Round trip through JSON: subdocument ObjectIds become strings and any
+  // Date an ISO string, so the cached value is plain data.
+  return JSON.parse(JSON.stringify(shared)) as typeof shared;
+}
+
+export type SharedResume = NonNullable<Awaited<ReturnType<typeof readSharedResume>>>;
 
 // Durable half of the undo story — a separate, self-purging (TTL-indexed)
 // collection rather than a field on the resume itself. Fire-and-forget:
@@ -771,13 +894,20 @@ async function requireSignedInUserId(): Promise<string> {
   return session.user.id;
 }
 
+const DASHBOARD_EXCLUDED_FIELDS =
+  "-coverLetter -shareId -sharingEnabled -shareExpiresAt -anonId -archivedAt";
+
 export async function listUserResumes() {
   const session = await getSession();
   if (!session?.user) {
     return [];
   }
   await connectToDatabase();
+  // Served by user_active_updated, filter and sort (spec 0009, AC-6). The
+  // cards render a full thumbnail, so only the fields no card reads are
+  // left out.
   const resumes = await ResumeModel.find({ userId: session.user.id, archivedAt: null })
+    .select(DASHBOARD_EXCLUDED_FIELDS)
     .sort({ updatedAt: -1 })
     .lean();
   return resumes.map((resume) => cleanOnRead(resume, "listUserResumes")!);
@@ -789,7 +919,9 @@ export async function listArchivedResumes() {
     return [];
   }
   await connectToDatabase();
+  // Only what listArchivedResumesAction's summary reads (spec 0009, AC-6).
   return ResumeModel.find({ userId: session.user.id, archivedAt: mongoose.trusted({ $ne: null }) })
+    .select("_id name templateId updatedAt lastExportedAt")
     .sort({ archivedAt: -1 })
     .lean();
 }

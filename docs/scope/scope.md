@@ -224,9 +224,9 @@ Database queries and indexes, caching with `cacheComponents`, server action and 
 - [x] Design it (spec): `/architect performance server and data`
 - [ ] Build it: `/develop performance server and data`
   - [ ] Server timings in the baseline, new baseline recorded on `main`, AC-1, AC-2
-  - [ ] PDF thread: warm Chromium per instance, context per export, faster page wait, `_id` only lookup, preview photo export, AC-8, AC-9, AC-11
-  - [ ] Request path and builder writes: light proxy config, pool settings, one trip autosave, anon cookie cleared after claim, AC-3, AC-4, AC-5, AC-10
-  - [ ] Dashboard index and projection (owner runs `--apply` on `jovra_preprod`), share page gate plus cache, AC-6, AC-7
+  - [ ] PDF thread: warm Chromium per instance, context per export, faster page wait, projected PDF lookup, preview photo export, AC-8, AC-9, AC-11
+  - [x] Request path and builder writes: light proxy config, pool settings, one trip autosave, anon cookie cleared after claim, AC-3, AC-4, AC-5, AC-10
+  - [x] Dashboard index and projection (owner runs `--apply` on `jovra_preprod`), share page gate plus cache, AC-6, AC-7 (2026-12-18: code built, unit, e2e and page screenshots pass; `user_active_updated` built on `jovra_preprod`)
   - [ ] Close out: full suites, baseline compare, production PDF before and after, AC-12
 - [ ] Verify it: `/check verify performance server and data`
 - [ ] Test it: `/test performance server and data`

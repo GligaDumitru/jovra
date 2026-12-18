@@ -100,6 +100,9 @@ export async function completePendingGithubLink(
     return false;
   }
 
+  // Its callers have connected already; this costs nothing then, and keeps
+  // an exported query safe on its own (spec 0009, AC-10).
+  await connectToDatabase();
   try {
     const linked = await UserModel.findOneAndUpdate(
       {

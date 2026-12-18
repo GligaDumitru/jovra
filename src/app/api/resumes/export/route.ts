@@ -5,7 +5,7 @@ import { appUrl } from "@/lib/app-url";
 import { runExport } from "@/lib/pdf/export-guard";
 import { renderCookieHeader } from "@/lib/pdf/render-cookies";
 import { renderPdf } from "@/lib/pdf/render-pdf";
-import { getActiveResume, markResumeExported } from "@/lib/resume/service";
+import { getExportTarget, markResumeExported } from "@/lib/resume/service";
 
 // Above the 45 second render deadline plus the 5 second close bound, and
 // equal to the export lease (spec 0006, AC-5). Allowed on Fluid Compute.
@@ -28,7 +28,7 @@ export async function GET(request: Request) {
 
   return runExport(request, "pdf", {
     prepare: async () => {
-      const resume = await getActiveResume(resumeId);
+      const resume = await getExportTarget(resumeId);
       return resume
         ? { ok: true, value: resume }
         : {
@@ -57,7 +57,7 @@ export async function GET(request: Request) {
       });
       await markResumeExported(String(resume._id)).catch((error: unknown) => console.error(error));
 
-      const fullName = resume.personalDetails.fullName || "resume";
+      const fullName = resume.personalDetails?.fullName || "resume";
       return new Response(new Uint8Array(pdf), {
         headers: {
           "Content-Type": "application/pdf",

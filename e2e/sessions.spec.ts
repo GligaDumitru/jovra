@@ -35,6 +35,13 @@ async function expectSignedOut(page: Page) {
   expect(cookies.filter((cookie) => cookie.name.startsWith(COOKIE))).toEqual([]);
 }
 
+// Spec 0009 AC-3: the proxy no longer looks the user up, so it keeps a
+// deleted or revoked user's cookie (it grants nothing). The page's own
+// check, getSession, refuses them and sends them to sign in.
+async function expectRefusedByPage(page: Page) {
+  await expect(page).toHaveURL(/\/login\?callbackUrl=(%2F|\/)dashboard$/);
+}
+
 test("AC-10: a deleted user is signed out on the next request", async ({ page }) => {
   const { id } = await createAccount("deleted");
   await openWithSession(page, { sub: id, authAt: Date.now() });
@@ -43,7 +50,16 @@ test("AC-10: a deleted user is signed out on the next request", async ({ page })
   await deleteAccount(id);
   await page.goto("/dashboard");
 
-  await expectSignedOut(page);
+  await expectRefusedByPage(page);
+});
+
+test("a session from before a password reset is refused", async ({ page }) => {
+  const authAt = Date.now() - 60_000;
+  const { id } = await createAccount("revoked", { sessionsValidFrom: new Date() });
+
+  await openWithSession(page, { sub: id, authAt });
+
+  await expectRefusedByPage(page);
 });
 
 test("AC-11: a session still works 89 days after the sign in", async ({ page }) => {

@@ -8,6 +8,8 @@ vi.mock("@/lib/db", () => ({ connectToDatabase: vi.fn().mockResolvedValue(undefi
 vi.mock("@/lib/env", () => ({ env: {} }));
 vi.mock("@/lib/auth/dal", () => ({ getSession: vi.fn(), requireUser: vi.fn() }));
 vi.mock("next/headers", () => ({ cookies: vi.fn() }));
+// The share page's cached read calls cacheLife; outside Next it is a no op.
+vi.mock("next/cache", () => ({ cacheLife: vi.fn() }));
 vi.mock("@/models/Resume", () => ({
   ResumeModel: { findOne: vi.fn(), findOneAndUpdate: vi.fn(), find: vi.fn(), create: vi.fn() },
 }));
@@ -21,10 +23,12 @@ import { ResumeModel } from "@/models/Resume";
 
 function queryMock(resolvedValue: unknown) {
   const q: {
+    select: ReturnType<typeof vi.fn>;
     sort: ReturnType<typeof vi.fn>;
     lean: ReturnType<typeof vi.fn>;
     then: (resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) => unknown;
   } = {
+    select: vi.fn(() => q),
     sort: vi.fn(() => q),
     lean: vi.fn(() => q),
     then: (resolve, reject) => Promise.resolve(resolvedValue).then(resolve, reject),
@@ -105,13 +109,31 @@ function expectCleaned(resume: ReturnType<typeof dirtyResume>, result: unknown) 
 }
 
 describe("getSharedResume read side cleaning", () => {
+  // The share loader runs two reads (spec 0009, AC-7): the gate, then the
+  // full read. Outside Next the 'use cache' read runs every time.
+  function mockShareReads(resume: { _id: string } | null) {
+    vi.mocked(ResumeModel.findOne)
+      .mockReturnValueOnce(
+        queryMock(resume && { _id: resume._id, updatedAt: new Date("2026-01-01") }) as never,
+      )
+      .mockReturnValueOnce(queryMock(resume) as never);
+  }
+
   it("returns stored HTML cleaned and logs the changed paths, never the content", async () => {
     const resume = dirtyResume();
-    vi.mocked(ResumeModel.findOne).mockReturnValue(queryMock(resume) as never);
+    mockShareReads(resume);
 
     const result = await service.getSharedResume("share-1");
 
-    expectCleaned(resume, result);
+    expect(result?.employment).toEqual([{ ...resume.employment[0], description: CLEAN }]);
+    expect(result?.customSections).toEqual([
+      {
+        ...resume.customSections[0],
+        items: [{ ...resume.customSections[0].items[0], description: CLEAN }],
+      },
+    ]);
+    // The share page never needs the cover letter, so it is not sent.
+    expect(result).not.toHaveProperty("coverLetter");
     // The read never mutates what the database handed back.
     expect(resume.employment[0].description).toBe(PAYLOAD);
     expect(securityLines()).toEqual([
@@ -136,7 +158,8 @@ describe("getSharedResume read side cleaning", () => {
 
   it("logs a dirty resume once per server process, however often it is read", async () => {
     const resume = dirtyResume();
-    vi.mocked(ResumeModel.findOne).mockImplementation(() => queryMock(resume) as never);
+    mockShareReads(resume);
+    mockShareReads(resume);
 
     await service.getSharedResume("share-1");
     await service.getSharedResume("share-1");
@@ -146,16 +169,17 @@ describe("getSharedResume read side cleaning", () => {
 
   it("logs nothing for a clean resume", async () => {
     const resume = cleanResume();
-    vi.mocked(ResumeModel.findOne).mockReturnValue(queryMock(resume) as never);
+    mockShareReads(resume);
 
-    expect(await service.getSharedResume("share-1")).toEqual(resume);
+    expect((await service.getSharedResume("share-1"))?.employment).toEqual(resume.employment);
     expect(securityLines()).toEqual([]);
   });
 
-  it("returns null when no resume matches", async () => {
-    vi.mocked(ResumeModel.findOne).mockReturnValue(queryMock(null) as never);
+  it("returns null when no resume matches, without the full read", async () => {
+    mockShareReads(null);
 
     expect(await service.getSharedResume("share-1")).toBeNull();
+    expect(ResumeModel.findOne).toHaveBeenCalledTimes(1);
     expect(securityLines()).toEqual([]);
   });
 });

@@ -170,6 +170,7 @@ const ACTIONS: Record<string, Row | "no arguments"> = {
   renameResumeAction: { args: [ID, "Resume"] },
   archiveResumeAction: { args: [ID] },
   restoreArchivedResumeAction: { args: [ID] },
+  clearAnonDraftCookie: "no arguments",
   // photo.ts
   uploadPhotoAction: { args: [new FormData(), ID] },
   removePhotoAction: { args: [ID] },

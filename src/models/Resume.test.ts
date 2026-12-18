@@ -100,7 +100,16 @@ describe("ResumeModel indexes", () => {
       "photo_pathname_1",
       "shareId_1",
       "userId_1",
+      "user_active_updated",
     ]);
+  });
+
+  // Spec 0009, AC-6: the dashboard list's filter and sort.
+  it("declares the dashboard index on owner, archive state and last update", () => {
+    expect(byName.get("user_active_updated")).toEqual({
+      fields: { userId: 1, archivedAt: 1, updatedAt: -1 },
+      options: { name: "user_active_updated" },
+    });
   });
 
   // Spec 0005, AC-10: backs the photo reference check.
@@ -112,7 +121,9 @@ describe("ResumeModel indexes", () => {
   });
 
   it("declares exactly one index on archivedAt, the 30 day TTL", () => {
-    const onArchivedAt = indexes.filter(([fields]) => "archivedAt" in fields);
+    // Leading with archivedAt: user_active_updated holds it third, which
+    // cannot clash with the TTL's name or serve its expiry.
+    const onArchivedAt = indexes.filter(([fields]) => Object.keys(fields)[0] === "archivedAt");
     expect(onArchivedAt).toHaveLength(1);
     expect(byName.get("archived_ttl")).toEqual({
       fields: { archivedAt: 1 },

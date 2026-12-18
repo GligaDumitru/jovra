@@ -5,6 +5,7 @@ import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import GitHub from "next-auth/providers/github";
 
+import { authBaseConfig, isPastSignInCap } from "@/auth.config";
 import { fetchGithubProfile, resolveGithubSignIn } from "@/lib/auth/github";
 import { hashPassword, verifyPassword } from "@/lib/auth/password";
 import { logSecurityEvent, type SignInProvider } from "@/lib/auth/security-log";
@@ -18,13 +19,6 @@ import {
 } from "@/lib/rate-limit";
 import { loginSchema } from "@/lib/validations/auth";
 import { UserModel } from "@/models/User";
-
-// How long an unused session lasts. Every visit renews it.
-const SESSION_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
-
-// How long a session lasts after the actual sign in, however often it is
-// used. Without it, a stolen cookie that is used now and then never expires.
-const SIGN_IN_MAX_AGE_MS = 90 * 24 * 60 * 60 * 1000;
 
 // A bcrypt hash of a value nobody holds, for the sign-in paths that have
 // no stored hash to compare against (see the credentials provider below).
@@ -44,14 +38,10 @@ class RateLimitedSignin extends CredentialsSignin {
   code = "rate_limited";
 }
 
+// Built on the base src/proxy.ts shares (src/auth.config.ts), so the cookie
+// settings, lifetime and session callback are the same in both.
 export const { handlers, auth, signIn, signOut } = NextAuth({
-  // 30 days is Auth.js's own default; stated here so it is a decision
-  // rather than something inherited, and so the number sits next to the
-  // checks in the jwt callback that bound its blast radius.
-  session: { strategy: "jwt", maxAge: SESSION_MAX_AGE_SECONDS },
-  pages: {
-    signIn: "/login",
-  },
+  ...authBaseConfig,
   providers: [
     GitHub({ userinfo: { request: fetchGithubProfile } }),
     Credentials({
@@ -186,6 +176,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     }),
   ],
   callbacks: {
+    ...authBaseConfig.callbacks,
     async signIn({ user, account, profile }) {
       if (account?.provider !== "github") {
         return true;
@@ -221,7 +212,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       delete token.unavailable;
 
       if (!user) {
-        if (typeof token.authAt !== "number" || Date.now() - token.authAt > SIGN_IN_MAX_AGE_MS) {
+        if (isPastSignInCap(token)) {
           logSecurityEvent({ event: "session_ended", reason: "expired", userId: token.sub });
           return null;
         }
@@ -306,17 +297,6 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         });
       }
       return token;
-    },
-    async session({ session, token }) {
-      if (token.unavailable) {
-        // Set to undefined, not deleted: next-auth fills a missing `user`
-        // with the raw token, which src/proxy.ts would read as signed in.
-        return Object.assign(session, { user: undefined });
-      }
-      if (session.user && token.sub) {
-        session.user.id = token.sub;
-      }
-      return session;
     },
   },
 });

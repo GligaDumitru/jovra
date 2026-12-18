@@ -1,11 +1,18 @@
+import NextAuth from "next-auth";
 import { NextResponse } from "next/server";
 
-import { auth } from "@/auth";
+import { proxyAuthConfig } from "@/auth.config";
 import { ANON_DRAFT_COOKIE } from "@/lib/resume/anon-cookie";
 
-// Optimistic redirect only — cookie-based session check, no DB round trip.
-// The authoritative check is requireUser() in each Route Handler/Server Action;
-// this just avoids flashing protected UI at signed-out users.
+// Optimistic redirect only: it reads the session cookie and makes no
+// database call (spec 0009, AC-3). It runs the light config, not src/auth.ts,
+// whose jwt callback looks the user up; the auth() wrapper still rolls the
+// cookie on every navigation. The authoritative check is requireUser() in
+// each page, Route Handler and Server Action; this just avoids flashing
+// protected UI at signed-out users. Never import src/auth.ts or anything
+// that reaches the database from here (src/proxy.test.ts checks).
+const { auth } = NextAuth(proxyAuthConfig);
+
 const protectedPrefixes = ["/dashboard", "/account"];
 
 export default auth((req) => {

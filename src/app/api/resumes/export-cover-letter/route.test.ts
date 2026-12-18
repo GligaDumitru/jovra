@@ -18,7 +18,7 @@ vi.mock("@/lib/rate-limit", () => ({
   rateLimitResponse: vi.fn(),
 }));
 vi.mock("@/lib/resume/service", () => ({
-  getActiveResume: vi.fn(),
+  getExportTarget: vi.fn(),
   markResumeExported: vi.fn(),
 }));
 
@@ -31,7 +31,7 @@ import { acquireExportLease, releaseExportLease } from "@/lib/pdf/export-lease";
 import { renderPdf } from "@/lib/pdf/render-pdf";
 import { RenderTimeoutError } from "@/lib/pdf/render-timeout";
 import { callerIp, consumeRateLimit, rateLimitResponse, refundRateLimit } from "@/lib/rate-limit";
-import { getActiveResume, markResumeExported } from "@/lib/resume/service";
+import { getExportTarget, markResumeExported } from "@/lib/resume/service";
 
 const EXPORTED_ID = "6740000000000000000000c1";
 const REQUESTED_ID = "6740000000000000000000b2";
@@ -60,18 +60,18 @@ beforeEach(() => {
 describe("GET /api/resumes/export-cover-letter", () => {
   // covers: AC-11
   it("stamps the resume it actually exported when no id is in the query string", async () => {
-    vi.mocked(getActiveResume).mockResolvedValue(resume() as never);
+    vi.mocked(getExportTarget).mockResolvedValue(resume() as never);
 
     const response = await GET(new Request("http://localhost/api/resumes/export-cover-letter"));
 
     expect(response.status).toBe(200);
-    expect(getActiveResume).toHaveBeenCalledWith(undefined);
+    expect(getExportTarget).toHaveBeenCalledWith(undefined);
     expect(markResumeExported).toHaveBeenCalledWith(EXPORTED_ID);
   });
 
   // covers: AC-11
   it("stamps the resolved document id, not the raw query parameter", async () => {
-    vi.mocked(getActiveResume).mockResolvedValue(
+    vi.mocked(getExportTarget).mockResolvedValue(
       resume({ _id: { toString: () => EXPORTED_ID } }) as never,
     );
 
@@ -79,13 +79,13 @@ describe("GET /api/resumes/export-cover-letter", () => {
       new Request(`http://localhost/api/resumes/export-cover-letter?resumeId=${REQUESTED_ID}`),
     );
 
-    expect(getActiveResume).toHaveBeenCalledWith(REQUESTED_ID);
+    expect(getExportTarget).toHaveBeenCalledWith(REQUESTED_ID);
     expect(markResumeExported).toHaveBeenCalledWith(EXPORTED_ID);
   });
 
   // covers: AC-5, spec 0006 AC-14
   it("returns the 404 JSON for a malformed id, the same as an unknown one, and renders nothing", async () => {
-    vi.mocked(getActiveResume).mockResolvedValue(null);
+    vi.mocked(getExportTarget).mockResolvedValue(null);
 
     const response = await GET(
       new Request("http://localhost/api/resumes/export-cover-letter?resumeId=zzz"),
@@ -101,7 +101,7 @@ describe("GET /api/resumes/export-cover-letter", () => {
   });
 
   it("points the cover letter print page at the requested resume with its fixed margin", async () => {
-    vi.mocked(getActiveResume).mockResolvedValue(resume() as never);
+    vi.mocked(getExportTarget).mockResolvedValue(resume() as never);
 
     await GET(
       new Request(`http://localhost/api/resumes/export-cover-letter?resumeId=${REQUESTED_ID}`),
@@ -116,7 +116,7 @@ describe("GET /api/resumes/export-cover-letter", () => {
   });
 
   it("returns the PDF as a download named after the resume", async () => {
-    vi.mocked(getActiveResume).mockResolvedValue(resume() as never);
+    vi.mocked(getExportTarget).mockResolvedValue(resume() as never);
 
     const response = await GET(new Request("http://localhost/api/resumes/export-cover-letter"));
 
@@ -127,7 +127,7 @@ describe("GET /api/resumes/export-cover-letter", () => {
   });
 
   it("still returns the PDF when stamping the export fails", async () => {
-    vi.mocked(getActiveResume).mockResolvedValue(resume() as never);
+    vi.mocked(getExportTarget).mockResolvedValue(resume() as never);
     vi.mocked(markResumeExported).mockRejectedValue(new Error("db down"));
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
 
@@ -146,7 +146,7 @@ describe("GET /api/resumes/export-cover-letter", () => {
 
     expect(response.status).toBe(429);
     expect(rateLimitResponse).toHaveBeenCalledWith(limited);
-    expect(getActiveResume).not.toHaveBeenCalled();
+    expect(getExportTarget).not.toHaveBeenCalled();
     expect(renderPdf).not.toHaveBeenCalled();
   });
 
@@ -161,7 +161,7 @@ describe("GET /api/resumes/export-cover-letter", () => {
     expect(response.status).toBe(403);
     expect(await response.json()).toEqual({ error: "cross_site" });
     expect(consumeRateLimit).not.toHaveBeenCalled();
-    expect(getActiveResume).not.toHaveBeenCalled();
+    expect(getExportTarget).not.toHaveBeenCalled();
     expect(renderPdf).not.toHaveBeenCalled();
     expect(logSecurityEvent).toHaveBeenCalledWith({
       event: "export_refused",
@@ -174,7 +174,7 @@ describe("GET /api/resumes/export-cover-letter", () => {
   it("charges a signed out caller to the anonymous PDF bucket on their address", async () => {
     vi.mocked(getSession).mockResolvedValue(null as never);
     vi.mocked(callerIp).mockResolvedValue("203.0.113.9");
-    vi.mocked(getActiveResume).mockResolvedValue(resume() as never);
+    vi.mocked(getExportTarget).mockResolvedValue(resume() as never);
 
     await GET(new Request("http://localhost/api/resumes/export-cover-letter"));
 
@@ -188,7 +188,7 @@ describe("GET /api/resumes/export-cover-letter", () => {
 
   // covers: spec 0006 AC-2 (resume and cover letter share one PDF budget)
   it("charges a signed in caller to the same export bucket as the resume PDF", async () => {
-    vi.mocked(getActiveResume).mockResolvedValue(resume() as never);
+    vi.mocked(getExportTarget).mockResolvedValue(resume() as never);
 
     await GET(new Request("http://localhost/api/resumes/export-cover-letter"));
 
@@ -197,7 +197,7 @@ describe("GET /api/resumes/export-cover-letter", () => {
 
   // covers: spec 0006 AC-3, AC-4
   it("answers 409 and refunds when the caller already has a PDF export running", async () => {
-    vi.mocked(getActiveResume).mockResolvedValue(resume() as never);
+    vi.mocked(getExportTarget).mockResolvedValue(resume() as never);
     vi.mocked(acquireExportLease).mockResolvedValue(null);
 
     const response = await GET(new Request("http://localhost/api/resumes/export-cover-letter"));
@@ -210,7 +210,7 @@ describe("GET /api/resumes/export-cover-letter", () => {
 
   // covers: spec 0006 AC-4
   it("releases its own lease after the render", async () => {
-    vi.mocked(getActiveResume).mockResolvedValue(resume() as never);
+    vi.mocked(getExportTarget).mockResolvedValue(resume() as never);
 
     await GET(new Request("http://localhost/api/resumes/export-cover-letter"));
 
@@ -222,7 +222,7 @@ describe("GET /api/resumes/export-cover-letter", () => {
 
   // covers: spec 0006 AC-5
   it("answers 504 on a render timeout, keeps the charge and still releases the lease", async () => {
-    vi.mocked(getActiveResume).mockResolvedValue(resume() as never);
+    vi.mocked(getExportTarget).mockResolvedValue(resume() as never);
     vi.mocked(renderPdf).mockRejectedValue(new RenderTimeoutError());
 
     const response = await GET(new Request("http://localhost/api/resumes/export-cover-letter"));

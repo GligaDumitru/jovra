@@ -21,10 +21,13 @@ export type IndexDefinition = {
 // photo_pathname_1 deletes nothing; it backs the photo reference check
 // (spec 0005, AC-10). expires_ttl is on `exportleases`, not `resumes`: it
 // deletes export leases past their expiry (spec 0006, AC-4).
+// user_active_updated deletes nothing; it serves the dashboard list
+// (spec 0009, AC-6).
 const MANAGED_INDEXES: ReadonlySet<string> = new Set([
   "archived_ttl",
   "anon_draft_ttl",
   "photo_pathname_1",
+  "user_active_updated",
   "expires_ttl",
 ]);
 
