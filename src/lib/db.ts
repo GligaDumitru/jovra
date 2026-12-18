@@ -32,6 +32,14 @@ global.mongooseCache = cache;
 // visitor staring at a blank page for the length of an outage.
 const SERVER_SELECTION_TIMEOUT_MS = 5000;
 
+// Pool settings (spec 0009, AC-10). A serverless instance serves only a
+// few requests at once, so 10 connections is plenty, and fewer per
+// instance leaves room on the Atlas connection limit when many instances
+// are up. Idle connections close after a minute instead of staying open
+// for the life of the instance.
+const MAX_POOL_SIZE = 10;
+const MAX_IDLE_TIME_MS = 60_000;
+
 export async function connectToDatabase() {
   if (cache.conn) {
     return cache.conn;
@@ -39,6 +47,13 @@ export async function connectToDatabase() {
 
   cache.promise ??= mongoose.connect(env.MONGODB_URI, {
     serverSelectionTimeoutMS: SERVER_SELECTION_TIMEOUT_MS,
+    maxPoolSize: MAX_POOL_SIZE,
+    maxIdleTimeMS: MAX_IDLE_TIME_MS,
+    // A query sent before the connection is open fails at once instead of
+    // waiting in Mongoose's queue, so a forgotten connectToDatabase() shows
+    // up as an error, not as a request that hangs.
+    // src/lib/db.connect-guard.test.ts makes sure every query awaits it.
+    bufferCommands: false,
     // The app never builds or changes an index at startup, in any
     // environment: a new TTL index deletes data the moment it exists, and
     // local development shares its database with production (jovra_preprod),

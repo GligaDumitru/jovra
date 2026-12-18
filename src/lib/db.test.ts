@@ -45,8 +45,13 @@ describe("connectToDatabase", () => {
     expect(first).toBe(conn);
     expect(second).toBe(conn);
     expect(mongoose.connect).toHaveBeenCalledTimes(1);
+    // Spec 0009 AC-10: pool settings, and no buffering of a query sent
+    // before the connection is open.
     expect(mongoose.connect).toHaveBeenCalledWith("mongodb://localhost/test", {
       serverSelectionTimeoutMS: 5000,
+      maxPoolSize: 10,
+      maxIdleTimeMS: 60000,
+      bufferCommands: false,
       autoIndex: false,
     });
   });

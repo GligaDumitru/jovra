@@ -34,6 +34,7 @@ vi.mock("@/lib/rate-limit", () => ({
   refundRateLimitForIp: vi.fn(),
 }));
 vi.mock("@/lib/auth/security-log", () => ({ logSecurityEvent: vi.fn() }));
+vi.mock("@/lib/env", () => ({ env: { AUTH_SECRET: "test-secret" } }));
 vi.mock("@/models/User", () => ({
   UserModel: { exists: vi.fn(), findOne: vi.fn() },
 }));
@@ -797,6 +798,77 @@ describe("jwt callback session checks", () => {
         config.callbacks.jwt({ token: {}, user: { id: USER_ID } as never }),
       ).rejects.toBe(outage);
     });
+  });
+});
+
+// Spec 0009 AC-3: the proxy runs a light config built from the same base.
+// A cookie the full config mints must be read as the same user by the light
+// one, and back, or the proxy would sign people out (or in) on its own.
+describe("full and proxy config parity", () => {
+  const SALT = "authjs.session-token";
+
+  async function loadBoth() {
+    const full = await loadConfig();
+    // After loadConfig, so this is the module instance src/auth.ts used.
+    const { proxyAuthConfig } = await import("@/auth.config");
+    return { full: full as typeof full & { secret: string }, light: proxyAuthConfig };
+  }
+
+  it("shares the cookie secret, lifetime, pages and session callback", async () => {
+    const { full, light } = await loadBoth();
+    expect(light.secret).toBe(full.secret);
+    expect(light.session).toBe(full.session);
+    expect(light.pages).toBe((full as unknown as { pages: unknown }).pages);
+    expect(light.callbacks.session).toBe(full.callbacks.session);
+    expect(light.providers).toEqual([]);
+  });
+
+  it("reads a cookie the full config minted as the same user, and back", async () => {
+    const { encode, decode } =
+      await vi.importActual<typeof import("next-auth/jwt")>("next-auth/jwt");
+    vi.mocked(UserModel.findOne).mockReturnValue(
+      queryMock({
+        _id: { toString: () => USER_ID },
+        name: "Ana",
+        email: "a@b.com",
+        image: null,
+      }) as never,
+    );
+    const { full, light } = await loadBoth();
+
+    const signedIn = (await full.callbacks.jwt({
+      token: {},
+      user: { id: USER_ID, email: "a@b.com" } as never,
+      account: { provider: "credentials" },
+    })) as Record<string, unknown>;
+    const cookie = await encode({
+      token: signedIn,
+      secret: full.secret,
+      salt: SALT,
+      maxAge: full.session.maxAge,
+    });
+
+    const read = await decode({ token: cookie, secret: light.secret, salt: SALT });
+    const rolled = await light.callbacks.jwt({ token: read! } as never);
+    const session = await light.callbacks.session({
+      session: { user: {}, expires: "later" },
+      token: rolled,
+    } as never);
+    expect(rolled).toMatchObject({ sub: USER_ID, email: "a@b.com", name: "Ana" });
+    expect(session).toMatchObject({ user: { id: USER_ID } });
+
+    // The proxy rolls the cookie; the full check must still accept it.
+    const relayed = await encode({
+      token: rolled as Record<string, unknown>,
+      secret: light.secret,
+      salt: SALT,
+      maxAge: light.session.maxAge,
+    });
+    const reread = await decode({ token: relayed, secret: full.secret, salt: SALT });
+    const checked = (await full.callbacks.jwt({ token: reread!, user: undefined as never })) as {
+      sub: string;
+    };
+    expect(checked.sub).toBe(USER_ID);
   });
 });
 
