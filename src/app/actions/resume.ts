@@ -3,9 +3,12 @@
 import mongoose from "mongoose";
 import { getTranslations } from "next-intl/server";
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { z } from "zod";
 
+import { requireUser } from "@/lib/auth/dal";
 import { RateLimitedError } from "@/lib/rate-limit";
+import { ANON_DRAFT_COOKIE } from "@/lib/resume/anon-cookie";
 import {
   archiveResume,
   createResume,
@@ -795,4 +798,15 @@ export async function restoreArchivedResumeAction(resumeId: string): Promise<Sav
     console.error(error);
     return { error: "Couldn't restore that resume." };
   }
+}
+
+// Spec 0009, AC-4. A builder load that claimed the anon draft for a signed
+// in user calls this once (see ClearAnonDraftCookie), so later loads skip
+// the claim write. Signed out, it does nothing: that visitor's draft is
+// still found through the cookie. Takes no argument and returns nothing.
+export async function clearAnonDraftCookie(): Promise<void> {
+  if (!(await requireUser())) {
+    return;
+  }
+  (await cookies()).delete(ANON_DRAFT_COOKIE);
 }

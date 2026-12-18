@@ -20,6 +20,8 @@ vi.mock("@/lib/rate-limit", () => ({
   RateLimitedError: class RateLimitedError extends Error {},
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/headers", () => ({ cookies: vi.fn() }));
+vi.mock("@/lib/auth/dal", () => ({ requireUser: vi.fn() }));
 vi.mock("next-intl/server", () => ({
   getTranslations: vi.fn(
     async () => (key: string, values?: { max: number }) =>
@@ -31,8 +33,11 @@ vi.mock("next-intl/server", () => ({
   ),
 }));
 
+import { cookies } from "next/headers";
+
 import {
   archiveResumeAction,
+  clearAnonDraftCookie,
   createResumeAction,
   duplicateResumeAction,
   finishOnboardingAction,
@@ -61,6 +66,7 @@ import {
   saveTextSettingsAction,
   setSharingAction,
 } from "@/app/actions/resume";
+import { requireUser } from "@/lib/auth/dal";
 import { RateLimitedError } from "@/lib/rate-limit";
 import {
   archiveResume,
@@ -1181,5 +1187,27 @@ describe("HTML field cap on save", () => {
     await recordDeletedEntryAction("employment", employment(TOO_LONG), undefined, RESUME_ID);
     await recordDeletedEntryAction("custom", customItem(TOO_LONG), "c1", RESUME_ID);
     expect(recordDeletedEntry).not.toHaveBeenCalled();
+  });
+});
+
+// Spec 0009 AC-4: called once by the builder after a load claimed the anon
+// draft for a signed in user.
+describe("clearAnonDraftCookie", () => {
+  it("deletes the anon draft cookie for a signed in user", async () => {
+    const jar = { delete: vi.fn() };
+    vi.mocked(requireUser).mockResolvedValue({ id: "u1" } as never);
+    vi.mocked(cookies).mockResolvedValue(jar as never);
+
+    await clearAnonDraftCookie();
+
+    expect(jar.delete).toHaveBeenCalledExactlyOnceWith("jovra_anon_draft");
+  });
+
+  it("keeps the cookie of a signed out visitor, whose draft still needs it", async () => {
+    vi.mocked(requireUser).mockResolvedValue(null);
+
+    await clearAnonDraftCookie();
+
+    expect(cookies).not.toHaveBeenCalled();
   });
 });

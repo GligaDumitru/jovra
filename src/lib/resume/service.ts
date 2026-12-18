@@ -85,18 +85,23 @@ async function upsertAnonDraft(
   anonId: string,
   isNew: boolean,
   update: Record<string, unknown>,
-  options: { runValidators?: boolean; context?: "query" } = {},
+  options: { runValidators?: boolean; context?: "query"; select?: string } = {},
 ) {
   if (isNew && !(await consumeRateLimitForIp("anon-draft")).allowed) {
     throw new RateLimitedError("anon-draft");
   }
   try {
-    const result = await ResumeModel.findOneAndUpdate({ anonId }, update, {
-      ...options,
+    const { select, ...writeOptions } = options;
+    const query = ResumeModel.findOneAndUpdate({ anonId }, update, {
+      ...writeOptions,
       upsert: true,
       new: true,
       includeResultMetadata: true,
-    }).lean();
+    });
+    if (select) {
+      query.select(select);
+    }
+    const result = await query.lean();
     if (isNew && result.lastErrorObject?.updatedExisting) {
       await refundRateLimitForIp("anon-draft");
     }
@@ -113,12 +118,18 @@ async function upsertAnonDraft(
 // in between is simply not found, instead of a save on a document that is
 // gone. Attaches as one more of this user's resumes rather than requiring
 // they have zero already.
+// True when the caller still carried the anon draft cookie and the claim
+// finished (a draft was claimed, or there was none left to claim): the
+// cookie has done its job, and the builder clears it so later loads skip
+// this write (spec 0009, AC-4). A claim that throws keeps the cookie, so the
+// next load tries again.
 async function claimAnonDraftIfPresent(userId: string) {
   const anonId = (await cookies()).get(ANON_DRAFT_COOKIE)?.value;
   if (!anonId) {
-    return;
+    return false;
   }
   await ResumeModel.findOneAndUpdate({ anonId }, { $set: { userId, anonId: null } });
+  return true;
 }
 
 // The read side wall (spec 0004, AC-2, AC-3): every loader that hands a
@@ -141,13 +152,14 @@ function cleanOnRead<T extends StoredHtmlFields & { _id: unknown }>(
 // once someone has more than one. A malformed id (from a URL or a query
 // string) is the same "not found" as someone else's id, not a cast error.
 // `fields` narrows the read to a projection; omitted, the whole document.
+// `anonDraftClaimed` reports the claim above (see claimAnonDraftIfPresent).
 async function findActiveResume(resumeId: string | undefined, fields?: string) {
   // Read the session (a dynamic API) before touching the DB, so Next
   // bails this route to dynamic rendering instead of hitting the DB at
   // build time.
   const session = await getSession();
   if (resumeId !== undefined && !objectIdSchema.safeParse(resumeId).success) {
-    return null;
+    return { doc: null, anonDraftClaimed: false };
   }
   await connectToDatabase();
 
@@ -163,23 +175,31 @@ async function findActiveResume(resumeId: string | undefined, fields?: string) {
   };
 
   if (session?.user) {
-    await claimAnonDraftIfPresent(session.user.id);
-    if (resumeId) {
-      return read({ _id: resumeId, userId: session.user.id, archivedAt: null });
-    }
-    return read({ userId: session.user.id, archivedAt: null }, true);
+    const anonDraftClaimed = await claimAnonDraftIfPresent(session.user.id);
+    const doc = await (resumeId
+      ? read({ _id: resumeId, userId: session.user.id, archivedAt: null })
+      : read({ userId: session.user.id, archivedAt: null }, true));
+    return { doc, anonDraftClaimed };
   }
 
   const anonId = (await cookies()).get(ANON_DRAFT_COOKIE)?.value;
   if (!anonId) {
-    return null;
+    return { doc: null, anonDraftClaimed: false };
   }
 
-  return read({ anonId });
+  return { doc: await read({ anonId }), anonDraftClaimed: false };
 }
 
 export async function getActiveResume(resumeId?: string) {
-  return cleanOnRead(await findActiveResume(resumeId), "getActiveResume");
+  return cleanOnRead((await findActiveResume(resumeId)).doc, "getActiveResume");
+}
+
+// getActiveResume for the builder pages, which also learn whether this
+// load claimed the anon draft, so they can clear its cookie (spec 0009,
+// AC-4; see ClearAnonDraftCookie).
+export async function getBuilderResume(resumeId?: string) {
+  const { doc, anonDraftClaimed } = await findActiveResume(resumeId);
+  return { resume: cleanOnRead(doc, "getActiveResume"), anonDraftClaimed };
 }
 
 // What a PDF export route needs before it renders (spec 0009, AC-11): proof
@@ -193,10 +213,12 @@ export type ExportTarget = {
 };
 
 export async function getExportTarget(resumeId?: string): Promise<ExportTarget | null> {
-  return (await findActiveResume(
-    resumeId,
-    "_id layoutSettings.pageFormat layoutSettings.marginTopBottom personalDetails.fullName",
-  )) as ExportTarget | null;
+  return (
+    await findActiveResume(
+      resumeId,
+      "_id layoutSettings.pageFormat layoutSettings.marginTopBottom personalDetails.fullName",
+    )
+  ).doc as ExportTarget | null;
 }
 
 // What the legacy no-id /builder routes redirect to for a signed-in
@@ -335,13 +357,13 @@ export type ResumeSectionUpdate = PersonalDetailsFieldUpdate & {
 // instead of creating one at a caller-supplied id.
 // `expectedUpdatedAt` backs stale-write detection across two tabs
 // editing the same document — advisory only: the write always proceeds
-// regardless of what the pre-read finds, it just warns the caller their
-// view was stale.
+// whatever the old updatedAt says, it just warns the caller their view was
+// stale.
 export async function saveResumeSection(
   input: ResumeSectionUpdate,
   resumeId?: string,
   expectedUpdatedAt?: string,
-) {
+): Promise<{ updatedAt: Date; conflict: boolean } | null> {
   const session = await getSession();
   await connectToDatabase();
 
@@ -357,10 +379,6 @@ export async function saveResumeSection(
     return null;
   }
 
-  const before = expectedUpdatedAt
-    ? await ResumeModel.findOne(filter).select("updatedAt").lean()
-    : null;
-
   // runValidators is off by default on findOneAndUpdate, which is what
   // lets Mongoose's `required: true` stay non-blocking mid-edit (e.g. a
   // blank startDate while title/company are still being typed) —
@@ -368,33 +386,56 @@ export async function saveResumeSection(
   // untouched fields, so it's scoped to only the skills path (needs its
   // dedup validator to actually fire).
   const runValidators = "skills" in input;
-  const saved = userId
-    ? await ResumeModel.findOneAndUpdate(
-        filter,
-        { $set: input },
-        { upsert: false, new: true, runValidators, context: "query" },
-      ).lean()
-    : await upsertAnonDraft(
-        anonId!,
-        !(await ResumeModel.exists({ anonId })),
-        { $set: input },
-        { runValidators, context: "query" },
-      );
 
+  if (userId) {
+    // One round trip (spec 0009, AC-5): the write hands back the document
+    // as it was before (`new: false`), so its old updatedAt answers the
+    // stale tab question without a read first. Timestamps are off for this
+    // one call and updatedAt is set here instead, so the new value is known
+    // without asking for the document again. Setting it is not optional:
+    // the share page cache is keyed by updatedAt (see
+    // service.updated-at.guard.test.ts).
+    const now = new Date();
+    const before = await ResumeModel.findOneAndUpdate(
+      filter,
+      { $set: { ...input, updatedAt: now } },
+      { upsert: false, new: false, timestamps: false, runValidators, context: "query" },
+    )
+      .select("updatedAt")
+      .lean();
+    if (!before) {
+      return null;
+    }
+    return { updatedAt: now, conflict: isStale(before.updatedAt, expectedUpdatedAt) };
+  }
+
+  // An anon caller keeps the upsert flow: its draft may not exist yet.
+  const before = expectedUpdatedAt
+    ? await ResumeModel.findOne(filter).select("updatedAt").lean()
+    : null;
+  const saved = await upsertAnonDraft(
+    anonId!,
+    !(await ResumeModel.exists({ anonId })),
+    { $set: input },
+    { runValidators, context: "query", select: "updatedAt" },
+  );
   if (!saved) {
     return null;
   }
+  return { updatedAt: saved.updatedAt, conflict: isStale(before?.updatedAt, expectedUpdatedAt) };
+}
 
-  // .getTime() on both sides, not string/Date equality — expectedUpdatedAt
-  // must be a real ISO string, since Date.prototype.toString() truncates
-  // to second precision and would false-positive on nearly every compare.
-  const conflict = Boolean(
+// Advisory only: the save has landed either way; this just tells the caller
+// their view was out of date. .getTime() on both sides, not string/Date
+// equality — expectedUpdatedAt must be a real ISO string, since
+// Date.prototype.toString() truncates to second precision and would
+// false-positive on nearly every compare.
+function isStale(previous: Date | undefined | null, expectedUpdatedAt: string | undefined) {
+  return Boolean(
     expectedUpdatedAt &&
-    before?.updatedAt &&
-    new Date(before.updatedAt).getTime() !== new Date(expectedUpdatedAt).getTime(),
+    previous &&
+    new Date(previous).getTime() !== new Date(expectedUpdatedAt).getTime(),
   );
-
-  return { ...saved, conflict };
 }
 
 // Long enough not to interrupt an active job hunt, short enough that a

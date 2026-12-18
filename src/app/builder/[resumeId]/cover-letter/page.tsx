@@ -3,9 +3,10 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { BuilderRouteSkeleton } from "@/components/builder/builder-route-skeleton";
+import { ClearAnonDraftCookie } from "@/components/builder/clear-anon-draft-cookie";
 import { CoverLetterShell } from "@/components/builder/cover-letter-shell";
 import { getExportMessages } from "@/lib/i18n/export-messages";
-import { getActiveResume, resolveLinks, resolvePersonalDetails } from "@/lib/resume/service";
+import { getBuilderResume, resolveLinks, resolvePersonalDetails } from "@/lib/resume/service";
 import { defaultCoverLetter } from "@/lib/validations/resume";
 
 export const metadata: Metadata = {
@@ -27,8 +28,8 @@ export default function CoverLetterResumePage({
 
 async function CoverLetterData({ params }: { params: Promise<{ resumeId: string }> }) {
   const { resumeId } = await params;
-  const [resume, exportMessages] = await Promise.all([
-    getActiveResume(resumeId),
+  const [{ resume, anonDraftClaimed }, exportMessages] = await Promise.all([
+    getBuilderResume(resumeId),
     getExportMessages(),
   ]);
   if (!resume) {
@@ -36,13 +37,16 @@ async function CoverLetterData({ params }: { params: Promise<{ resumeId: string 
   }
 
   return (
-    <CoverLetterShell
-      resumeId={resumeId}
-      initialCoverLetter={resume.coverLetter ?? defaultCoverLetter}
-      personalDetails={resolvePersonalDetails(resume.personalDetails)}
-      links={resolveLinks(resume)}
-      exportMessages={exportMessages}
-      initialUpdatedAt={resume.updatedAt ? resume.updatedAt.toISOString() : null}
-    />
+    <>
+      {anonDraftClaimed && <ClearAnonDraftCookie />}
+      <CoverLetterShell
+        resumeId={resumeId}
+        initialCoverLetter={resume.coverLetter ?? defaultCoverLetter}
+        personalDetails={resolvePersonalDetails(resume.personalDetails)}
+        links={resolveLinks(resume)}
+        exportMessages={exportMessages}
+        initialUpdatedAt={resume.updatedAt ? resume.updatedAt.toISOString() : null}
+      />
+    </>
   );
 }
