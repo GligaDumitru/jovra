@@ -19,6 +19,7 @@ import { compareMeasurements, isLighthouseSuspect, machineDifferences } from "./
 import { assertChromeInstalled, collectLighthouse } from "./lighthouse";
 import { renderBaselineMarkdown, renderCompareTable } from "./report";
 import { assertPortFree, startServer } from "./server";
+import { collectServerTimings } from "./server-timings";
 import {
   BASELINE_JSON,
   BASELINE_MD,
@@ -48,7 +49,9 @@ async function measure(isSuspect?: Parameters<typeof collectLighthouse>[0]) {
   try {
     await globalSetup();
     const lighthouse = await collectLighthouse(isSuspect);
-    return { meta, coverage, ...auditResult, bundle, lighthouse };
+    console.log("\nServer timings");
+    const server = await collectServerTimings();
+    return { meta, coverage, ...auditResult, bundle, lighthouse, server };
   } finally {
     await stopServer();
   }
@@ -62,7 +65,7 @@ async function writeFormatted(file: string, content: string) {
 
 async function record() {
   const startedDirty = hasUncommittedChanges();
-  const { meta, coverage, audit, bundle, lighthouse } = await measure();
+  const { meta, coverage, audit, bundle, lighthouse, server } = await measure();
   meta.ciRunId = findGreenCiRun(meta.sha);
 
   const baseline: Baseline = {
@@ -72,6 +75,7 @@ async function record() {
     audit,
     bundle,
     lighthouse,
+    server,
     tolerances: TOLERANCES,
   };
   await writeFormatted(BASELINE_JSON, JSON.stringify(baseline));
@@ -121,7 +125,7 @@ async function compare() {
   console.log("");
   if (differences.length) {
     console.warn(
-      `WARNING: not the machine the baseline was recorded on, so treat every Lighthouse row as advisory.\n${differences.map((difference) => `  ${difference}`).join("\n")}\n`,
+      `WARNING: not the machine the baseline was recorded on, so treat every Lighthouse and server row as advisory.\n${differences.map((difference) => `  ${difference}`).join("\n")}\n`,
     );
   }
   console.log(renderCompareTable(rows));

@@ -24,7 +24,7 @@ export async function assertChromeInstalled() {
 
 // The same wizard steps as e2e/auth.spec.ts. Puppeteer matches a button's
 // whole accessible name, where Playwright accepts part of it.
-async function signIn(page: Page) {
+export async function signIn(page: Page) {
   const clickButton = (name: string) =>
     page.locator(`::-p-aria([name="${name}"][role="button"])`).click();
 

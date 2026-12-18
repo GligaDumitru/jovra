@@ -1,6 +1,7 @@
 import { E2E_VISUAL_SHARE_ID, VISUAL_RESUME_IDS } from "../../e2e/env";
 
-export const SCHEMA_VERSION = 1;
+// 2 added the server block (spec 0009, AC-1).
+export const SCHEMA_VERSION = 2;
 
 export const BASELINE_JSON = "docs/audit/baseline.json";
 export const BASELINE_MD = "docs/audit/baseline.md";
@@ -26,6 +27,30 @@ export const LIGHTHOUSE_PAGES = {
 } as const;
 export type LighthousePage = keyof typeof LIGHTHOUSE_PAGES;
 
+// Server timings (spec 0009, AC-1). Pages are timed to the last byte of the
+// streamed HTML: the first byte is only the static shell.
+export const SERVER_PAGES = {
+  "/dashboard": "/dashboard",
+  "/builder/[resumeId]": `/builder/${VISUAL_RESUME_IDS.minimal}`,
+  "/r/[shareId]": `/r/${E2E_VISUAL_SHARE_ID}`,
+} as const;
+export type ServerPage = keyof typeof SERVER_PAGES;
+
+export const SERVER_EXPORTS = {
+  "PDF export": `/api/resumes/export?resumeId=${VISUAL_RESUME_IDS.minimal}`,
+  "DOCX export": `/api/resumes/export-docx?resumeId=${VISUAL_RESUME_IDS.minimal}`,
+} as const;
+export type ServerExport = keyof typeof SERVER_EXPORTS;
+
+export const SERVER_TIMING_KEYS = [
+  ...(Object.keys(SERVER_PAGES) as ServerPage[]),
+  ...(Object.keys(SERVER_EXPORTS) as ServerExport[]),
+  "autosave",
+] as const;
+export type ServerTimingKey = (typeof SERVER_TIMING_KEYS)[number];
+
+export type ServerTiming = { medianMs: number; p90Ms: number };
+
 export const COVERAGE_KEYS = ["lines", "statements", "functions", "branches"] as const;
 export const SEVERITIES = ["low", "moderate", "high", "critical"] as const;
 export type Severity = (typeof SEVERITIES)[number];
@@ -45,6 +70,7 @@ export type Tolerances = {
   bundleIncreasePercent: number;
   lighthouseScoreDropPoints: number;
   lcpIncreasePercent: number;
+  serverIncreasePercent: number;
 };
 
 export const TOLERANCES: Tolerances = {
@@ -52,6 +78,7 @@ export const TOLERANCES: Tolerances = {
   bundleIncreasePercent: 2,
   lighthouseScoreDropPoints: 5,
   lcpIncreasePercent: 15,
+  serverIncreasePercent: 15,
 };
 
 export type Measurement = {
@@ -71,6 +98,7 @@ export type Measurement = {
   };
   bundle: { routes: Record<KeyRoute, number>; totalGzipBytes: number };
   lighthouse: Record<LighthousePage, LighthouseMetrics>;
+  server: Record<ServerTimingKey, ServerTiming>;
 };
 
 export type Baseline = Measurement & { schemaVersion: number; tolerances: Tolerances };
