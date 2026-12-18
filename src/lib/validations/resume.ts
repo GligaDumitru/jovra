@@ -523,8 +523,6 @@ export const onboardingResumeSchema = z.object({
   email: z.union([z.literal(""), z.email()]),
 });
 
-export type OnboardingResumeInput = z.infer<typeof onboardingResumeSchema>;
-
 // The same fields as they arrive on /builder/new/finish: query parameters,
 // which anyone can write and which Auth.js's post-sign-in redirect is the
 // only legitimate source of. Each field falls back to its empty/default
