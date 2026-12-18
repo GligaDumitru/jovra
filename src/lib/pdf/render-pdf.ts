@@ -162,9 +162,22 @@ async function lockDown(context: BrowserContext, page: Page) {
 // The browser is shared by every export on this instance (warm-browser.ts);
 // each export gets its own isolated context, so its cookies and storage
 // never meet another export's (spec 0009, AC-8).
-async function openRenderContext(timeoutMs: number): Promise<RenderLease<BrowserContext>> {
+//
+// A browser that never finishes opening a context is wedged, though it still
+// reports itself connected: at the deadline it is killed, so it is never
+// handed to the next export (spec 0009, AC-8).
+async function openRenderContext(
+  timeoutMs: number,
+  signal: AbortSignal,
+): Promise<RenderLease<BrowserContext>> {
   const lease = await acquireBrowser(() => launchBrowser(timeoutMs));
+  const killWedged = () => {
+    lease.kill();
+    lease.release();
+  };
+  signal.addEventListener("abort", killWedged, { once: true });
   try {
+    signal.throwIfAborted();
     const context = await lease.browser.createBrowserContext({ downloadBehavior: DENY_DOWNLOADS });
     return {
       context,
@@ -175,6 +188,8 @@ async function openRenderContext(timeoutMs: number): Promise<RenderLease<Browser
   } catch (error) {
     lease.release();
     throw error;
+  } finally {
+    signal.removeEventListener("abort", killWedged);
   }
 }
 

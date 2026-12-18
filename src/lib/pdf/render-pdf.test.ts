@@ -95,7 +95,9 @@ vi.mock("@sparticuz/chromium", async (importOriginal) => {
 vi.mock("@/lib/auth/security-log", () => ({ logSecurityEvent: vi.fn() }));
 
 import { logSecurityEvent } from "@/lib/auth/security-log";
+import { EXPORT_DEADLINE_MS } from "@/lib/pdf/render-deadline";
 import { renderPdf } from "@/lib/pdf/render-pdf";
+import { RenderTimeoutError } from "@/lib/pdf/render-timeout";
 
 const ORIGIN_HOST = "jovra.example.com";
 const ORIGIN = `https://${ORIGIN_HOST}`;
@@ -601,6 +603,87 @@ describe("renderPdf warm browser", () => {
 
     expect(stub.context.on).toHaveBeenCalledWith("targetcreated", expect.any(Function));
     expect(stub.browser.on).not.toHaveBeenCalledWith("targetcreated", expect.anything());
+  });
+
+  // covers: spec 0009 AC-8: a browser that hangs opening a context is
+  // killed at the deadline, so the next export launches a fresh one
+  it("kills a browser that never opens the context, and launches a fresh one next", async () => {
+    vi.useFakeTimers();
+    try {
+      const kill = vi.fn(() => true);
+      stub.browser.process.mockReturnValue({ kill } as never);
+      stub.browser.createBrowserContext.mockReturnValueOnce(new Promise<never>(() => {}));
+
+      const stuck = renderPdf({ url, logFormat: "pdf" });
+      const outcome = expect(stuck).rejects.toBeInstanceOf(RenderTimeoutError);
+      await vi.advanceTimersByTimeAsync(EXPORT_DEADLINE_MS);
+      await outcome;
+
+      expect(kill).toHaveBeenCalledWith("SIGKILL");
+
+      await renderPdf({ url, logFormat: "pdf" });
+      expect(stub.launch).toHaveBeenCalledTimes(2);
+    } finally {
+      stub.browser.process.mockReturnValue(null);
+      vi.useRealTimers();
+    }
+  });
+
+  // covers: spec 0009 AC-8: a launch that ends after the deadline is healthy,
+  // so it is given back, not killed, and the next export reuses it
+  it("keeps a browser whose launch finishes after the deadline", async () => {
+    vi.useFakeTimers();
+    try {
+      const kill = vi.fn(() => true);
+      stub.browser.process.mockReturnValue({ kill } as never);
+      let launched: (browser: typeof stub.browser) => void = () => {};
+      stub.launch.mockReturnValueOnce(
+        new Promise((resolve) => {
+          launched = resolve;
+        }),
+      );
+
+      const late = renderPdf({ url, logFormat: "pdf" });
+      const outcome = expect(late).rejects.toBeInstanceOf(RenderTimeoutError);
+      await vi.advanceTimersByTimeAsync(EXPORT_DEADLINE_MS);
+      await outcome;
+      launched(stub.browser);
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(kill).not.toHaveBeenCalled();
+      expect(stub.browser.createBrowserContext).not.toHaveBeenCalled();
+
+      await renderPdf({ url, logFormat: "pdf" });
+      expect(stub.launch).toHaveBeenCalledTimes(1);
+    } finally {
+      stub.browser.process.mockReturnValue(null);
+      vi.useRealTimers();
+    }
+  });
+
+  // covers: spec 0009 AC-8: once the context is open, a deadline during the
+  // render closes that context only; the open path never kills the browser
+  it("does not kill the browser when a render with an open context runs past the deadline", async () => {
+    vi.useFakeTimers();
+    try {
+      const kill = vi.fn(() => true);
+      stub.browser.process.mockReturnValue({ kill } as never);
+      stub.page.goto.mockReturnValueOnce(new Promise<never>(() => {}));
+
+      const slow = renderPdf({ url, logFormat: "pdf" });
+      const outcome = expect(slow).rejects.toBeInstanceOf(RenderTimeoutError);
+      await vi.advanceTimersByTimeAsync(EXPORT_DEADLINE_MS);
+      await outcome;
+
+      expect(stub.context.close).toHaveBeenCalledTimes(1);
+      expect(kill).not.toHaveBeenCalled();
+
+      await renderPdf({ url, logFormat: "pdf" });
+      expect(stub.launch).toHaveBeenCalledTimes(1);
+    } finally {
+      stub.browser.process.mockReturnValue(null);
+      vi.useRealTimers();
+    }
   });
 
   // covers: spec 0009 AC-9

@@ -47,7 +47,7 @@ describe("withRenderDeadline", () => {
 
     await withRenderDeadline(open, () => Promise.resolve("pdf"));
 
-    expect(open).toHaveBeenCalledWith(EXPORT_DEADLINE_MS);
+    expect(open).toHaveBeenCalledWith(EXPORT_DEADLINE_MS, expect.any(AbortSignal));
     expect(EXPORT_DEADLINE_MS).toBe(45_000);
   });
 
@@ -116,6 +116,25 @@ describe("withRenderDeadline", () => {
     expect(run).not.toHaveBeenCalled();
     expect(late.close).toHaveBeenCalled();
     expect(late.release).toHaveBeenCalled();
+  });
+
+  // covers: spec 0009 AC-8: an open stuck on a wedged browser learns of the
+  // deadline, so it can kill the browser it holds
+  it("aborts the open's signal at the deadline, and only then", async () => {
+    let signal: AbortSignal | undefined;
+    const rendering = withRenderDeadline((_, given) => {
+      signal = given;
+      return never();
+    }, never);
+    const outcome = expect(rendering).rejects.toBeInstanceOf(RenderTimeoutError);
+
+    await vi.advanceTimersByTimeAsync(EXPORT_DEADLINE_MS - 1);
+    expect(signal?.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    await outcome;
+
+    expect(signal?.aborted).toBe(true);
+    expect(signal?.reason).toBeInstanceOf(RenderTimeoutError);
   });
 
   // covers: spec 0006 AC-5

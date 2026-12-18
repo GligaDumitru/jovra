@@ -39,14 +39,21 @@ async function finish<C>(lease: RenderLease<C>, closeMs: number) {
 }
 
 export async function withRenderDeadline<C, R>(
-  // Given the time left, for puppeteer's own launch `timeout` option.
-  open: (timeoutMs: number) => Promise<RenderLease<C>>,
+  // Given the time left, for puppeteer's own launch `timeout` option, and a
+  // signal that aborts at the deadline, so an open stuck on a wedged
+  // browser can kill it (nothing else would: it never hands back a lease).
+  open: (timeoutMs: number, signal: AbortSignal) => Promise<RenderLease<C>>,
   run: (context: C) => Promise<R>,
   { deadlineMs = EXPORT_DEADLINE_MS, closeMs = BROWSER_CLOSE_MS } = {},
 ): Promise<R> {
   let timer: ReturnType<typeof setTimeout> | undefined;
+  const expired = new AbortController();
   const deadline = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new RenderTimeoutError()), deadlineMs);
+    timer = setTimeout(() => {
+      const error = new RenderTimeoutError();
+      expired.abort(error);
+      reject(error);
+    }, deadlineMs);
   });
   // The race below handles it; this only keeps a lost race from being
   // reported as an unhandled rejection.
@@ -54,7 +61,7 @@ export async function withRenderDeadline<C, R>(
 
   let lease: RenderLease<C> | undefined;
   try {
-    const opening = open(deadlineMs);
+    const opening = open(deadlineMs, expired.signal);
     try {
       lease = await Promise.race([opening, deadline]);
     } catch (error) {
