@@ -2,6 +2,15 @@
 
 _Steps derived from spec 0009 acceptance criteria. `/check verify` runs these; `/test` locks the durable ones._
 
+## Where this stands (2026-12-18, end of session)
+
+Slices 2 to 6 are merged (PR #222, with the fix for a browser stuck opening a context). The 2026-12-18 verify run was BLOCKED only on the steps still unticked below. To continue:
+
+1. On a steady wifi connection, on `main`: run `pnpm baseline` (records `docs/audit/baseline.json` and `baseline.md` again; the copies in the working tree were recorded on the old branch), check CI is green on that commit, commit the baseline. This closes the slice 1 record step (AC-1, AC-2).
+2. Run `pnpm baseline:compare` for the three compare rows (PDF export, `/dashboard`, `/r/[shareId]`). On 2026-12-18 it failed with `querySrv ECONNREFUSED` (no Atlas DNS on that network).
+3. Run `/check verify performance server and data` again for what is left: the slice 1 baseline steps, the compare rows, and the two value sourcing checks not yet watched at runtime (one browser per instance on `globalThis`, and the share cache log count).
+4. Then `/test performance server and data` and `/document performance server and data`; the close out row (AC-12) in `docs/scope/scope.md` follows.
+
 ## Slice 1: server timings
 
 ### Commands
@@ -10,7 +19,7 @@ _Steps derived from spec 0009 acceptance criteria. `/check verify` runs these; `
 - [ ] Same run → `docs/audit/baseline.md` ends with a "Server timings" table holding the same six rows → AC-1
 - [ ] Same run → the console prints 15 measured runs per timing after 3 warm ups (one line per timing with median and p90) → AC-1
 - [ ] After the run, open `/builder/65a000000000000000000001` as the visual user → Full name still reads "Alex Morgan" (the autosave timing restores it) → AC-1
-- [ ] Set `E2E_MONGODB_URI` to a database not named `jovra_e2e` and run `pnpm baseline` → it stops before measuring, with the database name refusal → AC-1
+- [x] Set `E2E_MONGODB_URI` to a database not named `jovra_e2e` and run `pnpm baseline` → it stops before measuring, with the database name refusal → AC-1 (2026-12-18, local verify run)
 - [ ] `pnpm baseline:compare` → one `server <timing> median` row per timing with baseline, current, delta (ms and %) and verdict → AC-2
 - [ ] Edit a server median in `baseline.json` to well below the current one and run compare → that row is `warn`, the run still exits 0 (server rows never `fail`) → AC-2
 - [ ] Record the new baseline from a pushed commit on `main` with a green CI run, and commit it before any later slice merges → AC-2
@@ -27,15 +36,15 @@ _Steps derived from spec 0009 acceptance criteria. `/check verify` runs these; `
 
 - [x] On the PR preview deploy, sign in, open a resume with a photo and export the PDF → the download starts, the PDF shows the photo → AC-8, AC-9 (owner, PR #222 preview, 2026-12-18)
 - [x] On the same preview, export the PDF again right away → it is faster than the first (warm browser); in Vercel logs the second call shows no Chromium launch → AC-8 (owner: first about 12 s, second 3 to 4 s)
-- [ ] On the preview, export the cover letter PDF → it downloads and reads correctly → AC-8, AC-11
-- [ ] Locally, export as user A, then sign in as user B in another browser and export → B's PDF shows B's resume, never A's → AC-8
-- [ ] Export a resume set to US Letter with a custom top and bottom margin → the PDF is Letter size with that margin, and the file is named after the full name → AC-11
+- [x] On the preview, export the cover letter PDF → it downloads and reads correctly → AC-8, AC-11 (owner, PR #222 preview, 2026-12-18)
+- [x] Locally, export as user A, then sign in as user B in another browser and export → B's PDF shows B's resume, never A's → AC-8 (2026-12-18, local verify run)
+- [x] Export a resume set to US Letter with a custom top and bottom margin → the PDF is Letter size with that margin, and the file is named after the full name → AC-11 (2026-12-18, local: 612 x 792 pt, margin 1 → 2 moves text 72 pt, no name → `resume.pdf`)
 
 ### Commands
 
 - [x] `pnpm test:visual` → all 16 template screenshots unchanged → AC-9 (25 of 25, 2026-12-18)
-- [ ] `pnpm exec playwright test e2e/export-guard.spec.ts e2e/render-lockdown.spec.ts e2e/photo-ssrf.spec.ts --workers=1` → all pass (busy 503, lease 409, popups and sockets still blocked with the shared browser) → AC-8
-- [ ] `pnpm exec vitest run src/lib/pdf` → warm browser tests pass: one launch for back to back and concurrent renders, retire after 50 with drain, 5 minute idle close, relaunch after disconnect or kill → AC-8
+- [x] `pnpm exec playwright test e2e/export-guard.spec.ts e2e/render-lockdown.spec.ts e2e/photo-ssrf.spec.ts --workers=1` → all pass (busy 503, lease 409, popups and sockets still blocked with the shared browser) → AC-8 (10 of 10, 2026-12-18)
+- [x] `pnpm exec vitest run src/lib/pdf` → warm browser tests pass: one launch for back to back and concurrent renders, retire after 50 with drain, 5 minute idle close, relaunch after disconnect or kill → AC-8 (213 of 213, 2026-12-18)
 - [ ] `pnpm baseline:compare` (after the slice 1 baseline is committed) → the `PDF export` median row, compared with the baseline → AC-8, AC-12
 
 ### Value sourcing
@@ -47,11 +56,11 @@ _Steps derived from spec 0009 acceptance criteria. `/check verify` runs these; `
 
 ### UI / manual
 
-- [ ] Sign in with a few resumes, open `/dashboard` → every card shows its thumbnail, name, edit and export dates as before → AC-6
-- [ ] Open the Recently deleted list → archived resumes show with their name and dates → AC-6
-- [ ] Share a resume, open the link signed out twice, then turn sharing off in the builder → the next load shows the not found page → AC-7
-- [ ] Share again, open the link, edit the name in the builder, reload the link → the new name shows → AC-7
-- [ ] Share a resume with a hidden date of birth, marital status and photo, view the page source → none of the three is in it → AC-7
+- [x] Sign in with a few resumes, open `/dashboard` → every card shows its thumbnail, name, edit and export dates as before → AC-6 (2026-12-18, local verify run)
+- [x] Open the Recently deleted list → archived resumes show with their name and dates → AC-6 (2026-12-18, local; the list shows the name only, as it always has on `main`, no dates)
+- [x] Share a resume, open the link signed out twice, then turn sharing off in the builder → the next load shows the not found page → AC-7 (2026-12-18, local; the status stays 200 because the page streams, the not found page is the proof)
+- [x] Share again, open the link, edit the name in the builder, reload the link → the new name shows → AC-7 (2026-12-18, local verify run)
+- [x] Share a resume with a hidden date of birth, marital status and photo, view the page source → none of the three is in it → AC-7 (2026-12-18, local verify run)
 
 ### Commands
 
@@ -64,7 +73,7 @@ _Steps derived from spec 0009 acceptance criteria. `/check verify` runs these; `
 ### Value sourcing
 
 - [ ] Share cache key: open a shared page, change a field the page does not show through a normal save (bumps `updatedAt`) → the next load reads again (one `getSharedResume` stored HTML log at most on a dirty row, only on a miss) → AC-7
-- [ ] Share expiry: a link whose `shareExpiresAt` passes while its page is cached → the next load is not found, because expiry is checked in the uncached gate → AC-7
+- [x] Share expiry: a link whose `shareExpiresAt` passes while its page is cached → the next load is not found, because expiry is checked in the uncached gate → AC-7 (2026-12-18, local verify run)
 
 ## Acceptance criteria coverage
 
