@@ -228,7 +228,7 @@ Database queries and indexes, caching with `cacheComponents`, server action and 
   - [x] Request path and builder writes: light proxy config, pool settings, one trip autosave, anon cookie cleared after claim, AC-3, AC-4, AC-5, AC-10
   - [x] Dashboard index and projection (owner runs `--apply` on `jovra_preprod`), share page gate plus cache, AC-6, AC-7 (2026-12-18: code built, unit, e2e and page screenshots pass; `user_active_updated` built on `jovra_preprod`)
   - [ ] Close out: full suites, baseline compare, production PDF before and after, AC-12
-- [ ] Verify it: `/check verify performance server and data`
+- [x] Verify it: `/check verify performance server and data`
 - [ ] Test it: `/test performance server and data`
 - [x] Review it (fresh model): `/check review performance server and data`
 - [ ] Document it: `/document performance server and data`
