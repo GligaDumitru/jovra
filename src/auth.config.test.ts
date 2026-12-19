@@ -65,4 +65,24 @@ describe("session callback", () => {
     } as never);
     expect(session).toStrictEqual({ user: undefined, expires: "later" });
   });
+
+  // covers: spec 0009 AC-3: the light config reads the same user the token names
+  it("puts the token's user id on the session", async () => {
+    const session = await proxyAuthConfig.callbacks.session({
+      session: { user: { email: "a@b.com" }, expires: "later" },
+      token: { sub: USER_ID },
+    } as never);
+    expect(session).toStrictEqual({
+      user: { email: "a@b.com", id: USER_ID },
+      expires: "later",
+    });
+  });
+
+  it("leaves a session alone when the token names no user", async () => {
+    const session = await proxyAuthConfig.callbacks.session({
+      session: { user: { email: "a@b.com" }, expires: "later" },
+      token: {},
+    } as never);
+    expect(session).toStrictEqual({ user: { email: "a@b.com" }, expires: "later" });
+  });
 });

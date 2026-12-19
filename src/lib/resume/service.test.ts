@@ -504,6 +504,32 @@ describe("saveResumeSection", () => {
     expect(q.select).toHaveBeenCalledWith("updatedAt");
     expect(result).toEqual({ updatedAt: new Date("2024-06-01T00:00:00.000Z"), conflict: true });
   });
+
+  // covers: spec 0009 AC-5: a missing resume returns null, on the anon path too
+  it("returns null when the anon upsert writes nothing", async () => {
+    vi.mocked(getSession).mockResolvedValue(null);
+    vi.mocked(cookies).mockResolvedValue(cookieJar({ jovra_anon_draft: "anon-1" }) as never);
+    vi.mocked(ResumeModel.findOne).mockReturnValue(queryMock(null) as never);
+    vi.mocked(ResumeModel.exists).mockResolvedValue({ _id: "x" } as never);
+    vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(upsertResult(null, true) as never);
+
+    expect(await service.saveResumeSection({ name: "x" })).toBeNull();
+  });
+
+  // covers: spec 0009 AC-5: a missing resume returns null, signed in
+  it("returns null when the signed in resume is gone", async () => {
+    vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
+    vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(queryMock(null) as never);
+
+    expect(
+      await service.saveResumeSection(
+        { name: "x" },
+        "6740000000000000000000a1",
+        "2024-01-01T00:00:00.000Z",
+      ),
+    ).toBeNull();
+  });
 });
 
 // Spec 0003 AC-7: one anon-draft unit per draft actually created.
@@ -959,6 +985,16 @@ describe("getSharedResume", () => {
     for (const key of ["coverLetter", "shareId", "anonId", "userId", "updatedAt", "_id"]) {
       expect(result).not.toHaveProperty(key);
     }
+  });
+
+  // covers: spec 0009 AC-7: a resume deleted between the gate and the full read
+  it("returns null when the resume is gone by the time of the full read", async () => {
+    const gate = queryMock({ _id: new mongoose.Types.ObjectId(ID), updatedAt: UPDATED_AT });
+    vi.mocked(ResumeModel.findOne)
+      .mockReturnValueOnce(gate as never)
+      .mockReturnValueOnce(queryMock(null) as never);
+
+    expect(await service.getSharedResume("share-1")).toBeNull();
   });
 });
 
