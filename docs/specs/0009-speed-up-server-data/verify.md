@@ -2,33 +2,28 @@
 
 _Steps derived from spec 0009 acceptance criteria. `/check verify` runs these; `/test` locks the durable ones._
 
-## Where this stands (2026-12-18, end of session)
+## Where this stands (2026-12-19)
 
-Slices 2 to 6 are merged (PR #222, with the fix for a browser stuck opening a context). The 2026-12-18 verify run was BLOCKED only on the steps still unticked below. To continue:
-
-1. On home wifi, on `main`: first `git restore docs/audit/baseline.*` (the uncommitted copies are a skewed phone hotspot run, never commit them), then run `pnpm baseline`. Sanity check the medians against the wifi trial (dashboard about 157 ms, builder 187, share 91, PDF 3000, DOCX 270, autosave 167). Commit it from a `main` commit with green CI. This closes the slice 1 record step (AC-1, AC-2). Note: PR #222 merged before this baseline, so the baseline now measures the faster code; the before numbers for AC-12 are the wifi trial medians above.
-2. Run `pnpm baseline:compare` for the three compare rows (PDF export, `/dashboard`, `/r/[shareId]`). On 2026-12-18 it failed with `querySrv ECONNREFUSED` (no Atlas DNS on that network).
-3. Run `/check verify performance server and data` again for what is left: the slice 1 baseline steps, the compare rows, and the two value sourcing checks not yet watched at runtime (one browser per instance on `globalThis`, and the share cache log count).
-4. Then `/test performance server and data` and `/document performance server and data`; the close out row (AC-12) in `docs/scope/scope.md` follows.
+Every step below is ticked. The baseline was recorded on home wifi from `main` and merged in PR #224; `/check verify` passed on 2026-12-19. Left for section 9: `/test performance server and data`, `/document performance server and data`, and the close out row (AC-12) in `docs/scope/scope.md`. For AC-12, the before numbers are the wifi trial medians (dashboard 157, builder 187, share 91, PDF 3000, DOCX 270, autosave 167 ms) and the after numbers are the PR #224 baseline (121, 152, 54, 1115, 289, 94 ms).
 
 ## Slice 1: server timings
 
 ### Commands
 
-- [ ] `pnpm baseline` (port 3100 free, `jovra_e2e` database) → `docs/audit/baseline.json` has `schemaVersion: 2` and a `server` block with `medianMs` and `p90Ms` for `/dashboard`, `/builder/[resumeId]`, `/r/[shareId]`, `PDF export`, `DOCX export` and `autosave` → AC-1
-- [ ] Same run → `docs/audit/baseline.md` ends with a "Server timings" table holding the same six rows → AC-1
-- [ ] Same run → the console prints 15 measured runs per timing after 3 warm ups (one line per timing with median and p90) → AC-1
-- [ ] After the run, open `/builder/65a000000000000000000001` as the visual user → Full name still reads "Alex Morgan" (the autosave timing restores it) → AC-1
+- [x] `pnpm baseline` (port 3100 free, `jovra_e2e` database) → `docs/audit/baseline.json` has `schemaVersion: 2` and a `server` block with `medianMs` and `p90Ms` for `/dashboard`, `/builder/[resumeId]`, `/r/[shareId]`, `PDF export`, `DOCX export` and `autosave` → AC-1 (2026-12-19, recorded from `ba55f8e`, merged in PR #224)
+- [x] Same run → `docs/audit/baseline.md` ends with a "Server timings" table holding the same six rows → AC-1 (2026-12-19)
+- [x] Same run → the console prints 15 measured runs per timing after 3 warm ups (one line per timing with median and p90) → AC-1 (2026-12-19: one median and p90 line per timing; 3 warm ups and 15 runs are the constants in `server-timings.ts`)
+- [x] After the run, open `/builder/65a000000000000000000001` as the visual user → Full name still reads "Alex Morgan" (the autosave timing restores it) → AC-1 (2026-12-19: read from `jovra_e2e` after the compare run, `fullName` is "Alex Morgan", `updatedAt` inside that run)
 - [x] Set `E2E_MONGODB_URI` to a database not named `jovra_e2e` and run `pnpm baseline` → it stops before measuring, with the database name refusal → AC-1 (2026-12-18, local verify run)
-- [ ] `pnpm baseline:compare` → one `server <timing> median` row per timing with baseline, current, delta (ms and %) and verdict → AC-2
-- [ ] Edit a server median in `baseline.json` to well below the current one and run compare → that row is `warn`, the run still exits 0 (server rows never `fail`) → AC-2
-- [ ] Record the new baseline from a pushed commit on `main` with a green CI run, and commit it before any later slice merges → AC-2
+- [x] `pnpm baseline:compare` → one `server <timing> median` row per timing with baseline, current, delta (ms and %) and verdict → AC-2 (2026-12-19: 6 server rows, 0 fail, 0 warn, 25 pass)
+- [x] Edit a server median in `baseline.json` to well below the current one and run compare → that row is `warn`, the run still exits 0 (server rows never `fail`) → AC-2 (2026-12-19: the real `compareMeasurements` on the compare run's saved measurements, PDF median edited to 300 ms in memory → `warn`, 0 fail rows)
+- [x] Record the new baseline from a pushed commit on `main` with a green CI run, and commit it before any later slice merges → AC-2 (2026-12-19, PR #224; note: it landed after PR #222 merged, by the owner's choice, so the before numbers for AC-12 are the wifi trial medians)
 
 ### Value sourcing
 
-- [ ] Page timings come from `fetch` with the visual user's session cookie, read to the last byte, no redirect followed (a lost session fails the run instead of timing `/login`) → AC-1
-- [ ] Export timings hit `/api/resumes/export` and `/api/resumes/export-docx` with the minimal visual resume id and need a 200 → AC-1
-- [ ] Autosave timing runs from the Server Action request leaving the builder to its response finishing (the 800 ms debounce is not counted) → AC-1
+- [x] Page timings come from `fetch` with the visual user's session cookie, read to the last byte, no redirect followed (a lost session fails the run instead of timing `/login`) → AC-1 (2026-12-19: `timeFetch` sends the cookie, `redirect: "manual"`, reads the body, throws on anything but 200; the run passed)
+- [x] Export timings hit `/api/resumes/export` and `/api/resumes/export-docx` with the minimal visual resume id and need a 200 → AC-1 (2026-12-19: `SERVER_EXPORTS` uses the minimal visual id through `timeFetch`; the run passed)
+- [x] Autosave timing runs from the Server Action request leaving the builder to its response finishing (the 800 ms debounce is not counted) → AC-1 (2026-12-19: the clock starts when the `next-action` POST leaves; the run passed)
 
 ## Slice 2: PDF thread
 
@@ -45,12 +40,12 @@ Slices 2 to 6 are merged (PR #222, with the fix for a browser stuck opening a co
 - [x] `pnpm test:visual` → all 16 template screenshots unchanged → AC-9 (25 of 25, 2026-12-18)
 - [x] `pnpm exec playwright test e2e/export-guard.spec.ts e2e/render-lockdown.spec.ts e2e/photo-ssrf.spec.ts --workers=1` → all pass (busy 503, lease 409, popups and sockets still blocked with the shared browser) → AC-8 (10 of 10, 2026-12-18)
 - [x] `pnpm exec vitest run src/lib/pdf` → warm browser tests pass: one launch for back to back and concurrent renders, retire after 50 with drain, 5 minute idle close, relaunch after disconnect or kill → AC-8 (213 of 213, 2026-12-18)
-- [ ] `pnpm baseline:compare` (after the slice 1 baseline is committed) → the `PDF export` median row, compared with the baseline → AC-8, AC-12
+- [x] `pnpm baseline:compare` (after the slice 1 baseline is committed) → the `PDF export` median row, compared with the baseline → AC-8, AC-12 (2026-12-19: 1115 → 1083 ms, pass; before PR #222 the wifi trial was about 3000 ms)
 
 ### Value sourcing
 
-- [ ] Render count and last use live on `globalThis.__jovraWarmBrowser`; with a page route and a route handler in one instance, still one browser → AC-8
-- [ ] The PDF route's page format, margin and file name come from the projected lookup (`getExportTarget`), not a full read; a resume with no name downloads as `resume.pdf` → AC-11
+- [x] Render count and last use live on `globalThis.__jovraWarmBrowser`; with a page route and a route handler in one instance, still one browser → AC-8 (2026-12-19, live: four exports across the resume and cover letter route handlers used one Chromium)
+- [x] The PDF route's page format, margin and file name come from the projected lookup (`getExportTarget`), not a full read; a resume with no name downloads as `resume.pdf` → AC-11 (2026-12-19: `getExportTarget` selects `_id layoutSettings.pageFormat layoutSettings.marginTopBottom personalDetails.fullName`; no name gave `resume.pdf` on 2026-12-18)
 
 ## Slices 5 and 6: dashboard index and projection, share page cache
 
@@ -68,11 +63,11 @@ Slices 2 to 6 are merged (PR #222, with the fix for a browser stuck opening a co
 - [x] `pnpm exec playwright test e2e/sharing.spec.ts` → unshare, archive and expiry 404 a cached page on the next request; an edit shows on the next load → AC-7 (2026-12-18)
 - [x] `pnpm test:visual e2e/visual/pages.visual.spec.ts` → dashboard and shared resume screenshots unchanged → AC-6, AC-7 (9 of 9, 2026-12-18)
 - [x] `pnpm db:resume-indexes` on `jovra_preprod` (report only) → lists `--apply would ... create user_active_updated`; then the owner runs it with `--apply` before merge → AC-6 (owner, 2026-12-18: created, done)
-- [ ] `pnpm baseline:compare` → the `/dashboard` and `/r/[shareId]` last byte rows, compared with the baseline → AC-6, AC-7, AC-12
+- [x] `pnpm baseline:compare` → the `/dashboard` and `/r/[shareId]` last byte rows, compared with the baseline → AC-6, AC-7, AC-12 (2026-12-19: dashboard 121 → 114 ms, share 54 → 51 ms, pass)
 
 ### Value sourcing
 
-- [ ] Share cache key: open a shared page, change a field the page does not show through a normal save (bumps `updatedAt`) → the next load reads again (one `getSharedResume` stored HTML log at most on a dirty row, only on a miss) → AC-7
+- [x] Share cache key: open a shared page, change a field the page does not show through a normal save (bumps `updatedAt`) → the next load reads again (one `getSharedResume` stored HTML log at most on a dirty row, only on a miss) → AC-7 (2026-12-19, live `next start`: a raw write that keeps `updatedAt` still served the cached page, a normal save read again; a dirty employment description logged `stored_html_changed` once over four loads and a miss, and the page came out clean)
 - [x] Share expiry: a link whose `shareExpiresAt` passes while its page is cached → the next load is not found, because expiry is checked in the uncached gate → AC-7 (2026-12-18, local verify run)
 
 ## Acceptance criteria coverage
