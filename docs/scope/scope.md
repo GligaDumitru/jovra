@@ -229,9 +229,9 @@ Database queries and indexes, caching with `cacheComponents`, server action and 
   - [x] Dashboard index and projection (owner runs `--apply` on `jovra_preprod`), share page gate plus cache, AC-6, AC-7 (2026-12-18: code built, unit, e2e and page screenshots pass; `user_active_updated` built on `jovra_preprod`)
   - [ ] Close out: full suites, baseline compare, production PDF before and after, AC-12
 - [x] Verify it: `/check verify performance server and data`
-- [ ] Test it: `/test performance server and data`
+- [x] Test it: `/test performance server and data`
 - [x] Review it (fresh model): `/check review performance server and data`
-- [ ] Document it: `/document performance server and data`
+- [x] Document it: `/document performance server and data`
 
 ### 10. Performance: client and bundle · needs a decision
 
