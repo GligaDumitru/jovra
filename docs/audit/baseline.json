@@ -1,66 +1,75 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "meta": {
-    "sha": "3667a552c1df8654d7ebc331ea50a69a4041d100",
-    "recordedAt": "2026-12-12T11:49:38.903Z",
+    "sha": "ba55f8e3114639655accb03ae1cdd6338bdb69ae",
+    "recordedAt": "2026-12-19T12:55:49.234Z",
     "node": "v24.5.0",
     "os": "darwin 25.6.0",
     "cpu": "Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz",
-    "ciRunId": "48969910067"
+    "ciRunId": "50320675990"
   },
-  "coverage": { "lines": 92.89, "statements": 92.73, "functions": 90.28, "branches": 86.96 },
+  "coverage": { "lines": 95.79, "statements": 95.63, "functions": 92.54, "branches": 91.17 },
   "audit": {
     "prod": { "low": 0, "moderate": 0, "high": 0, "critical": 0, "ids": [] },
     "all": { "low": 0, "moderate": 0, "high": 0, "critical": 0 }
   },
   "bundle": {
     "routes": {
-      "/": 198015,
-      "/dashboard": 215523,
-      "/builder/[resumeId]": 471090,
-      "/r/[shareId]": 194400,
-      "/print/resume": 193572
+      "/": 198159,
+      "/dashboard": 228797,
+      "/builder/[resumeId]": 486016,
+      "/r/[shareId]": 207344,
+      "/print/resume": 206513
     },
-    "totalGzipBytes": 545704
+    "totalGzipBytes": 585658
   },
   "lighthouse": {
     "/": {
-      "score": 92,
-      "lcpMs": 1068,
-      "tbtMs": 348,
+      "score": 94,
+      "lcpMs": 1064,
+      "tbtMs": 288,
       "cls": 0,
-      "fcpMs": 1068,
-      "scriptBytes": 269386
+      "fcpMs": 1064,
+      "scriptBytes": 270242
     },
     "/dashboard": {
-      "score": 84,
-      "lcpMs": 1217,
-      "tbtMs": 616,
+      "score": 88,
+      "lcpMs": 1212,
+      "tbtMs": 462,
       "cls": 0,
-      "fcpMs": 1217,
-      "scriptBytes": 291593
+      "fcpMs": 1212,
+      "scriptBytes": 305704
     },
     "/builder/[resumeId]": {
       "score": 73,
-      "lcpMs": 1221,
-      "tbtMs": 1600,
+      "lcpMs": 1215,
+      "tbtMs": 1629,
       "cls": 0,
-      "fcpMs": 1221,
-      "scriptBytes": 520050
+      "fcpMs": 1215,
+      "scriptBytes": 536984
     },
     "/r/[shareId]": {
       "score": 87,
-      "lcpMs": 1215,
-      "tbtMs": 498,
+      "lcpMs": 1219,
+      "tbtMs": 515,
       "cls": 0,
-      "fcpMs": 1215,
-      "scriptBytes": 278462
+      "fcpMs": 1219,
+      "scriptBytes": 292174
     }
+  },
+  "server": {
+    "/dashboard": { "medianMs": 121, "p90Ms": 123 },
+    "/builder/[resumeId]": { "medianMs": 152, "p90Ms": 157 },
+    "/r/[shareId]": { "medianMs": 54, "p90Ms": 56 },
+    "PDF export": { "medianMs": 1115, "p90Ms": 1133 },
+    "DOCX export": { "medianMs": 289, "p90Ms": 301 },
+    "autosave": { "medianMs": 94, "p90Ms": 108 }
   },
   "tolerances": {
     "coverageDropPoints": 0.05,
     "bundleIncreasePercent": 2,
     "lighthouseScoreDropPoints": 5,
-    "lcpIncreasePercent": 15
+    "lcpIncreasePercent": 15,
+    "serverIncreasePercent": 15
   }
 }
