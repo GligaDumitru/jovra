@@ -1,14 +1,14 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "meta": {
-    "sha": "ba55f8e3114639655accb03ae1cdd6338bdb69ae",
-    "recordedAt": "2026-12-19T12:55:49.234Z",
+    "sha": "71deeda54d03ed86ef603fbcdc19a01e3c739133",
+    "recordedAt": "2026-12-20T12:26:46.272Z",
     "node": "v24.5.0",
     "os": "darwin 25.6.0",
     "cpu": "Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz",
-    "ciRunId": "50320675990"
+    "ciRunId": "50624124910"
   },
-  "coverage": { "lines": 95.79, "statements": 95.63, "functions": 92.54, "branches": 91.17 },
+  "coverage": { "lines": 95.86, "statements": 95.72, "functions": 92.64, "branches": 91.28 },
   "audit": {
     "prod": { "low": 0, "moderate": 0, "high": 0, "critical": 0, "ids": [] },
     "all": { "low": 0, "moderate": 0, "high": 0, "critical": 0 }
@@ -25,51 +25,56 @@
   },
   "lighthouse": {
     "/": {
-      "score": 94,
+      "score": 92,
       "lcpMs": 1064,
-      "tbtMs": 288,
+      "tbtMs": 348,
       "cls": 0,
       "fcpMs": 1064,
       "scriptBytes": 270242
     },
     "/dashboard": {
-      "score": 88,
-      "lcpMs": 1212,
-      "tbtMs": 462,
+      "score": 85,
+      "lcpMs": 1219,
+      "tbtMs": 601,
       "cls": 0,
-      "fcpMs": 1212,
+      "fcpMs": 1219,
       "scriptBytes": 305704
     },
     "/builder/[resumeId]": {
-      "score": 73,
+      "score": 74,
       "lcpMs": 1215,
-      "tbtMs": 1629,
+      "tbtMs": 1477,
       "cls": 0,
       "fcpMs": 1215,
       "scriptBytes": 536984
     },
     "/r/[shareId]": {
-      "score": 87,
-      "lcpMs": 1219,
-      "tbtMs": 515,
-      "cls": 0,
-      "fcpMs": 1219,
+      "score": 86,
+      "lcpMs": 1214,
+      "tbtMs": 542,
+      "cls": 0.0046,
+      "fcpMs": 1214,
       "scriptBytes": 292174
     }
   },
   "server": {
-    "/dashboard": { "medianMs": 121, "p90Ms": 123 },
-    "/builder/[resumeId]": { "medianMs": 152, "p90Ms": 157 },
-    "/r/[shareId]": { "medianMs": 54, "p90Ms": 56 },
-    "PDF export": { "medianMs": 1115, "p90Ms": 1133 },
-    "DOCX export": { "medianMs": 289, "p90Ms": 301 },
-    "autosave": { "medianMs": 94, "p90Ms": 108 }
+    "/dashboard": { "medianMs": 120, "p90Ms": 125 },
+    "/builder/[resumeId]": { "medianMs": 149, "p90Ms": 163 },
+    "/r/[shareId]": { "medianMs": 55, "p90Ms": 62 },
+    "PDF export": { "medianMs": 1136, "p90Ms": 1213 },
+    "DOCX export": { "medianMs": 286, "p90Ms": 296 },
+    "autosave": { "medianMs": 96, "p90Ms": 100 }
+  },
+  "typing": {
+    "full name": { "medianMs": 67, "p90Ms": 79, "maxMs": 145, "measuredKeys": 36 },
+    "employment description": { "medianMs": 88, "p90Ms": 96, "maxMs": 140, "measuredKeys": 40 }
   },
   "tolerances": {
     "coverageDropPoints": 0.05,
     "bundleIncreasePercent": 2,
     "lighthouseScoreDropPoints": 5,
     "lcpIncreasePercent": 15,
-    "serverIncreasePercent": 15
+    "serverIncreasePercent": 15,
+    "typingIncreasePercent": 15
   }
 }
