@@ -6,8 +6,8 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/app/actions/resume", () => ({
   recordDeletedEntryAction: vi.fn().mockResolvedValue(undefined),
 }));
-vi.mock("@/components/builder/description-editor", () => ({
-  DescriptionEditor: ({
+vi.mock("@/components/builder/description-field", () => ({
+  DescriptionField: ({
     defaultValue,
     onChange,
   }: {
@@ -38,7 +38,12 @@ function makeSection(overrides: Partial<CustomSectionInput> = {}): CustomSection
 describe("CustomSectionEditor", () => {
   it("renders the section title input", () => {
     render(
-      <CustomSectionEditor value={makeSection()} onValuesChange={vi.fn()} onRemove={vi.fn()} />,
+      <CustomSectionEditor
+        editorLoadFailedLabel="Load failed"
+        value={makeSection()}
+        onValuesChange={vi.fn()}
+        onRemove={vi.fn()}
+      />,
     );
     expect(screen.getByLabelText("Section title")).toHaveValue("Certifications");
   });
@@ -46,6 +51,7 @@ describe("CustomSectionEditor", () => {
   it("renders each item summarized by heading and date range", () => {
     render(
       <CustomSectionEditor
+        editorLoadFailedLabel="Load failed"
         value={makeSection({
           items: [
             {
@@ -67,6 +73,7 @@ describe("CustomSectionEditor", () => {
   it("summarizes a blank item as 'New item'", () => {
     render(
       <CustomSectionEditor
+        editorLoadFailedLabel="Load failed"
         value={makeSection({
           items: [{ id: "i1", heading: "", subheading: "", dateRange: "", description: "" }],
         })}
@@ -79,7 +86,12 @@ describe("CustomSectionEditor", () => {
 
   it("adding an item appends a blank one", async () => {
     render(
-      <CustomSectionEditor value={makeSection()} onValuesChange={vi.fn()} onRemove={vi.fn()} />,
+      <CustomSectionEditor
+        editorLoadFailedLabel="Load failed"
+        value={makeSection()}
+        onValuesChange={vi.fn()}
+        onRemove={vi.fn()}
+      />,
     );
     await userEvent.click(screen.getByRole("button", { name: "Add item" }));
     expect(screen.getByText("New item")).toBeInTheDocument();
@@ -88,7 +100,12 @@ describe("CustomSectionEditor", () => {
   it("removing the whole section calls onRemove", async () => {
     const onRemove = vi.fn();
     render(
-      <CustomSectionEditor value={makeSection()} onValuesChange={vi.fn()} onRemove={onRemove} />,
+      <CustomSectionEditor
+        editorLoadFailedLabel="Load failed"
+        value={makeSection()}
+        onValuesChange={vi.fn()}
+        onRemove={onRemove}
+      />,
     );
     await userEvent.click(screen.getByRole("button", { name: "Remove section" }));
     expect(onRemove).toHaveBeenCalled();
@@ -97,6 +114,7 @@ describe("CustomSectionEditor", () => {
   it("removing an item shows undo, restoring on click", async () => {
     render(
       <CustomSectionEditor
+        editorLoadFailedLabel="Load failed"
         value={makeSection({
           items: [
             { id: "i1", heading: "AWS Certified", subheading: "", dateRange: "", description: "" },
@@ -115,6 +133,7 @@ describe("CustomSectionEditor", () => {
   it("collapsing and expanding an item toggles its detail fields", async () => {
     render(
       <CustomSectionEditor
+        editorLoadFailedLabel="Load failed"
         value={makeSection({
           items: [
             { id: "i1", heading: "AWS Certified", subheading: "", dateRange: "", description: "" },
@@ -136,6 +155,7 @@ describe("CustomSectionEditor", () => {
     vi.useFakeTimers();
     render(
       <CustomSectionEditor
+        editorLoadFailedLabel="Load failed"
         value={makeSection({
           items: [
             { id: "i1", heading: "AWS Certified", subheading: "", dateRange: "", description: "" },
@@ -173,6 +193,7 @@ describe("CustomSectionEditor", () => {
     }) as unknown as typeof window.matchMedia;
     render(
       <CustomSectionEditor
+        editorLoadFailedLabel="Load failed"
         value={makeSection({
           items: [
             { id: "i1", heading: "AWS Certified", subheading: "", dateRange: "", description: "" },
@@ -198,6 +219,7 @@ describe("CustomSectionEditor", () => {
     const onValuesChange = vi.fn();
     render(
       <CustomSectionEditor
+        editorLoadFailedLabel="Load failed"
         value={makeSection()}
         onValuesChange={onValuesChange}
         onRemove={vi.fn()}

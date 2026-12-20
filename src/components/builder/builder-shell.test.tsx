@@ -5,6 +5,9 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({ useSearchParams: vi.fn() }));
+vi.mock("@/components/builder/load-description-editor", () => ({
+  loadDescriptionEditor: vi.fn(() => Promise.resolve()),
+}));
 vi.mock("@/lib/download-file", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/download-file")>()),
   downloadFile: vi.fn(),
@@ -160,6 +163,7 @@ import { useSearchParams } from "next/navigation";
 
 import { saveCustomSectionsAction, saveSectionOrderAction } from "@/app/actions/resume";
 import { BuilderShell, deriveSectionOrder } from "@/components/builder/builder-shell";
+import { loadDescriptionEditor } from "@/components/builder/load-description-editor";
 import { downloadFile } from "@/lib/download-file";
 import type { BuilderLabels } from "@/lib/resume/builder-labels";
 import { TEST_UPLOAD_LABELS } from "@/lib/test/upload-labels";
@@ -195,6 +199,7 @@ const labels: BuilderLabels = {
   languagesDescription: "",
   customSectionTitle: "Custom section",
   addCustomSection: "Add custom section",
+  editorLoadFailed: "Couldn't load the editor. Reload the page to edit this description.",
   exportPdf: "Export PDF",
   exportDocx: "Export DOCX",
   exportingPdf: "Exporting PDF…",
@@ -557,5 +562,31 @@ describe("BuilderShell", () => {
       />,
     );
     expect(screen.getByRole("button", { name: "Volunteering" })).toBeInTheDocument();
+  });
+
+  // Spec 0010, AC-3: the editor chunk starts loading once the page is idle
+  // after mount, with a plain timeout where requestIdleCallback is missing
+  // (jsdom has none), and the pending call is dropped on unmount.
+  it("preloads the description editor after mount, and a failed preload stays quiet", async () => {
+    vi.mocked(loadDescriptionEditor).mockClear();
+    vi.mocked(loadDescriptionEditor).mockRejectedValueOnce(new Error("chunk failed"));
+    const { unmount } = render(<BuilderShell {...baseProps()} />);
+    await waitFor(() => expect(loadDescriptionEditor).toHaveBeenCalledTimes(1));
+    unmount();
+  });
+
+  it("uses requestIdleCallback when the browser has it, and cancels it on unmount", () => {
+    const requestIdleCallback = vi.fn(() => 7);
+    const cancelIdleCallback = vi.fn();
+    vi.stubGlobal("requestIdleCallback", requestIdleCallback);
+    vi.stubGlobal("cancelIdleCallback", cancelIdleCallback);
+    try {
+      const { unmount } = render(<BuilderShell {...baseProps()} />);
+      expect(requestIdleCallback).toHaveBeenCalledTimes(1);
+      unmount();
+      expect(cancelIdleCallback).toHaveBeenCalledWith(7);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

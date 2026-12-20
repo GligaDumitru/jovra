@@ -130,6 +130,7 @@
     "languagesDescription": "Limbile pe care le vorbești — afișate cu o bară de nivel pe șablonul Essential.",
     "customSectionTitle": "Secțiune personalizată",
     "addCustomSection": "Adaugă secțiune personalizată",
+    "editorLoadFailed": "Editorul nu s-a putut încărca. Reîncarcă pagina ca să editezi această descriere.",
     "exportPdf": "Exportă PDF",
     "exportDocx": "Exportă DOCX",
     "exportingPdf": "Se exportă PDF-ul…",

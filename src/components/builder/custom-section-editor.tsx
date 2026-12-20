@@ -20,7 +20,7 @@ import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 
 import { recordDeletedEntryAction } from "@/app/actions/resume";
 import { CharacterCounter } from "@/components/builder/character-counter";
-import { DescriptionEditor } from "@/components/builder/description-editor";
+import { DescriptionField } from "@/components/builder/description-field";
 import { SortableBlock } from "@/components/builder/sortable-block";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -50,10 +50,12 @@ export function CustomSectionEditor({
   value,
   onValuesChange,
   onRemove,
+  editorLoadFailedLabel,
 }: {
   value: CustomSectionInput;
   onValuesChange: (value: CustomSectionInput) => void;
   onRemove: () => void;
+  editorLoadFailedLabel: string;
 }) {
   const { register, control } = useForm<CustomSectionInput>({
     resolver: zodResolver(customSectionSchema),
@@ -211,7 +213,8 @@ export function CustomSectionEditor({
                         control={control}
                         name={`items.${index}.description`}
                         render={({ field: descriptionField }) => (
-                          <DescriptionEditor
+                          <DescriptionField
+                            loadFailedLabel={editorLoadFailedLabel}
                             label="Description"
                             placeholder="Description"
                             defaultValue={descriptionField.value}

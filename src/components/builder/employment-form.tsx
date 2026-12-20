@@ -23,7 +23,7 @@ import { rewriteBulletAction } from "@/app/actions/ai";
 import { recordDeletedEntryAction, saveEmploymentAction } from "@/app/actions/resume";
 import { AiErrorMessage, toAiError, type AiError } from "@/components/builder/ai-error";
 import { CharacterCounter } from "@/components/builder/character-counter";
-import { DescriptionEditor } from "@/components/builder/description-editor";
+import { DescriptionField } from "@/components/builder/description-field";
 import { FieldLabel } from "@/components/builder/field-label";
 import { RewriteSuggestionCard } from "@/components/builder/rewrite-suggestion-card";
 import { SortableBlock } from "@/components/builder/sortable-block";
@@ -65,9 +65,11 @@ function summarizePosition(entry: EmploymentEntryInput) {
 export function EmploymentForm({
   defaultValues,
   onValuesChange,
+  editorLoadFailedLabel,
 }: {
   defaultValues: EmploymentEntryInput[];
   onValuesChange: (value: EmploymentEntryInput[]) => void;
+  editorLoadFailedLabel: string;
 }) {
   const {
     register,
@@ -351,7 +353,8 @@ export function EmploymentForm({
                         control={control}
                         name={`items.${index}.description`}
                         render={({ field: descriptionField }) => (
-                          <DescriptionEditor
+                          <DescriptionField
+                            loadFailedLabel={editorLoadFailedLabel}
                             key={`${field.id}-${descriptionEditorKey[field.id] ?? 0}`}
                             id={`employment-${index}-description`}
                             label="Description"

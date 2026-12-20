@@ -8,8 +8,8 @@ vi.mock("@/app/actions/resume", () => ({
   recordDeletedEntryAction: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("@/app/actions/ai", () => ({ rewriteBulletAction: vi.fn() }));
-vi.mock("@/components/builder/description-editor", () => ({
-  DescriptionEditor: ({
+vi.mock("@/components/builder/description-field", () => ({
+  DescriptionField: ({
     id,
     defaultValue,
     onChange,
@@ -48,13 +48,20 @@ function makeEntry(overrides: Partial<EmploymentEntryInput> = {}): EmploymentEnt
 
 describe("EmploymentForm", () => {
   it("summarizes an entry by title at company and date range", () => {
-    render(<EmploymentForm defaultValues={[makeEntry()]} onValuesChange={vi.fn()} />);
+    render(
+      <EmploymentForm
+        editorLoadFailedLabel="Load failed"
+        defaultValues={[makeEntry()]}
+        onValuesChange={vi.fn()}
+      />,
+    );
     expect(screen.getByText("Engineer at Acme · 2020-01 – 2022-01")).toBeInTheDocument();
   });
 
   it("summarizes a blank entry as 'New position'", () => {
     render(
       <EmploymentForm
+        editorLoadFailedLabel="Load failed"
         defaultValues={[makeEntry({ company: "", title: "", startDate: "", endDate: "" })]}
         onValuesChange={vi.fn()}
       />,
@@ -63,13 +70,25 @@ describe("EmploymentForm", () => {
   });
 
   it("adding a position appends a blank one", async () => {
-    render(<EmploymentForm defaultValues={[]} onValuesChange={vi.fn()} />);
+    render(
+      <EmploymentForm
+        editorLoadFailedLabel="Load failed"
+        defaultValues={[]}
+        onValuesChange={vi.fn()}
+      />,
+    );
     await userEvent.click(screen.getByRole("button", { name: "Add position" }));
     expect(screen.getByText("New position")).toBeInTheDocument();
   });
 
   it("disables End and blocks it when 'Currently working here' is checked", async () => {
-    render(<EmploymentForm defaultValues={[makeEntry()]} onValuesChange={vi.fn()} />);
+    render(
+      <EmploymentForm
+        editorLoadFailedLabel="Load failed"
+        defaultValues={[makeEntry()]}
+        onValuesChange={vi.fn()}
+      />,
+    );
     await userEvent.click(screen.getByRole("checkbox", { name: "Currently working here" }));
     expect(screen.getByLabelText("End")).toBeDisabled();
   });
@@ -77,6 +96,7 @@ describe("EmploymentForm", () => {
   it("shows a validation error for an end date before the start date", async () => {
     render(
       <EmploymentForm
+        editorLoadFailedLabel="Load failed"
         defaultValues={[makeEntry({ startDate: "2020-06", endDate: "" })]}
         onValuesChange={vi.fn()}
       />,
@@ -89,6 +109,7 @@ describe("EmploymentForm", () => {
   it("Insert example fills the description field", async () => {
     render(
       <EmploymentForm
+        editorLoadFailedLabel="Load failed"
         defaultValues={[makeEntry({ title: "Software Engineer", description: "" })]}
         onValuesChange={vi.fn()}
       />,
@@ -103,6 +124,7 @@ describe("EmploymentForm", () => {
     vi.mocked(rewriteBulletAction).mockResolvedValue({ data: "Shipped a killer feature." });
     render(
       <EmploymentForm
+        editorLoadFailedLabel="Load failed"
         defaultValues={[makeEntry({ description: "<p>did a thing</p>" })]}
         onValuesChange={vi.fn()}
       />,
@@ -121,6 +143,7 @@ describe("EmploymentForm", () => {
     vi.mocked(rewriteBulletAction).mockResolvedValue({ data: "Led R&D <5%" });
     render(
       <EmploymentForm
+        editorLoadFailedLabel="Load failed"
         defaultValues={[makeEntry({ description: "<p>did a thing</p>" })]}
         onValuesChange={vi.fn()}
       />,
@@ -137,7 +160,13 @@ describe("EmploymentForm", () => {
   // Spec 0007, AC-1.
   it("shows a signed out visitor a sign in link", async () => {
     vi.mocked(rewriteBulletAction).mockResolvedValue({ error: "Sign in first.", signIn: true });
-    render(<EmploymentForm defaultValues={[makeEntry()]} onValuesChange={vi.fn()} />);
+    render(
+      <EmploymentForm
+        editorLoadFailedLabel="Load failed"
+        defaultValues={[makeEntry()]}
+        onValuesChange={vi.fn()}
+      />,
+    );
     await userEvent.click(screen.getByRole("button", { name: "Rewrite with AI" }));
     expect(await screen.findByRole("link", { name: "Sign in first." })).toHaveAttribute(
       "href",
@@ -147,13 +176,25 @@ describe("EmploymentForm", () => {
 
   it("shows a rewrite error inline without crashing", async () => {
     vi.mocked(rewriteBulletAction).mockResolvedValue({ error: "Couldn't reach the AI provider." });
-    render(<EmploymentForm defaultValues={[makeEntry()]} onValuesChange={vi.fn()} />);
+    render(
+      <EmploymentForm
+        editorLoadFailedLabel="Load failed"
+        defaultValues={[makeEntry()]}
+        onValuesChange={vi.fn()}
+      />,
+    );
     await userEvent.click(screen.getByRole("button", { name: "Rewrite with AI" }));
     expect(await screen.findByText("Couldn't reach the AI provider.")).toBeInTheDocument();
   });
 
   it("removing a position shows undo, restoring on click", async () => {
-    render(<EmploymentForm defaultValues={[makeEntry()]} onValuesChange={vi.fn()} />);
+    render(
+      <EmploymentForm
+        editorLoadFailedLabel="Load failed"
+        defaultValues={[makeEntry()]}
+        onValuesChange={vi.fn()}
+      />,
+    );
     await userEvent.click(screen.getByRole("button", { name: "Remove position" }));
     expect(screen.getByText("Position removed.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Undo" }));
@@ -161,7 +202,13 @@ describe("EmploymentForm", () => {
   });
 
   it("collapsing and expanding a position toggles its detail fields", async () => {
-    render(<EmploymentForm defaultValues={[makeEntry()]} onValuesChange={vi.fn()} />);
+    render(
+      <EmploymentForm
+        editorLoadFailedLabel="Load failed"
+        defaultValues={[makeEntry()]}
+        onValuesChange={vi.fn()}
+      />,
+    );
     const toggle = screen.getByRole("button", { name: "Engineer at Acme · 2020-01 – 2022-01" });
     expect(screen.getByLabelText("Company")).toBeInTheDocument();
     await userEvent.click(toggle);
@@ -174,6 +221,7 @@ describe("EmploymentForm", () => {
     vi.mocked(rewriteBulletAction).mockResolvedValue({ data: "Suggested text." });
     render(
       <EmploymentForm
+        editorLoadFailedLabel="Load failed"
         defaultValues={[makeEntry({ description: "<p>x</p>" })]}
         onValuesChange={vi.fn()}
       />,
@@ -190,6 +238,7 @@ describe("EmploymentForm", () => {
       .mockResolvedValueOnce({ data: "Second try." });
     render(
       <EmploymentForm
+        editorLoadFailedLabel="Load failed"
         defaultValues={[makeEntry({ description: "<p>x</p>" })]}
         onValuesChange={vi.fn()}
       />,
@@ -201,7 +250,13 @@ describe("EmploymentForm", () => {
   });
 
   it("autosaves edits after the debounce window", async () => {
-    render(<EmploymentForm defaultValues={[makeEntry()]} onValuesChange={vi.fn()} />);
+    render(
+      <EmploymentForm
+        editorLoadFailedLabel="Load failed"
+        defaultValues={[makeEntry()]}
+        onValuesChange={vi.fn()}
+      />,
+    );
     await userEvent.type(screen.getByLabelText("Company"), "!");
     await waitFor(() => expect(saveEmploymentAction).toHaveBeenCalled(), { timeout: 2000 });
   });
@@ -211,7 +266,13 @@ describe("EmploymentForm", () => {
   // error, and still hands the long text to the save action.
   it("does not block or flag a description over 20,000 characters", async () => {
     vi.mocked(saveEmploymentAction).mockClear();
-    render(<EmploymentForm defaultValues={[makeEntry()]} onValuesChange={vi.fn()} />);
+    render(
+      <EmploymentForm
+        editorLoadFailedLabel="Load failed"
+        defaultValues={[makeEntry()]}
+        onValuesChange={vi.fn()}
+      />,
+    );
     const long = `<p>${"a".repeat(20_001)}</p>`;
     const description = screen.getByLabelText("Description");
     fireEvent.change(description, { target: { value: long } });
@@ -231,7 +292,13 @@ describe("EmploymentForm", () => {
 
   it("a position that isn't undone in time records a tombstone", async () => {
     vi.useFakeTimers();
-    render(<EmploymentForm defaultValues={[makeEntry()]} onValuesChange={vi.fn()} />);
+    render(
+      <EmploymentForm
+        editorLoadFailedLabel="Load failed"
+        defaultValues={[makeEntry()]}
+        onValuesChange={vi.fn()}
+      />,
+    );
     await act(async () => {
       screen.getByRole("button", { name: "Remove position" }).click();
     });
@@ -260,6 +327,7 @@ describe("EmploymentForm", () => {
     }) as unknown as typeof window.matchMedia;
     render(
       <EmploymentForm
+        editorLoadFailedLabel="Load failed"
         defaultValues={[
           makeEntry({ company: "Acme", title: "Engineer" }),
           makeEntry({ company: "Widgets Inc", title: "Manager" }),

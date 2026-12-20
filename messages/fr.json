@@ -130,6 +130,7 @@
     "languagesDescription": "Les langues que vous parlez — affichées avec une barre de niveau sur le modèle Essential.",
     "customSectionTitle": "Section personnalisée",
     "addCustomSection": "Ajouter une section personnalisée",
+    "editorLoadFailed": "Impossible de charger l'éditeur. Rechargez la page pour modifier cette description.",
     "exportPdf": "Exporter en PDF",
     "exportDocx": "Exporter en DOCX",
     "exportingPdf": "Export du PDF…",

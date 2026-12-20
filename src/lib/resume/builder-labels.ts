@@ -40,6 +40,7 @@ export async function getBuilderLabels() {
     languagesDescription: b("languagesDescription"),
     customSectionTitle: b("customSectionTitle"),
     addCustomSection: b("addCustomSection"),
+    editorLoadFailed: b("editorLoadFailed"),
     exportPdf: b("exportPdf"),
     exportDocx: b("exportDocx"),
     exportingPdf: b("exportingPdf"),

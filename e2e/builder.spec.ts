@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from "./fixtures/test";
 
 import { E2E_BUILDER_USER, E2E_REORDER_USER, E2E_SHARE_USER, HAS_BLOB_TOKEN } from "./env";
+import { expectLiveEditor } from "./fixtures/editor";
 
 // dnd-kit's keyboard sensor synchronously updates an aria-live="assertive"
 // status region every time an arrow-key press registers a new collision
@@ -1076,6 +1077,7 @@ test("bold formatting in a description field persists and renders as real markup
   await page.getByLabel("Company").last().fill("RichCo");
 
   const description = page.getByLabel("Description", { exact: true }).last();
+  await expectLiveEditor(description);
   await description.click();
   await page.keyboard.type("bold text");
   await page.keyboard.press("ControlOrMeta+a");
@@ -1125,6 +1127,7 @@ test("bullet and numbered lists render real visible markers, and a link is under
   await page.getByLabel("Company").last().fill("ListCo");
 
   const bulletDescription = page.getByLabel("Description", { exact: true }).last();
+  await expectLiveEditor(bulletDescription);
   await bulletDescription.click();
   await page.keyboard.type("bullet item");
   await page.keyboard.press("ControlOrMeta+a");
@@ -1165,6 +1168,7 @@ test("bullet and numbered lists render real visible markers, and a link is under
   await page.getByLabel("Company").last().fill("ListCo Two");
 
   const numberedDescription = page.getByLabel("Description", { exact: true }).last();
+  await expectLiveEditor(numberedDescription);
   await numberedDescription.click();
   await page.keyboard.type("numbered item");
   await page.keyboard.press("ControlOrMeta+a");

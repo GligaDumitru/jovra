@@ -130,6 +130,7 @@
     "languagesDescription": "Los idiomas que hablas — se muestran con una barra de nivel en la plantilla Essential.",
     "customSectionTitle": "Sección personalizada",
     "addCustomSection": "Añadir sección personalizada",
+    "editorLoadFailed": "No se pudo cargar el editor. Recarga la página para editar esta descripción.",
     "exportPdf": "Exportar PDF",
     "exportDocx": "Exportar DOCX",
     "exportingPdf": "Exportando PDF…",

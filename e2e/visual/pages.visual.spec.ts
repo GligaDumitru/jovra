@@ -30,7 +30,7 @@ test("dashboard", async ({ page }) => {
 });
 
 test("builder", async ({ page }) => {
-  await openForScreenshot(page, `/builder/${VISUAL_RESUME_IDS.minimal}`);
+  await openForScreenshot(page, `/builder/${VISUAL_RESUME_IDS.minimal}`, { liveEditors: true });
   await expect(page.getByLabel("Full name").first()).toHaveValue(fullName);
   await expectScreenshot(page, "builder");
 });

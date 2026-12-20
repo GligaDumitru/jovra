@@ -42,6 +42,7 @@ const labels: BuilderLabels = {
   languagesDescription: "",
   customSectionTitle: "",
   addCustomSection: "",
+  editorLoadFailed: "",
   exportPdf: "",
   exportDocx: "",
   exportingPdf: "",
