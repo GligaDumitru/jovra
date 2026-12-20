@@ -18,7 +18,7 @@ const MEASURED_RUNS = 15;
 const SAVE_TIMEOUT_MS = 15_000;
 
 // Nearest rank: with 15 samples the median is the 8th and the p90 the 14th.
-function summarize(samples: number[]): ServerTiming {
+export function summarize(samples: number[]): ServerTiming {
   const sorted = [...samples].sort((a, b) => a - b);
   const rank = (fraction: number) =>
     sorted[Math.min(sorted.length - 1, Math.ceil(fraction * sorted.length) - 1)];
@@ -60,7 +60,7 @@ const isSave = (request: HTTPRequest) =>
 // One section save: the time from the Server Action request leaving the
 // page to its response finishing, proxy included. The 800 ms autosave
 // debounce comes before the request, so it is not counted.
-async function timeSave(page: Page, keys: KeyInput[]) {
+export async function timeSave(page: Page, keys: KeyInput[]) {
   const done = new Promise<number>((resolve, reject) => {
     let start: number | null = null;
     const timer = setTimeout(() => {

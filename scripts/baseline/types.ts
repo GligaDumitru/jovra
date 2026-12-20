@@ -1,7 +1,10 @@
 import { E2E_VISUAL_SHARE_ID, VISUAL_RESUME_IDS } from "../../e2e/env";
 
-// 2 added the server block (spec 0009, AC-1).
-export const SCHEMA_VERSION = 2;
+// 2 added the server block (spec 0009, AC-1), 3 the typing block (spec 0010,
+// AC-1). A version 2 file still loads: compare shows its typing rows as
+// "no baseline".
+export const SCHEMA_VERSION = 3;
+export const READABLE_SCHEMA_VERSIONS = [2, 3];
 
 export const BASELINE_JSON = "docs/audit/baseline.json";
 export const BASELINE_MD = "docs/audit/baseline.md";
@@ -51,6 +54,20 @@ export type ServerTimingKey = (typeof SERVER_TIMING_KEYS)[number];
 
 export type ServerTiming = { medianMs: number; p90Ms: number };
 
+// Spec 0010, AC-1: the two builder fields the typing run types into.
+export const TYPING_FIELDS = {
+  "full name": "#fullName",
+  "employment description": "#employment-0-description",
+} as const;
+export type TypingField = keyof typeof TYPING_FIELDS;
+export const TYPING_WARM_UP_KEYS = 10;
+export const TYPING_MEASURED_KEYS = 40;
+
+// Key to idle per key (spec 0010, AC-1). measuredKeys: how many keys had a
+// keydown entry or a long task; the rest count as the 16 ms floor. maxMs is
+// the slowest key, shown for reference and never judged by compare.
+export type TypingTiming = ServerTiming & { maxMs: number; measuredKeys: number };
+
 export const COVERAGE_KEYS = ["lines", "statements", "functions", "branches"] as const;
 export const SEVERITIES = ["low", "moderate", "high", "critical"] as const;
 export type Severity = (typeof SEVERITIES)[number];
@@ -71,7 +88,12 @@ export type Tolerances = {
   lighthouseScoreDropPoints: number;
   lcpIncreasePercent: number;
   serverIncreasePercent: number;
+  // Missing from a version 2 file; compare then uses the default below.
+  typingIncreasePercent?: number;
 };
+
+// Spec 0010, AC-2: also used when a version 2 file has no typing tolerance.
+export const DEFAULT_TYPING_INCREASE_PERCENT = 15;
 
 export const TOLERANCES: Tolerances = {
   coverageDropPoints: 0.05,
@@ -79,6 +101,7 @@ export const TOLERANCES: Tolerances = {
   lighthouseScoreDropPoints: 5,
   lcpIncreasePercent: 15,
   serverIncreasePercent: 15,
+  typingIncreasePercent: DEFAULT_TYPING_INCREASE_PERCENT,
 };
 
 export type Measurement = {
@@ -99,6 +122,8 @@ export type Measurement = {
   bundle: { routes: Record<KeyRoute, number>; totalGzipBytes: number };
   lighthouse: Record<LighthousePage, LighthouseMetrics>;
   server: Record<ServerTimingKey, ServerTiming>;
+  // Optional: a version 2 baseline has none.
+  typing?: Record<TypingField, TypingTiming>;
 };
 
 export type Baseline = Measurement & { schemaVersion: number; tolerances: Tolerances };

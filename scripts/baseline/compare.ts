@@ -1,19 +1,24 @@
 import {
   COVERAGE_KEYS,
+  DEFAULT_TYPING_INCREASE_PERCENT,
   KEY_ROUTES,
   LIGHTHOUSE_PAGES,
+  READABLE_SCHEMA_VERSIONS,
   SERVER_TIMING_KEYS,
   SEVERITIES,
+  TYPING_FIELDS,
   type AuditResult,
   type Baseline,
   type LighthouseMetrics,
   type LighthousePage,
   type Measurement,
   type Tolerances,
+  type TypingField,
 } from "./types";
 
-// "info" rows are recorded and shown, never judged.
-type Verdict = "pass" | "warn" | "fail" | "info";
+// "info" rows are recorded and shown, never judged. "no baseline" marks a
+// row the baseline file has no value for (a version 2 file has no typing).
+type Verdict = "pass" | "warn" | "fail" | "info" | "no baseline";
 export type Row = {
   metric: string;
   baseline: string;
@@ -46,6 +51,17 @@ export function isLighthouseSuspect(baseline: Baseline) {
 }
 
 // Lab speed only means something on the same machine and runtime.
+// A version 2 file loads too; its typing rows compare as "no baseline".
+export function parseBaseline(json: string, source: string): Baseline {
+  const baseline = JSON.parse(json) as Baseline;
+  if (!READABLE_SCHEMA_VERSIONS.includes(baseline.schemaVersion)) {
+    throw new Error(
+      `${source} uses schema version ${baseline.schemaVersion}, this script reads ${READABLE_SCHEMA_VERSIONS.join(" and ")}. Record a new baseline.`,
+    );
+  }
+  return baseline;
+}
+
 export function machineDifferences(baseline: Measurement["meta"], current: Measurement["meta"]) {
   const major = (version: string) => version.split(".")[0];
   const pairs: [string, string, string][] = [
@@ -167,6 +183,40 @@ export function compareMeasurements(
       delta: `${signed(after - before, " ms")} (${signed(round(change, 1), "%")})`,
       verdict: change > tolerances.serverIncreasePercent ? "warn" : "pass",
     });
+  }
+
+  // Spec 0010, AC-2: lower is better, and a slower key only warns.
+  const typingLimit = tolerances.typingIncreasePercent ?? DEFAULT_TYPING_INCREASE_PERCENT;
+  for (const field of Object.keys(TYPING_FIELDS) as TypingField[]) {
+    for (const [label, key] of [
+      ["median", "medianMs"],
+      ["p90", "p90Ms"],
+    ] as const) {
+      const metric = `typing ${field} ${label}`;
+      const after = current.typing?.[field][key];
+      if (after === undefined) {
+        throw new Error(`The current run has no ${metric}.`);
+      }
+      const before = baseline.typing?.[field][key];
+      if (before === undefined) {
+        rows.push({
+          metric,
+          baseline: "none",
+          current: `${after} ms`,
+          delta: "",
+          verdict: "no baseline",
+        });
+        continue;
+      }
+      const change = percentChange(before, after);
+      rows.push({
+        metric,
+        baseline: `${before} ms`,
+        current: `${after} ms`,
+        delta: `${signed(after - before, " ms")} (${signed(round(change, 1), "%")})`,
+        verdict: change > typingLimit ? "warn" : "pass",
+      });
+    }
   }
   return rows;
 }
