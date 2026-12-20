@@ -21,7 +21,7 @@ import { z } from "zod";
 
 import { recordDeletedEntryAction, saveEducationAction } from "@/app/actions/resume";
 import { CharacterCounter } from "@/components/builder/character-counter";
-import { DescriptionEditor } from "@/components/builder/description-editor";
+import { DescriptionField } from "@/components/builder/description-field";
 import { FieldLabel } from "@/components/builder/field-label";
 import { SortableBlock } from "@/components/builder/sortable-block";
 import { Button } from "@/components/ui/button";
@@ -60,9 +60,11 @@ function summarizeEducation(entry: EducationEntryInput) {
 export function EducationForm({
   defaultValues,
   onValuesChange,
+  editorLoadFailedLabel,
 }: {
   defaultValues: EducationEntryInput[];
   onValuesChange: (value: EducationEntryInput[]) => void;
+  editorLoadFailedLabel: string;
 }) {
   const {
     register,
@@ -251,7 +253,8 @@ export function EducationForm({
                         control={control}
                         name={`items.${index}.description`}
                         render={({ field: descriptionField }) => (
-                          <DescriptionEditor
+                          <DescriptionField
+                            loadFailedLabel={editorLoadFailedLabel}
                             id={`education-${index}-description`}
                             label="Description"
                             defaultValue={descriptionField.value}

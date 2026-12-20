@@ -7,8 +7,8 @@ vi.mock("@/app/actions/resume", () => ({
   saveEducationAction: vi.fn().mockResolvedValue(undefined),
   recordDeletedEntryAction: vi.fn().mockResolvedValue(undefined),
 }));
-vi.mock("@/components/builder/description-editor", () => ({
-  DescriptionEditor: ({
+vi.mock("@/components/builder/description-field", () => ({
+  DescriptionField: ({
     id,
     defaultValue,
     onChange,
@@ -46,13 +46,20 @@ function makeEntry(overrides: Partial<EducationEntryInput> = {}): EducationEntry
 
 describe("EducationForm", () => {
   it("renders an entry summarized by degree/school and date range", () => {
-    render(<EducationForm defaultValues={[makeEntry()]} onValuesChange={vi.fn()} />);
+    render(
+      <EducationForm
+        editorLoadFailedLabel="Load failed"
+        defaultValues={[makeEntry()]}
+        onValuesChange={vi.fn()}
+      />,
+    );
     expect(screen.getByText("BSc at MIT · 2016-09 – 2020-05")).toBeInTheDocument();
   });
 
   it("summarizes a blank entry as 'New education'", () => {
     render(
       <EducationForm
+        editorLoadFailedLabel="Load failed"
         defaultValues={[makeEntry({ school: "", degree: "", startDate: "", endDate: "" })]}
         onValuesChange={vi.fn()}
       />,
@@ -61,13 +68,25 @@ describe("EducationForm", () => {
   });
 
   it("adding an entry appends a blank one", async () => {
-    render(<EducationForm defaultValues={[]} onValuesChange={vi.fn()} />);
+    render(
+      <EducationForm
+        editorLoadFailedLabel="Load failed"
+        defaultValues={[]}
+        onValuesChange={vi.fn()}
+      />,
+    );
     await userEvent.click(screen.getByRole("button", { name: "Add education" }));
     expect(screen.getByText("New education")).toBeInTheDocument();
   });
 
   it("disables the End field and blocks entry when 'Currently studying here' is checked", async () => {
-    render(<EducationForm defaultValues={[makeEntry()]} onValuesChange={vi.fn()} />);
+    render(
+      <EducationForm
+        editorLoadFailedLabel="Load failed"
+        defaultValues={[makeEntry()]}
+        onValuesChange={vi.fn()}
+      />,
+    );
     await userEvent.click(screen.getByRole("checkbox", { name: "Currently studying here" }));
     expect(screen.getByLabelText("End")).toBeDisabled();
   });
@@ -75,6 +94,7 @@ describe("EducationForm", () => {
   it("shows a validation error for an end date before the start date", async () => {
     render(
       <EducationForm
+        editorLoadFailedLabel="Load failed"
         defaultValues={[makeEntry({ startDate: "2020-01", endDate: "" })]}
         onValuesChange={vi.fn()}
       />,
@@ -85,7 +105,13 @@ describe("EducationForm", () => {
   });
 
   it("removing an entry shows an undo option, restoring on click", async () => {
-    render(<EducationForm defaultValues={[makeEntry()]} onValuesChange={vi.fn()} />);
+    render(
+      <EducationForm
+        editorLoadFailedLabel="Load failed"
+        defaultValues={[makeEntry()]}
+        onValuesChange={vi.fn()}
+      />,
+    );
     await userEvent.click(screen.getByRole("button", { name: "Remove education entry" }));
     expect(screen.getByText("Education entry removed.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Undo" }));
@@ -93,7 +119,13 @@ describe("EducationForm", () => {
   });
 
   it("collapsing an entry hides its fields without losing typed values", async () => {
-    render(<EducationForm defaultValues={[makeEntry()]} onValuesChange={vi.fn()} />);
+    render(
+      <EducationForm
+        editorLoadFailedLabel="Load failed"
+        defaultValues={[makeEntry()]}
+        onValuesChange={vi.fn()}
+      />,
+    );
     await userEvent.click(screen.getByRole("button", { name: "BSc at MIT · 2016-09 – 2020-05" }));
     expect(screen.queryByLabelText("School")).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "BSc at MIT · 2016-09 – 2020-05" }));
@@ -102,7 +134,13 @@ describe("EducationForm", () => {
 
   it("an entry that isn't undone in time records a tombstone", async () => {
     vi.useFakeTimers();
-    render(<EducationForm defaultValues={[makeEntry()]} onValuesChange={vi.fn()} />);
+    render(
+      <EducationForm
+        editorLoadFailedLabel="Load failed"
+        defaultValues={[makeEntry()]}
+        onValuesChange={vi.fn()}
+      />,
+    );
     await act(async () => {
       screen.getByRole("button", { name: "Remove education entry" }).click();
     });
@@ -131,6 +169,7 @@ describe("EducationForm", () => {
     }) as unknown as typeof window.matchMedia;
     render(
       <EducationForm
+        editorLoadFailedLabel="Load failed"
         defaultValues={[
           makeEntry({ school: "MIT", degree: "BSc" }),
           makeEntry({ school: "Stanford", degree: "MSc" }),

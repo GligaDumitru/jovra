@@ -16,7 +16,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { useSearchParams } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   saveCustomSectionsAction,
@@ -33,6 +33,7 @@ import { EducationForm } from "@/components/builder/education-form";
 import { EmploymentForm } from "@/components/builder/employment-form";
 import { LanguagesForm } from "@/components/builder/languages-form";
 import { LinksForm } from "@/components/builder/links-form";
+import { loadDescriptionEditor } from "@/components/builder/load-description-editor";
 import { MobileSectionNav } from "@/components/builder/mobile-section-nav";
 import { PersonalDetailsForm } from "@/components/builder/personal-details-form";
 import { RecentlyDeletedPanel } from "@/components/builder/recently-deleted-panel";
@@ -145,6 +146,18 @@ export function BuilderShell({
   const [accentColor, setAccentColor] = useState(initialAccentColor);
   const [textSettings, setTextSettings] = useState(initialTextSettings);
   const [layoutSettings, setLayoutSettings] = useState(initialLayoutSettings);
+  // Spec 0010, AC-3: fetch the editor chunk once the page is idle after
+  // mount, so it is usually there before the first click. A failure is
+  // shown by the field that needs the editor, not here.
+  useEffect(() => {
+    const preload = () => void loadDescriptionEditor().catch(() => {});
+    if ("requestIdleCallback" in window) {
+      const handle = window.requestIdleCallback(preload);
+      return () => window.cancelIdleCallback(handle);
+    }
+    const handle = setTimeout(preload, 0);
+    return () => clearTimeout(handle);
+  }, []);
   // Paginated preview: once content still doesn't fit one page after
   // compression, browse it page-by-page instead of scrolling one long sheet.
   const [pagerInfo, setPagerInfo] = useState<{
@@ -415,6 +428,7 @@ export function BuilderShell({
                               moveDownLabel={`Move ${labels.experienceTitle} section down`}
                             >
                               <EmploymentForm
+                                editorLoadFailedLabel={labels.editorLoadFailed}
                                 defaultValues={employment}
                                 onValuesChange={setEmployment}
                               />
@@ -439,6 +453,7 @@ export function BuilderShell({
                               moveDownLabel={`Move ${labels.educationTitle} section down`}
                             >
                               <EducationForm
+                                editorLoadFailedLabel={labels.editorLoadFailed}
                                 defaultValues={education}
                                 onValuesChange={setEducation}
                               />
@@ -519,6 +534,7 @@ export function BuilderShell({
                               canMoveDown={canMoveDown}
                             >
                               <CustomSectionEditor
+                                editorLoadFailedLabel={labels.editorLoadFailed}
                                 value={section}
                                 onValuesChange={(value) => updateCustomSection(id, value)}
                                 onRemove={() => removeCustomSection(id)}

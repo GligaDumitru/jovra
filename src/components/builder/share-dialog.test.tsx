@@ -36,6 +36,7 @@ const labels: BuilderLabels = {
   languagesDescription: "",
   customSectionTitle: "Custom section",
   addCustomSection: "Add custom section",
+  editorLoadFailed: "Couldn't load the editor. Reload the page to edit this description.",
   exportPdf: "Export PDF",
   exportDocx: "Export DOCX",
   exportingPdf: "Exporting PDF…",
