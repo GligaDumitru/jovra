@@ -15,7 +15,12 @@ import {
   findGreenCiRun,
   hasUncommittedChanges,
 } from "./collect";
-import { compareMeasurements, isLighthouseSuspect, machineDifferences } from "./compare";
+import {
+  compareMeasurements,
+  isLighthouseSuspect,
+  machineDifferences,
+  parseBaseline,
+} from "./compare";
 import { assertChromeInstalled, collectLighthouse } from "./lighthouse";
 import { renderBaselineMarkdown, renderCompareTable } from "./report";
 import { assertPortFree, startServer } from "./server";
@@ -28,6 +33,7 @@ import {
   WORK_DIR,
   type Baseline,
 } from "./types";
+import { collectTyping } from "./typing";
 
 async function measure(isSuspect?: Parameters<typeof collectLighthouse>[0]) {
   // Cheap refusals first, before minutes of measuring.
@@ -51,7 +57,9 @@ async function measure(isSuspect?: Parameters<typeof collectLighthouse>[0]) {
     const lighthouse = await collectLighthouse(isSuspect);
     console.log("\nServer timings");
     const server = await collectServerTimings();
-    return { meta, coverage, ...auditResult, bundle, lighthouse, server };
+    console.log("\nTyping");
+    const typing = await collectTyping();
+    return { meta, coverage, ...auditResult, bundle, lighthouse, server, typing };
   } finally {
     await stopServer();
   }
@@ -65,7 +73,7 @@ async function writeFormatted(file: string, content: string) {
 
 async function record() {
   const startedDirty = hasUncommittedChanges();
-  const { meta, coverage, audit, bundle, lighthouse, server } = await measure();
+  const { meta, coverage, audit, bundle, lighthouse, server, typing } = await measure();
   meta.ciRunId = findGreenCiRun(meta.sha);
 
   const baseline: Baseline = {
@@ -76,6 +84,7 @@ async function record() {
     bundle,
     lighthouse,
     server,
+    typing,
     tolerances: TOLERANCES,
   };
   await writeFormatted(BASELINE_JSON, JSON.stringify(baseline));
@@ -101,13 +110,7 @@ function readBaseline(): Baseline {
   if (!existsSync(BASELINE_JSON)) {
     throw new Error(`${BASELINE_JSON} does not exist yet. Run "pnpm baseline" first.`);
   }
-  const baseline = JSON.parse(readFileSync(BASELINE_JSON, "utf8")) as Baseline;
-  if (baseline.schemaVersion !== SCHEMA_VERSION) {
-    throw new Error(
-      `${BASELINE_JSON} uses schema version ${baseline.schemaVersion}, this script expects ${SCHEMA_VERSION}. Record a new baseline.`,
-    );
-  }
-  return baseline;
+  return parseBaseline(readFileSync(BASELINE_JSON, "utf8"), BASELINE_JSON);
 }
 
 async function compare() {
@@ -131,7 +134,11 @@ async function compare() {
   console.log(renderCompareTable(rows));
 
   const count = (verdict: string) => rows.filter((row) => row.verdict === verdict).length;
-  console.log(`\n${count("fail")} fail, ${count("warn")} warn, ${count("pass")} pass`);
+  const missing = count("no baseline");
+  console.log(
+    `\n${count("fail")} fail, ${count("warn")} warn, ${count("pass")} pass` +
+      (missing ? `, ${missing} with no baseline` : ""),
+  );
   if (count("fail")) {
     process.exitCode = 1;
   }

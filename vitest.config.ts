@@ -8,7 +8,7 @@ export default defineConfig({
     // server-side logic (actions, service, validations) that don't need
     // one, and jsdom is measurably slower to boot per file.
     environment: "node",
-    include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
+    include: ["src/**/*.test.ts", "src/**/*.test.tsx", "scripts/**/*.test.ts"],
     setupFiles: ["./vitest.setup.ts"],
     coverage: {
       provider: "v8",
