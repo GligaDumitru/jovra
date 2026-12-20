@@ -2,9 +2,11 @@
 
 _Steps derived from spec 0009 acceptance criteria. `/check verify` runs these; `/test` locks the durable ones._
 
-## Where this stands (2026-12-19)
+## Where this stands (2026-12-20)
 
-Every step below is ticked. The baseline was recorded on home wifi from `main` and merged in PR #224; `/check verify` passed on 2026-12-19. Left for section 9: `/test performance server and data`, `/document performance server and data`, and the close out row (AC-12) in `docs/scope/scope.md`. For AC-12, the before numbers are the wifi trial medians (dashboard 157, builder 187, share 91, PDF 3000, DOCX 270, autosave 167 ms) and the after numbers are the PR #224 baseline (121, 152, 54, 1115, 289, 94 ms).
+Every step below is ticked, and section 9 is closed. The baseline was recorded on home wifi from `main` and merged in PR #224; `/check verify` passed on 2026-12-19; the gap tests landed in PR #226.
+
+AC-12 close out (2026-12-20, `main` at `c542690`, home wifi): `pnpm baseline:compare` gave 0 fail, 0 warn, 25 pass (coverage, advisories, bundle and Lighthouse all pass). Server medians, before (wifi trial) → after (this run): dashboard 157 → 122, builder 187 → 151, share 91 → 54, PDF 3000 → 1082 (64% lower, goal 30%), DOCX 270 → 274, autosave 167 → 93 ms. Production PDF export of the owner's resume with a photo, three in a row from the signed in page: 9,554 ms cold, then 2,219 and 2,309 ms warm, each a 113 KB PDF with the photo. The Vercel function duration can't be read on the Hobby plan (metrics need Observability Plus, logs keep one hour), so these production timings stand in for it. Unit, e2e and visual suites passed in CI on PR #226.
 
 ## Slice 1: server timings
 
