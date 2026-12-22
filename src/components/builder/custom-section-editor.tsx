@@ -15,7 +15,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 
 import { recordDeletedEntryAction } from "@/app/actions/resume";
@@ -46,15 +46,18 @@ function summarizeItem(item: CustomSectionItemInput) {
 // One custom section (title + its items) — independent so each can be its
 // own draggable block; the parent (BuilderShell) assembles and autosaves
 // the full customSections array.
-export function CustomSectionEditor({
+// Memoised so a keystroke in another section skips this one (spec 0010, AC-11).
+export const CustomSectionEditor = memo(function CustomSectionEditor({
   value,
   onValuesChange,
   onRemove,
   editorLoadFailedLabel,
 }: {
   value: CustomSectionInput;
-  onValuesChange: (value: CustomSectionInput) => void;
-  onRemove: () => void;
+  // Stable handlers shared by every custom section; each call names its
+  // section by `value.id` (spec 0010, AC-11).
+  onValuesChange: (id: string, value: CustomSectionInput) => void;
+  onRemove: (id: string) => void;
   editorLoadFailedLabel: string;
 }) {
   const { register, control } = useForm<CustomSectionInput>({
@@ -113,7 +116,7 @@ export function CustomSectionEditor({
   );
 
   useEffect(() => {
-    onValuesChange(watched);
+    onValuesChange(value.id, watched);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [JSON.stringify(watched)]);
 
@@ -130,7 +133,7 @@ export function CustomSectionEditor({
           type="button"
           variant="ghost"
           size="icon-sm"
-          onClick={onRemove}
+          onClick={() => onRemove(value.id)}
           aria-label="Remove section"
         >
           ✕
@@ -214,6 +217,7 @@ export function CustomSectionEditor({
                         name={`items.${index}.description`}
                         render={({ field: descriptionField }) => (
                           <DescriptionField
+                            name={descriptionField.name}
                             loadFailedLabel={editorLoadFailedLabel}
                             label="Description"
                             placeholder="Description"
@@ -244,4 +248,4 @@ export function CustomSectionEditor({
       </div>
     </div>
   );
-}
+});

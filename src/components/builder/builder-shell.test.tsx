@@ -81,13 +81,13 @@ vi.mock("@/components/builder/custom-section-editor", () => ({
     onValuesChange,
   }: {
     value: { id: string; title: string; items: never[] };
-    onRemove: () => void;
-    onValuesChange: (value: { id: string; title: string; items: never[] }) => void;
+    onRemove: (id: string) => void;
+    onValuesChange: (id: string, value: { id: string; title: string; items: never[] }) => void;
   }) => (
     <div>
       custom-section:{value.id}:{value.title}
-      <button onClick={onRemove}>remove-custom-{value.id}</button>
-      <button onClick={() => onValuesChange({ ...value, title: "Renamed" })}>
+      <button onClick={() => onRemove(value.id)}>remove-custom-{value.id}</button>
+      <button onClick={() => onValuesChange(value.id, { ...value, title: "Renamed" })}>
         rename-custom-{value.id}
       </button>
     </div>

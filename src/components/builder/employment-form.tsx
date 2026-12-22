@@ -15,7 +15,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 
@@ -62,7 +62,8 @@ function summarizePosition(entry: EmploymentEntryInput) {
   return range ? `${heading} · ${range}` : heading;
 }
 
-export function EmploymentForm({
+// Memoised so a keystroke in another section skips this one (spec 0010, AC-11).
+export const EmploymentForm = memo(function EmploymentForm({
   defaultValues,
   onValuesChange,
   editorLoadFailedLabel,
@@ -354,6 +355,7 @@ export function EmploymentForm({
                         name={`items.${index}.description`}
                         render={({ field: descriptionField }) => (
                           <DescriptionField
+                            name={descriptionField.name}
                             loadFailedLabel={editorLoadFailedLabel}
                             key={`${field.id}-${descriptionEditorKey[field.id] ?? 0}`}
                             id={`employment-${index}-description`}
@@ -400,4 +402,4 @@ export function EmploymentForm({
       </Button>
     </div>
   );
-}
+});

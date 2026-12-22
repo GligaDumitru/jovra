@@ -15,7 +15,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 
@@ -57,7 +57,8 @@ function summarizeEducation(entry: EducationEntryInput) {
   return range ? `${heading} · ${range}` : heading;
 }
 
-export function EducationForm({
+// Memoised so a keystroke in another section skips this one (spec 0010, AC-11).
+export const EducationForm = memo(function EducationForm({
   defaultValues,
   onValuesChange,
   editorLoadFailedLabel,
@@ -254,6 +255,7 @@ export function EducationForm({
                         name={`items.${index}.description`}
                         render={({ field: descriptionField }) => (
                           <DescriptionField
+                            name={descriptionField.name}
                             loadFailedLabel={editorLoadFailedLabel}
                             id={`education-${index}-description`}
                             label="Description"
@@ -283,4 +285,4 @@ export function EducationForm({
       </Button>
     </div>
   );
-}
+});

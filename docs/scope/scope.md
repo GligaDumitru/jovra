@@ -245,7 +245,9 @@ Builder bundle size, preview re-renders while typing, rich text editor cost, Cor
   - [x] Lazy editor: own chunk, read only stand in, retry and load failure note, waits in visual and e2e, AC-3, AC-4, AC-5, AC-9
   - [x] Deferred, memoised preview: `useDeferredValue`, `memo`, `fitKey` memo, template CSS cache, AC-6, AC-7
   - [x] Per frame measure in the builder only (`batchMeasure`), fit parity check, PDF and visual pass, AC-7, AC-8
-  - [ ] Close out: full suites, baseline compare, before and after recorded, AC-10
+  - [x] Memoised form: `memo` on the section forms and `DescriptionField`, stable custom section handlers, render isolation test, AC-11, AC-12 (3 typing runs: full name p90 16 ms floor, description p90 72 to 80 ms against the 67 ms target)
+  - [x] Description after paint: `startTransition` in `DescriptionField`, value stored at once, AC-13, AC-14 (3 typing runs on a local build: description p90 24, 24, 24 ms, full name 16 ms floor; after a blur both 16 ms)
+  - [ ] Close out: full suites, baseline compare, three typing runs, before and after recorded, AC-10 (first try on `1c3e11b` missed: bundle −27.2%, typing p90 −3.8% and 0%, TBT 1,525 ms; targets revised 2026-12-22)
 - [ ] Verify it: `/check verify performance client and bundle`
 - [ ] Test it: `/test performance client and bundle`
 - [ ] Review it (fresh model): `/check review performance client and bundle`

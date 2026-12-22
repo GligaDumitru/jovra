@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect } from "react";
+import { memo, useEffect } from "react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 
@@ -24,7 +24,8 @@ import {
 const formSchema = z.object({ items: linksSchema });
 type FormValues = z.infer<typeof formSchema>;
 
-export function LinksForm({
+// Memoised so a keystroke in another section skips this one (spec 0010, AC-11).
+export const LinksForm = memo(function LinksForm({
   defaultValues,
   onValuesChange,
 }: {
@@ -164,4 +165,4 @@ export function LinksForm({
       </Button>
     </div>
   );
-}
+});

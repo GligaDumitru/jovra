@@ -108,7 +108,7 @@ describe("CustomSectionEditor", () => {
       />,
     );
     await userEvent.click(screen.getByRole("button", { name: "Remove section" }));
-    expect(onRemove).toHaveBeenCalled();
+    expect(onRemove).toHaveBeenCalledWith("cs1");
   });
 
   it("removing an item shows undo, restoring on click", async () => {
@@ -227,6 +227,9 @@ describe("CustomSectionEditor", () => {
     );
     await userEvent.clear(screen.getByLabelText("Section title"));
     await userEvent.type(screen.getByLabelText("Section title"), "Awards");
-    expect(onValuesChange).toHaveBeenCalledWith(expect.objectContaining({ title: "Awards" }));
+    expect(onValuesChange).toHaveBeenCalledWith(
+      "cs1",
+      expect.objectContaining({ title: "Awards" }),
+    );
   });
 });
