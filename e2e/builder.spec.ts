@@ -227,7 +227,7 @@ test("uploading a photo shows it in the live preview and persists across reload"
   });
   await expect(page.locator(".resume-sheet .avatar img")).toBeVisible({ timeout: 15_000 });
 
-  await page.getByRole("button", { name: "Remove" }).click();
+  await page.getByRole("button", { name: "Remove", exact: true }).click();
   await expect(page.getByRole("button", { name: "Upload photo" })).toBeVisible();
   await expect(page.locator(".resume-sheet .avatar img")).toBeHidden();
 });
