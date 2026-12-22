@@ -65,8 +65,10 @@ export function useOnePageFit(
       return el.scrollHeight <= el.clientWidth * aspectRatio;
     };
 
+    // Apply a level before checking the limit, so the last one (level 3,
+    // the smaller font) is put on the sheet too, not just reported.
     let candidate = 0;
-    while (candidate < MAX_FIT_LEVEL && !fitsAtLevel(candidate)) {
+    while (!fitsAtLevel(candidate) && candidate < MAX_FIT_LEVEL) {
       candidate += 1;
     }
     // The loop's last fitsAtLevel call already left data-fit-level set to

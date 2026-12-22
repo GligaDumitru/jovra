@@ -65,6 +65,23 @@ describe("useOnePageFit", () => {
     expect(result.current.overflowing).toBe(false);
   });
 
+  it("applies level 3 to the sheet and stops overflowing when only level 3 fits", () => {
+    const aspectRatio = PAGE_FORMAT_ASPECT_RATIO.a4;
+    const fits = 800 * aspectRatio - 10;
+    const overflows = 800 * aspectRatio + 500;
+    // Overflows at levels 0 to 2, fits once level 3's smaller font is on.
+    const el = makeElement({
+      clientWidth: 800,
+      scrollHeightByLevel: [overflows, overflows, overflows, fits],
+    });
+
+    const { result } = renderWithElement(el, "key-1");
+
+    expect(el.getAttribute("data-fit-level")).toBe("3");
+    expect(result.current.level).toBe(3);
+    expect(result.current.overflowing).toBe(false);
+  });
+
   it("reports overflowing when content doesn't fit even at max compression", () => {
     const aspectRatio = PAGE_FORMAT_ASPECT_RATIO.a4;
     const overflows = 800 * aspectRatio + 500;
