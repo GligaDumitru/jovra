@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 
@@ -30,7 +30,8 @@ import { type LanguageEntryInput, languagesSchema } from "@/lib/validations/resu
 const formSchema = z.object({ items: languagesSchema });
 type FormValues = z.infer<typeof formSchema>;
 
-export function LanguagesForm({
+// Memoised so a keystroke in another section skips this one (spec 0010, AC-11).
+export const LanguagesForm = memo(function LanguagesForm({
   defaultValues,
   showLevel,
   onShowLevelChange,
@@ -153,4 +154,4 @@ export function LanguagesForm({
       </div>
     </div>
   );
-}
+});

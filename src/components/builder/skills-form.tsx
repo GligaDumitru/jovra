@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 
@@ -27,7 +27,8 @@ type FormValues = z.infer<typeof formSchema>;
 // Each skill is its own row (name + a level dropdown), not pills in a flex
 // row — a dropdown trigger needs more width than a pill gives it. showLevel
 // is a single section-wide toggle, not per-skill.
-export function SkillsForm({
+// Memoised so a keystroke in another section skips this one (spec 0010, AC-11).
+export const SkillsForm = memo(function SkillsForm({
   defaultValues,
   showLevel,
   onShowLevelChange,
@@ -157,4 +158,4 @@ export function SkillsForm({
       </div>
     </div>
   );
-}
+});

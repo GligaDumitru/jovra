@@ -8,24 +8,33 @@ vi.mock("@/app/actions/resume", () => ({
   recordDeletedEntryAction: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("@/app/actions/ai", () => ({ rewriteBulletAction: vi.fn() }));
-vi.mock("@/components/builder/description-field", () => ({
-  DescriptionField: ({
-    id,
-    defaultValue,
-    onChange,
-  }: {
-    id: string;
-    defaultValue: string;
-    onChange: (html: string) => void;
-  }) => (
-    <textarea
-      aria-label="Description"
-      id={id}
-      defaultValue={defaultValue}
-      onChange={(e) => onChange(e.target.value)}
-    />
-  ),
-}));
+// Like the real field, the stand in passes a change on inside a
+// transition (spec 0010, AC-13), so these tests run the form's handler
+// the same way the builder does.
+vi.mock("@/components/builder/description-field", async () => {
+  const { startTransition } = await import("react");
+  return {
+    DescriptionField: ({
+      id,
+      defaultValue,
+      onChange,
+    }: {
+      id: string;
+      defaultValue: string;
+      onChange: (html: string) => void;
+    }) => (
+      <textarea
+        aria-label="Description"
+        id={id}
+        defaultValue={defaultValue}
+        onChange={(e) => {
+          const html = e.target.value;
+          startTransition(() => onChange(html));
+        }}
+      />
+    ),
+  };
+});
 
 import { rewriteBulletAction } from "@/app/actions/ai";
 import { recordDeletedEntryAction, saveEmploymentAction } from "@/app/actions/resume";
@@ -217,7 +226,7 @@ describe("EmploymentForm", () => {
     expect(screen.getByLabelText("Company")).toBeInTheDocument();
   });
 
-  it("editing the description dismisses a pending suggestion", async () => {
+  it("editing the description dismisses a pending suggestion (spec 0010, AC-14)", async () => {
     vi.mocked(rewriteBulletAction).mockResolvedValue({ data: "Suggested text." });
     render(
       <EmploymentForm

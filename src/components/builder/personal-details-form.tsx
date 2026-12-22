@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 
 import { savePersonalDetailsAction } from "@/app/actions/resume";
@@ -43,7 +43,8 @@ const LOCALE_LABELS: Record<(typeof TARGET_LOCALES)[number], string> = {
   FR: "France",
 };
 
-export function PersonalDetailsForm({
+// Memoised so a keystroke in another section skips this one (spec 0010, AC-11).
+export const PersonalDetailsForm = memo(function PersonalDetailsForm({
   defaultValues,
   onValuesChange,
   uploadLabels,
@@ -295,4 +296,4 @@ export function PersonalDetailsForm({
       </div>
     </div>
   );
-}
+});

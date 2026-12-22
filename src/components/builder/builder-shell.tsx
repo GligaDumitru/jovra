@@ -16,7 +16,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { useSearchParams } from "next/navigation";
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 
 import {
   saveCustomSectionsAction,
@@ -338,13 +338,15 @@ export function BuilderShell({
     setBaseOrder(arrayMove(sectionOrder, oldIndex, newIndex));
   }
 
-  function updateCustomSection(id: string, value: CustomSectionInput) {
+  // Stable, so the memoised custom section editors skip a keystroke made
+  // in another section (spec 0010, AC-11).
+  const updateCustomSection = useCallback((id: string, value: CustomSectionInput) => {
     setCustomSections((current) => current.map((section) => (section.id === id ? value : section)));
-  }
+  }, []);
 
-  function removeCustomSection(id: string) {
+  const removeCustomSection = useCallback((id: string) => {
     setCustomSections((current) => current.filter((section) => section.id !== id));
-  }
+  }, []);
 
   function addCustomSection() {
     setCustomSections((current) => [...current, { id: crypto.randomUUID(), title: "", items: [] }]);
@@ -580,8 +582,8 @@ export function BuilderShell({
                               <CustomSectionEditor
                                 editorLoadFailedLabel={labels.editorLoadFailed}
                                 value={section}
-                                onValuesChange={(value) => updateCustomSection(id, value)}
-                                onRemove={() => removeCustomSection(id)}
+                                onValuesChange={updateCustomSection}
+                                onRemove={removeCustomSection}
                               />
                             </SortableBlock>
                           );
