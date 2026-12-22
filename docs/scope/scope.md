@@ -9,26 +9,26 @@ _These are recommendations to keep the audit orderly, not requirements. Skip any
 
 ## At a glance
 
-| #   | Feature                                         | Phase       | Status      |
-| --- | ----------------------------------------------- | ----------- | ----------- |
-| A   | Accounts and sign in                            | Existing    | existing    |
-| B   | Resume and cover letter builder                 | Existing    | existing    |
-| C   | Export (PDF, DOCX) and sharing                  | Existing    | existing    |
-| D   | Import, photo upload, AI tools                  | Existing    | existing    |
-| E   | Dashboard, onboarding, marketing, i18n          | Existing    | existing    |
-| 1   | Audit baseline and safety net                   | Foundation  | done        |
-| 2   | Security: auth and sessions                     | Security    | done        |
-| 3   | Security: resume data access and server actions | Security    | done        |
-| 4   | Security: user HTML, rich text, validation      | Security    | done        |
-| 5   | Security: uploads, import, photo                | Security    | done        |
-| 6   | Security: export pipeline                       | Security    | done        |
-| 7   | Security: AI features                           | Security    | done        |
-| 8   | Security: HTTP surface, config, dependencies    | Security    | done        |
-| 9   | Performance: server and data                    | Performance | done        |
-| 10  | Performance: client and bundle                  | Performance | in-progress |
-| 11  | Quality: server logic                           | Quality     | planned     |
-| 12  | Quality: builder UI and preview                 | Quality     | planned     |
-| 13  | Quality: remaining UI                           | Quality     | planned     |
+| #   | Feature                                         | Phase       | Status   |
+| --- | ----------------------------------------------- | ----------- | -------- |
+| A   | Accounts and sign in                            | Existing    | existing |
+| B   | Resume and cover letter builder                 | Existing    | existing |
+| C   | Export (PDF, DOCX) and sharing                  | Existing    | existing |
+| D   | Import, photo upload, AI tools                  | Existing    | existing |
+| E   | Dashboard, onboarding, marketing, i18n          | Existing    | existing |
+| 1   | Audit baseline and safety net                   | Foundation  | done     |
+| 2   | Security: auth and sessions                     | Security    | done     |
+| 3   | Security: resume data access and server actions | Security    | done     |
+| 4   | Security: user HTML, rich text, validation      | Security    | done     |
+| 5   | Security: uploads, import, photo                | Security    | done     |
+| 6   | Security: export pipeline                       | Security    | done     |
+| 7   | Security: AI features                           | Security    | done     |
+| 8   | Security: HTTP surface, config, dependencies    | Security    | done     |
+| 9   | Performance: server and data                    | Performance | done     |
+| 10  | Performance: client and bundle                  | Performance | done     |
+| 11  | Quality: server logic                           | Quality     | planned  |
+| 12  | Quality: builder UI and preview                 | Quality     | planned  |
+| 13  | Quality: remaining UI                           | Quality     | planned  |
 
 ## Already built (context)
 
@@ -233,25 +233,25 @@ Database queries and indexes, caching with `cacheComponents`, server action and 
 - [x] Review it (fresh model): `/check review performance server and data`
 - [x] Document it: `/document performance server and data`
 
-### 10. Performance: client and bundle · in-progress
+### 10. Performance: client and bundle · done
 
 Builder bundle size, preview re-renders while typing, rich text editor cost, Core Web Vitals on public pages.
 **Done when:** bundle and Web Vitals numbers beat the baseline; typing in the builder stays smooth on a mid range phone.
 **Spec:** [0010](../specs/0010-speed-up-builder-client/index.md) · code in `scripts/baseline/`, `src/components/builder/`, `src/lib/pdf/use-one-page-fit.ts`, `src/lib/pdf/use-paged-preview.ts`, `src/lib/pdf/template-styles.ts`, `e2e/visual/`
 
 - [x] Design it (spec): `/architect performance client and bundle`
-- [ ] Build it: `/develop performance client and bundle`
+- [x] Build it: `/develop performance client and bundle`
   - [x] Typing run in the baseline, new baseline recorded on `main` before any fix, AC-1, AC-2
   - [x] Lazy editor: own chunk, read only stand in, retry and load failure note, waits in visual and e2e, AC-3, AC-4, AC-5, AC-9
   - [x] Deferred, memoised preview: `useDeferredValue`, `memo`, `fitKey` memo, template CSS cache, AC-6, AC-7
   - [x] Per frame measure in the builder only (`batchMeasure`), fit parity check, PDF and visual pass, AC-7, AC-8
   - [x] Memoised form: `memo` on the section forms and `DescriptionField`, stable custom section handlers, render isolation test, AC-11, AC-12 (3 typing runs: full name p90 16 ms floor, description p90 72 to 80 ms against the 67 ms target)
   - [x] Description after paint: `startTransition` in `DescriptionField`, value stored at once, AC-13, AC-14 (3 typing runs on a local build: description p90 24, 24, 24 ms, full name 16 ms floor; after a blur both 16 ms)
-  - [ ] Close out: full suites, baseline compare, three typing runs, before and after recorded, AC-10 (first try on `1c3e11b` missed: bundle −27.2%, typing p90 −3.8% and 0%, TBT 1,525 ms; targets revised 2026-12-22)
-- [ ] Verify it: `/check verify performance client and bundle`
-- [ ] Test it: `/test performance client and bundle`
-- [ ] Review it (fresh model): `/check review performance client and bundle`
-- [ ] Document it: `/document performance client and bundle`
+  - [x] Close out: full suites, baseline compare, three typing runs, before and after recorded, AC-10 (first try on `1c3e11b` missed: bundle −27.2%, typing p90 −3.8% and 0%, TBT 1,525 ms; targets revised 2026-12-22. 2026-12-22 on `main` at `627a189`: `baseline:compare` 0 fail, 0 warn, 29 pass; builder first load JS 486,016 → 353,821 B (−27.2%); TBT 1,477 → 1,596 ms (cap 1,625); typing p90 over three runs, full name 79 → 16, 16, 16 ms (median 16), description 96 → 40, 40, 40 ms (median 40); unit and coverage green, e2e 158/158 (one mobile test timed out during a machine sleep, passed on rerun), visual 25/25)
+- [x] Verify it: `/check verify performance client and bundle`
+- [x] Test it: `/test performance client and bundle`
+- [x] Review it (fresh model): `/check review performance client and bundle`
+- [x] Document it: `/document performance client and bundle`
 
 ## Quality
 

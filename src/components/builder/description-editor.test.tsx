@@ -45,6 +45,7 @@ vi.mock("@tiptap/extension-highlight", () => ({ default: { configure: () => ({})
 vi.mock("@tiptap/extension-link", () => ({ default: { configure: () => ({}) } }));
 
 import { DescriptionEditor } from "@/components/builder/description-editor";
+import { ReadOnlyDescription } from "@/components/builder/read-only-description";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -151,5 +152,22 @@ describe("DescriptionEditor", () => {
     options?.onUpdate?.({ editor: { getHTML: () => "<p>plain</p>" } } as never);
 
     expect(onChange).toHaveBeenCalledWith("<p>plain</p>");
+  });
+
+  // The stand in draws this toolbar by hand (spec 0010, AC-4), so the frame
+  // keeps its height when the editor swaps in. A tool added here and not
+  // there would bring the layout jump back without any other test noticing.
+  it("matches the read only stand in's toolbar, tool for tool", () => {
+    const toolbarOf = (root: HTMLElement) => {
+      const toolbar = root.firstElementChild!.firstElementChild as HTMLElement;
+      return {
+        className: toolbar.className,
+        glyphs: [...toolbar.children].map((tool) => tool.textContent),
+      };
+    };
+    const live = render(<DescriptionEditor defaultValue="<p>x</p>" onChange={vi.fn()} />);
+    const standIn = render(<ReadOnlyDescription defaultValue="<p>x</p>" />);
+
+    expect(toolbarOf(standIn.container)).toEqual(toolbarOf(live.container));
   });
 });
