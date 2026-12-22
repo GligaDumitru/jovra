@@ -673,6 +673,7 @@ export function BuilderShell({
                     pageFormat={layoutSettings.pageFormat ?? "a4"}
                     paginated
                     onPageChange={setPagerInfo}
+                    batchMeasure
                   />
                   <ResumePager
                     page={pagerInfo?.page ?? 0}

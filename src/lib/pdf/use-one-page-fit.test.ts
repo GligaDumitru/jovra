@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { renderHook } from "@testing-library/react";
+import { act, renderHook } from "@testing-library/react";
 import { useRef } from "react";
 import { describe, expect, it } from "vitest";
 
@@ -146,5 +146,42 @@ describe("useOnePageFit", () => {
     expect(el.style.getPropertyValue("--page-column-width")).toBe("");
     expect(sidebar.style.getPropertyValue("--page-height")).toBe("");
     expect(main.style.getPropertyValue("--page-height")).toBe("");
+  });
+
+  it("with deferred, waits for the caller's measure (spec 0010, AC-7)", () => {
+    const aspectRatio = PAGE_FORMAT_ASPECT_RATIO.a4;
+    const overflows = 800 * aspectRatio + 500;
+    const fits = 800 * aspectRatio - 10;
+    const el = makeElement({ clientWidth: 800, scrollHeightByLevel: [overflows, fits] });
+
+    const { result } = renderHook(() => {
+      const ref = useRef<HTMLElement | null>(el);
+      return useOnePageFit(ref, "key-1", "a4", true);
+    });
+
+    expect(el.hasAttribute("data-fit-level")).toBe(false);
+    expect(el.hasAttribute("data-fit-ready")).toBe(false);
+
+    act(() => result.current.measure());
+
+    expect(result.current.level).toBe(1);
+    expect(result.current.overflowing).toBe(false);
+    expect(el.getAttribute("data-fit-ready")).toBe("true");
+  });
+
+  it("keeps measure's identity while the page format holds", () => {
+    const el = makeElement({ clientWidth: 800, scrollHeightByLevel: [10] });
+    const { result, rerender } = renderHook(
+      ({ key }) => {
+        const ref = useRef<HTMLElement | null>(el);
+        return useOnePageFit(ref, key, "a4", true);
+      },
+      { initialProps: { key: "key-1" } },
+    );
+    const first = result.current.measure;
+
+    rerender({ key: "key-2" });
+
+    expect(result.current.measure).toBe(first);
   });
 });

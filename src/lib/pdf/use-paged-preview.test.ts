@@ -126,4 +126,31 @@ describe("usePagedPreview", () => {
     expect(scrolledTo1).toBe(1600);
     expect(scrolledTo2).toBe(1600);
   });
+
+  it("with deferred, waits for the caller's measure (spec 0010, AC-7)", () => {
+    const pageEl = makeEl({ clientWidth: 800, scrollWidth: 800 });
+    const column = makeEl({ clientWidth: 800, scrollWidth: 800 * 2 });
+
+    const { result, rerender } = renderHook(
+      ({ key }) => {
+        const pageRef = useRef<HTMLElement | null>(pageEl);
+        const columnRef = useRef<HTMLElement | null>(column);
+        return usePagedPreview(pageRef, [columnRef], true, key, "a4", true);
+      },
+      { initialProps: { key: "key-1" } },
+    );
+
+    expect(result.current.totalPages).toBe(1);
+    expect(pageEl.style.getPropertyValue("--page-height")).toBe("");
+
+    const first = result.current.measure;
+    rerender({ key: "key-2" });
+    // A fresh column refs array each render still keeps measure stable.
+    expect(result.current.measure).toBe(first);
+
+    act(() => result.current.measure());
+
+    expect(result.current.totalPages).toBe(2);
+    expect(pageEl.style.getPropertyValue("--page-height")).toBe(`${PAGE_FORMAT_HEIGHT_PX.a4}px`);
+  });
 });

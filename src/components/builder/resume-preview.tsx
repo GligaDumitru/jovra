@@ -396,6 +396,7 @@ function ResumePreviewImpl({
   onFitChange,
   paginated,
   onPageChange,
+  batchMeasure = false,
 }: {
   personalDetails: PersonalDetailsInput;
   links: LinkEntryInput[];
@@ -430,6 +431,11 @@ function ResumePreviewImpl({
     totalPages: number;
     goToPage: (page: number) => void;
   }) => void;
+  // Spec 0010, AC-7: the builder only. Measures fit then paging in one
+  // animation frame after a change, instead of synchronously on every
+  // commit. Every other caller (print page and so PDF, share page, cards,
+  // onboarding, template picker) leaves it off and measures as before.
+  batchMeasure?: boolean;
 }) {
   const contactLine = [
     personalDetails.email,
@@ -506,7 +512,11 @@ function ResumePreviewImpl({
   );
   const pageFormat: PageFormat = livePageFormat ?? layoutSettings?.pageFormat ?? "a4";
   const dateFormat: DateFormat = layoutSettings?.dateFormat ?? "iso";
-  const { level, overflowing } = useOnePageFit(sheetRef, fitKey, pageFormat);
+  const {
+    level,
+    overflowing,
+    measure: measureFit,
+  } = useOnePageFit(sheetRef, fitKey, pageFormat, batchMeasure);
   useEffect(() => {
     onFitChange?.({ level, overflowing });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -514,13 +524,34 @@ function ResumePreviewImpl({
 
   // Must run after useOnePageFit — its measurement needs the DOM already
   // reflecting the settled, compressed layout, not the pre-compression one.
-  const { page, totalPages, goToPage } = usePagedPreview(
+  const {
+    page,
+    totalPages,
+    goToPage,
+    measure: measurePages,
+  } = usePagedPreview(
     sheetRef,
     isTwoColumnTemplate ? [sidebarStackRef, mainStackRef] : [sheetRef],
     Boolean(paginated),
     fitKey,
     pageFormat,
+    batchMeasure,
   );
+
+  // One frame for both, fit first so paging measures the settled fit. A new
+  // change cancels the pending frame. data-fit-ready is off while a frame is
+  // pending, so nothing waiting on it reads a layout that isn't measured yet.
+  useEffect(() => {
+    if (!batchMeasure) {
+      return;
+    }
+    sheetRef.current?.removeAttribute("data-fit-ready");
+    const frame = requestAnimationFrame(() => {
+      measureFit();
+      measurePages();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [batchMeasure, fitKey, measureFit, measurePages]);
   useEffect(() => {
     if (paginated) {
       onPageChange?.({ page, totalPages, goToPage });
