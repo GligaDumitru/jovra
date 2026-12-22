@@ -251,7 +251,7 @@ Builder bundle size, preview re-renders while typing, rich text editor cost, Cor
 - [x] Verify it: `/check verify performance client and bundle`
 - [x] Test it: `/test performance client and bundle`
 - [x] Review it (fresh model): `/check review performance client and bundle`
-- [ ] Document it: `/document performance client and bundle`
+- [x] Document it: `/document performance client and bundle`
 
 ## Quality
 
