@@ -29,19 +29,35 @@ import { PAGE_FORMAT_HEIGHT_PX } from "./page-dimensions";
 // whole page width. `totalPages` is the max across every column, and
 // `goToPage` scrolls every column together using each one's own clientWidth
 // as its stride.
+//
+// Like useOnePageFit, it measures synchronously after every change unless
+// `deferred` is set (spec 0010, AC-7: the builder only), in which case the
+// caller runs the returned `measure` from its shared animation frame, after
+// the fit.
 export function usePagedPreview(
   pageRef: RefObject<HTMLElement | null>,
   columnRefs: RefObject<HTMLElement | null>[],
   enabled: boolean,
   dependencyKey: string,
   pageFormat: PageFormat,
+  deferred = false,
 ) {
   const [page, setPage] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
 
+  // Spec 0010, AC-6: goToPage travels up to BuilderShell inside the pager
+  // info, so it must keep its identity between renders, and `measure` must
+  // too, or the caller's frame would be scheduled again on every render.
+  // The column refs arrive as a fresh array each render; read the latest
+  // through a ref. Synced before the measuring effect below runs.
+  const columnRefsRef = useRef(columnRefs);
   useEffect(() => {
+    columnRefsRef.current = columnRefs;
+  });
+
+  const measure = useCallback(() => {
     const pageEl = pageRef.current;
-    const columns = columnRefs
+    const columns = columnRefsRef.current
       .map((ref) => ref.current)
       .filter((el): el is HTMLElement => el !== null);
     if (!enabled || !pageEl || columns.length === 0) {
@@ -69,16 +85,13 @@ export function usePagedPreview(
     }
     setTotalPages(pages);
     setPage((current) => Math.min(current, pages - 1));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, dependencyKey, pageFormat]);
+  }, [pageRef, enabled, pageFormat]);
 
-  // Spec 0010, AC-6: goToPage travels up to BuilderShell inside the pager
-  // info, so it must keep its identity between renders. The column refs
-  // arrive as a fresh array each render; read the latest through a ref.
-  const columnRefsRef = useRef(columnRefs);
   useEffect(() => {
-    columnRefsRef.current = columnRefs;
-  });
+    if (!deferred) {
+      measure();
+    }
+  }, [dependencyKey, measure, deferred]);
 
   const goToPage = useCallback(
     (index: number) => {
@@ -98,5 +111,5 @@ export function usePagedPreview(
     [totalPages],
   );
 
-  return { page, totalPages, goToPage };
+  return { page, totalPages, goToPage, measure };
 }

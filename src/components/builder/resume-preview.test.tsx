@@ -561,3 +561,122 @@ describe("ResumePreview — live page format (spec 0010, AC-6)", () => {
     expect(sheet.style.getPropertyValue("--page-height")).toBe(`${PAGE_FORMAT_HEIGHT_PX.letter}px`);
   });
 });
+
+describe("ResumePreview — per frame measure (spec 0010, AC-7)", () => {
+  // Frames are queued by hand, so a test decides when one runs.
+  let frames: Map<number, FrameRequestCallback>;
+  let nextFrame: number;
+  function runFrames() {
+    const pending = [...frames.values()];
+    frames.clear();
+    for (const callback of pending) {
+      callback(0);
+    }
+  }
+
+  beforeEach(() => {
+    frames = new Map();
+    nextFrame = 1;
+    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
+      frames.set(nextFrame, callback);
+      return nextFrame++;
+    });
+    vi.stubGlobal("cancelAnimationFrame", (id: number) => {
+      frames.delete(id);
+    });
+    // usePagedPreview skips a box with no width, and jsdom lays nothing out.
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("measures fit, then pages, in one frame, and marks the sheet ready only after it", () => {
+    const { container } = renderPreview({ paginated: true, batchMeasure: true });
+    const sheet = container.querySelector<HTMLElement>(".resume-sheet")!;
+
+    expect(frames.size).toBe(1);
+    expect(sheet.hasAttribute("data-fit-ready")).toBe(false);
+    expect(sheet.hasAttribute("data-fit-level")).toBe(false);
+    expect(sheet.style.getPropertyValue("--page-height")).toBe("");
+
+    runFrames();
+
+    expect(sheet.getAttribute("data-fit-ready")).toBe("true");
+    expect(sheet.getAttribute("data-fit-level")).toBe("0");
+    expect(sheet.style.getPropertyValue("--page-height")).toBe(`${PAGE_FORMAT_HEIGHT_PX.a4}px`);
+  });
+
+  it("cancels the pending frame on a new change and clears data-fit-ready until the next one runs", () => {
+    const { container, rerender } = renderPreview({ paginated: true, batchMeasure: true });
+    const sheet = container.querySelector<HTMLElement>(".resume-sheet")!;
+    runFrames();
+    expect(sheet.getAttribute("data-fit-ready")).toBe("true");
+
+    const props = {
+      personalDetails: basePersonalDetails,
+      links: [],
+      employment: [],
+      education: [],
+      skills: [],
+      languages: [],
+      customSections: [],
+      sectionOrder: ["employment", "education", "skills", "languages"],
+      templateId: "minimal" as const,
+      paginated: true,
+      batchMeasure: true,
+    };
+    rerender(
+      <ResumePreview {...props} personalDetails={{ ...basePersonalDetails, fullName: "A" }} />,
+    );
+    const firstPending = [...frames.keys()];
+    rerender(
+      <ResumePreview {...props} personalDetails={{ ...basePersonalDetails, fullName: "Ab" }} />,
+    );
+
+    expect(frames.size).toBe(1);
+    expect(frames.has(firstPending[0])).toBe(false);
+    expect(sheet.hasAttribute("data-fit-ready")).toBe(false);
+
+    runFrames();
+    expect(sheet.getAttribute("data-fit-ready")).toBe("true");
+  });
+
+  it("schedules no frame for a render that changes nothing the fit depends on", () => {
+    const { rerender } = renderPreview({ paginated: true, batchMeasure: true });
+    runFrames();
+
+    rerender(
+      <ResumePreview
+        personalDetails={basePersonalDetails}
+        links={[]}
+        employment={[]}
+        education={[]}
+        skills={[]}
+        languages={[]}
+        customSections={[]}
+        sectionOrder={["employment", "education", "skills", "languages"]}
+        templateId="minimal"
+        paginated
+        batchMeasure
+      />,
+    );
+
+    expect(frames.size).toBe(0);
+  });
+
+  it("cancels the pending frame on unmount", () => {
+    const { unmount } = renderPreview({ paginated: true, batchMeasure: true });
+    unmount();
+    expect(frames.size).toBe(0);
+  });
+
+  it("measures synchronously without batchMeasure, as the print page needs", () => {
+    const { container } = renderPreview({ paginated: true });
+    const sheet = container.querySelector<HTMLElement>(".resume-sheet")!;
+
+    expect(frames.size).toBe(0);
+    expect(sheet.getAttribute("data-fit-ready")).toBe("true");
+  });
+});

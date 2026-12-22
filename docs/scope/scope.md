@@ -244,7 +244,7 @@ Builder bundle size, preview re-renders while typing, rich text editor cost, Cor
   - [x] Typing run in the baseline, new baseline recorded on `main` before any fix, AC-1, AC-2
   - [x] Lazy editor: own chunk, read only stand in, retry and load failure note, waits in visual and e2e, AC-3, AC-4, AC-5, AC-9
   - [x] Deferred, memoised preview: `useDeferredValue`, `memo`, `fitKey` memo, template CSS cache, AC-6, AC-7
-  - [ ] Per frame measure in the builder only (`batchMeasure`), fit parity check, PDF and visual pass, AC-7, AC-8
+  - [x] Per frame measure in the builder only (`batchMeasure`), fit parity check, PDF and visual pass, AC-7, AC-8
   - [ ] Close out: full suites, baseline compare, before and after recorded, AC-10
 - [ ] Verify it: `/check verify performance client and bundle`
 - [ ] Test it: `/test performance client and bundle`
