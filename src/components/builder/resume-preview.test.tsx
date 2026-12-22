@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/font/google", () => ({
   Inter: () => ({ variable: "--font-resume-inter" }),
@@ -9,7 +9,8 @@ vi.mock("next/font/google", () => ({
 }));
 
 import { ResumePreview } from "@/components/builder/resume-preview";
-import { defaultPersonalDetails } from "@/lib/validations/resume";
+import { PAGE_FORMAT_HEIGHT_PX } from "@/lib/pdf/page-dimensions";
+import { defaultLayoutSettings, defaultPersonalDetails } from "@/lib/validations/resume";
 
 const basePersonalDetails = { ...defaultPersonalDetails, fullName: "Ada Lovelace" };
 
@@ -529,5 +530,34 @@ describe("ResumePreview — accent color and text settings", () => {
     const { container } = renderPreview({ accentColor: null });
     const sheet = container.querySelector(".resume-sheet") as HTMLElement;
     expect(sheet.style.getPropertyValue("--accent-color")).toBe("");
+  });
+});
+
+describe("ResumePreview — live page format (spec 0010, AC-6)", () => {
+  // usePagedPreview skips a box with no width, and jsdom lays nothing out.
+  beforeEach(() => {
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("measures pages with the pageFormat prop over layoutSettings.pageFormat", () => {
+    const { container } = renderPreview({
+      paginated: true,
+      layoutSettings: { ...defaultLayoutSettings, pageFormat: "a4" },
+      pageFormat: "letter",
+    });
+    const sheet = container.querySelector<HTMLElement>(".resume-sheet")!;
+    expect(sheet.style.getPropertyValue("--page-height")).toBe(`${PAGE_FORMAT_HEIGHT_PX.letter}px`);
+  });
+
+  it("falls back to layoutSettings.pageFormat when the prop is left out", () => {
+    const { container } = renderPreview({
+      paginated: true,
+      layoutSettings: { ...defaultLayoutSettings, pageFormat: "letter" },
+    });
+    const sheet = container.querySelector<HTMLElement>(".resume-sheet")!;
+    expect(sheet.style.getPropertyValue("--page-height")).toBe(`${PAGE_FORMAT_HEIGHT_PX.letter}px`);
   });
 });

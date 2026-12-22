@@ -1,6 +1,6 @@
 "use client";
 
-import { type CSSProperties, useEffect, useRef } from "react";
+import { type CSSProperties, memo, useEffect, useMemo, useRef } from "react";
 
 import { CleanHtml } from "@/components/builder/clean-html";
 import { getTemplateCss } from "@/lib/pdf/template-styles";
@@ -377,7 +377,7 @@ function CustomSection({ section }: { section: CustomSectionInput }) {
 // drift. Class names here are plain semantic CSS, not Tailwind utilities —
 // Tailwind's compiled output isn't available to the standalone HTML document
 // Puppeteer renders.
-export function ResumePreview({
+function ResumePreviewImpl({
   personalDetails,
   links,
   employment,
@@ -392,6 +392,7 @@ export function ResumePreview({
   accentColor,
   textSettings,
   layoutSettings,
+  pageFormat: livePageFormat,
   onFitChange,
   paginated,
   onPageChange,
@@ -414,6 +415,10 @@ export function ResumePreview({
   // Same override-vs-fallback shape as accentColor, one level per field.
   textSettings?: TextSettingsInput | null;
   layoutSettings?: LayoutSettingsInput | null;
+  // Spec 0010, AC-6: the builder defers layoutSettings but keeps the page
+  // format live, so the page box and its content never disagree on size.
+  // Wins over layoutSettings.pageFormat; other callers leave it out.
+  pageFormat?: PageFormat;
   // Callback, not rendered here — this tree also renders inside the PDF
   // export, share page, and thumbnails, which shouldn't show a fit badge.
   onFitChange?: (info: { level: number; overflowing: boolean }) => void;
@@ -470,19 +475,36 @@ export function ResumePreview({
   // Excludes sectionOrder deliberately: reordering never changes total
   // height, so re-measuring on an order-only change is wasted work and
   // was a real source of reflow races against a drop.
-  const fitKey = JSON.stringify({
-    personalDetails,
-    links,
-    employment,
-    education,
-    skills,
-    languages,
-    customSections,
-    templateId,
-    textSettings,
-    layoutSettings,
-  });
-  const pageFormat: PageFormat = layoutSettings?.pageFormat ?? "a4";
+  // Spec 0010, AC-7: stringify only when one of these inputs changes, not on
+  // every render.
+  const fitKey = useMemo(
+    () =>
+      JSON.stringify({
+        personalDetails,
+        links,
+        employment,
+        education,
+        skills,
+        languages,
+        customSections,
+        templateId,
+        textSettings,
+        layoutSettings,
+      }),
+    [
+      personalDetails,
+      links,
+      employment,
+      education,
+      skills,
+      languages,
+      customSections,
+      templateId,
+      textSettings,
+      layoutSettings,
+    ],
+  );
+  const pageFormat: PageFormat = livePageFormat ?? layoutSettings?.pageFormat ?? "a4";
   const dateFormat: DateFormat = layoutSettings?.dateFormat ?? "iso";
   const { level, overflowing } = useOnePageFit(sheetRef, fitKey, pageFormat);
   useEffect(() => {
@@ -666,3 +688,8 @@ export function ResumePreview({
     </div>
   );
 }
+
+// Spec 0010, AC-6: the builder passes a deferred, memoised copy of its
+// content, so a render of the form alone (a keystroke before the deferred
+// copy catches up) skips the preview. Other callers render exactly as before.
+export const ResumePreview = memo(ResumePreviewImpl);

@@ -1,6 +1,6 @@
 "use client";
 
-import { type RefObject, useEffect, useState } from "react";
+import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
 
 import type { PageFormat } from "@/lib/validations/resume";
 
@@ -72,20 +72,31 @@ export function usePagedPreview(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled, dependencyKey, pageFormat]);
 
-  const goToPage = (index: number) => {
-    const clamped = Math.max(0, Math.min(index, totalPages - 1));
-    for (const ref of columnRefs) {
-      const el = ref.current;
-      if (!el) {
-        continue;
+  // Spec 0010, AC-6: goToPage travels up to BuilderShell inside the pager
+  // info, so it must keep its identity between renders. The column refs
+  // arrive as a fresh array each render; read the latest through a ref.
+  const columnRefsRef = useRef(columnRefs);
+  useEffect(() => {
+    columnRefsRef.current = columnRefs;
+  });
+
+  const goToPage = useCallback(
+    (index: number) => {
+      const clamped = Math.max(0, Math.min(index, totalPages - 1));
+      for (const ref of columnRefsRef.current) {
+        const el = ref.current;
+        if (!el) {
+          continue;
+        }
+        // "smooth" doesn't reliably animate scrollLeft on an overflow:hidden
+        // box — it stalls partway and never reaches the target. Instant jump
+        // instead, or the visible page desyncs from the "n / N" label.
+        el.scrollTo({ left: clamped * el.clientWidth, behavior: "instant" });
       }
-      // "smooth" doesn't reliably animate scrollLeft on an overflow:hidden
-      // box — it stalls partway and never reaches the target. Instant jump
-      // instead, or the visible page desyncs from the "n / N" label.
-      el.scrollTo({ left: clamped * el.clientWidth, behavior: "instant" });
-    }
-    setPage(clamped);
-  };
+      setPage(clamped);
+    },
+    [totalPages],
+  );
 
   return { page, totalPages, goToPage };
 }

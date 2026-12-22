@@ -16,7 +16,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 
 import {
   saveCustomSectionsAction,
@@ -166,7 +166,51 @@ export function BuilderShell({
     goToPage: (page: number) => void;
   } | null>(null);
 
-  const sectionOrder = deriveSectionOrder(baseOrder, customSections);
+  const sectionOrder = useMemo(
+    () => deriveSectionOrder(baseOrder, customSections),
+    [baseOrder, customSections],
+  );
+
+  // Spec 0010, AC-6: the preview renders a deferred copy of the content, so a
+  // keystroke paints the form first and the preview catches up at lower
+  // priority. Autosave still reads the live states above, never this copy.
+  // Page format and scale stay live: the preview gets the live pageFormat
+  // prop, matching previewMaxWidth and useContainerScale.
+  const previewContent = useMemo(
+    () => ({
+      personalDetails,
+      links,
+      employment,
+      education,
+      skills,
+      skillsShowLevel,
+      languages,
+      languagesShowLevel,
+      customSections,
+      sectionOrder,
+      templateId,
+      accentColor,
+      textSettings,
+      layoutSettings,
+    }),
+    [
+      personalDetails,
+      links,
+      employment,
+      education,
+      skills,
+      skillsShowLevel,
+      languages,
+      languagesShowLevel,
+      customSections,
+      sectionOrder,
+      templateId,
+      accentColor,
+      textSettings,
+      layoutSettings,
+    ],
+  );
+  const deferredPreviewContent = useDeferredValue(previewContent);
 
   // Query-param-backed rather than plain state, so a reload or a shared
   // /builder?tab=customize link doesn't silently drop back to Edit.
@@ -625,20 +669,8 @@ export function BuilderShell({
                   }}
                 >
                   <ResumePreview
-                    personalDetails={personalDetails}
-                    links={links}
-                    employment={employment}
-                    education={education}
-                    skills={skills}
-                    skillsShowLevel={skillsShowLevel}
-                    languages={languages}
-                    languagesShowLevel={languagesShowLevel}
-                    customSections={customSections}
-                    sectionOrder={sectionOrder}
-                    templateId={templateId}
-                    accentColor={accentColor}
-                    textSettings={textSettings}
-                    layoutSettings={layoutSettings}
+                    {...deferredPreviewContent}
+                    pageFormat={layoutSettings.pageFormat ?? "a4"}
                     paginated
                     onPageChange={setPagerInfo}
                   />

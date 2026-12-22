@@ -843,12 +843,26 @@ const TEMPLATE_CSS: Record<TemplateId, string> = {
   `,
 };
 
+// Spec 0010, AC-7: the CSS for a template never changes at runtime, so build
+// it once per id instead of on every preview render.
+const templateCssCache = new Map<TemplateId, string>();
+
+export function getTemplateCss(templateId: TemplateId) {
+  const cached = templateCssCache.get(templateId);
+  if (cached !== undefined) {
+    return cached;
+  }
+  const css = buildTemplateCss(templateId);
+  templateCssCache.set(templateId, css);
+  return css;
+}
+
 // Scopes every rule to `.resume-sheet[data-template="<id>"]` instead of the
 // bare `.resume-sheet` each block is authored with — without this, multiple
 // mounted instances (the template gallery) all target the same unscoped
 // selector, and the browser applies whichever <style> tag is last in the
 // DOM to every matching element, not just its own.
-export function getTemplateCss(templateId: TemplateId) {
+function buildTemplateCss(templateId: TemplateId) {
   const scoped = TEMPLATE_CSS[templateId].replaceAll(
     ".resume-sheet",
     `.resume-sheet[data-template="${templateId}"]`,
