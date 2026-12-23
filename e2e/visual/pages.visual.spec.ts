@@ -26,6 +26,20 @@ test.describe("signed out", () => {
 test("dashboard", async ({ page }) => {
   await openForScreenshot(page, "/dashboard");
   await expect(page.getByRole("textbox", { name: "Rename Visual minimal" })).toBeVisible();
+  // Card previews mount once near the screen (spec 0012, AC-9): wait until
+  // every thumbnail in view holds its preview, so the shot matches today's.
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        Array.from(document.querySelectorAll("[data-resume-thumbnail]"))
+          .filter((box) => {
+            const { top, bottom } = box.getBoundingClientRect();
+            return top < window.innerHeight && bottom > 0;
+          })
+          .every((box) => box.querySelector(".resume-sheet")),
+      ),
+    )
+    .toBe(true);
   await expectScreenshot(page, "dashboard");
 });
 

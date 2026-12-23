@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -166,6 +166,58 @@ describe("DashboardShell", () => {
     render(<DashboardShell initialResumes={[makeResume()]} labels={labels} />);
     const wrapper = screen.getByText("resume-preview").closest('[aria-hidden="true"]');
     expect(wrapper).not.toBeNull();
+  });
+
+  it("mounts an off screen card's preview only once it comes near the screen, then keeps it (spec 0012, AC-9)", () => {
+    const observers: {
+      callback: IntersectionObserverCallback;
+      options?: IntersectionObserverInit;
+    }[] = [];
+    class ControlledObserver {
+      constructor(
+        public callback: IntersectionObserverCallback,
+        public options?: IntersectionObserverInit,
+      ) {
+        observers.push(this);
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+    vi.stubGlobal("IntersectionObserver", ControlledObserver);
+    try {
+      const { container } = render(
+        <DashboardShell initialResumes={[makeResume()]} labels={labels} />,
+      );
+      const box = container.querySelector("[data-resume-thumbnail]");
+      expect(box).not.toBeNull();
+      expect(screen.queryByText("resume-preview")).not.toBeInTheDocument();
+      expect(observers).toHaveLength(1);
+      expect(observers[0].options).toEqual({ rootMargin: "100% 0px" });
+
+      const report = (isIntersecting: boolean) =>
+        act(() => {
+          observers
+            .at(-1)!
+            .callback(
+              [{ target: box!, isIntersecting } as IntersectionObserverEntry],
+              observers.at(-1) as unknown as IntersectionObserver,
+            );
+        });
+
+      report(false);
+      expect(screen.queryByText("resume-preview")).not.toBeInTheDocument();
+
+      report(true);
+      expect(screen.getByText("resume-preview")).toBeInTheDocument();
+
+      // Scrolled away again: the preview stays, and no new observer starts.
+      report(false);
+      expect(screen.getByText("resume-preview")).toBeInTheDocument();
+      expect(observers).toHaveLength(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("renaming a resume calls renameResumeAction with the trimmed name", async () => {
