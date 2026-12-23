@@ -273,12 +273,28 @@ Clarity and consistency in the largest server modules (`src/lib/resume/service.t
 - [x] Review it (fresh model): `/check review quality server logic`
 - [x] Document it: `/document quality server logic`
 
-### 12. Quality: builder UI and preview · needs a decision
+### 12. Quality: builder UI and preview · planned
 
 The builder shell, preview, forms and PDF template styles (the biggest client files), simplified for clarity with behavior unchanged. Includes a click on "Add link" that is lost when it lands just as the builder starts up (found 2026-12-15).
+Also fixes typing before startup, English only form messages, the mobile builder header overlap and nav shift, and lighter dashboard cards (F4).
 **Done when:** simplified components pass their tests and the builder e2e specs; preview and PDF output look the same as before.
+**Spec:** [0012](../specs/0012-simplify-builder-ui/index.md) · code in `src/components/builder/`, `src/components/dashboard/dashboard-shell.tsx`, `src/lib/pdf/template-styles.ts`, `src/lib/validations/resume.ts`, `src/lib/resume/`, `src/lib/hooks/`, `src/lib/i18n/`, `messages/`, `e2e/`
 
-- [ ] Design it (spec): `/architect quality builder ui`
+- [x] Design it (spec): `/architect quality builder ui`
+- [ ] Build it: `/develop quality builder ui`
+  - [ ] Forms: `useEntryList` and `RemovedEntryRow` (AC-1, AC-2)
+  - [ ] Shell: section table, collapse hook, one reorder function (AC-1, AC-3)
+  - [ ] Preview: format helpers moved, dated sections merged, one block list (AC-1, AC-4)
+  - [ ] Template styles: byte equality test first, shared cover letter rules (AC-1, AC-5)
+  - [ ] Startup lock: saved values in server HTML, `ReadyFieldset`, `data-builder-ready` (AC-1, AC-6)
+  - [ ] Form messages: `Validation` keys, `fieldError`, rename action (AC-1, AC-7)
+  - [ ] Mobile: icon link, CSS hidden nav, layout shift e2e (AC-1, AC-8)
+  - [ ] Dashboard cards: lazy mount (AC-1, AC-9)
+  - [ ] Close out: full suites, `baseline:compare`, throttled verify (AC-10)
+- [ ] Verify it: `/check verify quality builder ui`
+- [ ] Test it: `/test quality builder ui`
+- [ ] Review it (fresh model): `/check review quality builder ui`
+- [ ] Document it: `/document quality builder ui`
 
 ### 13. Quality: remaining UI · needs a decision
 
@@ -292,7 +308,7 @@ Dashboard, onboarding, marketing, account and shared UI. Coordinate with the pla
 - **Unique anon draft index** (from spec 0003): two concurrent first saves from one anon cookie can create two drafts; add a unique partial index on `anonId` once the index script shows no live duplicates.
 - **Caps on AI import** (from spec 0003): `createResumeFromImport` writes AI output without the section 3 entry caps; apply them in section 5, together with the 20,000 character HTML cap from spec 0004.
 - **AI privacy** (from spec 0007): zero data retention for model calls through the AI Gateway if the provider and plan allow it, and a privacy policy page naming the AI provider (the upload dialog links one that does not exist).
-- **Lighter dashboard cards** (from specs 0009 and 0010, F4): each card mounts a full live preview with its own fit and paging work, and the list read can't be trimmed further without a UI change; the cost grows with the number of resumes. Fits section 12.
+- **Lighter dashboard cards** (from specs 0009 and 0010, F4): each card mounts a full live preview with its own fit and paging work, and the list read can't be trimmed further without a UI change; the cost grows with the number of resumes. Taken by section 12 (spec 0012, AC-9).
 - **Share page JavaScript** (from spec 0010, F5): the read only share page ships the whole client preview, 202 KB gzipped first load; render the resume on the server and keep a small client wrapper for scaling.
 - **Zod in the builder** (from spec 0010, F3): about 46 KB gzipped of form validation code ships to the browser.
 - **Index script coverage** (from spec 0009): `pnpm db:resume-indexes` does not list the `deleteddresumeentries` and `ratelimits` indexes; fits section 11.
