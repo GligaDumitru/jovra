@@ -16,17 +16,16 @@ import {
 } from "@dnd-kit/sortable";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { memo, useEffect, useState } from "react";
-import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 
-import { recordDeletedEntryAction } from "@/app/actions/resume";
 import { CharacterCounter } from "@/components/builder/character-counter";
 import { DescriptionField } from "@/components/builder/description-field";
+import { RemovedEntryRow } from "@/components/builder/removed-entry-row";
 import { SortableBlock } from "@/components/builder/sortable-block";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { useResumeId } from "@/lib/resume/resume-id-context";
-import { useUndoableRemove } from "@/lib/resume/use-undoable-remove";
+import { useEntryList } from "@/lib/resume/use-entry-list";
 import { htmlToPlainText } from "@/lib/rich-text";
 import {
   customSectionSchema,
@@ -66,7 +65,13 @@ export const CustomSectionEditor = memo(function CustomSectionEditor({
     mode: "onTouched",
   });
 
-  const { fields, append, remove, move } = useFieldArray({ control, name: "items" });
+  // No `save` or `onValuesChange`: the parent saves the whole custom sections
+  // list, and this editor pushes its whole value (title included) up below.
+  const { fields, append, move, pendingIds, requestRemove, undo } = useEntryList({
+    control,
+    section: "custom",
+    customSectionId: value.id,
+  });
 
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(new Set());
   function toggleCollapsed(id: string) {
@@ -100,20 +105,10 @@ export const CustomSectionEditor = memo(function CustomSectionEditor({
     move(oldIndex, newIndex);
   }
 
-  // useWatch, not useForm's own watch() — see employment-form.tsx. Cast
-  // needed: useWatch with no `name` types its return as DeepPartial, but
-  // defaultValues always fully populates it here.
+  // useWatch, not watch(), as in use-entry-list.ts. Cast needed: useWatch
+  // with no `name` types its return as DeepPartial, but defaultValues always
+  // fully populates it here.
   const watched = useWatch({ control }) as CustomSectionInput;
-  const resumeId = useResumeId();
-
-  const { pendingIds, requestRemove, undo } = useUndoableRemove(
-    fields,
-    remove,
-    watched.items,
-    (entry) => {
-      void recordDeletedEntryAction("custom", entry, value.id, resumeId);
-    },
-  );
 
   useEffect(() => {
     onValuesChange(value.id, watched);
@@ -153,19 +148,12 @@ export const CustomSectionEditor = memo(function CustomSectionEditor({
             {fields.map((field, index) => {
               if (pendingIds.has(field.id)) {
                 return (
-                  <Card key={field.id} size="sm">
-                    <CardContent className="flex flex-row items-center justify-between">
-                      <span className="t-caption text-muted-foreground">Item removed.</span>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => undo(field.id)}
-                      >
-                        Undo
-                      </Button>
-                    </CardContent>
-                  </Card>
+                  <RemovedEntryRow
+                    key={field.id}
+                    label="Item removed."
+                    variant="card-sm"
+                    onUndo={() => undo(field.id)}
+                  />
                 );
               }
 

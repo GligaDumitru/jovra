@@ -1,7 +1,7 @@
 # 0012. Simplify the builder UI and fix its startup and mobile gaps
 
 **Date**: 2026-12-23
-**Status**: Proposed
+**Status**: In Progress
 
 ## Summary
 

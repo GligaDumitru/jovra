@@ -15,16 +15,17 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { memo, useEffect, useState } from "react";
-import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
+import { memo, useState } from "react";
+import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
 
 import { rewriteBulletAction } from "@/app/actions/ai";
-import { recordDeletedEntryAction, saveEmploymentAction } from "@/app/actions/resume";
+import { saveEmploymentAction } from "@/app/actions/resume";
 import { AiErrorMessage, toAiError, type AiError } from "@/components/builder/ai-error";
 import { CharacterCounter } from "@/components/builder/character-counter";
 import { DescriptionField } from "@/components/builder/description-field";
 import { FieldLabel } from "@/components/builder/field-label";
+import { RemovedEntryRow } from "@/components/builder/removed-entry-row";
 import { RewriteSuggestionCard } from "@/components/builder/rewrite-suggestion-card";
 import { SortableBlock } from "@/components/builder/sortable-block";
 import { Button } from "@/components/ui/button";
@@ -33,9 +34,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getBulletExamples } from "@/lib/resume/phrase-library";
-import { useResumeId } from "@/lib/resume/resume-id-context";
-import { useAutosave } from "@/lib/resume/use-autosave";
-import { useUndoableRemove } from "@/lib/resume/use-undoable-remove";
+import { useEntryList } from "@/lib/resume/use-entry-list";
 import { htmlToPlainText, plainTextToHtml } from "@/lib/rich-text";
 import {
   SOFT_TEXT_LIMIT,
@@ -84,7 +83,12 @@ export const EmploymentForm = memo(function EmploymentForm({
     mode: "onTouched",
   });
 
-  const { fields, append, remove, move } = useFieldArray({ control, name: "items" });
+  const { fields, append, move, items, pendingIds, requestRemove, undo } = useEntryList({
+    control,
+    section: "employment",
+    save: saveEmploymentAction,
+    onValuesChange,
+  });
 
   // Keyed by field.id (stable across reorders/removals, unlike index).
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(new Set());
@@ -119,19 +123,6 @@ export const EmploymentForm = memo(function EmploymentForm({
     }
     move(oldIndex, newIndex);
   }
-
-  // useWatch, not useForm's own watch() — watch() doesn't reliably trigger
-  // re-renders in production once useFieldArray is also in play, which
-  // left the live preview silently showing stale data.
-  const items = useWatch({ control, name: "items" });
-  const resumeId = useResumeId();
-  useAutosave(items, (value, expectedUpdatedAt) =>
-    saveEmploymentAction(value, resumeId, expectedUpdatedAt),
-  );
-
-  const { pendingIds, requestRemove, undo } = useUndoableRemove(fields, remove, items, (entry) => {
-    void recordDeletedEntryAction("employment", entry, undefined, resumeId);
-  });
 
   const [rewritingIndex, setRewritingIndex] = useState<number | null>(null);
   const [rewriteError, setRewriteError] = useState<{ index: number; error: AiError } | null>(null);
@@ -171,11 +162,6 @@ export const EmploymentForm = memo(function EmploymentForm({
     setExampleIndex((prev) => ({ ...prev, [fieldId]: next + 1 }));
     remountDescriptionEditor(fieldId);
   }
-
-  useEffect(() => {
-    onValuesChange(items);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [JSON.stringify(items)]);
 
   // Rewrite operates on plain text, not HTML — a rewrite replaces existing
   // rich formatting with fresh plain text rather than trying to preserve it.
@@ -225,14 +211,11 @@ export const EmploymentForm = memo(function EmploymentForm({
           {fields.map((field, index) => {
             if (pendingIds.has(field.id)) {
               return (
-                <Card key={field.id}>
-                  <CardContent className="flex flex-row items-center justify-between">
-                    <span className="t-body text-muted-foreground">Position removed.</span>
-                    <Button type="button" variant="ghost" size="sm" onClick={() => undo(field.id)}>
-                      Undo
-                    </Button>
-                  </CardContent>
-                </Card>
+                <RemovedEntryRow
+                  key={field.id}
+                  label="Position removed."
+                  onUndo={() => undo(field.id)}
+                />
               );
             }
 

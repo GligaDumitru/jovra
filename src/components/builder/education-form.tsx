@@ -15,23 +15,22 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { memo, useEffect, useState } from "react";
-import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
+import { memo, useState } from "react";
+import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
 
-import { recordDeletedEntryAction, saveEducationAction } from "@/app/actions/resume";
+import { saveEducationAction } from "@/app/actions/resume";
 import { CharacterCounter } from "@/components/builder/character-counter";
 import { DescriptionField } from "@/components/builder/description-field";
 import { FieldLabel } from "@/components/builder/field-label";
+import { RemovedEntryRow } from "@/components/builder/removed-entry-row";
 import { SortableBlock } from "@/components/builder/sortable-block";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useResumeId } from "@/lib/resume/resume-id-context";
-import { useAutosave } from "@/lib/resume/use-autosave";
-import { useUndoableRemove } from "@/lib/resume/use-undoable-remove";
+import { useEntryList } from "@/lib/resume/use-entry-list";
 import { htmlToPlainText } from "@/lib/rich-text";
 import {
   SOFT_TEXT_LIMIT,
@@ -77,7 +76,12 @@ export const EducationForm = memo(function EducationForm({
     mode: "onTouched",
   });
 
-  const { fields, append, remove, move } = useFieldArray({ control, name: "items" });
+  const { fields, append, move, items, pendingIds, requestRemove, undo } = useEntryList({
+    control,
+    section: "education",
+    save: saveEducationAction,
+    onValuesChange,
+  });
 
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(new Set());
   function toggleCollapsed(id: string) {
@@ -112,27 +116,6 @@ export const EducationForm = memo(function EducationForm({
     move(oldIndex, newIndex);
   }
 
-  // useWatch, not the watch() method returned from useForm — watch() doesn't
-  // reliably trigger re-renders in a production build once useFieldArray is
-  // also in play (confirmed via real E2E testing against a production
-  // build: register()-bound field edits landed in RHF's internal state, but
-  // never propagated to this component's re-render, so the live preview
-  // silently kept showing stale/default data indefinitely).
-  const items = useWatch({ control, name: "items" });
-  const resumeId = useResumeId();
-  useAutosave(items, (value, expectedUpdatedAt) =>
-    saveEducationAction(value, resumeId, expectedUpdatedAt),
-  );
-
-  const { pendingIds, requestRemove, undo } = useUndoableRemove(fields, remove, items, (entry) => {
-    void recordDeletedEntryAction("education", entry, undefined, resumeId);
-  });
-
-  useEffect(() => {
-    onValuesChange(items);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [JSON.stringify(items)]);
-
   return (
     <div className="flex flex-col gap-4">
       <DndContext
@@ -148,14 +131,11 @@ export const EducationForm = memo(function EducationForm({
           {fields.map((field, index) => {
             if (pendingIds.has(field.id)) {
               return (
-                <Card key={field.id}>
-                  <CardContent className="flex flex-row items-center justify-between">
-                    <span className="t-body text-muted-foreground">Education entry removed.</span>
-                    <Button type="button" variant="ghost" size="sm" onClick={() => undo(field.id)}>
-                      Undo
-                    </Button>
-                  </CardContent>
-                </Card>
+                <RemovedEntryRow
+                  key={field.id}
+                  label="Education entry removed."
+                  onUndo={() => undo(field.id)}
+                />
               );
             }
 

@@ -1,24 +1,20 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { memo, useEffect, useState } from "react";
-import { useFieldArray, useForm, useWatch } from "react-hook-form";
+import { memo, useState } from "react";
+import { useForm } from "react-hook-form";
 import { z } from "zod";
 
-import {
-  recordDeletedEntryAction,
-  saveSkillsAction,
-  saveSkillsShowLevelAction,
-} from "@/app/actions/resume";
+import { saveSkillsAction, saveSkillsShowLevelAction } from "@/app/actions/resume";
 import { ProficiencyLevelSelect } from "@/components/builder/proficiency-level-select";
+import { RemovedEntryRow } from "@/components/builder/removed-entry-row";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useResumeId } from "@/lib/resume/resume-id-context";
 import { useResumeUpdatedAtRef } from "@/lib/resume/resume-updated-at-context";
-import { useAutosave } from "@/lib/resume/use-autosave";
-import { useUndoableRemove } from "@/lib/resume/use-undoable-remove";
+import { useEntryList } from "@/lib/resume/use-entry-list";
 import { type SkillEntryInput, skillsSchema } from "@/lib/validations/resume";
 
 const formSchema = z.object({ items: skillsSchema });
@@ -45,24 +41,14 @@ export const SkillsForm = memo(function SkillsForm({
     defaultValues: { items: defaultValues },
   });
 
-  const { fields, append, remove, update } = useFieldArray({ control, name: "items" });
-
-  // useWatch, not useForm's own watch() — see employment-form.tsx.
-  const items = useWatch({ control, name: "items" });
+  const { fields, append, update, items, pendingIds, requestRemove, undo } = useEntryList({
+    control,
+    section: "skills",
+    save: saveSkillsAction,
+    onValuesChange,
+  });
   const resumeId = useResumeId();
   const updatedAtRef = useResumeUpdatedAtRef();
-  useAutosave(items, (value, expectedUpdatedAt) =>
-    saveSkillsAction(value, resumeId, expectedUpdatedAt),
-  );
-
-  const { pendingIds, requestRemove, undo } = useUndoableRemove(fields, remove, items, (entry) => {
-    void recordDeletedEntryAction("skills", entry, undefined, resumeId);
-  });
-
-  useEffect(() => {
-    onValuesChange(items);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [JSON.stringify(items)]);
 
   // Calls the direct-save action itself; parent just gets the new value
   // for the live preview.
@@ -100,19 +86,12 @@ export const SkillsForm = memo(function SkillsForm({
           // (useWatch) is the live source of truth.
           const value = items?.[index] ?? field;
           return pendingIds.has(field.id) ? (
-            <div
+            <RemovedEntryRow
               key={field.id}
-              className="t-body flex items-center gap-2 rounded-md border border-dashed border-border px-3 py-2 text-muted-foreground"
-            >
-              Removed
-              <button
-                type="button"
-                onClick={() => undo(field.id)}
-                className="cursor-pointer rounded font-medium text-foreground outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
-              >
-                Undo
-              </button>
-            </div>
+              label="Removed"
+              variant="chip"
+              onUndo={() => undo(field.id)}
+            />
           ) : (
             <div
               key={field.id}

@@ -1,18 +1,17 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { memo, useEffect } from "react";
-import { useFieldArray, useForm, useWatch } from "react-hook-form";
+import { memo } from "react";
+import { useForm } from "react-hook-form";
 import { z } from "zod";
 
-import { recordDeletedEntryAction, saveLinksAction } from "@/app/actions/resume";
+import { saveLinksAction } from "@/app/actions/resume";
 import { FieldLabel } from "@/components/builder/field-label";
+import { RemovedEntryRow } from "@/components/builder/removed-entry-row";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { useResumeId } from "@/lib/resume/resume-id-context";
-import { useAutosave } from "@/lib/resume/use-autosave";
-import { useUndoableRemove } from "@/lib/resume/use-undoable-remove";
+import { useEntryList } from "@/lib/resume/use-entry-list";
 import {
   LINK_TYPES,
   LINK_TYPE_LABELS,
@@ -38,38 +37,19 @@ export const LinksForm = memo(function LinksForm({
     mode: "onTouched",
   });
 
-  const { fields, append, remove, move } = useFieldArray({ control, name: "items" });
-
-  // useWatch, not the watch() method returned from useForm — see the same
-  // comment in employment-form.tsx for why.
-  const items = useWatch({ control, name: "items" });
-  const resumeId = useResumeId();
-  useAutosave(items, (value, expectedUpdatedAt) =>
-    saveLinksAction(value, resumeId, expectedUpdatedAt),
-  );
-
-  const { pendingIds, requestRemove, undo } = useUndoableRemove(fields, remove, items, (entry) => {
-    void recordDeletedEntryAction("links", entry, undefined, resumeId);
+  const { fields, append, move, pendingIds, requestRemove, undo } = useEntryList({
+    control,
+    section: "links",
+    save: saveLinksAction,
+    onValuesChange,
   });
-
-  useEffect(() => {
-    onValuesChange(items);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [JSON.stringify(items)]);
 
   return (
     <div className="flex flex-col gap-4">
       {fields.map((field, index) => {
         if (pendingIds.has(field.id)) {
           return (
-            <Card key={field.id}>
-              <CardContent className="flex flex-row items-center justify-between">
-                <span className="t-body text-muted-foreground">Link removed.</span>
-                <Button type="button" variant="ghost" size="sm" onClick={() => undo(field.id)}>
-                  Undo
-                </Button>
-              </CardContent>
-            </Card>
+            <RemovedEntryRow key={field.id} label="Link removed." onUndo={() => undo(field.id)} />
           );
         }
 
