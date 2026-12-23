@@ -9,26 +9,26 @@ _These are recommendations to keep the audit orderly, not requirements. Skip any
 
 ## At a glance
 
-| #   | Feature                                         | Phase       | Status   |
-| --- | ----------------------------------------------- | ----------- | -------- |
-| A   | Accounts and sign in                            | Existing    | existing |
-| B   | Resume and cover letter builder                 | Existing    | existing |
-| C   | Export (PDF, DOCX) and sharing                  | Existing    | existing |
-| D   | Import, photo upload, AI tools                  | Existing    | existing |
-| E   | Dashboard, onboarding, marketing, i18n          | Existing    | existing |
-| 1   | Audit baseline and safety net                   | Foundation  | done     |
-| 2   | Security: auth and sessions                     | Security    | done     |
-| 3   | Security: resume data access and server actions | Security    | done     |
-| 4   | Security: user HTML, rich text, validation      | Security    | done     |
-| 5   | Security: uploads, import, photo                | Security    | done     |
-| 6   | Security: export pipeline                       | Security    | done     |
-| 7   | Security: AI features                           | Security    | done     |
-| 8   | Security: HTTP surface, config, dependencies    | Security    | done     |
-| 9   | Performance: server and data                    | Performance | done     |
-| 10  | Performance: client and bundle                  | Performance | done     |
-| 11  | Quality: server logic                           | Quality     | done     |
-| 12  | Quality: builder UI and preview                 | Quality     | planned  |
-| 13  | Quality: remaining UI                           | Quality     | planned  |
+| #   | Feature                                         | Phase       | Status      |
+| --- | ----------------------------------------------- | ----------- | ----------- |
+| A   | Accounts and sign in                            | Existing    | existing    |
+| B   | Resume and cover letter builder                 | Existing    | existing    |
+| C   | Export (PDF, DOCX) and sharing                  | Existing    | existing    |
+| D   | Import, photo upload, AI tools                  | Existing    | existing    |
+| E   | Dashboard, onboarding, marketing, i18n          | Existing    | existing    |
+| 1   | Audit baseline and safety net                   | Foundation  | done        |
+| 2   | Security: auth and sessions                     | Security    | done        |
+| 3   | Security: resume data access and server actions | Security    | done        |
+| 4   | Security: user HTML, rich text, validation      | Security    | done        |
+| 5   | Security: uploads, import, photo                | Security    | done        |
+| 6   | Security: export pipeline                       | Security    | done        |
+| 7   | Security: AI features                           | Security    | done        |
+| 8   | Security: HTTP surface, config, dependencies    | Security    | done        |
+| 9   | Performance: server and data                    | Performance | done        |
+| 10  | Performance: client and bundle                  | Performance | done        |
+| 11  | Quality: server logic                           | Quality     | done        |
+| 12  | Quality: builder UI and preview                 | Quality     | in-progress |
+| 13  | Quality: remaining UI                           | Quality     | planned     |
 
 ## Already built (context)
 
@@ -273,7 +273,7 @@ Clarity and consistency in the largest server modules (`src/lib/resume/service.t
 - [x] Review it (fresh model): `/check review quality server logic`
 - [x] Document it: `/document quality server logic`
 
-### 12. Quality: builder UI and preview · planned
+### 12. Quality: builder UI and preview · in-progress
 
 The builder shell, preview, forms and PDF template styles (the biggest client files), simplified for clarity with behavior unchanged. Includes a click on "Add link" that is lost when it lands just as the builder starts up (found 2026-12-15).
 Also fixes typing before startup, English only form messages, the mobile builder header overlap and nav shift, and lighter dashboard cards (F4).
@@ -282,7 +282,7 @@ Also fixes typing before startup, English only form messages, the mobile builder
 
 - [x] Design it (spec): `/architect quality builder ui`
 - [ ] Build it: `/develop quality builder ui`
-  - [ ] Forms: `useEntryList` and `RemovedEntryRow` (AC-1, AC-2)
+  - [x] Forms: `useEntryList` and `RemovedEntryRow` (AC-1, AC-2)
   - [ ] Shell: section table, collapse hook, one reorder function (AC-1, AC-3)
   - [ ] Preview: format helpers moved, dated sections merged, one block list (AC-1, AC-4)
   - [ ] Template styles: byte equality test first, shared cover letter rules (AC-1, AC-5)
