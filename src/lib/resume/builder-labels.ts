@@ -1,15 +1,17 @@
 import { getTranslations } from "next-intl/server";
 
 import { getExportMessages } from "@/lib/i18n/export-messages";
+import { VALIDATION_KEYS, type ValidationLabels } from "@/lib/i18n/field-error";
 import { getUploadLabels } from "@/lib/i18n/upload-messages";
 
 // Resolved once per request and prop-drilled down through BuilderShell —
 // this app prop-drills translated chrome strings rather than using a
 // context provider (see src/lib/i18n/format.ts).
 export async function getBuilderLabels() {
-  const [b, s, upload, exportMessages] = await Promise.all([
+  const [b, s, v, upload, exportMessages] = await Promise.all([
     getTranslations("Builder"),
     getTranslations("ShareDialog"),
+    getTranslations("Validation"),
     getUploadLabels(),
     getExportMessages(),
   ]);
@@ -57,6 +59,10 @@ export async function getBuilderLabels() {
     shareNewLink: s("newLink"),
     shareNewLinkCreated: s("newLinkCreated"),
     shareExpiresHint: s("expiresHint"),
+    // Raw, `{max}` filled on the client by fieldError (spec 0012, AC-7).
+    validation: Object.fromEntries(
+      [...VALIDATION_KEYS, "invalidInput"].map((key) => [key, v.raw(key)]),
+    ) as ValidationLabels,
     upload,
     exportMessages,
   };

@@ -7,6 +7,7 @@ import { cookies } from "next/headers";
 import { z } from "zod";
 
 import { requireUser } from "@/lib/auth/dal";
+import { parseValidationMessage } from "@/lib/i18n/field-error";
 import { RateLimitedError } from "@/lib/rate-limit";
 import { ANON_DRAFT_COOKIE } from "@/lib/resume/anon-cookie";
 import {
@@ -377,10 +378,15 @@ export async function saveSectionOrderAction(
   });
 }
 
-// The schema's own message ("Give it a name", ...) stays English until the
-// Zod form messages are translated (section 12); only the fallback is here.
+// The schema's message is a `Validation` key (spec 0012, AC-7), never sent
+// as is: it is looked up here, and anything else gets the generic text.
 async function resumeNameError(error: z.ZodError): Promise<string> {
-  return error.issues[0]?.message ?? builderMessage("resumeNameInvalid");
+  const parsed = parseValidationMessage(error.issues[0]?.message);
+  if (!parsed) {
+    return builderMessage("resumeNameInvalid");
+  }
+  const t = await getTranslations("Validation");
+  return t(parsed.key, { max: parsed.max });
 }
 
 export async function saveResumeNameAction(input: string, resumeId?: string): Promise<SaveResult> {

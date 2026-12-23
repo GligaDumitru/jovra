@@ -40,12 +40,14 @@ vi.mock("@/components/builder/phone-input", () => ({
 import { savePersonalDetailsAction } from "@/app/actions/resume";
 import { PersonalDetailsForm } from "@/components/builder/personal-details-form";
 import { TEST_UPLOAD_LABELS } from "@/lib/test/upload-labels";
+import { TEST_VALIDATION_LABELS } from "@/lib/test/validation-labels";
 import { defaultPersonalDetails } from "@/lib/validations/resume";
 
 function renderForm(onValuesChange = vi.fn()) {
   return render(
     <PersonalDetailsForm
       uploadLabels={TEST_UPLOAD_LABELS}
+      validationLabels={TEST_VALIDATION_LABELS}
       defaultValues={defaultPersonalDetails}
       onValuesChange={onValuesChange}
     />,
@@ -59,6 +61,7 @@ describe("PersonalDetailsForm", () => {
     const html = renderToString(
       <PersonalDetailsForm
         uploadLabels={TEST_UPLOAD_LABELS}
+        validationLabels={TEST_VALIDATION_LABELS}
         defaultValues={{ ...defaultPersonalDetails, fullName: "Ada Lovelace", summary: "Analyst" }}
         onValuesChange={vi.fn()}
       />,

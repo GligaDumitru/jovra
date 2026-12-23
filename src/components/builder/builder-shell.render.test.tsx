@@ -132,6 +132,7 @@ import { saveEmploymentAction } from "@/app/actions/resume";
 import { BuilderShell } from "@/components/builder/builder-shell";
 import type { BuilderLabels } from "@/lib/resume/builder-labels";
 import { TEST_UPLOAD_LABELS } from "@/lib/test/upload-labels";
+import { TEST_VALIDATION_LABELS } from "@/lib/test/validation-labels";
 import {
   defaultLayoutSettings,
   defaultPersonalDetails,
@@ -140,7 +141,11 @@ import {
 } from "@/lib/validations/resume";
 
 const labels = new Proxy(
-  { upload: TEST_UPLOAD_LABELS, exportMessages: EN_EXPORT_MESSAGES },
+  {
+    upload: TEST_UPLOAD_LABELS,
+    validation: TEST_VALIDATION_LABELS,
+    exportMessages: EN_EXPORT_MESSAGES,
+  },
   { get: (target, key: string) => (key in target ? target[key as keyof typeof target] : key) },
 ) as unknown as BuilderLabels;
 

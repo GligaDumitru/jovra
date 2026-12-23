@@ -448,6 +448,11 @@ describe("saveResumeNameAction", () => {
     const result = await saveResumeNameAction("");
     expect(result?.error).toBe("Give it a name");
   });
+
+  it("names the length cap in catalog text, not the schema's key", async () => {
+    const result = await saveResumeNameAction("x".repeat(121));
+    expect(result?.error).toBe("Keep it under 120 characters");
+  });
 });
 
 describe("setSharingAction", () => {

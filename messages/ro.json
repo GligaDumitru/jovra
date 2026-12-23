@@ -255,5 +255,12 @@
     "noResumeCritique": "Nu este încă nimic de evaluat. Completează mai întâi CV-ul.",
     "noResumeKeywords": "Completează mai întâi CV-ul.",
     "noResumeCoverLetter": "Completează mai întâi CV-ul. Ciorna se scrie pe baza lui."
+  },
+  "Validation": {
+    "textMax": "Păstrează-l sub {max} de caractere",
+    "nameRequired": "Dă-i un nume",
+    "endBeforeStart": "Data de sfârșit nu poate fi înaintea datei de început",
+    "invalidEmail": "Introdu o adresă de e-mail validă",
+    "invalidInput": "Verifică această valoare"
   }
 }

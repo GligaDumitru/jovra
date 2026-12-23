@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { TEST_VALIDATION_LABELS } from "@/lib/test/validation-labels";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -60,6 +61,7 @@ describe("EmploymentForm", () => {
     render(
       <EmploymentForm
         editorLoadFailedLabel="Load failed"
+        validationLabels={TEST_VALIDATION_LABELS}
         defaultValues={[makeEntry()]}
         onValuesChange={vi.fn()}
       />,
@@ -71,6 +73,7 @@ describe("EmploymentForm", () => {
     render(
       <EmploymentForm
         editorLoadFailedLabel="Load failed"
+        validationLabels={TEST_VALIDATION_LABELS}
         defaultValues={[makeEntry({ company: "", title: "", startDate: "", endDate: "" })]}
         onValuesChange={vi.fn()}
       />,
@@ -82,6 +85,7 @@ describe("EmploymentForm", () => {
     render(
       <EmploymentForm
         editorLoadFailedLabel="Load failed"
+        validationLabels={TEST_VALIDATION_LABELS}
         defaultValues={[]}
         onValuesChange={vi.fn()}
       />,
@@ -94,6 +98,7 @@ describe("EmploymentForm", () => {
     render(
       <EmploymentForm
         editorLoadFailedLabel="Load failed"
+        validationLabels={TEST_VALIDATION_LABELS}
         defaultValues={[makeEntry()]}
         onValuesChange={vi.fn()}
       />,
@@ -106,6 +111,7 @@ describe("EmploymentForm", () => {
     render(
       <EmploymentForm
         editorLoadFailedLabel="Load failed"
+        validationLabels={TEST_VALIDATION_LABELS}
         defaultValues={[makeEntry({ startDate: "2020-06", endDate: "" })]}
         onValuesChange={vi.fn()}
       />,
@@ -119,6 +125,7 @@ describe("EmploymentForm", () => {
     render(
       <EmploymentForm
         editorLoadFailedLabel="Load failed"
+        validationLabels={TEST_VALIDATION_LABELS}
         defaultValues={[makeEntry({ title: "Software Engineer", description: "" })]}
         onValuesChange={vi.fn()}
       />,
@@ -134,6 +141,7 @@ describe("EmploymentForm", () => {
     render(
       <EmploymentForm
         editorLoadFailedLabel="Load failed"
+        validationLabels={TEST_VALIDATION_LABELS}
         defaultValues={[makeEntry({ description: "<p>did a thing</p>" })]}
         onValuesChange={vi.fn()}
       />,
@@ -153,6 +161,7 @@ describe("EmploymentForm", () => {
     render(
       <EmploymentForm
         editorLoadFailedLabel="Load failed"
+        validationLabels={TEST_VALIDATION_LABELS}
         defaultValues={[makeEntry({ description: "<p>did a thing</p>" })]}
         onValuesChange={vi.fn()}
       />,
@@ -172,6 +181,7 @@ describe("EmploymentForm", () => {
     render(
       <EmploymentForm
         editorLoadFailedLabel="Load failed"
+        validationLabels={TEST_VALIDATION_LABELS}
         defaultValues={[makeEntry()]}
         onValuesChange={vi.fn()}
       />,
@@ -188,6 +198,7 @@ describe("EmploymentForm", () => {
     render(
       <EmploymentForm
         editorLoadFailedLabel="Load failed"
+        validationLabels={TEST_VALIDATION_LABELS}
         defaultValues={[makeEntry()]}
         onValuesChange={vi.fn()}
       />,
@@ -200,6 +211,7 @@ describe("EmploymentForm", () => {
     render(
       <EmploymentForm
         editorLoadFailedLabel="Load failed"
+        validationLabels={TEST_VALIDATION_LABELS}
         defaultValues={[makeEntry()]}
         onValuesChange={vi.fn()}
       />,
@@ -214,6 +226,7 @@ describe("EmploymentForm", () => {
     render(
       <EmploymentForm
         editorLoadFailedLabel="Load failed"
+        validationLabels={TEST_VALIDATION_LABELS}
         defaultValues={[makeEntry()]}
         onValuesChange={vi.fn()}
       />,
@@ -231,6 +244,7 @@ describe("EmploymentForm", () => {
     render(
       <EmploymentForm
         editorLoadFailedLabel="Load failed"
+        validationLabels={TEST_VALIDATION_LABELS}
         defaultValues={[makeEntry({ description: "<p>x</p>" })]}
         onValuesChange={vi.fn()}
       />,
@@ -248,6 +262,7 @@ describe("EmploymentForm", () => {
     render(
       <EmploymentForm
         editorLoadFailedLabel="Load failed"
+        validationLabels={TEST_VALIDATION_LABELS}
         defaultValues={[makeEntry({ description: "<p>x</p>" })]}
         onValuesChange={vi.fn()}
       />,
@@ -262,6 +277,7 @@ describe("EmploymentForm", () => {
     render(
       <EmploymentForm
         editorLoadFailedLabel="Load failed"
+        validationLabels={TEST_VALIDATION_LABELS}
         defaultValues={[makeEntry()]}
         onValuesChange={vi.fn()}
       />,
@@ -278,6 +294,7 @@ describe("EmploymentForm", () => {
     render(
       <EmploymentForm
         editorLoadFailedLabel="Load failed"
+        validationLabels={TEST_VALIDATION_LABELS}
         defaultValues={[makeEntry()]}
         onValuesChange={vi.fn()}
       />,
@@ -304,6 +321,7 @@ describe("EmploymentForm", () => {
     render(
       <EmploymentForm
         editorLoadFailedLabel="Load failed"
+        validationLabels={TEST_VALIDATION_LABELS}
         defaultValues={[makeEntry()]}
         onValuesChange={vi.fn()}
       />,
@@ -337,6 +355,7 @@ describe("EmploymentForm", () => {
     render(
       <EmploymentForm
         editorLoadFailedLabel="Load failed"
+        validationLabels={TEST_VALIDATION_LABELS}
         defaultValues={[
           makeEntry({ company: "Acme", title: "Engineer" }),
           makeEntry({ company: "Widgets Inc", title: "Manager" }),

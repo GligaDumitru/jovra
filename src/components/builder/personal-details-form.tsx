@@ -21,6 +21,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { type ValidationLabels, fieldError } from "@/lib/i18n/field-error";
 import { getLocaleVisibilityDefaults } from "@/lib/resume/locale-visibility";
 import { getSummaryExamples } from "@/lib/resume/phrase-library";
 import { useResumeId } from "@/lib/resume/resume-id-context";
@@ -48,10 +49,12 @@ export const PersonalDetailsForm = memo(function PersonalDetailsForm({
   defaultValues,
   onValuesChange,
   uploadLabels,
+  validationLabels,
 }: {
   defaultValues: PersonalDetailsInput;
   onValuesChange: (value: PersonalDetailsInput) => void;
   uploadLabels: UploadLabels;
+  validationLabels: ValidationLabels;
 }) {
   const {
     register,
@@ -140,7 +143,7 @@ export const PersonalDetailsForm = memo(function PersonalDetailsForm({
         />
         {errors.fullName && (
           <p id="fullName-error" className="t-body text-destructive">
-            {errors.fullName.message}
+            {fieldError(validationLabels, errors.fullName.message)}
           </p>
         )}
       </div>
@@ -156,7 +159,7 @@ export const PersonalDetailsForm = memo(function PersonalDetailsForm({
         />
         {errors.headline && (
           <p id="headline-error" className="t-body text-destructive">
-            {errors.headline.message}
+            {fieldError(validationLabels, errors.headline.message)}
           </p>
         )}
       </div>
@@ -174,7 +177,7 @@ export const PersonalDetailsForm = memo(function PersonalDetailsForm({
           />
           {errors.email && (
             <p id="email-error" className="t-body text-destructive">
-              {errors.email.message}
+              {fieldError(validationLabels, errors.email.message)}
             </p>
           )}
         </div>
@@ -192,7 +195,7 @@ export const PersonalDetailsForm = memo(function PersonalDetailsForm({
           />
           {errors.phone && (
             <p id="phone-error" className="t-body text-destructive">
-              {errors.phone.message}
+              {fieldError(validationLabels, errors.phone.message)}
             </p>
           )}
         </div>
@@ -208,7 +211,7 @@ export const PersonalDetailsForm = memo(function PersonalDetailsForm({
         />
         {errors.location && (
           <p id="location-error" className="t-body text-destructive">
-            {errors.location.message}
+            {fieldError(validationLabels, errors.location.message)}
           </p>
         )}
       </div>
@@ -223,7 +226,7 @@ export const PersonalDetailsForm = memo(function PersonalDetailsForm({
         />
         {errors.nationality && (
           <p id="nationality-error" className="t-body text-destructive">
-            {errors.nationality.message}
+            {fieldError(validationLabels, errors.nationality.message)}
           </p>
         )}
       </div>

@@ -255,5 +255,12 @@
     "noResumeCritique": "Todavía no hay nada que revisar. Completa primero tu currículum.",
     "noResumeKeywords": "Completa primero tu currículum.",
     "noResumeCoverLetter": "Completa primero tu currículum. El borrador se crea a partir de él."
+  },
+  "Validation": {
+    "textMax": "Mantenlo por debajo de {max} caracteres",
+    "nameRequired": "Ponle un nombre",
+    "endBeforeStart": "La fecha de fin no puede ser anterior a la de inicio",
+    "invalidEmail": "Introduce un correo electrónico válido",
+    "invalidInput": "Revisa este valor"
   }
 }

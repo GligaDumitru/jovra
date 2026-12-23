@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { validationMessage } from "@/lib/i18n/field-error";
 import { isTrustedPhotoPathname, isTrustedPhotoUrl } from "@/lib/photo/photo-url";
 import { entryIdSchema } from "@/lib/validations/ids";
 
@@ -97,9 +98,10 @@ export const FIELD_MAX = {
   resumeName: 120,
 } as const;
 
-// A trimmed string with a maximum and the builder's usual message.
+// A trimmed string with a maximum and the builder's usual message, as a
+// `Validation` catalog key (spec 0012, AC-7).
 function textMax(max: number) {
-  return z.string().trim().max(max, `Keep it under ${max} characters`);
+  return z.string().trim().max(max, validationMessage("textMax", max));
 }
 
 // Kept small and explicit rather than a full ISO country list, since
@@ -131,7 +133,7 @@ export type PhotoInput = z.infer<typeof photoSchema>;
 export const personalDetailsSchema = z.object({
   fullName: textMax(FIELD_MAX.fullName),
   headline: textMax(FIELD_MAX.headline),
-  email: z.union([z.literal(""), z.email("Enter a valid email")]),
+  email: z.union([z.literal(""), z.email(validationMessage("invalidEmail"))]),
   // `phone` stays the single flat string every consumer reads.
   // `phoneCountry` (ISO 3166-1 alpha-2) exists only so PhoneInput can
   // re-select the right dial code on reload — reverse-parsing it back
@@ -249,7 +251,7 @@ function endAfterStart(entry: { current: boolean; startDate: string; endDate: st
   return entry.current || !entry.startDate || !entry.endDate || entry.endDate >= entry.startDate;
 }
 const endAfterStartError = {
-  message: "End date can't be before the start date",
+  message: validationMessage("endBeforeStart"),
   path: ["endDate"],
 };
 
@@ -501,8 +503,8 @@ export const DEFAULT_RESUME_NAME = "Resume";
 export const resumeNameSchema = z
   .string()
   .trim()
-  .min(1, "Give it a name")
-  .max(FIELD_MAX.resumeName, `Keep it under ${FIELD_MAX.resumeName} characters`);
+  .min(1, validationMessage("nameRequired"))
+  .max(FIELD_MAX.resumeName, validationMessage("textMax", FIELD_MAX.resumeName));
 
 // Order entries are either a built-in section key or "custom:<sectionId>".
 export const sectionOrderSchema = z.array(z.string()).max(SECTION_CAPS.sectionOrder);
