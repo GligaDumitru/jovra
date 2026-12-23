@@ -50,13 +50,63 @@ import {
 
 export type ActionResult = { error?: string; message?: string } | undefined;
 
-const TOO_MANY_REQUESTS = "Too many requests. Try again in a little while.";
+// Every error result is catalog text in the caller's language (spec 0011,
+// AC-9), loaded inside its error path, never at module load, and never
+// inside a try that wraps a signIn or redirect throw.
+type AuthErrorKey =
+  | "credentialsInputInvalid"
+  | "signInFailed"
+  | "formInvalid"
+  | "emailTaken"
+  | "emailDeliveryFailed"
+  | "invalidResetLink"
+  | "nameEmailInvalid"
+  | "emailAlreadyRegistered"
+  | "signInRetry"
+  | "loginLinkMissingCode"
+  | "loginLinkInvalid"
+  | "passwordRequired"
+  | "linkRequestExpired"
+  | "wrongPassword"
+  | "linkedSignInFailed"
+  | "nameInvalid"
+  | "signInRequired"
+  | "tooManyPasswordAttempts";
+
+async function authError(key: AuthErrorKey): Promise<ActionResult> {
+  const t = await getTranslations("Auth");
+  return { error: t(key) };
+}
+
+async function tooManyRequests(): Promise<ActionResult> {
+  const t = await getTranslations("Uploads");
+  return { error: t("tooManyRequests") };
+}
+
+async function invalidEmail(): Promise<ActionResult> {
+  const t = await getTranslations("Uploads");
+  return { error: t("invalidEmail") };
+}
+
+// A service refusal shown by its `code`, never its English `error` string.
+// Every service error result carries a code, so `result.code` is the
+// refusal check.
+const SERVICE_ERROR_KEYS = {
+  email_taken: "emailTaken",
+  email_delivery_failed: "emailDeliveryFailed",
+  invalid_reset_link: "invalidResetLink",
+  no_pending_link: "linkRequestExpired",
+  wrong_password: "wrongPassword",
+} as const satisfies Record<string, AuthErrorKey>;
+
+function serviceError(code: keyof typeof SERVICE_ERROR_KEYS): Promise<ActionResult> {
+  return authError(SERVICE_ERROR_KEYS[code]);
+}
 
 // What a password attempt refused by a limit shows. The same for every
 // address, so it never says whether an account exists.
-async function tooManyPasswordAttempts(): Promise<ActionResult> {
-  const t = await getTranslations("Auth");
-  return { error: t("tooManyPasswordAttempts") };
+function tooManyPasswordAttempts(): Promise<ActionResult> {
+  return authError("tooManyPasswordAttempts");
 }
 
 // Matched on the code the credentials provider throws (src/auth.ts), since
@@ -68,7 +118,7 @@ function isRateLimited(error: AuthError): boolean {
 export async function loginAction(input: LoginInput): Promise<ActionResult> {
   const parsed = loginSchema.safeParse(input);
   if (!parsed.success) {
-    return { error: "Enter a valid email and password." };
+    return authError("credentialsInputInvalid");
   }
 
   try {
@@ -82,9 +132,7 @@ export async function loginAction(input: LoginInput): Promise<ActionResult> {
       if (isRateLimited(error)) {
         return tooManyPasswordAttempts();
       }
-      return {
-        error: "Invalid email or password, or account not yet verified.",
-      };
+      return authError("signInFailed");
     }
     throw error;
   }
@@ -93,7 +141,7 @@ export async function loginAction(input: LoginInput): Promise<ActionResult> {
 export async function registerAction(input: RegisterInput): Promise<ActionResult> {
   const parsed = registerSchema.safeParse(input);
   if (!parsed.success) {
-    return { error: "Check the form for errors." };
+    return authError("formInvalid");
   }
 
   // Keyed on the address, like every limit in this file that is not on a
@@ -101,12 +149,12 @@ export async function registerAction(input: RegisterInput): Promise<ActionResult
   // budget at all.
   const limit = await consumeRateLimitForIp("signup");
   if (!limit.allowed) {
-    return { error: TOO_MANY_REQUESTS };
+    return tooManyRequests();
   }
 
   const result = await registerUser(parsed.data);
-  if ("error" in result) {
-    return { error: result.error };
+  if (result.code) {
+    return serviceError(result.code);
   }
 
   redirect("/login?registered=1");
@@ -115,14 +163,14 @@ export async function registerAction(input: RegisterInput): Promise<ActionResult
 export async function forgotPasswordAction(input: ForgotPasswordInput): Promise<ActionResult> {
   const parsed = forgotPasswordSchema.safeParse(input);
   if (!parsed.success) {
-    return { error: "Enter a valid email." };
+    return invalidEmail();
   }
 
   // Metered per recipient, with a per-source ceiling alongside it. Checked
   // before the lookup, so a refusal says nothing about the account.
   const budget = await consumeEmailRateLimit(parsed.data.email, "email-reset");
   if (!budget.allowed) {
-    return { error: TOO_MANY_REQUESTS };
+    return tooManyRequests();
   }
 
   // After the response: looking the account up and mailing it take longer for
@@ -148,19 +196,19 @@ export async function forgotPasswordAction(input: ForgotPasswordInput): Promise<
 export async function resetPasswordAction(input: ResetPasswordInput): Promise<ActionResult> {
   const parsed = resetPasswordSchema.safeParse(input);
   if (!parsed.success) {
-    return { error: "Check the form for errors." };
+    return authError("formInvalid");
   }
 
   // Reserved up front and refunded on success, so only failed attempts
   // cost budget without a check-then-charge race (see src/auth.ts).
   const budget = await consumeRateLimitForIp("auth-attempt");
   if (!budget.allowed) {
-    return { error: TOO_MANY_REQUESTS };
+    return tooManyRequests();
   }
 
   const result = await resetPassword(parsed.data);
-  if ("error" in result) {
-    return { error: result.error };
+  if (result.code) {
+    return serviceError(result.code);
   }
 
   await refundRateLimitForIp("auth-attempt");
@@ -179,7 +227,7 @@ export async function verifyEmailAction(input: VerifyEmailInput): Promise<Action
 
   const budget = await consumeRateLimitForIp("auth-attempt");
   if (!budget.allowed) {
-    return { error: TOO_MANY_REQUESTS };
+    return tooManyRequests();
   }
 
   const result = await verifyEmailToken(parsed.data.token);
@@ -195,7 +243,7 @@ export async function verifyEmailAction(input: VerifyEmailInput): Promise<Action
 export async function requestLoginLinkAction(input: RequestLoginLinkInput): Promise<ActionResult> {
   const parsed = requestLoginLinkSchema.safeParse(input);
   if (!parsed.success) {
-    return { error: "Enter a valid email." };
+    return invalidEmail();
   }
 
   // Metered per recipient rather than per caller: this action is also the
@@ -210,7 +258,7 @@ export async function requestLoginLinkAction(input: RequestLoginLinkInput): Prom
   // under concurrency.
   const budget = await consumeEmailRateLimit(parsed.data.email);
   if (!budget.allowed) {
-    return { error: TOO_MANY_REQUESTS };
+    return tooManyRequests();
   }
 
   // A throw after the reservation would otherwise leave the budget
@@ -240,7 +288,7 @@ export async function claimEmailAction(
 ): Promise<ActionResult> {
   const parsed = claimEmailSchema.safeParse(input);
   if (!parsed.success) {
-    return { error: "Enter a valid name and email." };
+    return authError("nameEmailInvalid");
   }
   const destination = redirectPathSchema.parse(redirectTo);
 
@@ -248,7 +296,7 @@ export async function claimEmailAction(
   // submitted address — both reasons to meter it.
   const limit = await consumeRateLimitForIp("signup");
   if (!limit.allowed) {
-    return { error: TOO_MANY_REQUESTS };
+    return tooManyRequests();
   }
 
   // The collision branch of claimEmail mails the address it was given,
@@ -258,7 +306,7 @@ export async function claimEmailAction(
   // permits.
   const emailBudget = await consumeEmailRateLimit(parsed.data.email);
   if (!emailBudget.allowed) {
-    return { error: TOO_MANY_REQUESTS };
+    return tooManyRequests();
   }
 
   let result: Awaited<ReturnType<typeof claimEmail>>;
@@ -274,17 +322,14 @@ export async function claimEmailAction(
   }
 
   if (!result.claimed) {
-    return {
-      error:
-        "A user with the email address provided already exists! Go check your email! It has a magic link to sign you in.",
-    };
+    return authError("emailAlreadyRegistered");
   }
 
   try {
     await signIn("onboarding-claim", { token: result.claimToken, redirectTo: destination });
   } catch (error) {
     if (error instanceof AuthError) {
-      return { error: "Something went wrong signing you in. Try again." };
+      return authError("signInRetry");
     }
     throw error;
   }
@@ -296,11 +341,11 @@ export async function claimEmailAction(
 // components/auth/login-link-form.tsx.
 export async function completeLoginLinkAction(token: string): Promise<ActionResult> {
   if (!token) {
-    return { error: "That link is missing its sign-in code." };
+    return authError("loginLinkMissingCode");
   }
   const parsed = loginLinkTokenSchema.safeParse(token);
   if (!parsed.success) {
-    return { error: "That link is invalid or has expired." };
+    return authError("loginLinkInvalid");
   }
 
   // Reserved, with no refund on the happy path: a successful signIn
@@ -310,7 +355,7 @@ export async function completeLoginLinkAction(token: string): Promise<ActionResu
   // unrefunded attempt to matter.
   const budget = await consumeRateLimitForIp("auth-attempt");
   if (!budget.allowed) {
-    return { error: TOO_MANY_REQUESTS };
+    return tooManyRequests();
   }
 
   // redirect: false, unlike the other signIn call sites here. Those run
@@ -322,7 +367,7 @@ export async function completeLoginLinkAction(token: string): Promise<ActionResu
     await signIn("login-link", { token: parsed.data, redirect: false });
   } catch (error) {
     if (error instanceof AuthError) {
-      return { error: "That link is invalid or has expired." };
+      return authError("loginLinkInvalid");
     }
     throw error;
   }
@@ -335,7 +380,7 @@ export async function linkGithubAccountAction(
 ): Promise<ActionResult> {
   const parsed = linkGithubAccountSchema.safeParse(input);
   if (!parsed.success) {
-    return { error: "Enter your password." };
+    return authError("passwordRequired");
   }
 
   // The per-account half is spent inside linkGithubAccount, once it knows
@@ -346,8 +391,8 @@ export async function linkGithubAccountAction(
   }
 
   const result = await linkGithubAccount(parsed.data);
-  if ("error" in result) {
-    return result.code === "rate_limited" ? tooManyPasswordAttempts() : { error: result.error };
+  if (result.code) {
+    return result.code === "rate_limited" ? tooManyPasswordAttempts() : serviceError(result.code);
   }
 
   // Before signing in, which reserves and refunds an attempt of its own.
@@ -361,7 +406,7 @@ export async function linkGithubAccountAction(
     });
   } catch (error) {
     if (error instanceof AuthError) {
-      return { error: "Linked, but sign-in failed — try signing in below." };
+      return authError("linkedSignInFailed");
     }
     throw error;
   }
@@ -381,11 +426,11 @@ export async function logoutAction() {
 export async function updateNameAction(input: UpdateUserInput): Promise<ActionResult> {
   const parsed = updateUserSchema.safeParse(input);
   if (!parsed.success) {
-    return { error: "Enter a valid name." };
+    return authError("nameInvalid");
   }
   const user = await requireUser();
   if (!user) {
-    return { error: "Sign in required." };
+    return authError("signInRequired");
   }
   await updateProfile(user.id, parsed.data);
   return undefined;

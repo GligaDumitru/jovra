@@ -1,9 +1,11 @@
-// Reports the indexes of the `resumes` and `exportleases` collections and
-// the largest entry count per capped resume section, and with --apply puts
-// the managed indexes in place (the TTL indexes archived_ttl and
-// anon_draft_ttl, and photo_pathname_1, see src/models/Resume.ts; the TTL
-// index expires_ttl, see src/models/ExportLease.ts). The `ratelimits`
-// index stays out of scope.
+// Reports the indexes of the `resumes`, `exportleases`,
+// `deletedresumeentries` and `ratelimits` collections and the largest entry
+// count per capped resume section, and with --apply puts the managed
+// indexes in place (the TTL indexes archived_ttl and anon_draft_ttl, and
+// photo_pathname_1, see src/models/Resume.ts; the TTL index expires_ttl,
+// see src/models/ExportLease.ts; the TTL index deleted_at_ttl, see
+// src/models/DeletedResumeEntry.ts). The `ratelimits` indexes are report
+// only: none of them is managed.
 //
 //   pnpm db:resume-indexes            report only, changes nothing
 //   pnpm db:resume-indexes --apply    report, then make the changes listed
@@ -22,6 +24,7 @@ import mongoose from "mongoose";
 import {
   checkCaps,
   describeIndex,
+  expiredDeletedEntriesFilter,
   expiryFilters,
   type IndexDefinition,
   planIndexChanges,
@@ -42,11 +45,16 @@ const { env } = await import("../../src/lib/env");
 const { ANON_DRAFT_RETENTION_SECONDS, ARCHIVED_RESUME_RETENTION_SECONDS, ResumeModel } =
   await import("../../src/models/Resume");
 const { ExportLeaseModel } = await import("../../src/models/ExportLease");
+const { DeletedResumeEntryModel, RETENTION_SECONDS: DELETED_ENTRY_RETENTION_SECONDS } =
+  await import("../../src/models/DeletedResumeEntry");
+const { RateLimitModel } = await import("../../src/models/RateLimit");
 
 // Every collection whose managed indexes this script owns.
 const COLLECTIONS = [
   { collection: "resumes", model: ResumeModel },
   { collection: "exportleases", model: ExportLeaseModel },
+  { collection: "deletedresumeentries", model: DeletedResumeEntryModel },
+  { collection: "ratelimits", model: RateLimitModel },
 ] as const;
 
 // This script decides what gets built, not Mongoose: with autoIndex on,
@@ -87,6 +95,12 @@ try {
   );
   console.log(
     `  resumes archived over 30 days ago     ${await resumes.countDocuments(filters.archived)}`,
+  );
+  const expiredDeletedEntries = await db
+    .collection("deletedresumeentries")
+    .countDocuments(expiredDeletedEntriesFilter(new Date(), DELETED_ENTRY_RETENTION_SECONDS));
+  console.log(
+    `  deleted entries older than ${DELETED_ENTRY_RETENTION_SECONDS / 3600} hours    ${expiredDeletedEntries}`,
   );
 
   for (const { collection: name, model } of COLLECTIONS) {

@@ -69,6 +69,7 @@ import {
   refundEmailRateLimit,
   refundRateLimitForIp,
 } from "@/lib/rate-limit";
+import { enTranslations } from "@/lib/test/translations";
 
 const REFUSED = { allowed: false, limit: 20, remaining: 0, retryAfterSeconds: 900 };
 
@@ -93,11 +94,9 @@ beforeEach(() => {
     retryAfterSeconds: 0,
   });
   vi.mocked(requestLoginLink).mockResolvedValue({ sent: true });
-  // Echoes namespace and key, so a test can tell a translated message from
-  // a hardcoded one.
-  vi.mocked(getTranslations).mockImplementation(
-    (async (namespace: string) => (key: string) => `${namespace}.${key}`) as never,
-  );
+  // The real English catalog (spec 0011, AC-9), shared with the resume
+  // action tests.
+  vi.mocked(getTranslations).mockImplementation(enTranslations as never);
 });
 
 describe("loginAction", () => {
@@ -118,7 +117,9 @@ describe("loginAction", () => {
       Object.assign(new AuthError("CredentialsSignin"), { code: "rate_limited" }),
     );
     const result = await loginAction({ email: "a@b.com", password: "whatever" });
-    expect(result).toEqual({ error: "Auth.tooManyPasswordAttempts" });
+    expect(result).toEqual({
+      error: "Too many attempts. Try again in 15 minutes, or sign in with an email link.",
+    });
   });
 
   it("re-throws a non-AuthError", async () => {
@@ -225,7 +226,10 @@ describe("forgotPasswordAction", () => {
 
 describe("resetPasswordAction", () => {
   it("surfaces the service's error", async () => {
-    vi.mocked(resetPassword).mockResolvedValue({ error: "Invalid or expired reset link." });
+    vi.mocked(resetPassword).mockResolvedValue({
+      error: "Invalid or expired reset link.",
+      code: "invalid_reset_link",
+    });
     const result = await resetPasswordAction({ token: "bad", password: "long-enough" });
     expect(result).toEqual({ error: "Invalid or expired reset link." });
     // A failed attempt keeps its charge.
@@ -256,7 +260,9 @@ describe("resetPasswordAction", () => {
 
 describe("verifyEmailAction", () => {
   it("refuses an empty token without spending an attempt", async () => {
-    expect(await verifyEmailAction({ token: "" })).toEqual({ error: "Auth.invalidTokenError" });
+    expect(await verifyEmailAction({ token: "" })).toEqual({
+      error: "That verification link is invalid or expired.",
+    });
     expect(consumeRateLimitForIp).not.toHaveBeenCalled();
     expect(verifyEmailToken).not.toHaveBeenCalled();
   });
@@ -272,14 +278,16 @@ describe("verifyEmailAction", () => {
 
   it("reports an invalid token, translated, and keeps the charge", async () => {
     vi.mocked(verifyEmailToken).mockResolvedValue({ success: false });
-    expect(await verifyEmailAction({ token: "bad" })).toEqual({ error: "Auth.invalidTokenError" });
+    expect(await verifyEmailAction({ token: "bad" })).toEqual({
+      error: "That verification link is invalid or expired.",
+    });
     expect(refundRateLimitForIp).not.toHaveBeenCalled();
   });
 
   it("refunds the attempt on success and leaves navigating to the form", async () => {
     vi.mocked(verifyEmailToken).mockResolvedValue({ success: true });
     expect(await verifyEmailAction({ token: "good" })).toEqual({
-      message: "Auth.emailVerifiedMessage",
+      message: "Email verified. Sign in below.",
     });
     expect(refundRateLimitForIp).toHaveBeenCalledWith("auth-attempt");
     expect(redirect).not.toHaveBeenCalled();
@@ -536,7 +544,9 @@ describe("linkGithubAccountAction", () => {
   it("is limited per address, before the account is looked up", async () => {
     vi.mocked(consumeRateLimitForIp).mockResolvedValue(REFUSED);
     const result = await linkGithubAccountAction({ email: "a@b.com", password: "correct" });
-    expect(result).toEqual({ error: "Auth.tooManyPasswordAttempts" });
+    expect(result).toEqual({
+      error: "Too many attempts. Try again in 15 minutes, or sign in with an email link.",
+    });
     expect(linkGithubAccount).not.toHaveBeenCalled();
   });
 
@@ -546,7 +556,9 @@ describe("linkGithubAccountAction", () => {
       code: "rate_limited",
     });
     const result = await linkGithubAccountAction({ email: "a@b.com", password: "correct" });
-    expect(result).toEqual({ error: "Auth.tooManyPasswordAttempts" });
+    expect(result).toEqual({
+      error: "Too many attempts. Try again in 15 minutes, or sign in with an email link.",
+    });
     expect(signIn).not.toHaveBeenCalled();
   });
 
@@ -686,5 +698,59 @@ describe("auth action argument parsing", () => {
     const result = await updateNameAction({ name: { $ne: null } } as never);
     expect(result).toEqual({ error: "Enter a valid name." });
     expect(requireUser).not.toHaveBeenCalled();
+  });
+});
+
+// Spec 0011, AC-9: a service refusal is shown by its code, never by the
+// service's English `error`, and every error follows the caller's locale.
+describe("translated errors", () => {
+  it("shows catalog text for a service code, not the service's own string", async () => {
+    vi.mocked(registerUser).mockResolvedValue({
+      error: "service wording" as never,
+      code: "email_delivery_failed",
+    });
+    expect(
+      await registerAction({ name: "Ada", email: "a@b.com", password: "long-enough" }),
+    ).toEqual({ error: "We couldn't send the verification email. Please try again in a moment." });
+
+    vi.mocked(linkGithubAccount).mockResolvedValue({
+      error: "service wording" as never,
+      code: "no_pending_link",
+    });
+    expect(await linkGithubAccountAction({ email: "a@b.com", password: "pw" })).toEqual({
+      error: "That linking request has expired. Try signing in with GitHub again.",
+    });
+
+    vi.mocked(resetPassword).mockResolvedValue({
+      error: "service wording" as never,
+      code: "invalid_reset_link",
+    });
+    expect(await resetPasswordAction({ token: "bad", password: "long-enough" })).toEqual({
+      error: "Invalid or expired reset link.",
+    });
+  });
+
+  it("answers in the caller's language", async () => {
+    const fr = (await import("../../../messages/fr.json")).default as Record<
+      string,
+      Record<string, string>
+    >;
+    vi.mocked(getTranslations).mockImplementation(
+      (async (namespace: string) => (key: string) => fr[namespace][key]) as never,
+    );
+
+    expect(await loginAction({ email: "not-an-email", password: "" })).toEqual({
+      error: fr.Auth.credentialsInputInvalid,
+    });
+    vi.mocked(consumeRateLimitForIp).mockResolvedValueOnce({
+      allowed: false,
+      limit: 20,
+      remaining: 0,
+      retryAfterSeconds: 60,
+    });
+    expect(
+      await registerAction({ name: "Ada", email: "a@b.com", password: "long-enough" }),
+    ).toEqual({ error: fr.Uploads.tooManyRequests });
+    expect(fr.Auth.credentialsInputInvalid).not.toBe("Enter a valid email and password.");
   });
 });

@@ -397,9 +397,13 @@ describe("security events", () => {
     ["login-link", 2],
     ["onboarding-claim", 3],
   ])("logs a refused %s token, without the token", async (provider, index) => {
-    vi.mocked(verifyLoginLinkToken).mockResolvedValue({ error: "Invalid or expired link." });
+    vi.mocked(verifyLoginLinkToken).mockResolvedValue({
+      error: "Invalid or expired link.",
+      code: "invalid_login_link",
+    });
     vi.mocked(consumeOnboardingClaimToken).mockResolvedValue({
       error: "Invalid or expired onboarding claim.",
+      code: "invalid_claim",
     });
 
     const config = await loadConfig();
@@ -444,7 +448,10 @@ describe("login-link credentials provider", () => {
   });
 
   it("returns null when verifyLoginLinkToken reports an error", async () => {
-    vi.mocked(verifyLoginLinkToken).mockResolvedValue({ error: "Invalid or expired link." });
+    vi.mocked(verifyLoginLinkToken).mockResolvedValue({
+      error: "Invalid or expired link.",
+      code: "invalid_login_link",
+    });
     const config = await loadConfig();
     const result = await config.providers[2].authorize?.({ token: "bad-token" });
     expect(result).toBeNull();

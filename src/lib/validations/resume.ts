@@ -241,6 +241,18 @@ export const defaultLinkEntry: Omit<LinkEntryInput, "id"> = {
   type: "other",
 };
 
+// The "end date not before start date" check employment and education share
+// (spec 0011, AC-7). Month inputs (YYYY-MM) sort lexicographically, so plain
+// string comparison works. Blocking, not a warning: an end date before the
+// start date can only ever be a mistake.
+function endAfterStart(entry: { current: boolean; startDate: string; endDate: string }) {
+  return entry.current || !entry.startDate || !entry.endDate || entry.endDate >= entry.startDate;
+}
+const endAfterStartError = {
+  message: "End date can't be before the start date",
+  path: ["endDate"],
+};
+
 export const employmentEntrySchema = z
   .object({
     id: entryIdSchema,
@@ -252,17 +264,7 @@ export const employmentEntrySchema = z
     current: z.boolean(),
     description: z.string().trim(),
   })
-  // Month inputs (YYYY-MM) sort lexicographically, so plain string
-  // comparison works. Blocking, not a warning — an end date before the
-  // start date can only ever be a mistake.
-  .refine(
-    (entry) =>
-      entry.current || !entry.startDate || !entry.endDate || entry.endDate >= entry.startDate,
-    {
-      message: "End date can't be before the start date",
-      path: ["endDate"],
-    },
-  );
+  .refine(endAfterStart, endAfterStartError);
 
 export type EmploymentEntryInput = z.infer<typeof employmentEntrySchema>;
 
@@ -289,14 +291,7 @@ export const educationEntrySchema = z
     current: z.boolean(),
     description: z.string().trim(),
   })
-  .refine(
-    (entry) =>
-      entry.current || !entry.startDate || !entry.endDate || entry.endDate >= entry.startDate,
-    {
-      message: "End date can't be before the start date",
-      path: ["endDate"],
-    },
-  );
+  .refine(endAfterStart, endAfterStartError);
 
 export type EducationEntryInput = z.infer<typeof educationEntrySchema>;
 

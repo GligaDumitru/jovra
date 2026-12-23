@@ -55,10 +55,17 @@ import { clampImportedResume } from "./import-caps";
 
 const IMPORT_CLAMP_LOGGED_PATHS = 20;
 
+// The one read of the anon draft cookie (spec 0011, AC-2). Most callers go
+// through resolveIdentity, which skips it for a signed in caller; only the
+// claim of a leftover anon draft reads it while signed in.
+async function readAnonId() {
+  return (await cookies()).get(ANON_DRAFT_COOKIE)?.value;
+}
+
 async function resolveIdentity() {
   const session = await getSession();
   const userId = session?.user?.id;
-  const anonId = userId ? undefined : (await cookies()).get(ANON_DRAFT_COOKIE)?.value;
+  const anonId = userId ? undefined : await readAnonId();
   return { userId, anonId };
 }
 
@@ -76,6 +83,13 @@ function resumeFilter(userId: string | undefined, anonId: string | undefined, re
     return resumeId ? { _id: resumeId, userId, archivedAt: null } : null;
   }
   return anonId ? { anonId } : null;
+}
+
+// The id of the resume a write filter names, or null: the one "does the
+// caller have this resume" probe the photo and tombstone paths share.
+// Call it after connectToDatabase(), like any query.
+function findOwnedResumeId(filter: NonNullable<ReturnType<typeof resumeFilter>>) {
+  return ResumeModel.findOne(filter).select("_id").lean();
 }
 
 // The one write that can create an anon draft, shared by saveResumeSection
@@ -128,7 +142,7 @@ async function upsertAnonDraft(
 // this write (spec 0009, AC-4). A claim that throws keeps the cookie, so the
 // next load tries again.
 async function claimAnonDraftIfPresent(userId: string) {
-  const anonId = (await cookies()).get(ANON_DRAFT_COOKIE)?.value;
+  const anonId = await readAnonId();
   if (!anonId) {
     return false;
   }
@@ -186,7 +200,7 @@ async function findActiveResume(resumeId: string | undefined, fields?: string) {
     return { doc, anonDraftClaimed };
   }
 
-  const anonId = (await cookies()).get(ANON_DRAFT_COOKIE)?.value;
+  const anonId = await readAnonId();
   if (!anonId) {
     return { doc: null, anonDraftClaimed: false };
   }
@@ -368,11 +382,8 @@ export async function saveResumeSection(
   resumeId?: string,
   expectedUpdatedAt?: string,
 ): Promise<{ updatedAt: Date; conflict: boolean } | null> {
-  const session = await getSession();
+  const { userId, anonId } = await resolveIdentity();
   await connectToDatabase();
-
-  const userId = session?.user?.id;
-  const anonId = userId ? undefined : (await cookies()).get(ANON_DRAFT_COOKIE)?.value;
 
   if (!userId && !anonId) {
     throw new Error("No resume identity available to save against");
@@ -447,45 +458,69 @@ function isStale(previous: Date | undefined | null, expectedUpdatedAt: string | 
 // rotating the link starts a fresh window.
 const SHARE_LINK_TTL_MS = 90 * 24 * 60 * 60 * 1000;
 
-export async function setSharing(enabled: boolean, resumeId?: string) {
-  const session = await getSession();
+type ResumeDocument = NonNullable<Awaited<ReturnType<typeof ResumeModel.findOne>>>;
+
+// The load and save steps setSharing and rotateShareLink share: the
+// caller's resume (hydrated, so `save` runs the model's validators on the
+// changed fields), the change, then the share state the client shows.
+// `messages` keeps each caller's own error text.
+async function updateShareLink(
+  resumeId: string | undefined,
+  messages: { noIdentity: string; noResume: string },
+  change: (resume: ResumeDocument) => void,
+) {
+  const { userId, anonId } = await resolveIdentity();
   await connectToDatabase();
 
-  const userId = session?.user?.id;
-  const anonId = userId ? undefined : (await cookies()).get(ANON_DRAFT_COOKIE)?.value;
-
   if (!userId && !anonId) {
-    throw new Error("No resume identity available to update sharing for");
+    throw new Error(messages.noIdentity);
   }
 
   const filter = resumeFilter(userId, anonId, resumeId);
   const resume = filter ? await ResumeModel.findOne(filter) : null;
   if (!resume) {
-    throw new Error("No resume to share yet");
+    throw new Error(messages.noResume);
   }
 
-  if (enabled && !resume.shareId) {
-    resume.shareId = randomBytes(9).toString("base64url");
-  }
-  // Stamped when a link starts sharing, not on every call that says
-  // enabled. A second tab re-sending setSharing(true) on a link that is
-  // already live would otherwise keep pushing its expiry out, which is a
-  // renewal nobody asked for. Re-enabling after sharing was off, or on a
-  // window that has already run out, is an explicit act and does restart
-  // the clock; a legacy link with no expiry at all keeps none until then.
-  const windowHasRunOut = Boolean(resume.shareExpiresAt && resume.shareExpiresAt <= new Date());
-  if (enabled && (!resume.sharingEnabled || windowHasRunOut)) {
-    resume.shareExpiresAt = new Date(Date.now() + SHARE_LINK_TTL_MS);
-  }
-  resume.sharingEnabled = enabled;
+  change(resume);
   await resume.save({ validateModifiedOnly: true });
 
   return {
     shareId: resume.shareId,
     sharingEnabled: resume.sharingEnabled,
-    shareExpiresAt: resume.shareExpiresAt ? resume.shareExpiresAt.toISOString() : null,
+    shareExpiresAt: resume.shareExpiresAt?.toISOString() ?? null,
     updatedAt: resume.updatedAt.toISOString(),
   };
+}
+
+function newShareId() {
+  return randomBytes(9).toString("base64url");
+}
+
+export async function setSharing(enabled: boolean, resumeId?: string) {
+  return updateShareLink(
+    resumeId,
+    {
+      noIdentity: "No resume identity available to update sharing for",
+      noResume: "No resume to share yet",
+    },
+    (resume) => {
+      if (enabled && !resume.shareId) {
+        resume.shareId = newShareId();
+      }
+      // Stamped when a link starts sharing, not on every call that says
+      // enabled. A second tab re-sending setSharing(true) on a link that is
+      // already live would otherwise keep pushing its expiry out, which is a
+      // renewal nobody asked for. Re-enabling after sharing was off, or on a
+      // window that has already run out, is an explicit act and does restart
+      // the clock; a legacy link with no expiry at all keeps none until then.
+      const windowHasRunOut = Boolean(resume.shareExpiresAt && resume.shareExpiresAt <= new Date());
+      if (enabled && (!resume.sharingEnabled || windowHasRunOut)) {
+        resume.shareExpiresAt = new Date(Date.now() + SHARE_LINK_TTL_MS);
+      }
+      resume.sharingEnabled = enabled;
+    },
+  );
 }
 
 // Invalidates the old link and issues a new one. Until now the only way
@@ -493,32 +528,19 @@ export async function setSharing(enabled: boolean, resumeId?: string) {
 // turn sharing off entirely, which also took it away from everyone the
 // owner did mean to share it with.
 export async function rotateShareLink(resumeId?: string) {
-  const session = await getSession();
-  await connectToDatabase();
-
-  const userId = session?.user?.id;
-  const anonId = userId ? undefined : (await cookies()).get(ANON_DRAFT_COOKIE)?.value;
-
-  if (!userId && !anonId) {
-    throw new Error("No resume identity available to rotate a share link for");
-  }
-
-  const filter = resumeFilter(userId, anonId, resumeId);
-  const resume = filter ? await ResumeModel.findOne(filter) : null;
-  if (!resume) {
-    throw new Error("No resume to rotate a share link for");
-  }
-
-  resume.shareId = randomBytes(9).toString("base64url");
-  resume.shareExpiresAt = new Date(Date.now() + SHARE_LINK_TTL_MS);
-  await resume.save({ validateModifiedOnly: true });
-
-  return {
-    shareId: resume.shareId,
-    sharingEnabled: resume.sharingEnabled,
-    shareExpiresAt: resume.shareExpiresAt.toISOString(),
-    updatedAt: resume.updatedAt.toISOString(),
-  };
+  const result = await updateShareLink(
+    resumeId,
+    {
+      noIdentity: "No resume identity available to rotate a share link for",
+      noResume: "No resume to rotate a share link for",
+    },
+    (resume) => {
+      resume.shareId = newShareId();
+      resume.shareExpiresAt = new Date(Date.now() + SHARE_LINK_TTL_MS);
+    },
+  );
+  // A rotation always sets an expiry, so the result keeps its `string` type.
+  return { ...result, shareExpiresAt: result.shareExpiresAt as string };
 }
 
 // Sets/clears personalDetails.photo immediately (not the debounced
@@ -552,8 +574,7 @@ export async function canAttachPhoto(resumeId?: string): Promise<boolean> {
     }
     return true;
   }
-  const owned = await ResumeModel.findOne(filter).select("_id").lean();
-  return Boolean(owned);
+  return Boolean(await findOwnedResumeId(filter));
 }
 
 // Scoped to just this field via dot-path $set to avoid clobbering a
@@ -565,11 +586,8 @@ export async function canAttachPhoto(resumeId?: string): Promise<boolean> {
 // the anon draft limit needs); for a signed in caller null is a real
 // error.
 export async function setPhoto(photo: PhotoInput, resumeId?: string) {
-  const session = await getSession();
+  const { userId, anonId } = await resolveIdentity();
   await connectToDatabase();
-
-  const userId = session?.user?.id;
-  const anonId = userId ? undefined : (await cookies()).get(ANON_DRAFT_COOKIE)?.value;
 
   if (!userId && !anonId) {
     throw new Error("No resume identity available to update a photo for");
@@ -600,7 +618,7 @@ export async function setPhoto(photo: PhotoInput, resumeId?: string) {
 
   return {
     previousPhoto: previous?.personalDetails?.photo ?? null,
-    updatedAt: saved?.updatedAt ? saved.updatedAt.toISOString() : null,
+    updatedAt: saved?.updatedAt?.toISOString() ?? null,
   };
 }
 
@@ -619,15 +637,8 @@ export async function isPhotoPathnameInUse(pathname: string): Promise<boolean> {
 // _id of the document they actually exported, not the raw query
 // parameter, so an export with no id stamps the resume it exported.
 export async function markResumeExported(resumeId: string) {
-  const session = await getSession();
+  const { userId, anonId } = await resolveIdentity();
   await connectToDatabase();
-
-  const userId = session?.user?.id;
-  const anonId = userId ? undefined : (await cookies()).get(ANON_DRAFT_COOKIE)?.value;
-  if (!userId && !anonId) {
-    return;
-  }
-
   const filter = resumeFilter(userId, anonId, resumeId);
   if (!filter) {
     return;
@@ -723,7 +734,7 @@ export async function recordDeletedEntry(params: {
     return;
   }
   await connectToDatabase();
-  const owned = await ResumeModel.findOne(filter).select("_id").lean();
+  const owned = await findOwnedResumeId(filter);
   if (!owned) {
     return;
   }
@@ -799,7 +810,7 @@ export async function restoreDeletedEntry(id: string, resumeId?: string) {
   }
   await connectToDatabase();
 
-  const target = await ResumeModel.findOne(resumeUpdateFilter).select("_id").lean();
+  const target = await findOwnedResumeId(resumeUpdateFilter);
   if (!target) {
     return null;
   }

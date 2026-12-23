@@ -46,7 +46,9 @@ pnpm lint && pnpm format:check && pnpm knip
 - The share page checks sharing, archive and expiry uncached on every request, then reads through a `"use cache"` read keyed by `updatedAt` (`getSharedResume` in `src/lib/resume/service.ts`); keep the gate outside the cache (spec 0009, AC-7).
 - The build loads a server module once for pages and once for route handlers, so module level state is not shared. Keep process wide state on `global`, as `src/lib/db.ts` does.
 - Tests sit next to code as `*.test.ts(x)`; node env by default, add `// @vitest-environment jsdom` for components. Coverage gate 90/85.
-- Every user facing string goes in `messages/en.json` and the es/fr/ro catalogs; locale comes from the `locale` cookie, not the URL.
+- Every user facing string goes in `messages/en.json` and the es/fr/ro catalogs; locale comes from the `locale` cookie, not the URL. `catalog-parity.test.ts` checks every key and placeholder in each catalog.
+- A Server Action `error` result is catalog text loaded with `getTranslations` inside its error path (never at module load, never inside a `try` around `signIn`/`redirect`); a service refusal is shown by its `code`, not its English `error`. `error-literal.guard.test.ts` fails on a hardcoded message in the action files. Action tests mock translations with `enTranslations` (`src/lib/test/translations.ts`), the real English catalog (spec 0011).
+- Resume service callers learn who is calling through `resolveIdentity()`; `readAnonId()` is the one read of the anon draft cookie (`service.anon-cookie.guard.test.ts`). Every resume save action goes through `saveParsed` in `src/app/actions/resume.ts`. `pnpm db:resume-indexes` reports four collections (`resumes`, `exportleases`, `deletedresumeentries`, `ratelimits`); `--apply` builds only the named managed indexes (spec 0011).
 - UI tokens and type follow `docs/design-system.md`; resume documents stay paper white regardless of theme.
 - Pre commit runs lint-staged (eslint --fix, prettier). CI runs lint, format check, `pnpm audit --prod`, tests, build, e2e.
 

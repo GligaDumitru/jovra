@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   checkCaps,
   describeIndex,
+  expiredDeletedEntriesFilter,
   expiryFilters,
   type IndexDefinition,
   planIndexChanges,
@@ -10,7 +11,9 @@ import {
   toIndexDefinitions,
 } from "@/lib/resume/index-plan";
 import { SECTION_CAPS } from "@/lib/validations/resume";
+import { DeletedResumeEntryModel, RETENTION_SECONDS } from "@/models/DeletedResumeEntry";
 import { ExportLeaseModel } from "@/models/ExportLease";
+import { RateLimitModel } from "@/models/RateLimit";
 import { ResumeModel } from "@/models/Resume";
 
 // Spec 0003 AC-9: the plan behind scripts/db/resume-indexes.ts.
@@ -199,5 +202,87 @@ describe("planIndexChanges on exportleases", () => {
       changes: [],
       notes: [],
     });
+  });
+});
+
+// Spec 0011 AC-8: the recently deleted entries and rate limit collections.
+describe("planIndexChanges on deletedresumeentries", () => {
+  const tombstoneIndexes = toIndexDefinitions(
+    DeletedResumeEntryModel.schema.indexes() as [
+      Record<string, unknown>,
+      Record<string, unknown>,
+    ][],
+  );
+  const ttl = tombstoneIndexes.find((index) => index.name === "deleted_at_ttl")!;
+  // The three field indexes, under the names MongoDB built them with.
+  const fieldIndexes = tombstoneIndexes.filter((index) => index !== ttl);
+
+  it("declares deleted_at_ttl from RETENTION_SECONDS, and names the unnamed ones by default", () => {
+    expect(ttl).toEqual({
+      name: "deleted_at_ttl",
+      key: { deletedAt: 1 },
+      expireAfterSeconds: RETENTION_SECONDS,
+    });
+    expect(RETENTION_SECONDS).toBe(24 * 60 * 60);
+    expect(fieldIndexes.map((index) => index.name).sort()).toEqual([
+      "anonId_1",
+      "resumeId_1",
+      "userId_1",
+    ]);
+  });
+
+  it("creates deleted_at_ttl when it is missing, and never builds the unnamed ones", () => {
+    expect(planIndexChanges([ID], tombstoneIndexes)).toEqual({
+      changes: [{ kind: "create", index: ttl, reason: "missing" }],
+      notes: [
+        "userId_1 is missing; this script does not build it",
+        "anonId_1 is missing; this script does not build it",
+        "resumeId_1 is missing; this script does not build it",
+      ],
+    });
+  });
+
+  it("changes nothing once deleted_at_ttl is in place", () => {
+    expect(planIndexChanges([ID, ...tombstoneIndexes], tombstoneIndexes)).toEqual({
+      changes: [],
+      notes: [],
+    });
+  });
+
+  it("reports the auto named deletedAt_1 as drift to drop by hand, and changes nothing", () => {
+    const live = [ID, ...fieldIndexes, { ...ttl, name: "deletedAt_1" }];
+
+    expect(planIndexChanges(live, tombstoneIndexes)).toEqual({
+      changes: [],
+      notes: [
+        expect.stringMatching(
+          /^deleted_at_ttl is live as deletedAt_1 .*drop deletedAt_1 by hand, then run --apply$/,
+        ),
+      ],
+    });
+  });
+
+  it("counts the entries the first TTL pass deletes", () => {
+    const now = new Date("2026-12-23T12:00:00Z");
+    expect(expiredDeletedEntriesFilter(now, RETENTION_SECONDS)).toEqual({
+      deletedAt: { $lt: new Date("2026-12-22T12:00:00Z") },
+    });
+  });
+});
+
+describe("planIndexChanges on ratelimits", () => {
+  const rateLimitIndexes = toIndexDefinitions(
+    RateLimitModel.schema.indexes() as [Record<string, unknown>, Record<string, unknown>][],
+  );
+
+  it("reports its unnamed TTL index under the default name, and never builds it", () => {
+    expect(rateLimitIndexes).toEqual([
+      { name: "expiresAt_1", key: { expiresAt: 1 }, expireAfterSeconds: 0 },
+    ]);
+    expect(planIndexChanges([ID], rateLimitIndexes)).toEqual({
+      changes: [],
+      notes: ["expiresAt_1 is missing; this script does not build it"],
+    });
+    expect(planIndexChanges([ID, ...rateLimitIndexes], rateLimitIndexes).notes).toEqual([]);
   });
 });
