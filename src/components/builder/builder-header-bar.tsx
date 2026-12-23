@@ -1,6 +1,6 @@
 "use client";
 
-import { EllipsisIcon, PencilIcon } from "lucide-react";
+import { EllipsisIcon, LayoutGridIcon, PencilIcon } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -18,6 +18,18 @@ import { cn } from "@/lib/utils";
 // above it unchanged. h-14 is explicit (not auto-from-padding), same as
 // SiteHeader's h-16: builder-shell.tsx's independent-scroll height math
 // needs a known constant to subtract, not a value that could drift.
+// py-3 (not the visually tighter py-1.5 an all desktop design would reach
+// for): a real tap target on mobile, 12px top and bottom plus t-body's 20px
+// line height hits the 44px WCAG 2.5.5 / iOS HIG minimum exactly. Below `sm`
+// the tabs share the full second row and drop to 12px text so the longest
+// labels (ro) fit at 320px; py-3.5 keeps them at 44px.
+function tabClass(active: boolean) {
+  return cn(
+    "t-body rounded-md px-3 py-3 font-medium max-sm:flex-auto max-sm:px-2 max-sm:py-3.5 max-sm:text-center max-sm:text-xs",
+    active ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground",
+  );
+}
+
 export function BuilderHeaderBar({
   labels,
   initialName,
@@ -60,14 +72,24 @@ export function BuilderHeaderBar({
   return (
     // Equal flex-1 on both outer sections keeps the center tab group
     // visually centered regardless of how wide the left/right sections are.
-    <div className="flex h-14 items-center gap-4 border-b px-6">
-      <div className="flex min-w-0 flex-1 items-center gap-3">
+    //
+    // Below `sm` the tabs do not fit beside the name (ro needs 367px at
+    // 320px wide), so the row wraps in two (spec 0012, AC-8): the right
+    // section turns into `contents`, its More button joins the first row
+    // and the tabs take the full second row. The fixed h-14 only matters at
+    // `lg`, where builder-shell.tsx subtracts it.
+    <div className="flex flex-wrap items-center gap-x-4 border-b px-4 sm:h-14 sm:flex-nowrap sm:px-6">
+      <div className="flex min-h-11 min-w-0 flex-1 items-center gap-3">
         {resumeId && (
+          // Below `sm` the label shrinks to an icon with a 44px tap target;
+          // the aria-label keeps the same accessible name at every width.
           <Link
             href="/dashboard"
-            className="t-body shrink-0 text-muted-foreground hover:text-foreground"
+            aria-label={labels.myResumes}
+            className="t-body -ml-3 flex size-11 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground sm:ml-0 sm:size-auto sm:justify-start"
           >
-            {labels.myResumes}
+            <LayoutGridIcon aria-hidden className="size-5 sm:hidden" />
+            <span className="hidden sm:inline">{labels.myResumes}</span>
           </Link>
         )}
         {editing ? (
@@ -101,46 +123,20 @@ export function BuilderHeaderBar({
           </button>
         )}
       </div>
-      <div className="flex shrink-0 items-center gap-2">
-        <div className="flex items-center gap-1">
-          <Link
-            href={`${basePath}?tab=edit`}
-            // py-3 (not the visually-tighter py-1.5 an all-desktop design
-            // would reach for): this is a real tap target on mobile — 12px
-            // top/bottom + t-body's 20px line-height hits the 44px WCAG
-            // 2.5.5 / iOS HIG minimum exactly. Fits inside the header's
-            // fixed h-14 (56px) row with room to spare.
-            className={cn(
-              "t-body rounded-md px-3 py-3 font-medium",
-              activeTab === "edit"
-                ? "bg-foreground text-background"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
+      <div className="flex shrink-0 items-center gap-2 max-sm:contents">
+        <div className="flex items-center gap-1 max-sm:order-last max-sm:basis-full">
+          <Link href={`${basePath}?tab=edit`} className={tabClass(activeTab === "edit")}>
             {labels.edit}
           </Link>
           {/* Mobile-only third tab — `lg`+ never needs this since both
           columns already show together. */}
           <Link
             href={`${basePath}?tab=preview`}
-            className={cn(
-              "t-body rounded-md px-3 py-3 font-medium lg:hidden",
-              activeTab === "preview"
-                ? "bg-foreground text-background"
-                : "text-muted-foreground hover:text-foreground",
-            )}
+            className={cn(tabClass(activeTab === "preview"), "lg:hidden")}
           >
             {labels.preview}
           </Link>
-          <Link
-            href={`${basePath}?tab=customize`}
-            className={cn(
-              "t-body rounded-md px-3 py-3 font-medium",
-              activeTab === "customize"
-                ? "bg-foreground text-background"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
+          <Link href={`${basePath}?tab=customize`} className={tabClass(activeTab === "customize")}>
             {labels.customize}
           </Link>
         </div>
@@ -199,7 +195,7 @@ export function BuilderHeaderBar({
           </>
         )}
       </div>
-      <div className="flex flex-1" />
+      <div className="flex flex-1 max-sm:hidden" />
     </div>
   );
 }

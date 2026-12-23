@@ -456,7 +456,11 @@ export function BuilderShell({
           >
             <ReadyFieldset className="flex flex-col gap-(--rhythm-lg)">
               {activeTab === "edit" && (
-                <MobileSectionNav sections={mobileNavSections} onSelect={jumpToSection} />
+                <MobileSectionNav
+                  label={labels.jumpToSection}
+                  sections={mobileNavSections}
+                  onSelect={jumpToSection}
+                />
               )}
               {activeTab === "customize" && (
                 <CustomizePanel

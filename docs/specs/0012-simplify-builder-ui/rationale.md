@@ -41,6 +41,10 @@ For the messages, keys in the schema keep one schema for browser and server and 
 
 For the cards, paging was already off, so the remaining cost is the fit work and the render itself; lazy mounting removes both for cards off screen. A static image thumbnail would be cheaper still, but it needs a server render pipeline and blob storage, which is a feature, not a quality fix.
 
+### Amendment: two row phone header (2026-12-23, slice 7)
+
+The first AC-8 assumed the icon link alone would clear the Edit tab. Measured on a production build at 320 px, the tab group by itself (Edit, Preview, Customize, More) needs 268 px in en, 312 px in fr, 316 px in es and 367 px in ro, against 272 px of room. So the tabs overflowed in three locales with no link at all. Options weighed: two rows below `sm` (chosen by the owner), one compact row with shorter es, fr and ro labels (a copy change that still might not fit), or narrowing the AC to en only (leaves a known overflow). Two rows fit every locale without touching copy, and change nothing from `sm` up. The layout shift test also gained the chunk hold, because without it the old code passed.
+
 ## Evidence: file map (2026-12-23)
 
 - `template-styles.ts`: shared blocks at lines 22 to 99, `TEMPLATE_CSS` at 120 to 847 (16 blocks), cache and scoping at 848 to 882, `COVER_LETTER_CSS` at 884 to 903. Imported only by `resume-preview.tsx` and `cover-letter-preview.tsx`.

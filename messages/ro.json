@@ -124,6 +124,7 @@
   },
   "Builder": {
     "myResumes": "CV-urile mele",
+    "jumpToSection": "Salt la secțiune",
     "untitled": "Fără titlu",
     "renameAriaLabel": "Redenumește {name}",
     "documentNameAriaLabel": "Numele documentului",

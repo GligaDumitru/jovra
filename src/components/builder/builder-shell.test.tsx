@@ -177,6 +177,7 @@ import {
 
 const labels: BuilderLabels = {
   myResumes: "My resumes",
+  jumpToSection: "Jump to section",
   untitled: "Untitled",
   renameAriaLabel: "Rename {name}",
   documentNameAriaLabel: "Document name",
