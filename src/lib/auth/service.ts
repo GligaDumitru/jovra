@@ -62,7 +62,7 @@ export async function registerUser(input: RegisterInput) {
     // Roll back — an unverifiable account with no way to resend the email
     // is a dead end, so let the user retry registration cleanly instead.
     await UserModel.deleteOne({ _id: user._id });
-    console.error("Failed to send verification email during registration", error);
+    console.error("Failed to send verification email during registration", errorName(error));
     return {
       error: "We couldn't send the verification email. Please try again in a moment." as const,
       code: "email_delivery_failed" as const,
@@ -72,25 +72,42 @@ export async function registerUser(input: RegisterInput) {
   return { success: true as const };
 }
 
-// Every token below is claimed by the same query that matches it, so of two
+// Never the error object: a delivery error can quote an email address, and
+// the logs must not hold one (spec 0011, AC-6).
+function errorName(error: unknown) {
+  return error instanceof Error ? error.name : "unknown";
+}
+
+type TokenField =
+  "emailVerificationToken" | "passwordResetToken" | "onboardingClaimToken" | "loginLinkToken";
+
+// Every token is claimed by the same query that matches it, so of two
 // requests arriving at once with one token, only one gets the account. The
 // cost is that a failure right after the claim means asking for a new link.
+// Matches `<field>Hash` while `<field>ExpiresAt` is still ahead, clears both
+// and applies `extraSet` in that one write, and returns the account as it
+// was before the claim (the default `new: false`), or null. Call it after
+// connectToDatabase(). Spec 0011, AC-5.
+function claimTokenField(
+  field: TokenField,
+  rawToken: string,
+  extraSet: Record<string, unknown> = {},
+) {
+  return UserModel.findOneAndUpdate(
+    {
+      [`${field}Hash`]: hashToken(rawToken),
+      [`${field}ExpiresAt`]: mongoose.trusted({ $gt: new Date() }),
+    },
+    { $set: { ...extraSet, [`${field}Hash`]: null, [`${field}ExpiresAt`]: null } },
+  );
+}
+
 export async function verifyEmailToken(token: string) {
   await connectToDatabase();
 
-  const user = await UserModel.findOneAndUpdate(
-    {
-      emailVerificationTokenHash: hashToken(token),
-      emailVerificationTokenExpiresAt: mongoose.trusted({ $gt: new Date() }),
-    },
-    {
-      $set: {
-        emailVerifiedAt: new Date(),
-        emailVerificationTokenHash: null,
-        emailVerificationTokenExpiresAt: null,
-      },
-    },
-  );
+  const user = await claimTokenField("emailVerificationToken", token, {
+    emailVerifiedAt: new Date(),
+  });
 
   if (!user) {
     return { success: false as const };
@@ -125,7 +142,7 @@ export async function requestPasswordReset(email: string) {
   } catch (error) {
     // Never let a delivery failure leak account existence via a thrown
     // error — log it and resolve the same way as the "no such user" path.
-    console.error("Failed to send password reset email", error);
+    console.error("Failed to send password reset email", errorName(error));
   }
 }
 
@@ -136,13 +153,7 @@ export async function resetPassword(input: ResetPasswordInput) {
   await connectToDatabase();
 
   // The account as it was before the claim.
-  const user = await UserModel.findOneAndUpdate(
-    {
-      passwordResetTokenHash: hashToken(input.token),
-      passwordResetTokenExpiresAt: mongoose.trusted({ $gt: new Date() }),
-    },
-    { $set: { passwordResetTokenHash: null, passwordResetTokenExpiresAt: null } },
-  );
+  const user = await claimTokenField("passwordResetToken", input.token);
 
   if (!user) {
     return { error: "Invalid or expired reset link." as const };
@@ -252,7 +263,7 @@ export async function requestLoginLink(email: string) {
   } catch (error) {
     // Same non-throwing pattern as requestPasswordReset — never let a
     // delivery failure leak anything beyond the generic client message.
-    console.error("Failed to send login link email", error);
+    console.error("Failed to send login link email", errorName(error));
   }
 
   return { sent: true as const };
@@ -298,15 +309,7 @@ export async function claimEmail(email: string, name: string) {
 export async function consumeOnboardingClaimToken(token: string) {
   await connectToDatabase();
 
-  const user = await UserModel.findOneAndUpdate(
-    {
-      onboardingClaimTokenHash: hashToken(token),
-      onboardingClaimTokenExpiresAt: mongoose.trusted({ $gt: new Date() }),
-    },
-    {
-      $set: { onboardingClaimTokenHash: null, onboardingClaimTokenExpiresAt: null },
-    },
-  );
+  const user = await claimTokenField("onboardingClaimToken", token);
 
   if (!user) {
     return { error: "Invalid or expired onboarding claim." as const };
@@ -318,13 +321,7 @@ export async function consumeOnboardingClaimToken(token: string) {
 export async function verifyLoginLinkToken(token: string) {
   await connectToDatabase();
 
-  const user = await UserModel.findOneAndUpdate(
-    {
-      loginLinkTokenHash: hashToken(token),
-      loginLinkTokenExpiresAt: mongoose.trusted({ $gt: new Date() }),
-    },
-    { $set: { loginLinkTokenHash: null, loginLinkTokenExpiresAt: null } },
-  );
+  const user = await claimTokenField("loginLinkToken", token);
 
   if (!user) {
     return { error: "Invalid or expired link." as const };

@@ -536,7 +536,9 @@ describe("consumeOnboardingClaimToken", () => {
 
     const result = await consumeOnboardingClaimToken("nope");
 
-    expect(result).toEqual({ error: "Invalid or expired onboarding claim." });
+    expect(result).toEqual({
+      error: "Invalid or expired onboarding claim.",
+    });
   });
 
   it("matches on the token hash and expiry and clears both in the same query", async () => {
@@ -659,5 +661,127 @@ describe("linkGithubAccount", () => {
       EXPIRED,
     );
     expect(refundAccountAttempt).toHaveBeenCalledWith("a@b.com");
+  });
+});
+
+// Spec 0011, AC-6: a delivery error can quote the address it failed on; the
+// three email failure logs keep only the error's name.
+describe("email failure logs", () => {
+  const leaky = () => new TypeError("could not deliver to a@b.com");
+
+  function expectNoAddressLogged(consoleError: ReturnType<typeof vi.spyOn>) {
+    expect(consoleError).toHaveBeenCalledTimes(1);
+    expect(consoleError.mock.calls[0][1]).toBe("TypeError");
+    expect(JSON.stringify(consoleError.mock.calls)).not.toContain("a@b.com");
+    consoleError.mockRestore();
+  }
+
+  it("registration logs the error name only", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(UserModel.findOne).mockReturnValue(queryMock(null) as never);
+    vi.mocked(UserModel.create).mockResolvedValue({ _id: "new-id" } as never);
+    vi.mocked(sendVerificationEmail).mockRejectedValueOnce(leaky());
+
+    await registerUser({ email: "a@b.com", name: "Ada", password: "long-enough" });
+
+    expectNoAddressLogged(consoleError);
+  });
+
+  it("a password reset request logs the error name only", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    const user = { save: vi.fn().mockResolvedValue(undefined) };
+    vi.mocked(UserModel.findOne).mockResolvedValue(user as never);
+    vi.mocked(sendPasswordResetEmail).mockRejectedValueOnce(leaky());
+
+    await requestPasswordReset("a@b.com");
+
+    expectNoAddressLogged(consoleError);
+  });
+
+  it("a login link request logs the error name only", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    const user = { loginLinkLastSentAt: null, save: vi.fn().mockResolvedValue(undefined) };
+    vi.mocked(UserModel.findOne).mockResolvedValue(user as never);
+    vi.mocked(sendLoginLinkEmail).mockRejectedValueOnce(leaky());
+
+    await requestLoginLink("a@b.com");
+
+    expectNoAddressLogged(consoleError);
+  });
+
+  it("logs 'unknown' for a thrown value that is not an Error", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    const user = { save: vi.fn().mockResolvedValue(undefined) };
+    vi.mocked(UserModel.findOne).mockResolvedValue(user as never);
+    vi.mocked(sendPasswordResetEmail).mockRejectedValueOnce("a@b.com bounced");
+
+    await requestPasswordReset("a@b.com");
+
+    expect(consoleError.mock.calls[0][1]).toBe("unknown");
+    expect(JSON.stringify(consoleError.mock.calls)).not.toContain("a@b.com");
+    consoleError.mockRestore();
+  });
+});
+
+// Spec 0011, AC-5: every claim is one findOneAndUpdate that matches the hash
+// and a live expiry, clears both fields, and hands back the pre claim account.
+describe("token claims", () => {
+  const claims = [
+    ["emailVerificationToken", () => verifyEmailToken("raw-token")],
+    ["passwordResetToken", () => resetPassword({ token: "raw-token", password: "long-enough" })],
+    ["onboardingClaimToken", () => consumeOnboardingClaimToken("raw-token")],
+    ["loginLinkToken", () => verifyLoginLinkToken("raw-token")],
+  ] as const;
+
+  it.each(claims)("%s: claims in one write and reads nothing first", async (field, run) => {
+    vi.mocked(UserModel.findOneAndUpdate).mockResolvedValue(null as never);
+
+    await run();
+
+    expect(UserModel.findOneAndUpdate).toHaveBeenCalledTimes(1);
+    const [filter, update, options] = vi.mocked(UserModel.findOneAndUpdate).mock.calls[0];
+    expect(filter).toEqual({
+      [`${field}Hash`]: hashToken("raw-token"),
+      [`${field}ExpiresAt`]: mongoose.trusted({ $gt: expect.any(Date) }),
+    });
+    expect(update).toMatchObject({ $set: { [`${field}Hash`]: null, [`${field}ExpiresAt`]: null } });
+    // The default `new: false`: the caller sees the account before the claim.
+    expect(options).toBeUndefined();
+    expect(UserModel.findOne).not.toHaveBeenCalled();
+    expect(UserModel.updateOne).not.toHaveBeenCalled();
+  });
+
+  it("an expired or already used token matches nothing and claims nothing", async () => {
+    vi.mocked(UserModel.findOneAndUpdate).mockResolvedValue(null as never);
+    expect(await verifyEmailToken("used")).toEqual({ success: false });
+    const [filter] = vi.mocked(UserModel.findOneAndUpdate).mock.calls[0];
+    // The expiry is a live bound at call time, so an expired token never matches.
+    const bound = (filter as unknown as { emailVerificationTokenExpiresAt: { $gt: Date } })
+      .emailVerificationTokenExpiresAt.$gt;
+    expect(bound.getTime()).toBeLessThanOrEqual(Date.now());
+  });
+
+  it("applies the extra fields in the same write as the clear", async () => {
+    vi.mocked(UserModel.findOneAndUpdate).mockResolvedValue({ _id: "u1" } as never);
+    await verifyEmailToken("raw-token");
+    const [, update] = vi.mocked(UserModel.findOneAndUpdate).mock.calls[0];
+    expect(update).toEqual({
+      $set: {
+        emailVerifiedAt: expect.any(Date),
+        emailVerificationTokenHash: null,
+        emailVerificationTokenExpiresAt: null,
+      },
+    });
+  });
+
+  it("two parallel claims of one token: only the first gets the account", async () => {
+    vi.mocked(UserModel.findOneAndUpdate)
+      .mockResolvedValueOnce({ _id: "u1" } as never)
+      .mockResolvedValueOnce(null as never);
+    const [first, second] = await Promise.all([
+      verifyEmailToken("raw-token"),
+      verifyEmailToken("raw-token"),
+    ]);
+    expect([first, second]).toEqual([{ success: true }, { success: false }]);
   });
 });
