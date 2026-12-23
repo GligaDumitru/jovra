@@ -128,7 +128,14 @@ test("importing a real resume PDF creates a new resume with the extracted conten
   // and the one certification as its own custom section.
   await expect(page.getByLabel("Full name")).toHaveValue(/Jordan/);
   await expect(page.getByText("Northwind Analytics").first()).toBeVisible();
-  await expect(page.getByText(/Certified Usability Analyst|Certifications/).first()).toBeVisible();
+  // Visible matches only: the mobile section nav repeats every section title
+  // in the desktop DOM too, hidden by `lg:hidden` (spec 0012, AC-8).
+  await expect(
+    page
+      .getByText(/Certified Usability Analyst|Certifications/)
+      .filter({ visible: true })
+      .first(),
+  ).toBeVisible();
 
   // The fixture's employment descriptions are real bullet lists — the
   // extraction must preserve that as real <li> markup (rendered rich

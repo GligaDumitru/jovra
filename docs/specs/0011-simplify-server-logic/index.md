@@ -128,6 +128,6 @@ Tracer Bullet: each slice is one pull request through one module, green on the f
 
 ## Follow-up
 
-- [ ] Zod form messages ("Keep it under N characters", "Give it a name", "End date can't be before the start date") are still English; they render in the browser forms, so translate them with section 12 (builder UI).
+- [x] Zod form messages ("Keep it under N characters", "Give it a name", "End date can't be before the start date") are still English; they render in the browser forms, so translate them with section 12 (builder UI). Done in spec 0012 slice 6 (#247).
 - [ ] Other action files (`ai.ts`, `photo.ts`, `resume-import.ts`, `locale.ts`) were not checked for hardcoded text; the AC-10 guard could widen to all of `src/app/actions/` later.
 - [ ] Have a native speaker skim the es/fr/ro drafts from slice 5.

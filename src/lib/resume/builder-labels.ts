@@ -18,6 +18,7 @@ export async function getBuilderLabels() {
   return {
     myResumes: b("myResumes"),
     untitled: b("untitled"),
+    jumpToSection: b("jumpToSection"),
     // .raw(), not b() — carries a {name} placeholder resolved client-side
     // via formatMessage(), since b() alone would error on the missing arg.
     renameAriaLabel: b.raw("renameAriaLabel"),

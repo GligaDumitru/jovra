@@ -124,6 +124,7 @@
   },
   "Builder": {
     "myResumes": "Mis currículums",
+    "jumpToSection": "Ir a la sección",
     "untitled": "Sin título",
     "renameAriaLabel": "Renombrar {name}",
     "documentNameAriaLabel": "Nombre del documento",

@@ -20,6 +20,7 @@ import { TEST_VALIDATION_LABELS } from "@/lib/test/validation-labels";
 
 const labels: BuilderLabels = {
   myResumes: "My resumes",
+  jumpToSection: "Jump to section",
   untitled: "Untitled",
   renameAriaLabel: "Rename {name}",
   documentNameAriaLabel: "Document name",
@@ -104,7 +105,7 @@ describe("BuilderHeaderBar", () => {
         onToggleAllCollapsed={vi.fn()}
       />,
     );
-    expect(screen.queryByText("My resumes")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "My resumes" })).not.toBeInTheDocument();
   });
 
   it("shows the 'My resumes' link when a resumeId is present", () => {
@@ -118,7 +119,24 @@ describe("BuilderHeaderBar", () => {
         />
       </ResumeIdProvider>,
     );
-    expect(screen.getByText("My resumes")).toHaveAttribute("href", "/dashboard");
+    expect(screen.getByRole("link", { name: "My resumes" })).toHaveAttribute("href", "/dashboard");
+  });
+
+  it("shows the 'My resumes' link as an icon below sm, keeping its name through aria-label", () => {
+    render(
+      <ResumeIdProvider resumeId="r1">
+        <BuilderHeaderBar
+          labels={labels}
+          initialName="x"
+          allCollapsed={false}
+          onToggleAllCollapsed={vi.fn()}
+        />
+      </ResumeIdProvider>,
+    );
+    const link = screen.getByRole("link", { name: "My resumes" });
+    expect(link).toHaveAttribute("aria-label", "My resumes");
+    expect(link.querySelector("svg")).toHaveClass("sm:hidden");
+    expect(screen.getByText("My resumes")).toHaveClass("hidden", "sm:inline");
   });
 
   it("clicking the name switches it into an editable input", async () => {
