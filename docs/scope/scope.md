@@ -262,14 +262,14 @@ Clarity and consistency in the largest server modules (`src/lib/resume/service.t
 **Spec:** [0011](../specs/0011-simplify-server-logic/index.md) · code in `src/lib/resume/service.ts`, `src/app/actions/resume.ts`, `src/app/actions/auth.ts`, `src/lib/auth/service.ts`, `src/lib/validations/resume.ts`, `src/lib/resume/index-plan.ts`, `scripts/db/resume-indexes.ts`, `messages/`
 
 - [x] Design it (spec): `/architect quality server logic`
-- [ ] Build it: `/develop quality server logic`
+- [x] Build it: `/develop quality server logic`
   - [x] Resume service: one cookie read, one owned resume lookup, shared share link step (AC-1, AC-2) (1,068 → 1,079 lines: the share link step and cookie read folded in, two doc comments added)
   - [x] Resume actions: one save helper, toggle message fix (AC-1, AC-3, AC-4) (812 → 697 lines)
   - [x] Auth service: one token claim helper, email logs name only (AC-1, AC-5, AC-6) (493 → 490 lines)
   - [x] Validations and index script: shared date refine, tombstone TTL index named and managed (AC-1, AC-7, AC-8)
   - [x] Translated errors: key table, shared test mock, catalogs, guard (AC-1, AC-9, AC-10)
-- [ ] Verify it: `/check verify quality server logic`
-- [ ] Test it: `/test quality server logic`
+- [x] Verify it: `/check verify quality server logic`
+- [x] Test it: `/test quality server logic`
 - [ ] Review it (fresh model): `/check review quality server logic`
 - [ ] Document it: `/document quality server logic`
 

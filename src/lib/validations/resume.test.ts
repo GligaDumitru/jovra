@@ -617,3 +617,38 @@ describe("findOverCapHtmlField", () => {
     expect(findOverCapHtmlField("text")).toBeNull();
   });
 });
+
+// Spec 0011, AC-7: employment and education share one end date check, with
+// the same message on the same field.
+describe.each([
+  ["employment", employmentEntrySchema, defaultEmploymentEntry],
+  ["education", educationEntrySchema, defaultEducationEntry],
+] as const)("the shared end date check on %s", (_, schema, defaults) => {
+  it("names endDate with the one message", () => {
+    const result = schema.safeParse({
+      id: "1",
+      ...defaults,
+      startDate: "2023-06",
+      endDate: "2023-01",
+    });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues).toEqual([
+      expect.objectContaining({
+        path: ["endDate"],
+        message: "End date can't be before the start date",
+      }),
+    ]);
+  });
+
+  it("passes a current entry, a blank date, and an end on or after the start", () => {
+    for (const dates of [
+      { current: true, startDate: "2023-06", endDate: "2020-01" },
+      { startDate: "", endDate: "2020-01" },
+      { startDate: "2023-06", endDate: "" },
+      { startDate: "2023-06", endDate: "2023-06" },
+      { startDate: "2023-01", endDate: "2023-06" },
+    ]) {
+      expect(schema.safeParse({ id: "1", ...defaults, ...dates }).success).toBe(true);
+    }
+  });
+});
