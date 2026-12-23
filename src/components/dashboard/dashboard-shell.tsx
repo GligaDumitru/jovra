@@ -61,7 +61,7 @@ export type DashboardResumeItem = {
 // navigator.language) whenever they don't happen to agree. That mismatch
 // is exactly what a hydration error is: the server renders "25 Sept", the
 // browser re-renders "Sep 25", React sees the text disagree and discards
-// the whole subtree. Same reasoning resume-preview.tsx's own
+// the whole subtree. Same reasoning src/lib/resume/format.ts's
 // formatMonthYear already avoids by never calling toLocaleDateString at
 // all — this fixes it the more minimal way (pin the locale) since this
 // call only needs a short display date, not full i18n.

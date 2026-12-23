@@ -1,12 +1,21 @@
 "use client";
 
-import { type CSSProperties, memo, useEffect, useMemo, useRef } from "react";
+import {
+  type CSSProperties,
+  Fragment,
+  memo,
+  type ReactNode,
+  useEffect,
+  useMemo,
+  useRef,
+} from "react";
 
 import { CleanHtml } from "@/components/builder/clean-html";
 import { getTemplateCss } from "@/lib/pdf/template-styles";
 import { useOnePageFit } from "@/lib/pdf/use-one-page-fit";
 import { usePagedPreview } from "@/lib/pdf/use-paged-preview";
 import { FONT_FAMILY_CSS } from "@/lib/resume/fonts";
+import { dateRange, initials } from "@/lib/resume/format";
 import { TEMPLATE_METADATA } from "@/lib/resume/template-metadata";
 import type {
   CustomSectionInput,
@@ -31,57 +40,6 @@ const FONT_SIZE_SCALE: Record<NonNullable<TextSettingsInput["fontSize"]>, number
   m: 1,
   l: 1.1,
 };
-
-// "iso" is a no-op formatter — returns the value unchanged, matching how
-// resumes already rendered before this setting existed.
-function formatMonthYear(value: string, format: DateFormat): string {
-  const match = /^(\d{4})-(\d{2})$/.exec(value);
-  if (!match) {
-    return value;
-  }
-  const [, year, month] = match;
-  if (format === "numeric-slash") {
-    return `${month}/${year}`;
-  }
-  if (format === "short-month-year") {
-    const monthNames = [
-      "Jan",
-      "Feb",
-      "Mar",
-      "Apr",
-      "May",
-      "Jun",
-      "Jul",
-      "Aug",
-      "Sep",
-      "Oct",
-      "Nov",
-      "Dec",
-    ];
-    const index = Number(month) - 1;
-    return index >= 0 && index < 12 ? `${monthNames[index]} ${year}` : value;
-  }
-  return value;
-}
-
-// Fallback avatar content until a real photo exists, so the slot looks
-// intentional rather than empty.
-function initials(fullName: string): string {
-  const parts = fullName.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) {
-    return "";
-  }
-  return (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase();
-}
-
-function dateRange(start: string, end: string, current: boolean, format: DateFormat) {
-  if (!start && !end && !current) {
-    return "";
-  }
-  const formattedStart = start ? formatMonthYear(start, format) : "?";
-  const formattedEnd = current ? "Present" : end ? formatMonthYear(end, format) : "?";
-  return `${formattedStart} – ${formattedEnd}`;
-}
 
 // Two-column templates route both which loop sections land in the sidebar
 // vs. the main column, and where the name block itself sits, differently —
@@ -142,13 +100,39 @@ const TWO_COLUMN_LAYOUT: Partial<
   },
 };
 
+// The pieces of a resume sheet, in the order a one column template stacks
+// them. Two column templates place the same blocks per column below.
+type Block = "name" | "contact" | "details" | "links" | "summary" | "sections";
+const ONE_COLUMN_BLOCKS: Block[] = ["name", "contact", "details", "links", "summary", "sections"];
+
 // data-section is inert for most templates but lets Essential's CSS route
 // each section into its own grid column without per-template branching here.
-function EmploymentSection({
+// Employment and education share one entry layout: a title · subtitle
+// line, an optional location, the date range, then the description.
+type DatedEntry = {
+  id: string;
+  startDate: string;
+  endDate: string;
+  current: boolean;
+  description: string;
+  location?: string;
+};
+
+function DatedEntrySection<T extends DatedEntry>({
+  section,
+  heading,
   items,
+  titleField,
+  subtitleField,
+  untitled,
   dateFormat,
 }: {
-  items: EmploymentEntryInput[];
+  section: "employment" | "education";
+  heading: string;
+  items: T[];
+  titleField: keyof T & string;
+  subtitleField: keyof T & string;
+  untitled: string;
   dateFormat: DateFormat;
 }) {
   if (items.length === 0) {
@@ -156,64 +140,37 @@ function EmploymentSection({
   }
 
   return (
-    <section data-section="employment">
-      <h3>Experience</h3>
-      {items.map((item) => (
-        <div key={item.id} className="entry">
-          <div className="entry-row">
-            <span className="entry-title" dir="auto">
-              {item.title || "Untitled role"}
-              {item.company && ` · ${item.company}`}
-            </span>
-            {/* Hidden by default so other templates render unaffected;
-            only professional (matches the reference PDF) shows it. */}
-            {item.location && (
-              <span className="entry-location" dir="auto">
-                {item.location}
+    <section data-section={section}>
+      <h3>{heading}</h3>
+      {items.map((item) => {
+        const title = item[titleField] as string;
+        const subtitle = item[subtitleField] as string;
+        return (
+          <div key={item.id} className="entry">
+            <div className="entry-row">
+              <span className="entry-title" dir="auto">
+                {title || untitled}
+                {subtitle && ` · ${subtitle}`}
               </span>
-            )}
-            <span className="entry-meta">
-              {dateRange(item.startDate, item.endDate, item.current, dateFormat)}
-            </span>
+              {/* Hidden by default so other templates render unaffected;
+              only professional (matches the reference PDF) shows it. Only
+              employment entries have a location. */}
+              {item.location && (
+                <span className="entry-location" dir="auto">
+                  {item.location}
+                </span>
+              )}
+              <span className="entry-meta">
+                {dateRange(item.startDate, item.endDate, item.current, dateFormat)}
+              </span>
+            </div>
+            {/* Cleaned on save and read on the server, and again here in the
+            browser (spec 0007, AC-8). CleanHtml sets dir="auto" so a right to
+            left bullet aligns without assuming the document's direction. */}
+            {item.description && <CleanHtml className="entry-desc" html={item.description} />}
           </div>
-          {/* Cleaned on save and read on the server, and again here in the
-          browser (spec 0007, AC-8). CleanHtml sets dir="auto" so a right to
-          left bullet aligns without assuming the document's direction. */}
-          {item.description && <CleanHtml className="entry-desc" html={item.description} />}
-        </div>
-      ))}
-    </section>
-  );
-}
-
-function EducationSection({
-  items,
-  dateFormat,
-}: {
-  items: EducationEntryInput[];
-  dateFormat: DateFormat;
-}) {
-  if (items.length === 0) {
-    return null;
-  }
-
-  return (
-    <section data-section="education">
-      <h3>Education</h3>
-      {items.map((item) => (
-        <div key={item.id} className="entry">
-          <div className="entry-row">
-            <span className="entry-title" dir="auto">
-              {item.degree || "Untitled program"}
-              {item.school && ` · ${item.school}`}
-            </span>
-            <span className="entry-meta">
-              {dateRange(item.startDate, item.endDate, item.current, dateFormat)}
-            </span>
-          </div>
-          {item.description && <CleanHtml className="entry-desc" html={item.description} />}
-        </div>
-      ))}
+        );
+      })}
     </section>
   );
 }
@@ -644,10 +601,32 @@ function ResumePreviewImpl({
 
   function renderLoopSection(key: string) {
     if (key === "employment") {
-      return <EmploymentSection key={key} items={employment} dateFormat={dateFormat} />;
+      return (
+        <DatedEntrySection
+          key={key}
+          section="employment"
+          heading="Experience"
+          items={employment}
+          titleField="title"
+          subtitleField="company"
+          untitled="Untitled role"
+          dateFormat={dateFormat}
+        />
+      );
     }
     if (key === "education") {
-      return <EducationSection key={key} items={education} dateFormat={dateFormat} />;
+      return (
+        <DatedEntrySection
+          key={key}
+          section="education"
+          heading="Education"
+          items={education}
+          titleField="degree"
+          subtitleField="school"
+          untitled="Untitled program"
+          dateFormat={dateFormat}
+        />
+      );
     }
     if (key === "skills") {
       return <SkillsSection key={key} items={skills} showLevel={skillsShowLevel} />;
@@ -666,6 +645,29 @@ function ResumePreviewImpl({
     return null;
   }
 
+  // The one list of blocks both layouts draw from; each layout only picks
+  // the order (and, for two columns, the column). "sections" is the
+  // ordered loop sections that layout passes in.
+  const blocks: Record<Exclude<Block, "sections">, ReactNode> = {
+    name: nameBlock,
+    contact: contactBlock,
+    details: <DetailFieldsSection personalDetails={personalDetails} />,
+    links: <LinksListSection items={links} />,
+    summary: summaryBlock,
+  };
+
+  function placeBlocks(order: Block[], sectionKeys: string[] = []) {
+    return order.map((block) => (
+      <Fragment key={block}>
+        {block === "sections" ? sectionKeys.map(renderLoopSection) : blocks[block]}
+      </Fragment>
+    ));
+  }
+
+  function namePlacedIn(spot: "span" | "sidebar" | "main"): Block[] {
+    return layout?.nameBlockPlacement === spot ? ["name"] : [];
+  }
+
   const sheet = (
     <div
       className="resume-sheet"
@@ -679,29 +681,22 @@ function ResumePreviewImpl({
       <style>{getTemplateCss(templateId)}</style>
       {isTwoColumnTemplate ? (
         <>
-          {layout?.nameBlockPlacement === "span" && nameBlock}
+          {placeBlocks(namePlacedIn("span"))}
           <div className="sidebar-stack" ref={sidebarStackRef}>
-            {layout?.nameBlockPlacement === "sidebar" && nameBlock}
-            {contactBlock}
-            <DetailFieldsSection personalDetails={personalDetails} />
-            <LinksListSection items={links} />
-            {orderedKeys.filter(isSidebarLoopKey).map(renderLoopSection)}
+            {placeBlocks(
+              [...namePlacedIn("sidebar"), "contact", "details", "links", "sections"],
+              orderedKeys.filter(isSidebarLoopKey),
+            )}
           </div>
           <div className="main-stack" ref={mainStackRef}>
-            {layout?.nameBlockPlacement === "main" && nameBlock}
-            {summaryBlock}
-            {orderedKeys.filter((key) => !isSidebarLoopKey(key)).map(renderLoopSection)}
+            {placeBlocks(
+              [...namePlacedIn("main"), "summary", "sections"],
+              orderedKeys.filter((key) => !isSidebarLoopKey(key)),
+            )}
           </div>
         </>
       ) : (
-        <>
-          {nameBlock}
-          {contactBlock}
-          <DetailFieldsSection personalDetails={personalDetails} />
-          <LinksListSection items={links} />
-          {summaryBlock}
-          {orderedKeys.map(renderLoopSection)}
-        </>
+        placeBlocks(ONE_COLUMN_BLOCKS, orderedKeys)
       )}
     </div>
   );
