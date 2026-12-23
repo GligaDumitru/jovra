@@ -9,26 +9,26 @@ _These are recommendations to keep the audit orderly, not requirements. Skip any
 
 ## At a glance
 
-| #   | Feature                                         | Phase       | Status      |
-| --- | ----------------------------------------------- | ----------- | ----------- |
-| A   | Accounts and sign in                            | Existing    | existing    |
-| B   | Resume and cover letter builder                 | Existing    | existing    |
-| C   | Export (PDF, DOCX) and sharing                  | Existing    | existing    |
-| D   | Import, photo upload, AI tools                  | Existing    | existing    |
-| E   | Dashboard, onboarding, marketing, i18n          | Existing    | existing    |
-| 1   | Audit baseline and safety net                   | Foundation  | done        |
-| 2   | Security: auth and sessions                     | Security    | done        |
-| 3   | Security: resume data access and server actions | Security    | done        |
-| 4   | Security: user HTML, rich text, validation      | Security    | done        |
-| 5   | Security: uploads, import, photo                | Security    | done        |
-| 6   | Security: export pipeline                       | Security    | done        |
-| 7   | Security: AI features                           | Security    | done        |
-| 8   | Security: HTTP surface, config, dependencies    | Security    | done        |
-| 9   | Performance: server and data                    | Performance | done        |
-| 10  | Performance: client and bundle                  | Performance | done        |
-| 11  | Quality: server logic                           | Quality     | done        |
-| 12  | Quality: builder UI and preview                 | Quality     | in-progress |
-| 13  | Quality: remaining UI                           | Quality     | planned     |
+| #   | Feature                                         | Phase       | Status   |
+| --- | ----------------------------------------------- | ----------- | -------- |
+| A   | Accounts and sign in                            | Existing    | existing |
+| B   | Resume and cover letter builder                 | Existing    | existing |
+| C   | Export (PDF, DOCX) and sharing                  | Existing    | existing |
+| D   | Import, photo upload, AI tools                  | Existing    | existing |
+| E   | Dashboard, onboarding, marketing, i18n          | Existing    | existing |
+| 1   | Audit baseline and safety net                   | Foundation  | done     |
+| 2   | Security: auth and sessions                     | Security    | done     |
+| 3   | Security: resume data access and server actions | Security    | done     |
+| 4   | Security: user HTML, rich text, validation      | Security    | done     |
+| 5   | Security: uploads, import, photo                | Security    | done     |
+| 6   | Security: export pipeline                       | Security    | done     |
+| 7   | Security: AI features                           | Security    | done     |
+| 8   | Security: HTTP surface, config, dependencies    | Security    | done     |
+| 9   | Performance: server and data                    | Performance | done     |
+| 10  | Performance: client and bundle                  | Performance | done     |
+| 11  | Quality: server logic                           | Quality     | done     |
+| 12  | Quality: builder UI and preview                 | Quality     | done     |
+| 13  | Quality: remaining UI                           | Quality     | planned  |
 
 ## Already built (context)
 
@@ -273,7 +273,7 @@ Clarity and consistency in the largest server modules (`src/lib/resume/service.t
 - [x] Review it (fresh model): `/check review quality server logic`
 - [x] Document it: `/document quality server logic`
 
-### 12. Quality: builder UI and preview · in-progress
+### 12. Quality: builder UI and preview · done
 
 The builder shell, preview, forms and PDF template styles (the biggest client files), simplified for clarity with behavior unchanged. Includes a click on "Add link" that is lost when it lands just as the builder starts up (found 2026-12-15).
 Also fixes typing before startup, English only form messages, the mobile builder header overlap and nav shift, and lighter dashboard cards (F4).
@@ -281,7 +281,7 @@ Also fixes typing before startup, English only form messages, the mobile builder
 **Spec:** [0012](../specs/0012-simplify-builder-ui/index.md) · code in `src/components/builder/`, `src/components/dashboard/dashboard-shell.tsx`, `src/lib/pdf/template-styles.ts`, `src/lib/validations/resume.ts`, `src/lib/resume/`, `src/lib/hooks/`, `src/lib/i18n/`, `messages/`, `e2e/`
 
 - [x] Design it (spec): `/architect quality builder ui`
-- [ ] Build it: `/develop quality builder ui`
+- [x] Build it: `/develop quality builder ui`
   - [x] Forms: `useEntryList` and `RemovedEntryRow` (AC-1, AC-2)
   - [x] Shell: section table, collapse hook, one reorder function (AC-1, AC-3)
   - [x] Preview: format helpers moved, dated sections merged, one block list (AC-1, AC-4)
@@ -290,11 +290,11 @@ Also fixes typing before startup, English only form messages, the mobile builder
   - [x] Form messages: `Validation` keys, `fieldError`, rename action (AC-1, AC-7)
   - [x] Mobile: icon link, CSS hidden nav, layout shift e2e (AC-1, AC-8). Below `sm` the header wraps in two rows (owner pick 2026-12-23: the tabs alone overflowed 320px in es, fr, ro)
   - [x] Dashboard cards: lazy mount (AC-1, AC-9)
-  - [ ] Close out: full suites, `baseline:compare`, throttled verify (AC-10)
-- [ ] Verify it: `/check verify quality builder ui`
-- [ ] Test it: `/test quality builder ui`
-- [ ] Review it (fresh model): `/check review quality builder ui`
-- [ ] Document it: `/document quality builder ui`
+  - [x] Close out: full suites, `baseline:compare`, throttled verify (AC-10) (2026-12-23 on `main` at `4b01afd`: CI 51416528239 green, build, e2e and visual; `baseline:compare` 0 fail, 0 warn, 29 pass; builder JS 486,016 → 357,433 B, typing p90 full name 16 ms, description 32 ms, coverage 96.21/91.76; the throttled AC-6 pass ran in `/check verify`)
+- [x] Verify it: `/check verify quality builder ui` (2026-12-23, PASS on a production build of `4b01afd`: AC-6 by hand on Slow 3G, locked 8 s with saved values shown, early typing and an early "Add link" click kept out, then one row added; cover letter locked too; AC-7 French full name and rename messages; AC-8 ro 320 px; AC-9 off screen card mounts on scroll)
+- [x] Test it: `/test quality builder ui` (2026-12-23: gap audit over slices 1 to 8; added server HTML tests for employment, education and the custom section editor (AC-6), suite 2865 pass)
+- [x] Review it (fresh model): `/check review quality builder ui` (2026-12-23, Sonnet, Approve with nits; both majors are owner decisions in AC-6 and AC-7, see `docs/reviews/2026-12-23-spec-0012-builder-ui.md`)
+- [x] Document it: `/document quality builder ui`
 
 ### 13. Quality: remaining UI · needs a decision
 

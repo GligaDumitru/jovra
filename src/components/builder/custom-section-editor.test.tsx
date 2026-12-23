@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/app/actions/resume", () => ({
@@ -36,6 +37,30 @@ function makeSection(overrides: Partial<CustomSectionInput> = {}): CustomSection
 }
 
 describe("CustomSectionEditor", () => {
+  it("puts the title and every saved item field into the server HTML before startup (spec 0012, AC-6)", () => {
+    const html = renderToString(
+      <CustomSectionEditor
+        editorLoadFailedLabel="Load failed"
+        value={makeSection({
+          items: [
+            {
+              id: "i1",
+              heading: "AWS Certified",
+              subheading: "Amazon",
+              dateRange: "2023",
+              description: "",
+            },
+          ],
+        })}
+        onValuesChange={vi.fn()}
+        onRemove={vi.fn()}
+      />,
+    );
+    for (const saved of ["Certifications", "AWS Certified", "Amazon", "2023"]) {
+      expect(html).toContain(`value="${saved}"`);
+    }
+  });
+
   it("renders the section title input", () => {
     render(
       <CustomSectionEditor

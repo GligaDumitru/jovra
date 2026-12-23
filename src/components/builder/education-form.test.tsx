@@ -2,6 +2,7 @@
 import { TEST_VALIDATION_LABELS } from "@/lib/test/validation-labels";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/app/actions/resume", () => ({
@@ -46,6 +47,20 @@ function makeEntry(overrides: Partial<EducationEntryInput> = {}): EducationEntry
 }
 
 describe("EducationForm", () => {
+  it("puts every saved field into the server HTML before startup (spec 0012, AC-6)", () => {
+    const html = renderToString(
+      <EducationForm
+        editorLoadFailedLabel="Load failed"
+        validationLabels={TEST_VALIDATION_LABELS}
+        defaultValues={[makeEntry()]}
+        onValuesChange={vi.fn()}
+      />,
+    );
+    for (const saved of ["MIT", "BSc", "CS", "2016-09", "2020-05"]) {
+      expect(html).toContain(`value="${saved}"`);
+    }
+  });
+
   it("renders an entry summarized by degree/school and date range", () => {
     render(
       <EducationForm

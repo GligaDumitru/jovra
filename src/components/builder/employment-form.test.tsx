@@ -2,6 +2,7 @@
 import { TEST_VALIDATION_LABELS } from "@/lib/test/validation-labels";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/app/actions/resume", () => ({
@@ -57,6 +58,20 @@ function makeEntry(overrides: Partial<EmploymentEntryInput> = {}): EmploymentEnt
 }
 
 describe("EmploymentForm", () => {
+  it("puts every saved field into the server HTML before startup (spec 0012, AC-6)", () => {
+    const html = renderToString(
+      <EmploymentForm
+        editorLoadFailedLabel="Load failed"
+        validationLabels={TEST_VALIDATION_LABELS}
+        defaultValues={[makeEntry({ location: "Berlin" })]}
+        onValuesChange={vi.fn()}
+      />,
+    );
+    for (const saved of ["Acme", "Engineer", "Berlin", "2020-01", "2022-01"]) {
+      expect(html).toContain(`value="${saved}"`);
+    }
+  });
+
   it("summarizes an entry by title at company and date range", () => {
     render(
       <EmploymentForm
