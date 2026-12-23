@@ -945,12 +945,16 @@ describe("hostile arguments", () => {
     expect(saveResumeSection).not.toHaveBeenCalled();
   });
 
+  // Spec 0011, AC-4: a bad flag is invalid input, not a missing resume.
   it("refuses a non boolean show level flag", async () => {
     expect(await saveSkillsShowLevelAction("false" as never, resumeId)).toEqual({
-      error: "That resume could no longer be found.",
+      error: "Check the form for errors.",
     });
     expect(await saveLanguagesShowLevelAction({ $ne: false } as never, resumeId)).toEqual({
-      error: "That resume could no longer be found.",
+      error: "Check the form for errors.",
+    });
+    expect(await saveSkillsShowLevelAction("yes" as never, resumeId)).toEqual({
+      error: "Check the form for errors.",
     });
     expect(saveResumeSection).not.toHaveBeenCalled();
   });

@@ -87,6 +87,7 @@ export type SaveResult = { error?: string; updatedAt?: string; conflict?: boolea
 // A bad argument gets the action's normal error result, never a throw.
 const NOT_FOUND = "That resume could no longer be found.";
 const TOO_MANY_REQUESTS = "Too many requests. Try again in a little while.";
+const INVALID_FORM = "Check the form for errors.";
 
 // saveResumeSection with both of its refusals as this file's error result:
 // no resume the caller may write to, and an anon caller whose new draft the
@@ -136,6 +137,66 @@ function parseSaveTarget(resumeId: unknown, expectedUpdatedAt?: unknown) {
   return parsed.success ? parsed.data : null;
 }
 
+function hasOverCapHtml(data: unknown): boolean {
+  return findOverCapHtmlField(data) !== null;
+}
+
+type SaveOptions<T> = {
+  schema: z.ZodType<T>;
+  // The parsed input as the fields saveResumeSection writes.
+  toUpdate: (data: T) => ResumeSectionUpdate;
+  // A string is the action's generic message, replaced by the section cap
+  // message when a list is over its cap; a function picks its own.
+  invalid: string | ((error: z.ZodError) => string);
+  // Only for actions with HTML (or capped plain text) fields.
+  overHtmlCap?: (data: T) => boolean;
+  // A single value saved per click (template, accent color, name, level
+  // toggles): last write wins, so no stale write check and no `conflict`.
+  direct?: boolean;
+};
+
+// The one save path every save action goes through (spec 0011, AC-3):
+// the save target, the input, the section cap and HTML cap messages, the
+// write, and the result. Each step returns the action's error result on a
+// bad argument and never throws for one.
+async function saveParsed<T>(
+  input: unknown,
+  resumeId: unknown,
+  expectedUpdatedAt: unknown,
+  { schema, toUpdate, invalid, overHtmlCap, direct }: SaveOptions<T>,
+): Promise<SaveResult> {
+  const target = direct ? parseSaveTarget(resumeId) : parseSaveTarget(resumeId, expectedUpdatedAt);
+  if (!target) {
+    return { error: NOT_FOUND };
+  }
+  const parsed = schema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      error:
+        typeof invalid === "string"
+          ? await invalidInputError(parsed.error, invalid)
+          : invalid(parsed.error),
+    };
+  }
+  if (overHtmlCap?.(parsed.data)) {
+    return { error: await htmlTooLongError() };
+  }
+
+  const update = toUpdate(parsed.data);
+  if (direct) {
+    const saved = await saveSection(update, target.resumeId);
+    if ("error" in saved) {
+      return saved;
+    }
+    return { updatedAt: saved.updatedAt.toISOString() };
+  }
+  const saved = await saveSection(update, target.resumeId, target.expectedUpdatedAt);
+  if ("error" in saved) {
+    return saved;
+  }
+  return { updatedAt: saved.updatedAt.toISOString(), conflict: saved.conflict };
+}
+
 // `photo` is omitted from the parse, so the autosave payload can never
 // write it — uploadPhotoAction/removePhotoAction own that field and set
 // it from what Vercel Blob returns. Two reasons this is an omit rather
@@ -154,30 +215,18 @@ export async function savePersonalDetailsAction(
   resumeId?: string,
   expectedUpdatedAt?: string,
 ): Promise<SaveResult> {
-  const target = parseSaveTarget(resumeId, expectedUpdatedAt);
-  if (!target) {
-    return { error: NOT_FOUND };
-  }
-  const parsed = personalDetailsWritableSchema.safeParse(input);
-  if (!parsed.success) {
-    return { error: "Check the form for errors." };
-  }
-  // Plain text, but capped on the server like the HTML fields (spec 0005,
-  // AC-8): the shared schema has no maximum, so the form keeps working, and
-  // the body limit is 4 MB now.
-  if (parsed.data.summary.length > HTML_FIELD_MAX) {
-    return { error: await htmlTooLongError() };
-  }
-
-  const fields = Object.fromEntries(
-    Object.entries(parsed.data).map(([key, value]) => [`personalDetails.${key}`, value]),
-  ) as ResumeSectionUpdate;
-
-  const saved = await saveSection(fields, target.resumeId, target.expectedUpdatedAt);
-  if ("error" in saved) {
-    return saved;
-  }
-  return { updatedAt: saved.updatedAt.toISOString(), conflict: saved.conflict };
+  return saveParsed(input, resumeId, expectedUpdatedAt, {
+    schema: personalDetailsWritableSchema,
+    invalid: INVALID_FORM,
+    // Plain text, but capped on the server like the HTML fields (spec 0005,
+    // AC-8): the shared schema has no maximum, so the form keeps working,
+    // and the body limit is 4 MB now.
+    overHtmlCap: (data) => data.summary.length > HTML_FIELD_MAX,
+    toUpdate: (data) =>
+      Object.fromEntries(
+        Object.entries(data).map(([key, value]) => [`personalDetails.${key}`, value]),
+      ) as ResumeSectionUpdate,
+  });
 }
 
 export async function saveLinksAction(
@@ -185,29 +234,16 @@ export async function saveLinksAction(
   resumeId?: string,
   expectedUpdatedAt?: string,
 ): Promise<SaveResult> {
-  const target = parseSaveTarget(resumeId, expectedUpdatedAt);
-  if (!target) {
-    return { error: NOT_FOUND };
-  }
-  const parsed = linksSchema.safeParse(input);
-  if (!parsed.success) {
-    return { error: await invalidInputError(parsed.error, "Check the form for errors.") };
-  }
-
-  // Clearing the legacy personalDetails.website in the same update is
-  // what retires the read-time migration in resolveLinks. Personal-detail
-  // saves no longer replace the whole subdocument (they must not touch
-  // the photo), so without this a legacy resume whose links are later all
-  // removed would have its old website reappear as a link on next read.
-  const saved = await saveSection(
-    { links: parsed.data, "personalDetails.website": "" },
-    target.resumeId,
-    target.expectedUpdatedAt,
-  );
-  if ("error" in saved) {
-    return saved;
-  }
-  return { updatedAt: saved.updatedAt.toISOString(), conflict: saved.conflict };
+  return saveParsed(input, resumeId, expectedUpdatedAt, {
+    schema: linksSchema,
+    invalid: INVALID_FORM,
+    // Clearing the legacy personalDetails.website in the same update is
+    // what retires the read-time migration in resolveLinks. Personal-detail
+    // saves no longer replace the whole subdocument (they must not touch
+    // the photo), so without this a legacy resume whose links are later all
+    // removed would have its old website reappear as a link on next read.
+    toUpdate: (links) => ({ links, "personalDetails.website": "" }),
+  });
 }
 
 export async function saveEmploymentAction(
@@ -215,29 +251,16 @@ export async function saveEmploymentAction(
   resumeId?: string,
   expectedUpdatedAt?: string,
 ): Promise<SaveResult> {
-  const target = parseSaveTarget(resumeId, expectedUpdatedAt);
-  if (!target) {
-    return { error: NOT_FOUND };
-  }
-  const parsed = employmentSchema.safeParse(input);
-  if (!parsed.success) {
-    return { error: await invalidInputError(parsed.error, "Check the form for errors.") };
-  }
-  if (findOverCapHtmlField(parsed.data)) {
-    return { error: await htmlTooLongError() };
-  }
-
-  // Description is real Tiptap HTML — sanitize at the write boundary so
-  // every reader (preview, PDF export) can trust what's in the DB.
-  const employment = parsed.data.map((entry) => ({
-    ...entry,
-    description: sanitizeHtml(entry.description),
-  }));
-  const saved = await saveSection({ employment }, target.resumeId, target.expectedUpdatedAt);
-  if ("error" in saved) {
-    return saved;
-  }
-  return { updatedAt: saved.updatedAt.toISOString(), conflict: saved.conflict };
+  return saveParsed(input, resumeId, expectedUpdatedAt, {
+    schema: employmentSchema,
+    invalid: INVALID_FORM,
+    overHtmlCap: hasOverCapHtml,
+    // Description is real Tiptap HTML — sanitize at the write boundary so
+    // every reader (preview, PDF export) can trust what's in the DB.
+    toUpdate: (data) => ({
+      employment: data.map((entry) => ({ ...entry, description: sanitizeHtml(entry.description) })),
+    }),
+  });
 }
 
 export async function saveEducationAction(
@@ -245,27 +268,14 @@ export async function saveEducationAction(
   resumeId?: string,
   expectedUpdatedAt?: string,
 ): Promise<SaveResult> {
-  const target = parseSaveTarget(resumeId, expectedUpdatedAt);
-  if (!target) {
-    return { error: NOT_FOUND };
-  }
-  const parsed = educationSchema.safeParse(input);
-  if (!parsed.success) {
-    return { error: await invalidInputError(parsed.error, "Check the form for errors.") };
-  }
-  if (findOverCapHtmlField(parsed.data)) {
-    return { error: await htmlTooLongError() };
-  }
-
-  const education = parsed.data.map((entry) => ({
-    ...entry,
-    description: sanitizeHtml(entry.description),
-  }));
-  const saved = await saveSection({ education }, target.resumeId, target.expectedUpdatedAt);
-  if ("error" in saved) {
-    return saved;
-  }
-  return { updatedAt: saved.updatedAt.toISOString(), conflict: saved.conflict };
+  return saveParsed(input, resumeId, expectedUpdatedAt, {
+    schema: educationSchema,
+    invalid: INVALID_FORM,
+    overHtmlCap: hasOverCapHtml,
+    toUpdate: (data) => ({
+      education: data.map((entry) => ({ ...entry, description: sanitizeHtml(entry.description) })),
+    }),
+  });
 }
 
 export async function saveSkillsAction(
@@ -273,25 +283,12 @@ export async function saveSkillsAction(
   resumeId?: string,
   expectedUpdatedAt?: string,
 ): Promise<SaveResult> {
-  const target = parseSaveTarget(resumeId, expectedUpdatedAt);
-  if (!target) {
-    return { error: NOT_FOUND };
-  }
-  const parsed = skillsSchema.safeParse(input);
-  if (!parsed.success) {
-    return { error: await invalidInputError(parsed.error, "Check the form for errors.") };
-  }
-
   try {
-    const saved = await saveSection(
-      { skills: parsed.data },
-      target.resumeId,
-      target.expectedUpdatedAt,
-    );
-    if ("error" in saved) {
-      return saved;
-    }
-    return { updatedAt: saved.updatedAt.toISOString(), conflict: saved.conflict };
+    return await saveParsed(input, resumeId, expectedUpdatedAt, {
+      schema: skillsSchema,
+      invalid: INVALID_FORM,
+      toUpdate: (skills) => ({ skills }),
+    });
   } catch (error) {
     // Backstop only — skills-form.tsx already dedupes before this is called.
     if (error instanceof mongoose.Error.ValidationError) {
@@ -306,24 +303,11 @@ export async function saveLanguagesAction(
   resumeId?: string,
   expectedUpdatedAt?: string,
 ): Promise<SaveResult> {
-  const target = parseSaveTarget(resumeId, expectedUpdatedAt);
-  if (!target) {
-    return { error: NOT_FOUND };
-  }
-  const parsed = languagesSchema.safeParse(input);
-  if (!parsed.success) {
-    return { error: await invalidInputError(parsed.error, "Check the form for errors.") };
-  }
-
-  const saved = await saveSection(
-    { languages: parsed.data },
-    target.resumeId,
-    target.expectedUpdatedAt,
-  );
-  if ("error" in saved) {
-    return saved;
-  }
-  return { updatedAt: saved.updatedAt.toISOString(), conflict: saved.conflict };
+  return saveParsed(input, resumeId, expectedUpdatedAt, {
+    schema: languagesSchema,
+    invalid: INVALID_FORM,
+    toUpdate: (languages) => ({ languages }),
+  });
 }
 
 export async function saveCustomSectionsAction(
@@ -331,27 +315,20 @@ export async function saveCustomSectionsAction(
   resumeId?: string,
   expectedUpdatedAt?: string,
 ): Promise<SaveResult> {
-  const target = parseSaveTarget(resumeId, expectedUpdatedAt);
-  if (!target) {
-    return { error: NOT_FOUND };
-  }
-  const parsed = customSectionsSchema.safeParse(input);
-  if (!parsed.success) {
-    return { error: await invalidInputError(parsed.error, "Check the form for errors.") };
-  }
-  if (findOverCapHtmlField(parsed.data)) {
-    return { error: await htmlTooLongError() };
-  }
-
-  const customSections = parsed.data.map((section) => ({
-    ...section,
-    items: section.items.map((item) => ({ ...item, description: sanitizeHtml(item.description) })),
-  }));
-  const saved = await saveSection({ customSections }, target.resumeId, target.expectedUpdatedAt);
-  if ("error" in saved) {
-    return saved;
-  }
-  return { updatedAt: saved.updatedAt.toISOString(), conflict: saved.conflict };
+  return saveParsed(input, resumeId, expectedUpdatedAt, {
+    schema: customSectionsSchema,
+    invalid: INVALID_FORM,
+    overHtmlCap: hasOverCapHtml,
+    toUpdate: (data) => ({
+      customSections: data.map((section) => ({
+        ...section,
+        items: section.items.map((item) => ({
+          ...item,
+          description: sanitizeHtml(item.description),
+        })),
+      })),
+    }),
+  });
 }
 
 export async function saveSectionOrderAction(
@@ -359,61 +336,32 @@ export async function saveSectionOrderAction(
   resumeId?: string,
   expectedUpdatedAt?: string,
 ): Promise<SaveResult> {
-  const target = parseSaveTarget(resumeId, expectedUpdatedAt);
-  if (!target) {
-    return { error: NOT_FOUND };
-  }
-  const parsed = sectionOrderSchema.safeParse(input);
-  if (!parsed.success) {
-    return { error: await invalidInputError(parsed.error, "Check the section order.") };
-  }
-
-  const saved = await saveSection(
-    { sectionOrder: parsed.data },
-    target.resumeId,
-    target.expectedUpdatedAt,
-  );
-  if ("error" in saved) {
-    return saved;
-  }
-  return { updatedAt: saved.updatedAt.toISOString(), conflict: saved.conflict };
+  return saveParsed(input, resumeId, expectedUpdatedAt, {
+    schema: sectionOrderSchema,
+    invalid: "Check the section order.",
+    toUpdate: (sectionOrder) => ({ sectionOrder }),
+  });
 }
 
 export async function saveResumeNameAction(input: string, resumeId?: string): Promise<SaveResult> {
-  const target = parseSaveTarget(resumeId);
-  if (!target) {
-    return { error: NOT_FOUND };
-  }
-  const parsed = resumeNameSchema.safeParse(input);
-  if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "Invalid name." };
-  }
-
-  const saved = await saveSection({ name: parsed.data }, target.resumeId);
-  if ("error" in saved) {
-    return saved;
-  }
-  return { updatedAt: saved.updatedAt.toISOString() };
+  return saveParsed(input, resumeId, undefined, {
+    direct: true,
+    schema: resumeNameSchema,
+    invalid: (error) => error.issues[0]?.message ?? "Invalid name.",
+    toUpdate: (name) => ({ name }),
+  });
 }
 
 export async function saveAccentColorAction(
   input: string | null,
   resumeId?: string,
 ): Promise<SaveResult> {
-  const target = parseSaveTarget(resumeId);
-  if (!target) {
-    return { error: NOT_FOUND };
-  }
-  const parsed = accentColorSchema.safeParse(input);
-  if (!parsed.success) {
-    return { error: "Use a hex color like #2563eb." };
-  }
-
-  const saved = await saveSection({ accentColor: parsed.data }, target.resumeId);
-  if ("error" in saved) {
-    return saved;
-  }
-  return { updatedAt: saved.updatedAt.toISOString() };
+  return saveParsed(input, resumeId, undefined, {
+    direct: true,
+    schema: accentColorSchema,
+    invalid: "Use a hex color like #2563eb.",
+    toUpdate: (accentColor) => ({ accentColor }),
+  });
 }
 
 // Same direct per-click save as accentColor/templateId, not the debounced
@@ -422,38 +370,24 @@ export async function saveSkillsShowLevelAction(
   input: boolean,
   resumeId?: string,
 ): Promise<SaveResult> {
-  const target = parseSaveTarget(resumeId);
-  if (!target) {
-    return { error: NOT_FOUND };
-  }
-  const parsed = z.boolean().safeParse(input);
-  if (!parsed.success) {
-    return { error: NOT_FOUND };
-  }
-  const saved = await saveSection({ skillsShowLevel: parsed.data }, target.resumeId);
-  if ("error" in saved) {
-    return saved;
-  }
-  return { updatedAt: saved.updatedAt.toISOString() };
+  return saveParsed(input, resumeId, undefined, {
+    direct: true,
+    schema: z.boolean(),
+    invalid: INVALID_FORM,
+    toUpdate: (skillsShowLevel) => ({ skillsShowLevel }),
+  });
 }
 
 export async function saveLanguagesShowLevelAction(
   input: boolean,
   resumeId?: string,
 ): Promise<SaveResult> {
-  const target = parseSaveTarget(resumeId);
-  if (!target) {
-    return { error: NOT_FOUND };
-  }
-  const parsed = z.boolean().safeParse(input);
-  if (!parsed.success) {
-    return { error: NOT_FOUND };
-  }
-  const saved = await saveSection({ languagesShowLevel: parsed.data }, target.resumeId);
-  if ("error" in saved) {
-    return saved;
-  }
-  return { updatedAt: saved.updatedAt.toISOString() };
+  return saveParsed(input, resumeId, undefined, {
+    direct: true,
+    schema: z.boolean(),
+    invalid: INVALID_FORM,
+    toUpdate: (languagesShowLevel) => ({ languagesShowLevel }),
+  });
 }
 
 export async function saveTextSettingsAction(
@@ -461,24 +395,11 @@ export async function saveTextSettingsAction(
   resumeId?: string,
   expectedUpdatedAt?: string,
 ): Promise<SaveResult> {
-  const target = parseSaveTarget(resumeId, expectedUpdatedAt);
-  if (!target) {
-    return { error: NOT_FOUND };
-  }
-  const parsed = textSettingsSchema.safeParse(input);
-  if (!parsed.success) {
-    return { error: "Check the text settings." };
-  }
-
-  const saved = await saveSection(
-    { textSettings: parsed.data },
-    target.resumeId,
-    target.expectedUpdatedAt,
-  );
-  if ("error" in saved) {
-    return saved;
-  }
-  return { updatedAt: saved.updatedAt.toISOString(), conflict: saved.conflict };
+  return saveParsed(input, resumeId, expectedUpdatedAt, {
+    schema: textSettingsSchema,
+    invalid: "Check the text settings.",
+    toUpdate: (textSettings) => ({ textSettings }),
+  });
 }
 
 export async function saveLayoutSettingsAction(
@@ -486,44 +407,23 @@ export async function saveLayoutSettingsAction(
   resumeId?: string,
   expectedUpdatedAt?: string,
 ): Promise<SaveResult> {
-  const target = parseSaveTarget(resumeId, expectedUpdatedAt);
-  if (!target) {
-    return { error: NOT_FOUND };
-  }
-  const parsed = layoutSettingsSchema.safeParse(input);
-  if (!parsed.success) {
-    return { error: "Check the layout settings." };
-  }
-
-  const saved = await saveSection(
-    { layoutSettings: parsed.data },
-    target.resumeId,
-    target.expectedUpdatedAt,
-  );
-  if ("error" in saved) {
-    return saved;
-  }
-  return { updatedAt: saved.updatedAt.toISOString(), conflict: saved.conflict };
+  return saveParsed(input, resumeId, expectedUpdatedAt, {
+    schema: layoutSettingsSchema,
+    invalid: "Check the layout settings.",
+    toUpdate: (layoutSettings) => ({ layoutSettings }),
+  });
 }
 
 export async function saveTemplateAction(
   input: TemplateId,
   resumeId?: string,
 ): Promise<SaveResult> {
-  const target = parseSaveTarget(resumeId);
-  if (!target) {
-    return { error: NOT_FOUND };
-  }
-  const parsed = templateIdSchema.safeParse(input);
-  if (!parsed.success) {
-    return { error: "Invalid template." };
-  }
-
-  const saved = await saveSection({ templateId: parsed.data }, target.resumeId);
-  if ("error" in saved) {
-    return saved;
-  }
-  return { updatedAt: saved.updatedAt.toISOString() };
+  return saveParsed(input, resumeId, undefined, {
+    direct: true,
+    schema: templateIdSchema,
+    invalid: "Invalid template.",
+    toUpdate: (templateId) => ({ templateId }),
+  });
 }
 
 export async function saveCoverLetterAction(
@@ -531,27 +431,12 @@ export async function saveCoverLetterAction(
   resumeId?: string,
   expectedUpdatedAt?: string,
 ): Promise<SaveResult> {
-  const target = parseSaveTarget(resumeId, expectedUpdatedAt);
-  if (!target) {
-    return { error: NOT_FOUND };
-  }
-  const parsed = coverLetterSchema.safeParse(input);
-  if (!parsed.success) {
-    return { error: "Check the cover letter for errors." };
-  }
-  if (findOverCapHtmlField(parsed.data)) {
-    return { error: await htmlTooLongError() };
-  }
-
-  const saved = await saveSection(
-    { coverLetter: { ...parsed.data, body: sanitizeHtml(parsed.data.body) } },
-    target.resumeId,
-    target.expectedUpdatedAt,
-  );
-  if ("error" in saved) {
-    return saved;
-  }
-  return { updatedAt: saved.updatedAt.toISOString(), conflict: saved.conflict };
+  return saveParsed(input, resumeId, expectedUpdatedAt, {
+    schema: coverLetterSchema,
+    invalid: "Check the cover letter for errors.",
+    overHtmlCap: hasOverCapHtml,
+    toUpdate: (data) => ({ coverLetter: { ...data, body: sanitizeHtml(data.body) } }),
+  });
 }
 
 type SharingResult = {
@@ -610,14 +495,14 @@ const deletedEntryDataSchemas: Record<DeletedEntrySection, z.ZodTypeAny> = {
   custom: customSectionItemSchema,
 };
 
-// Fire-and-forget — recording the tombstone must never block or fail the
-// deletion itself, so this has no error return a caller could act on.
 const recordDeletedEntryArgsSchema = z.object({
   section: deletedEntrySectionSchema,
   customSectionId: entryIdSchema.optional(),
   resumeId: optionalResumeIdSchema,
 });
 
+// Fire-and-forget — recording the tombstone must never block or fail the
+// deletion itself, so this has no error return a caller could act on.
 export async function recordDeletedEntryAction(
   section: DeletedEntrySection,
   data: unknown,
@@ -724,7 +609,7 @@ export async function finishOnboardingAction(input: {
 }): Promise<{ id: string } | { error: string }> {
   const parsed = onboardingResumeSchema.safeParse(input);
   if (!parsed.success) {
-    return { error: "Check the form for errors." };
+    return { error: INVALID_FORM };
   }
 
   try {
