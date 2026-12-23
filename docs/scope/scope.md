@@ -9,26 +9,26 @@ _These are recommendations to keep the audit orderly, not requirements. Skip any
 
 ## At a glance
 
-| #   | Feature                                         | Phase       | Status      |
-| --- | ----------------------------------------------- | ----------- | ----------- |
-| A   | Accounts and sign in                            | Existing    | existing    |
-| B   | Resume and cover letter builder                 | Existing    | existing    |
-| C   | Export (PDF, DOCX) and sharing                  | Existing    | existing    |
-| D   | Import, photo upload, AI tools                  | Existing    | existing    |
-| E   | Dashboard, onboarding, marketing, i18n          | Existing    | existing    |
-| 1   | Audit baseline and safety net                   | Foundation  | done        |
-| 2   | Security: auth and sessions                     | Security    | done        |
-| 3   | Security: resume data access and server actions | Security    | done        |
-| 4   | Security: user HTML, rich text, validation      | Security    | done        |
-| 5   | Security: uploads, import, photo                | Security    | done        |
-| 6   | Security: export pipeline                       | Security    | done        |
-| 7   | Security: AI features                           | Security    | done        |
-| 8   | Security: HTTP surface, config, dependencies    | Security    | done        |
-| 9   | Performance: server and data                    | Performance | done        |
-| 10  | Performance: client and bundle                  | Performance | done        |
-| 11  | Quality: server logic                           | Quality     | in-progress |
-| 12  | Quality: builder UI and preview                 | Quality     | planned     |
-| 13  | Quality: remaining UI                           | Quality     | planned     |
+| #   | Feature                                         | Phase       | Status   |
+| --- | ----------------------------------------------- | ----------- | -------- |
+| A   | Accounts and sign in                            | Existing    | existing |
+| B   | Resume and cover letter builder                 | Existing    | existing |
+| C   | Export (PDF, DOCX) and sharing                  | Existing    | existing |
+| D   | Import, photo upload, AI tools                  | Existing    | existing |
+| E   | Dashboard, onboarding, marketing, i18n          | Existing    | existing |
+| 1   | Audit baseline and safety net                   | Foundation  | done     |
+| 2   | Security: auth and sessions                     | Security    | done     |
+| 3   | Security: resume data access and server actions | Security    | done     |
+| 4   | Security: user HTML, rich text, validation      | Security    | done     |
+| 5   | Security: uploads, import, photo                | Security    | done     |
+| 6   | Security: export pipeline                       | Security    | done     |
+| 7   | Security: AI features                           | Security    | done     |
+| 8   | Security: HTTP surface, config, dependencies    | Security    | done     |
+| 9   | Performance: server and data                    | Performance | done     |
+| 10  | Performance: client and bundle                  | Performance | done     |
+| 11  | Quality: server logic                           | Quality     | done     |
+| 12  | Quality: builder UI and preview                 | Quality     | planned  |
+| 13  | Quality: remaining UI                           | Quality     | planned  |
 
 ## Already built (context)
 
@@ -255,7 +255,7 @@ Builder bundle size, preview re-renders while typing, rich text editor cost, Cor
 
 ## Quality
 
-### 11. Quality: server logic · in-progress
+### 11. Quality: server logic · done
 
 Clarity and consistency in the largest server modules (`src/lib/resume/service.ts`, `src/app/actions/resume.ts`, `src/lib/auth/service.ts`, `src/lib/validations/`), using the code simplifier, with behavior unchanged.
 **Done when:** simplified modules pass the full unit and e2e suites unchanged; coverage stays at or above the gate.
