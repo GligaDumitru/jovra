@@ -1,24 +1,16 @@
 import type { CoverLetterTemplateId, TemplateId } from "@/lib/validations/resume";
 
-// Single source of truth for template CSS — shared by the live preview and
-// the PDF export (same component, same string), scoped under `.resume-sheet`
-// so it's safe to inject alongside the app's own styles.
+// Template CSS shared by the live preview and the PDF export (same
+// component, same string), scoped under `.resume-sheet` so it can sit next
+// to the app's own styles.
 //
-// useOnePageFit sets a `data-fit-level` attribute when content overflows one
-// page; these custom properties are what that attribute controls.
-// Line-height inherits from `.resume-sheet` normally, but spacing/font-size
-// don't inherit that way, so they're threaded through calc() per rule.
-//
-// --fit-line-height/--fit-font-scale are min(compression target, user's own
-// value), not a flat override — a flat override completely discards the
-// Text settings panel's line-height slider and S/M/L font-size buttons the
-// moment any compression kicks in (which is most of the time for a resume
-// long enough to need it), so both controls looked dead: every slider
-// position rendered the identical 1.15 line-height, and "S" rendered the
-// identical 0.92 scale as "M"/"L". min() lets a user value already at or
-// below the compression target pass through untouched (the controls become
-// live again once their value is at least as compressed as the target)
-// while still clamping larger/looser values down to fit, same as before.
+// useOnePageFit sets `data-fit-level` when content overflows a page; the
+// custom properties below are what that attribute controls. Spacing and font
+// size don't inherit from `.resume-sheet`, so each rule threads them through
+// calc(). --fit-line-height and --fit-font-scale are min(compression target,
+// the user's own value): a looser user setting is clamped down to fit, a
+// tighter one passes through, so the Text settings controls keep working
+// while compression is on.
 const FIT_LEVEL_CSS = `
   .resume-sheet[data-fit-level="1"] { --fit-line-height: min(1.15, var(--user-line-height, 1.15)); }
   .resume-sheet[data-fit-level="2"] { --fit-line-height: min(1.15, var(--user-line-height, 1.15)); --fit-spacing-scale: 0.75; }
@@ -881,25 +873,24 @@ function buildTemplateCss(templateId: TemplateId) {
 
 // Same shared-CSS pattern as TEMPLATE_CSS above, for CoverLetterPreview.
 // No one-page-fit here — auto-compression is a resume-specific concern.
+// Both cover letters lay out their letter body the same way.
+const COVER_LETTER_BODY_CSS = `
+    .cover-letter-sheet .body p { margin: 0 0 14px; }
+    .cover-letter-sheet .body ul { margin: 0 0 14px; padding-left: 20px; list-style-type: disc; }
+    .cover-letter-sheet .body ol { margin: 0 0 14px; padding-left: 20px; list-style-type: decimal; }
+  `;
+
 const COVER_LETTER_CSS: Record<CoverLetterTemplateId, string> = {
   formal: `
     .cover-letter-sheet { font-family: Georgia, "Times New Roman", serif; color: #18181b; padding: 56px; font-size: 13px; line-height: 1.6; }
     .cover-letter-sheet .sender { font-weight: 600; }
     .cover-letter-sheet .contact { color: #52525b; font-size: 12px; margin: 2px 0 0; }
-    .cover-letter-sheet .date { margin: 24px 0; color: #52525b; }
-    .cover-letter-sheet .body p { margin: 0 0 14px; }
-    .cover-letter-sheet .body ul { margin: 0 0 14px; padding-left: 20px; list-style-type: disc; }
-    .cover-letter-sheet .body ol { margin: 0 0 14px; padding-left: 20px; list-style-type: decimal; }
-  `,
+    .cover-letter-sheet .date { margin: 24px 0; color: #52525b; }${COVER_LETTER_BODY_CSS}`,
   modern: `
     .cover-letter-sheet { font-family: Helvetica, Arial, sans-serif; color: #18181b; padding: 56px; font-size: 13px; line-height: 1.6; }
     .cover-letter-sheet .sender { font-weight: 600; color: #2563eb; }
     .cover-letter-sheet .contact { color: #52525b; font-size: 12px; margin: 2px 0 0; }
-    .cover-letter-sheet .date { margin: 24px 0; color: #52525b; }
-    .cover-letter-sheet .body p { margin: 0 0 14px; }
-    .cover-letter-sheet .body ul { margin: 0 0 14px; padding-left: 20px; list-style-type: disc; }
-    .cover-letter-sheet .body ol { margin: 0 0 14px; padding-left: 20px; list-style-type: decimal; }
-  `,
+    .cover-letter-sheet .date { margin: 24px 0; color: #52525b; }${COVER_LETTER_BODY_CSS}`,
 };
 
 export function getCoverLetterCss(templateId: CoverLetterTemplateId) {
