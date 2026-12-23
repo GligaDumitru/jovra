@@ -116,6 +116,6 @@ Each slice is its own PR, green on the full suite before the next starts (Tracer
 
 ## Follow-up
 
-- [ ] Spec 0011's follow up "Zod form messages are still English" closes with AC-7; tick it there when slice 6 merges.
+- [x] Spec 0011's follow up "Zod form messages are still English" closes with AC-7; tick it there when slice 6 merges.
 - [ ] Scope deferred item "Lighter dashboard cards" says cards do paging work; they don't (no `paginated` prop). Fix the line when slice 8 merges.
 - [ ] The auth forms (`src/components/auth/`) and the account name form also show Zod `.message` text; their schemas are outside this section. Pick them up in section 13 with the same `Validation` keys.
