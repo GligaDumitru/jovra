@@ -99,7 +99,9 @@ try {
   const expiredDeletedEntries = await db
     .collection("deletedresumeentries")
     .countDocuments(expiredDeletedEntriesFilter(new Date(), DELETED_ENTRY_RETENTION_SECONDS));
-  console.log(`  deleted entries older than 24 hours    ${expiredDeletedEntries}`);
+  console.log(
+    `  deleted entries older than ${DELETED_ENTRY_RETENTION_SECONDS / 3600} hours    ${expiredDeletedEntries}`,
+  );
 
   for (const { collection: name, model } of COLLECTIONS) {
     const collection = db.collection(name);

@@ -39,13 +39,39 @@ function literalErrors(source: string, fileName: string): string[] {
       ts.isPropertyAssignment(node) &&
       (ts.isIdentifier(node.name) || ts.isStringLiteral(node.name)) &&
       node.name.text === "error" &&
-      isLiteral(node.initializer)
+      (isLiteral(node.initializer) || isStringConstant(node.initializer))
+    ) {
+      const { line } = file.getLineAndCharacterOfPosition(node.getStart());
+      found.push(`${fileName}:${line + 1} ${node.getText()}`);
+    }
+    // `{ error }` shorthand whose binding is a string constant in this file.
+    if (
+      ts.isShorthandPropertyAssignment(node) &&
+      node.name.text === "error" &&
+      stringConstants.has("error")
     ) {
       const { line } = file.getLineAndCharacterOfPosition(node.getStart());
       found.push(`${fileName}:${line + 1} ${node.getText()}`);
     }
     ts.forEachChild(node, visit);
   };
+  // Names bound to a string literal anywhere in the file (`const X = "..."`),
+  // so `error: X` and `{ error }` cannot smuggle one in.
+  const stringConstants = new Set<string>();
+  const collect = (node: ts.Node) => {
+    if (
+      ts.isVariableDeclaration(node) &&
+      ts.isIdentifier(node.name) &&
+      node.initializer &&
+      isLiteral(node.initializer)
+    ) {
+      stringConstants.add(node.name.text);
+    }
+    ts.forEachChild(node, collect);
+  };
+  collect(file);
+  const isStringConstant = (node: ts.Expression) =>
+    ts.isIdentifier(node) && stringConstants.has(node.text);
   visit(file);
   return found;
 }
@@ -62,6 +88,8 @@ describe("server action error results", () => {
     ['return { error: ok ? t("a") : "b" };', true],
     ['return { error: message ?? "fallback" };', true],
     ['return { error: "x" as const };', true],
+    ['const NOT_FOUND = "x"; return { error: NOT_FOUND };', true],
+    ['const error = "x"; return { error };', true],
     ['return { error: t("formInvalid") };', false],
     ["return { error: await invalidInputError(parsed.error, key) };", false],
     ["return { error: message };", false],

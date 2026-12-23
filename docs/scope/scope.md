@@ -270,7 +270,7 @@ Clarity and consistency in the largest server modules (`src/lib/resume/service.t
   - [x] Translated errors: key table, shared test mock, catalogs, guard (AC-1, AC-9, AC-10)
 - [x] Verify it: `/check verify quality server logic`
 - [x] Test it: `/test quality server logic`
-- [ ] Review it (fresh model): `/check review quality server logic`
+- [x] Review it (fresh model): `/check review quality server logic`
 - [ ] Document it: `/document quality server logic`
 
 ### 12. Quality: builder UI and preview · needs a decision
