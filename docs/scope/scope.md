@@ -271,7 +271,7 @@ Clarity and consistency in the largest server modules (`src/lib/resume/service.t
 - [x] Verify it: `/check verify quality server logic`
 - [x] Test it: `/test quality server logic`
 - [x] Review it (fresh model): `/check review quality server logic`
-- [ ] Document it: `/document quality server logic`
+- [x] Document it: `/document quality server logic`
 
 ### 12. Quality: builder UI and preview · needs a decision
 
