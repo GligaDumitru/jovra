@@ -95,11 +95,10 @@ test.beforeEach(async ({ page }) => {
   await page.goto("/builder");
   // goto() returns on the first document, but a signed in user is then sent on
   // to their resume's own address. A test that navigates before that lands has
-  // its navigation aborted, and one that clicks while the page is still starting
-  // up can lose the click. Links prefetch once it has started, so a quiet
-  // network is the sign that it has.
+  // its navigation aborted. The builder stays locked until it has started up,
+  // then marks itself with data-builder-ready (spec 0012, AC-6).
   await expect(page).toHaveURL(/\/builder\/[a-f0-9]+$/);
-  await page.waitForLoadState("networkidle");
+  await expect(page.locator("[data-builder-ready]").first()).toBeAttached();
 });
 
 test("editing personal details updates the live preview immediately", async ({ page }) => {
@@ -712,9 +711,9 @@ test("section order can be reordered with the keyboard, not just drag", async ({
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL("/");
   await page.goto("/builder");
-  await page.waitForLoadState("networkidle");
+  await expect(page.locator("[data-builder-ready]").first()).toBeAttached();
   // ResumePreview's one-page auto-fit (use-one-page-fit.ts) runs a
-  // synchronous measurement pass on mount — networkidle doesn't wait for
+  // synchronous measurement pass on mount — startup doesn't wait for
   // that client-side work to settle, and the extra reflows right after
   // hydration were enough to reintroduce timing flake into this test's
   // keyboard interaction. Wait for the real preview's own data-fit-ready
@@ -1345,4 +1344,44 @@ test("DOCX export 404s for a template that doesn't support it", async ({ page })
 
   const response = await page.request.get("/api/resumes/export-docx");
   expect(response.status()).toBe(404);
+});
+
+// Spec 0012, AC-6: the builder shows saved values in its server HTML and stays
+// locked until startup, so a click or keystroke made early is never lost.
+test("the builder shows saved values while starting up, locked until data-builder-ready", async ({
+  page,
+}) => {
+  const fullName = page.locator("#fullName");
+  const savedName = `Startup Lock ${Date.now()}`;
+  const nameSaved = page.waitForResponse(
+    (response) => response.request().method() === "POST" && response.status() === 200,
+    { timeout: 10_000 },
+  );
+  await fullName.fill(savedName);
+  await nameSaved;
+
+  // Hold every client chunk until released, so the page sits on its server
+  // HTML the way a slow connection would leave it.
+  let release!: () => void;
+  const released = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\/_next\/static\/chunks\/.+\.js/, async (route) => {
+    await released;
+    await route.continue();
+  });
+  await page.reload({ waitUntil: "domcontentloaded" });
+
+  await expect(fullName).toHaveValue(savedName);
+  await expect(fullName).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Add link" })).toBeDisabled();
+  await expect(page.locator("[data-builder-ready]")).toHaveCount(0);
+
+  release();
+  await expect(page.locator("[data-builder-ready]").first()).toBeAttached();
+  await expect(fullName).toBeEnabled();
+  await expect(fullName).toHaveValue(savedName);
+
+  const linkRows = page.getByLabel("Link type");
+  const before = await linkRows.count();
+  await page.getByRole("button", { name: "Add link" }).click();
+  await expect(linkRows).toHaveCount(before + 1);
 });

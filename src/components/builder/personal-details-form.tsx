@@ -135,6 +135,7 @@ export const PersonalDetailsForm = memo(function PersonalDetailsForm({
           autoComplete="name"
           aria-invalid={!!errors.fullName}
           aria-describedby={errors.fullName ? "fullName-error" : undefined}
+          defaultValue={defaultValues.fullName}
           {...register("fullName")}
         />
         {errors.fullName && (
@@ -150,6 +151,7 @@ export const PersonalDetailsForm = memo(function PersonalDetailsForm({
           placeholder="e.g. Senior Frontend Engineer…"
           aria-invalid={!!errors.headline}
           aria-describedby={errors.headline ? "headline-error" : undefined}
+          defaultValue={defaultValues.headline}
           {...register("headline")}
         />
         {errors.headline && (
@@ -167,6 +169,7 @@ export const PersonalDetailsForm = memo(function PersonalDetailsForm({
             autoComplete="email"
             aria-invalid={!!errors.email}
             aria-describedby={errors.email ? "email-error" : undefined}
+            defaultValue={defaultValues.email}
             {...register("email")}
           />
           {errors.email && (
@@ -200,6 +203,7 @@ export const PersonalDetailsForm = memo(function PersonalDetailsForm({
           id="location"
           aria-invalid={!!errors.location}
           aria-describedby={errors.location ? "location-error" : undefined}
+          defaultValue={defaultValues.location}
           {...register("location")}
         />
         {errors.location && (
@@ -214,6 +218,7 @@ export const PersonalDetailsForm = memo(function PersonalDetailsForm({
           id="nationality"
           aria-invalid={!!errors.nationality}
           aria-describedby={errors.nationality ? "nationality-error" : undefined}
+          defaultValue={defaultValues.nationality}
           {...register("nationality")}
         />
         {errors.nationality && (
@@ -257,7 +262,12 @@ export const PersonalDetailsForm = memo(function PersonalDetailsForm({
       <div className="grid grid-cols-2 gap-4">
         <div className="flex flex-col gap-1.5">
           <FieldLabel htmlFor="dateOfBirth">Date of birth</FieldLabel>
-          <Input id="dateOfBirth" type="date" {...register("dateOfBirth")} />
+          <Input
+            id="dateOfBirth"
+            type="date"
+            defaultValue={defaultValues.dateOfBirth}
+            {...register("dateOfBirth")}
+          />
           <Controller
             control={control}
             name="showDateOfBirth"
@@ -271,7 +281,11 @@ export const PersonalDetailsForm = memo(function PersonalDetailsForm({
         </div>
         <div className="flex flex-col gap-1.5">
           <FieldLabel htmlFor="maritalStatus">Marital status</FieldLabel>
-          <Input id="maritalStatus" {...register("maritalStatus")} />
+          <Input
+            id="maritalStatus"
+            defaultValue={defaultValues.maritalStatus}
+            {...register("maritalStatus")}
+          />
           <Controller
             control={control}
             name="showMaritalStatus"
@@ -291,7 +305,12 @@ export const PersonalDetailsForm = memo(function PersonalDetailsForm({
             Insert example
           </Button>
         </div>
-        <Textarea id="summary" rows={5} {...register("summary")} />
+        <Textarea
+          id="summary"
+          rows={5}
+          defaultValue={defaultValues.summary}
+          {...register("summary")}
+        />
         <CharacterCounter value={watch("summary")} max={SOFT_TEXT_LIMIT} />
       </div>
     </div>

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/app/actions/resume", () => ({
@@ -31,6 +32,13 @@ describe("LinksForm", () => {
     render(<LinksForm defaultValues={[]} onValuesChange={vi.fn()} />);
     expect(screen.getByRole("button", { name: "Add link" })).toBeInTheDocument();
     expect(screen.queryByLabelText("URL")).not.toBeInTheDocument();
+  });
+
+  it("renders each saved link into the server HTML (spec 0012, AC-6)", () => {
+    const html = renderToString(
+      <LinksForm defaultValues={[makeLink({ url: "https://a.com" })]} onValuesChange={vi.fn()} />,
+    );
+    expect(html).toContain('value="https://a.com"');
   });
 
   it("adding a link appends a new empty card", async () => {

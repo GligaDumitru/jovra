@@ -250,6 +250,7 @@ export const EmploymentForm = memo(function EmploymentForm({
                         <FieldLabel htmlFor={`employment-${index}-company`}>Company</FieldLabel>
                         <Input
                           id={`employment-${index}-company`}
+                          defaultValue={field.company}
                           {...register(`items.${index}.company`)}
                         />
                       </div>
@@ -257,6 +258,7 @@ export const EmploymentForm = memo(function EmploymentForm({
                         <FieldLabel htmlFor={`employment-${index}-title`}>Title</FieldLabel>
                         <Input
                           id={`employment-${index}-title`}
+                          defaultValue={field.title}
                           {...register(`items.${index}.title`)}
                         />
                       </div>
@@ -266,6 +268,7 @@ export const EmploymentForm = memo(function EmploymentForm({
                         <FieldLabel htmlFor={`employment-${index}-location`}>Location</FieldLabel>
                         <Input
                           id={`employment-${index}-location`}
+                          defaultValue={field.location}
                           {...register(`items.${index}.location`)}
                         />
                       </div>
@@ -274,6 +277,7 @@ export const EmploymentForm = memo(function EmploymentForm({
                         <Input
                           id={`employment-${index}-start`}
                           type="month"
+                          defaultValue={field.startDate}
                           {...register(`items.${index}.startDate`)}
                         />
                       </div>
@@ -284,6 +288,7 @@ export const EmploymentForm = memo(function EmploymentForm({
                           type="month"
                           disabled={items[index]?.current}
                           aria-invalid={!!errors.items?.[index]?.endDate}
+                          defaultValue={field.endDate}
                           {...register(`items.${index}.endDate`)}
                         />
                         {errors.items?.[index]?.endDate && (

@@ -44,6 +44,7 @@ import { LinksForm } from "@/components/builder/links-form";
 import { loadDescriptionEditor } from "@/components/builder/load-description-editor";
 import { MobileSectionNav } from "@/components/builder/mobile-section-nav";
 import { PersonalDetailsForm } from "@/components/builder/personal-details-form";
+import { ReadyFieldset } from "@/components/builder/ready-fieldset";
 import { RecentlyDeletedPanel } from "@/components/builder/recently-deleted-panel";
 import { ResumePager } from "@/components/builder/resume-pager";
 import { ResumePreview } from "@/components/builder/resume-preview";
@@ -425,12 +426,16 @@ export function BuilderShell({
   return (
     <ResumeIdProvider resumeId={resumeId}>
       <ResumeUpdatedAtProvider initialUpdatedAt={initialUpdatedAt}>
-        <BuilderHeaderBar
-          labels={labels}
-          initialName={initialName}
-          allCollapsed={collapse.allCollapsed}
-          onToggleAllCollapsed={collapse.toggleAll}
-        />
+        {/* Locked until startup so a click or keystroke is never lost
+        (spec 0012, AC-6); same for the left column below. */}
+        <ReadyFieldset>
+          <BuilderHeaderBar
+            labels={labels}
+            initialName={initialName}
+            allCollapsed={collapse.allCollapsed}
+            onToggleAllCollapsed={collapse.toggleAll}
+          />
+        </ReadyFieldset>
         {/* Locks the row to the viewport space below SiteHeader +
         BuilderHeaderBar (7.5rem) so the page itself never scrolls — each
         column scrolls independently instead. lg:flex-none is load-bearing:
@@ -447,91 +452,93 @@ export function BuilderShell({
               activeTab === "preview" ? "hidden" : "flex",
             )}
           >
-            {activeTab === "edit" && (
-              <MobileSectionNav sections={mobileNavSections} onSelect={jumpToSection} />
-            )}
-            {activeTab === "customize" && (
-              <CustomizePanel
-                templateId={templateId}
-                onTemplateChange={setTemplateId}
-                accentColor={accentColor}
-                onAccentColorChange={setAccentColor}
-                textSettings={textSettings}
-                onTextSettingsChange={setTextSettings}
-                layoutSettings={layoutSettings}
-                onLayoutSettingsChange={setLayoutSettings}
-              />
-            )}
-            {activeTab === "edit" && (
-              <>
-                <div id="section-personal-details">
-                  <CollapsibleSection
-                    title={labels.personalDetailsTitle}
-                    description={labels.personalDetailsDescription}
-                    collapsed={collapse.isCollapsed("personal-details")}
-                    onToggleCollapsed={() => collapse.toggle("personal-details")}
-                  >
-                    <PersonalDetailsForm
-                      defaultValues={personalDetails}
-                      onValuesChange={setPersonalDetails}
-                      uploadLabels={labels.upload}
-                    />
-                  </CollapsibleSection>
-                </div>
-                <div id="section-links">
-                  <CollapsibleSection
-                    title={labels.linksTitle}
-                    description={labels.linksDescription}
-                    collapsed={collapse.isCollapsed("links")}
-                    onToggleCollapsed={() => collapse.toggle("links")}
-                  >
-                    <LinksForm defaultValues={links} onValuesChange={setLinks} />
-                  </CollapsibleSection>
-                </div>
+            <ReadyFieldset className="flex flex-col gap-(--rhythm-lg)">
+              {activeTab === "edit" && (
+                <MobileSectionNav sections={mobileNavSections} onSelect={jumpToSection} />
+              )}
+              {activeTab === "customize" && (
+                <CustomizePanel
+                  templateId={templateId}
+                  onTemplateChange={setTemplateId}
+                  accentColor={accentColor}
+                  onAccentColorChange={setAccentColor}
+                  textSettings={textSettings}
+                  onTextSettingsChange={setTextSettings}
+                  layoutSettings={layoutSettings}
+                  onLayoutSettingsChange={setLayoutSettings}
+                />
+              )}
+              {activeTab === "edit" && (
+                <>
+                  <div id="section-personal-details">
+                    <CollapsibleSection
+                      title={labels.personalDetailsTitle}
+                      description={labels.personalDetailsDescription}
+                      collapsed={collapse.isCollapsed("personal-details")}
+                      onToggleCollapsed={() => collapse.toggle("personal-details")}
+                    >
+                      <PersonalDetailsForm
+                        defaultValues={personalDetails}
+                        onValuesChange={setPersonalDetails}
+                        uploadLabels={labels.upload}
+                      />
+                    </CollapsibleSection>
+                  </div>
+                  <div id="section-links">
+                    <CollapsibleSection
+                      title={labels.linksTitle}
+                      description={labels.linksDescription}
+                      collapsed={collapse.isCollapsed("links")}
+                      onToggleCollapsed={() => collapse.toggle("links")}
+                    >
+                      <LinksForm defaultValues={links} onValuesChange={setLinks} />
+                    </CollapsibleSection>
+                  </div>
 
-                <DndContext
-                  id="builder-section-order"
-                  sensors={sensors}
-                  collisionDetection={closestCenter}
-                  onDragEnd={handleDragEnd}
-                >
-                  <SortableContext items={sectionOrder} strategy={verticalListSortingStrategy}>
-                    <div className="flex flex-col gap-(--rhythm-lg)">
-                      {sectionOrder.map((key, index) => {
-                        const section = orderedSection(key);
-                        if (!section) {
-                          return null;
-                        }
-                        return (
-                          <SortableBlock
-                            key={key}
-                            id={key}
-                            scrollAnchorId={`section-${key}`}
-                            title={section.title}
-                            description={section.description}
-                            collapsed={collapse.isCollapsed(key)}
-                            onToggleCollapsed={() => collapse.toggle(key)}
-                            onMoveUp={() => reorderSection(key, index - 1)}
-                            onMoveDown={() => reorderSection(key, index + 1)}
-                            canMoveUp={index > 0}
-                            canMoveDown={index < sectionOrder.length - 1}
-                            moveUpLabel={`Move ${section.name} section up`}
-                            moveDownLabel={`Move ${section.name} section down`}
-                          >
-                            {section.form}
-                          </SortableBlock>
-                        );
-                      })}
-                    </div>
-                  </SortableContext>
-                </DndContext>
+                  <DndContext
+                    id="builder-section-order"
+                    sensors={sensors}
+                    collisionDetection={closestCenter}
+                    onDragEnd={handleDragEnd}
+                  >
+                    <SortableContext items={sectionOrder} strategy={verticalListSortingStrategy}>
+                      <div className="flex flex-col gap-(--rhythm-lg)">
+                        {sectionOrder.map((key, index) => {
+                          const section = orderedSection(key);
+                          if (!section) {
+                            return null;
+                          }
+                          return (
+                            <SortableBlock
+                              key={key}
+                              id={key}
+                              scrollAnchorId={`section-${key}`}
+                              title={section.title}
+                              description={section.description}
+                              collapsed={collapse.isCollapsed(key)}
+                              onToggleCollapsed={() => collapse.toggle(key)}
+                              onMoveUp={() => reorderSection(key, index - 1)}
+                              onMoveDown={() => reorderSection(key, index + 1)}
+                              canMoveUp={index > 0}
+                              canMoveDown={index < sectionOrder.length - 1}
+                              moveUpLabel={`Move ${section.name} section up`}
+                              moveDownLabel={`Move ${section.name} section down`}
+                            >
+                              {section.form}
+                            </SortableBlock>
+                          );
+                        })}
+                      </div>
+                    </SortableContext>
+                  </DndContext>
 
-                <Button type="button" variant="outline" onClick={addCustomSection}>
-                  {labels.addCustomSection}
-                </Button>
-                <RecentlyDeletedPanel />
-              </>
-            )}
+                  <Button type="button" variant="outline" onClick={addCustomSection}>
+                    {labels.addCustomSection}
+                  </Button>
+                  <RecentlyDeletedPanel />
+                </>
+              )}
+            </ReadyFieldset>
           </div>
 
           {/* sticky positioning only holds until this column's shared-row

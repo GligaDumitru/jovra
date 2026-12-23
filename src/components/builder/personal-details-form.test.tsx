@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/app/actions/resume", () => ({
@@ -52,6 +53,20 @@ function renderForm(onValuesChange = vi.fn()) {
 }
 
 describe("PersonalDetailsForm", () => {
+  // Spec 0012, AC-6: the saved values are in the server HTML, so the locked
+  // builder shows them before startup.
+  it("renders saved values into the server HTML", () => {
+    const html = renderToString(
+      <PersonalDetailsForm
+        uploadLabels={TEST_UPLOAD_LABELS}
+        defaultValues={{ ...defaultPersonalDetails, fullName: "Ada Lovelace", summary: "Analyst" }}
+        onValuesChange={vi.fn()}
+      />,
+    );
+    expect(html).toMatch(/id="fullName"[^>]*value="Ada Lovelace"/);
+    expect(html).toContain(">Analyst</textarea>");
+  });
+
   it("renders the core identity fields", () => {
     renderForm();
     expect(screen.getByLabelText("Full name")).toBeInTheDocument();
