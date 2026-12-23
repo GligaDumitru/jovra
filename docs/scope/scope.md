@@ -9,26 +9,26 @@ _These are recommendations to keep the audit orderly, not requirements. Skip any
 
 ## At a glance
 
-| #   | Feature                                         | Phase       | Status   |
-| --- | ----------------------------------------------- | ----------- | -------- |
-| A   | Accounts and sign in                            | Existing    | existing |
-| B   | Resume and cover letter builder                 | Existing    | existing |
-| C   | Export (PDF, DOCX) and sharing                  | Existing    | existing |
-| D   | Import, photo upload, AI tools                  | Existing    | existing |
-| E   | Dashboard, onboarding, marketing, i18n          | Existing    | existing |
-| 1   | Audit baseline and safety net                   | Foundation  | done     |
-| 2   | Security: auth and sessions                     | Security    | done     |
-| 3   | Security: resume data access and server actions | Security    | done     |
-| 4   | Security: user HTML, rich text, validation      | Security    | done     |
-| 5   | Security: uploads, import, photo                | Security    | done     |
-| 6   | Security: export pipeline                       | Security    | done     |
-| 7   | Security: AI features                           | Security    | done     |
-| 8   | Security: HTTP surface, config, dependencies    | Security    | done     |
-| 9   | Performance: server and data                    | Performance | done     |
-| 10  | Performance: client and bundle                  | Performance | done     |
-| 11  | Quality: server logic                           | Quality     | planned  |
-| 12  | Quality: builder UI and preview                 | Quality     | planned  |
-| 13  | Quality: remaining UI                           | Quality     | planned  |
+| #   | Feature                                         | Phase       | Status      |
+| --- | ----------------------------------------------- | ----------- | ----------- |
+| A   | Accounts and sign in                            | Existing    | existing    |
+| B   | Resume and cover letter builder                 | Existing    | existing    |
+| C   | Export (PDF, DOCX) and sharing                  | Existing    | existing    |
+| D   | Import, photo upload, AI tools                  | Existing    | existing    |
+| E   | Dashboard, onboarding, marketing, i18n          | Existing    | existing    |
+| 1   | Audit baseline and safety net                   | Foundation  | done        |
+| 2   | Security: auth and sessions                     | Security    | done        |
+| 3   | Security: resume data access and server actions | Security    | done        |
+| 4   | Security: user HTML, rich text, validation      | Security    | done        |
+| 5   | Security: uploads, import, photo                | Security    | done        |
+| 6   | Security: export pipeline                       | Security    | done        |
+| 7   | Security: AI features                           | Security    | done        |
+| 8   | Security: HTTP surface, config, dependencies    | Security    | done        |
+| 9   | Performance: server and data                    | Performance | done        |
+| 10  | Performance: client and bundle                  | Performance | done        |
+| 11  | Quality: server logic                           | Quality     | in-progress |
+| 12  | Quality: builder UI and preview                 | Quality     | planned     |
+| 13  | Quality: remaining UI                           | Quality     | planned     |
 
 ## Already built (context)
 
@@ -255,12 +255,23 @@ Builder bundle size, preview re-renders while typing, rich text editor cost, Cor
 
 ## Quality
 
-### 11. Quality: server logic · needs a decision
+### 11. Quality: server logic · in-progress
 
 Clarity and consistency in the largest server modules (`src/lib/resume/service.ts`, `src/app/actions/resume.ts`, `src/lib/auth/service.ts`, `src/lib/validations/`), using the code simplifier, with behavior unchanged.
 **Done when:** simplified modules pass the full unit and e2e suites unchanged; coverage stays at or above the gate.
+**Spec:** [0011](../specs/0011-simplify-server-logic/index.md) · code in `src/lib/resume/service.ts`, `src/app/actions/resume.ts`, `src/app/actions/auth.ts`, `src/lib/auth/service.ts`, `src/lib/validations/resume.ts`, `src/lib/resume/index-plan.ts`, `scripts/db/resume-indexes.ts`, `messages/`
 
-- [ ] Design it (spec): `/architect quality server logic`
+- [x] Design it (spec): `/architect quality server logic`
+- [ ] Build it: `/develop quality server logic`
+  - [ ] Resume service: one cookie read, one owned resume lookup, shared share link step (AC-1, AC-2)
+  - [ ] Resume actions: one save helper, toggle message fix (AC-1, AC-3, AC-4)
+  - [ ] Auth service: one token claim helper, email logs name only (AC-1, AC-5, AC-6)
+  - [ ] Validations and index script: shared date refine, tombstone TTL index named and managed (AC-1, AC-7, AC-8)
+  - [ ] Translated errors: key table, shared test mock, catalogs, guard (AC-1, AC-9, AC-10)
+- [ ] Verify it: `/check verify quality server logic`
+- [ ] Test it: `/test quality server logic`
+- [ ] Review it (fresh model): `/check review quality server logic`
+- [ ] Document it: `/document quality server logic`
 
 ### 12. Quality: builder UI and preview · needs a decision
 
