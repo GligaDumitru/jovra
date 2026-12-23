@@ -263,8 +263,8 @@ Clarity and consistency in the largest server modules (`src/lib/resume/service.t
 
 - [x] Design it (spec): `/architect quality server logic`
 - [ ] Build it: `/develop quality server logic`
-  - [ ] Resume service: one cookie read, one owned resume lookup, shared share link step (AC-1, AC-2)
-  - [ ] Resume actions: one save helper, toggle message fix (AC-1, AC-3, AC-4)
+  - [x] Resume service: one cookie read, one owned resume lookup, shared share link step (AC-1, AC-2) (1,068 → 1,079 lines: the share link step and cookie read folded in, two doc comments added)
+  - [ ] Resume actions: one save helper, toggle message fix (AC-1, AC-3, AC-4) (812 → 697 lines)
   - [ ] Auth service: one token claim helper, email logs name only (AC-1, AC-5, AC-6)
   - [ ] Validations and index script: shared date refine, tombstone TTL index named and managed (AC-1, AC-7, AC-8)
   - [ ] Translated errors: key table, shared test mock, catalogs, guard (AC-1, AC-9, AC-10)
