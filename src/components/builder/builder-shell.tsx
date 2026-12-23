@@ -16,7 +16,15 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { useSearchParams } from "next/navigation";
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import {
   saveCustomSectionsAction,
@@ -51,6 +59,7 @@ import { ResumeUpdatedAtProvider } from "@/lib/resume/resume-updated-at-context"
 import { TEMPLATE_METADATA } from "@/lib/resume/template-metadata";
 import { useAutosave } from "@/lib/resume/use-autosave";
 import { useExportDownload } from "@/lib/resume/use-export-download";
+import { useSectionCollapse } from "@/lib/resume/use-section-collapse";
 import { cn } from "@/lib/utils";
 import type {
   CustomSectionInput,
@@ -79,6 +88,15 @@ export function deriveSectionOrder(baseOrder: string[], customSections: CustomSe
   const missing = customKeys.filter((key) => !withLanguages.includes(key));
   return [...withLanguages, ...missing];
 }
+
+// One reorderable section: `title` heads its block, `name` labels it in
+// the move buttons and the mobile nav (a custom section's own title).
+type OrderedSection = {
+  title: string;
+  description?: string;
+  name: string;
+  form: ReactNode;
+};
 
 export function BuilderShell({
   resumeId,
@@ -221,73 +239,20 @@ export function BuilderShell({
   const activeTab =
     tabParam === "customize" ? "customize" : tabParam === "preview" ? "preview" : "edit";
 
-  // Lifted here rather than owned per-section, so one "Collapse all" toggle
-  // controls every section at once. Fixed sections (Personal details/Links)
-  // use their own literal keys since they're not part of sectionOrder.
-  const [collapsedSections, setCollapsedSections] = useState<Set<string>>(new Set());
-  const allSectionKeys = ["personal-details", "links", ...sectionOrder];
-  const allCollapsed = allSectionKeys.every((key) => collapsedSections.has(key));
-
-  function toggleSectionCollapsed(key: string) {
-    setCollapsedSections((current) => {
-      const next = new Set(current);
-      if (next.has(key)) {
-        next.delete(key);
-      } else {
-        next.add(key);
-      }
-      return next;
-    });
-  }
-
-  function toggleAllCollapsed() {
-    setCollapsedSections(allCollapsed ? new Set() : new Set(allSectionKeys));
-  }
-
-  // Expands, never collapses — the mobile section-pill nav wants "make
-  // sure this is visible," not a toggle.
-  function expandSection(key: string) {
-    setCollapsedSections((current) => {
-      if (!current.has(key)) {
-        return current;
-      }
-      const next = new Set(current);
-      next.delete(key);
-      return next;
-    });
-  }
+  // Fixed sections (Personal details/Links) use their own literal keys
+  // since they're not part of sectionOrder.
+  const collapse = useSectionCollapse(["personal-details", "links", ...sectionOrder]);
 
   // Targets match each section's id="section-<key>" wrapper or
   // SortableBlock's scrollAnchorId, kept in the DOM regardless of
   // collapsed state.
   function jumpToSection(key: string) {
-    expandSection(key);
+    collapse.expand(key);
     document
       .getElementById(`section-${key}`)
       ?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
-  const mobileNavSections = [
-    { key: "personal-details", label: labels.personalDetailsTitle },
-    { key: "links", label: labels.linksTitle },
-    ...sectionOrder.map((key) => {
-      if (key === "employment") {
-        return { key, label: labels.experienceTitle };
-      }
-      if (key === "education") {
-        return { key, label: labels.educationTitle };
-      }
-      if (key === "skills") {
-        return { key, label: labels.skillsTitle };
-      }
-      if (key === "languages") {
-        return { key, label: labels.languagesTitle };
-      }
-      const id = key.slice("custom:".length);
-      const section = customSections.find((candidate) => candidate.id === id);
-      return { key, label: section?.title || labels.customSectionTitle };
-    }),
-  ];
   useAutosave(sectionOrder, (value, expectedUpdatedAt) =>
     saveSectionOrderAction(value, resumeId, expectedUpdatedAt),
   );
@@ -311,31 +276,25 @@ export function BuilderShell({
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
-  function handleDragEnd(event: DragEndEvent) {
-    const { active, over } = event;
-    if (!over || active.id === over.id) {
+  // The one reorder path, shared by a drag drop and the mobile ↑/↓
+  // buttons SortableBlock renders in place of a drag handle.
+  function reorderSection(key: string, toIndex: number) {
+    const fromIndex = sectionOrder.indexOf(key);
+    if (
+      fromIndex === -1 ||
+      toIndex < 0 ||
+      toIndex >= sectionOrder.length ||
+      fromIndex === toIndex
+    ) {
       return;
     }
-    const oldIndex = sectionOrder.indexOf(String(active.id));
-    const newIndex = sectionOrder.indexOf(String(over.id));
-    if (oldIndex === -1 || newIndex === -1) {
-      return;
-    }
-    setBaseOrder(arrayMove(sectionOrder, oldIndex, newIndex));
+    setBaseOrder(arrayMove(sectionOrder, fromIndex, toIndex));
   }
 
-  // Same commit path as handleDragEnd's drop, for the mobile ↑/↓
-  // fallback SortableBlock renders in place of a drag handle — entry-level
-  // lists (employment/education) already get this; top-level sections
-  // didn't, forcing mobile users to drag between sections even though
-  // reordering within one was already tap-friendly.
-  function moveSection(key: string, direction: -1 | 1) {
-    const oldIndex = sectionOrder.indexOf(key);
-    const newIndex = oldIndex + direction;
-    if (oldIndex === -1 || newIndex < 0 || newIndex >= sectionOrder.length) {
-      return;
+  function handleDragEnd({ active, over }: DragEndEvent) {
+    if (over) {
+      reorderSection(String(active.id), sectionOrder.indexOf(String(over.id)));
     }
-    setBaseOrder(arrayMove(sectionOrder, oldIndex, newIndex));
   }
 
   // Stable, so the memoised custom section editors skip a keystroke made
@@ -351,6 +310,96 @@ export function BuilderShell({
   function addCustomSection() {
     setCustomSections((current) => [...current, { id: crypto.randomUUID(), title: "", items: [] }]);
   }
+
+  // One table for every reorderable section, so they render through a
+  // single SortableBlock below. Forms are elements, not renders: building
+  // all four each render is cheap, and their props are the same stable
+  // values as before (spec 0010, AC-11/12), so the memoised forms still
+  // skip a render that doesn't concern them.
+  const builtInSections: Record<string, OrderedSection> = {
+    employment: {
+      title: labels.experienceTitle,
+      description: labels.experienceDescription,
+      name: labels.experienceTitle,
+      form: (
+        <EmploymentForm
+          editorLoadFailedLabel={labels.editorLoadFailed}
+          defaultValues={employment}
+          onValuesChange={setEmployment}
+        />
+      ),
+    },
+    education: {
+      title: labels.educationTitle,
+      description: labels.educationDescription,
+      name: labels.educationTitle,
+      form: (
+        <EducationForm
+          editorLoadFailedLabel={labels.editorLoadFailed}
+          defaultValues={education}
+          onValuesChange={setEducation}
+        />
+      ),
+    },
+    skills: {
+      title: labels.skillsTitle,
+      description: labels.skillsDescription,
+      name: labels.skillsTitle,
+      form: (
+        <SkillsForm
+          defaultValues={skills}
+          showLevel={skillsShowLevel}
+          onShowLevelChange={setSkillsShowLevel}
+          onValuesChange={setSkills}
+        />
+      ),
+    },
+    languages: {
+      title: labels.languagesTitle,
+      description: labels.languagesDescription,
+      name: labels.languagesTitle,
+      form: (
+        <LanguagesForm
+          defaultValues={languages}
+          showLevel={languagesShowLevel}
+          onShowLevelChange={setLanguagesShowLevel}
+          onValuesChange={setLanguages}
+        />
+      ),
+    },
+  };
+
+  function orderedSection(key: string): OrderedSection | null {
+    if (Object.hasOwn(builtInSections, key)) {
+      return builtInSections[key];
+    }
+    const id = key.slice("custom:".length);
+    const section = customSections.find((candidate) => candidate.id === id);
+    if (!key.startsWith("custom:") || !section) {
+      return null;
+    }
+    return {
+      title: labels.customSectionTitle,
+      name: section.title || labels.customSectionTitle,
+      form: (
+        <CustomSectionEditor
+          editorLoadFailedLabel={labels.editorLoadFailed}
+          value={section}
+          onValuesChange={updateCustomSection}
+          onRemove={removeCustomSection}
+        />
+      ),
+    };
+  }
+
+  const mobileNavSections = [
+    { key: "personal-details", label: labels.personalDetailsTitle },
+    { key: "links", label: labels.linksTitle },
+    ...sectionOrder.map((key) => ({
+      key,
+      label: orderedSection(key)?.name ?? labels.customSectionTitle,
+    })),
+  ];
 
   const exportHref = resumeId ? `/api/resumes/export?resumeId=${resumeId}` : "/api/resumes/export";
   const exportDocxHref = resumeId
@@ -379,8 +428,8 @@ export function BuilderShell({
         <BuilderHeaderBar
           labels={labels}
           initialName={initialName}
-          allCollapsed={allCollapsed}
-          onToggleAllCollapsed={toggleAllCollapsed}
+          allCollapsed={collapse.allCollapsed}
+          onToggleAllCollapsed={collapse.toggleAll}
         />
         {/* Locks the row to the viewport space below SiteHeader +
         BuilderHeaderBar (7.5rem) so the page itself never scrolls — each
@@ -419,8 +468,8 @@ export function BuilderShell({
                   <CollapsibleSection
                     title={labels.personalDetailsTitle}
                     description={labels.personalDetailsDescription}
-                    collapsed={collapsedSections.has("personal-details")}
-                    onToggleCollapsed={() => toggleSectionCollapsed("personal-details")}
+                    collapsed={collapse.isCollapsed("personal-details")}
+                    onToggleCollapsed={() => collapse.toggle("personal-details")}
                   >
                     <PersonalDetailsForm
                       defaultValues={personalDetails}
@@ -433,8 +482,8 @@ export function BuilderShell({
                   <CollapsibleSection
                     title={labels.linksTitle}
                     description={labels.linksDescription}
-                    collapsed={collapsedSections.has("links")}
-                    onToggleCollapsed={() => toggleSectionCollapsed("links")}
+                    collapsed={collapse.isCollapsed("links")}
+                    onToggleCollapsed={() => collapse.toggle("links")}
                   >
                     <LinksForm defaultValues={links} onValuesChange={setLinks} />
                   </CollapsibleSection>
@@ -449,146 +498,29 @@ export function BuilderShell({
                   <SortableContext items={sectionOrder} strategy={verticalListSortingStrategy}>
                     <div className="flex flex-col gap-(--rhythm-lg)">
                       {sectionOrder.map((key, index) => {
-                        const collapsed = collapsedSections.has(key);
-                        const onToggleCollapsed = () => toggleSectionCollapsed(key);
-                        const onMoveUp = () => moveSection(key, -1);
-                        const onMoveDown = () => moveSection(key, 1);
-                        const canMoveUp = index > 0;
-                        const canMoveDown = index < sectionOrder.length - 1;
-
-                        if (key === "employment") {
-                          return (
-                            <SortableBlock
-                              key={key}
-                              id={key}
-                              scrollAnchorId={`section-${key}`}
-                              title={labels.experienceTitle}
-                              description={labels.experienceDescription}
-                              collapsed={collapsed}
-                              onToggleCollapsed={onToggleCollapsed}
-                              onMoveUp={onMoveUp}
-                              onMoveDown={onMoveDown}
-                              canMoveUp={canMoveUp}
-                              canMoveDown={canMoveDown}
-                              moveUpLabel={`Move ${labels.experienceTitle} section up`}
-                              moveDownLabel={`Move ${labels.experienceTitle} section down`}
-                            >
-                              <EmploymentForm
-                                editorLoadFailedLabel={labels.editorLoadFailed}
-                                defaultValues={employment}
-                                onValuesChange={setEmployment}
-                              />
-                            </SortableBlock>
-                          );
+                        const section = orderedSection(key);
+                        if (!section) {
+                          return null;
                         }
-                        if (key === "education") {
-                          return (
-                            <SortableBlock
-                              key={key}
-                              id={key}
-                              scrollAnchorId={`section-${key}`}
-                              title={labels.educationTitle}
-                              description={labels.educationDescription}
-                              collapsed={collapsed}
-                              onToggleCollapsed={onToggleCollapsed}
-                              onMoveUp={onMoveUp}
-                              onMoveDown={onMoveDown}
-                              canMoveUp={canMoveUp}
-                              canMoveDown={canMoveDown}
-                              moveUpLabel={`Move ${labels.educationTitle} section up`}
-                              moveDownLabel={`Move ${labels.educationTitle} section down`}
-                            >
-                              <EducationForm
-                                editorLoadFailedLabel={labels.editorLoadFailed}
-                                defaultValues={education}
-                                onValuesChange={setEducation}
-                              />
-                            </SortableBlock>
-                          );
-                        }
-                        if (key === "skills") {
-                          return (
-                            <SortableBlock
-                              key={key}
-                              id={key}
-                              scrollAnchorId={`section-${key}`}
-                              title={labels.skillsTitle}
-                              description={labels.skillsDescription}
-                              collapsed={collapsed}
-                              onToggleCollapsed={onToggleCollapsed}
-                              onMoveUp={onMoveUp}
-                              onMoveDown={onMoveDown}
-                              canMoveUp={canMoveUp}
-                              canMoveDown={canMoveDown}
-                              moveUpLabel={`Move ${labels.skillsTitle} section up`}
-                              moveDownLabel={`Move ${labels.skillsTitle} section down`}
-                            >
-                              <SkillsForm
-                                defaultValues={skills}
-                                showLevel={skillsShowLevel}
-                                onShowLevelChange={setSkillsShowLevel}
-                                onValuesChange={setSkills}
-                              />
-                            </SortableBlock>
-                          );
-                        }
-                        if (key === "languages") {
-                          return (
-                            <SortableBlock
-                              key={key}
-                              id={key}
-                              scrollAnchorId={`section-${key}`}
-                              title={labels.languagesTitle}
-                              description={labels.languagesDescription}
-                              collapsed={collapsed}
-                              onToggleCollapsed={onToggleCollapsed}
-                              onMoveUp={onMoveUp}
-                              onMoveDown={onMoveDown}
-                              canMoveUp={canMoveUp}
-                              canMoveDown={canMoveDown}
-                              moveUpLabel={`Move ${labels.languagesTitle} section up`}
-                              moveDownLabel={`Move ${labels.languagesTitle} section down`}
-                            >
-                              <LanguagesForm
-                                defaultValues={languages}
-                                showLevel={languagesShowLevel}
-                                onShowLevelChange={setLanguagesShowLevel}
-                                onValuesChange={setLanguages}
-                              />
-                            </SortableBlock>
-                          );
-                        }
-                        if (key.startsWith("custom:")) {
-                          const id = key.slice("custom:".length);
-                          const section = customSections.find((candidate) => candidate.id === id);
-                          if (!section) {
-                            return null;
-                          }
-                          return (
-                            <SortableBlock
-                              key={key}
-                              id={key}
-                              scrollAnchorId={`section-${key}`}
-                              title={labels.customSectionTitle}
-                              collapsed={collapsed}
-                              onToggleCollapsed={onToggleCollapsed}
-                              onMoveUp={onMoveUp}
-                              onMoveDown={onMoveDown}
-                              moveUpLabel={`Move ${section.title || labels.customSectionTitle} section up`}
-                              moveDownLabel={`Move ${section.title || labels.customSectionTitle} section down`}
-                              canMoveUp={canMoveUp}
-                              canMoveDown={canMoveDown}
-                            >
-                              <CustomSectionEditor
-                                editorLoadFailedLabel={labels.editorLoadFailed}
-                                value={section}
-                                onValuesChange={updateCustomSection}
-                                onRemove={removeCustomSection}
-                              />
-                            </SortableBlock>
-                          );
-                        }
-                        return null;
+                        return (
+                          <SortableBlock
+                            key={key}
+                            id={key}
+                            scrollAnchorId={`section-${key}`}
+                            title={section.title}
+                            description={section.description}
+                            collapsed={collapse.isCollapsed(key)}
+                            onToggleCollapsed={() => collapse.toggle(key)}
+                            onMoveUp={() => reorderSection(key, index - 1)}
+                            onMoveDown={() => reorderSection(key, index + 1)}
+                            canMoveUp={index > 0}
+                            canMoveDown={index < sectionOrder.length - 1}
+                            moveUpLabel={`Move ${section.name} section up`}
+                            moveDownLabel={`Move ${section.name} section down`}
+                          >
+                            {section.form}
+                          </SortableBlock>
+                        );
                       })}
                     </div>
                   </SortableContext>
