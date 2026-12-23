@@ -33,6 +33,7 @@ Turns a resume or cover letter into a PDF, and keeps the in app preview paged th
 - On a preview, `renderPdf` sends `x-vercel-protection-bypass` only to the print page's own deployment origin (`https://${VERCEL_URL}`), never to the blob host, and never logs it. A preview without `VERCEL_AUTOMATION_BYPASS_SECRET` throws `RenderBypassMissingError` before Chromium launches (spec 0008).
 - Pass the user's cookies through `renderCookieHeader` before `renderPdf`, so Chromium never sees cookies the print page does not read.
 - Export error toasts use the `Export` namespace, loaded by `getExportMessages()` (`src/lib/i18n/export-messages.ts`) and passed to `useExportDownload` as a prop; this app has no `NextIntlClientProvider`. A new key goes in `EXPORT_MESSAGE_KEYS` and all four catalogs.
+- `template-styles.bytes.test.ts` pins a sha256 of every template's final CSS. A tidy of `template-styles.ts` must leave every hash alone; a real restyle updates its hash on purpose, together with the visual suite (spec 0012, AC-5).
 - Keep pure logic (allowlist, dimensions) out of `render-pdf.ts` so it stays unit testable without a browser; `render-pdf.ts` itself is excluded from coverage and covered by e2e.
 
 ## Gotchas

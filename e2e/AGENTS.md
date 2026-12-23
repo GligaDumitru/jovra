@@ -26,6 +26,7 @@ pnpm test:e2e:ui   # Playwright UI mode
 
 - `*.mobile.spec.ts` runs only in the `mobile` project (Pixel 7, Chromium); every other spec runs only on desktop Chromium.
 - Each spec file that mutates resume data uses its own seeded account from `env.ts`, so parallel runs never share a document.
+- A spec that interacts with the builder or cover letter waits for `[data-builder-ready]` first, not `networkidle`: the form stays disabled until startup ends (spec 0012, AC-6).
 - Tests always run against `pnpm build` + `next start`, never `next dev`: past production only bugs (Chromium bundling, jsdom under Turbopack) only showed up in a real build.
 
 ## Gotchas
