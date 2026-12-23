@@ -289,7 +289,7 @@ Also fixes typing before startup, English only form messages, the mobile builder
   - [x] Startup lock: saved values in server HTML, `ReadyFieldset`, `data-builder-ready` (AC-1, AC-6)
   - [x] Form messages: `Validation` keys, `fieldError`, rename action (AC-1, AC-7)
   - [x] Mobile: icon link, CSS hidden nav, layout shift e2e (AC-1, AC-8). Below `sm` the header wraps in two rows (owner pick 2026-12-23: the tabs alone overflowed 320px in es, fr, ro)
-  - [ ] Dashboard cards: lazy mount (AC-1, AC-9)
+  - [x] Dashboard cards: lazy mount (AC-1, AC-9)
   - [ ] Close out: full suites, `baseline:compare`, throttled verify (AC-10)
 - [ ] Verify it: `/check verify quality builder ui`
 - [ ] Test it: `/test quality builder ui`

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   archiveResumeAction,
@@ -91,30 +91,58 @@ export type DashboardLabels = {
 
 // Same scaled-preview thumbnail technique TemplatePicker uses — a real,
 // live-rendered ResumePreview shrunk with CSS scale, not a static image.
+// The preview mounts only once the box comes within one viewport height of
+// the screen, and stays mounted after that, so a long list doesn't render
+// and fit every card up front (spec 0012, AC-9). Until then, and in the
+// server HTML, the box is the same size and empty.
 function ResumeThumbnail({ resume }: { resume: DashboardResumeItem }) {
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [nearScreen, setNearScreen] = useState(false);
+
+  useEffect(() => {
+    const box = boxRef.current;
+    if (nearScreen || !box) {
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setNearScreen(true);
+        }
+      },
+      { rootMargin: "100% 0px" },
+    );
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [nearScreen]);
+
   return (
     <div
+      ref={boxRef}
       aria-hidden="true"
+      data-resume-thumbnail=""
       className="h-40 w-full overflow-hidden rounded-md border border-border bg-background"
     >
-      <div className="w-[310%] origin-top-left scale-[0.32]">
-        <ResumePreview
-          personalDetails={resume.personalDetails}
-          links={resume.links}
-          employment={resume.employment}
-          education={resume.education}
-          skills={resume.skills}
-          skillsShowLevel={resume.skillsShowLevel}
-          languages={resume.languages}
-          languagesShowLevel={resume.languagesShowLevel}
-          customSections={resume.customSections}
-          sectionOrder={resume.sectionOrder}
-          templateId={resume.templateId}
-          accentColor={resume.accentColor}
-          textSettings={resume.textSettings}
-          layoutSettings={resume.layoutSettings}
-        />
-      </div>
+      {nearScreen && (
+        <div className="w-[310%] origin-top-left scale-[0.32]">
+          <ResumePreview
+            personalDetails={resume.personalDetails}
+            links={resume.links}
+            employment={resume.employment}
+            education={resume.education}
+            skills={resume.skills}
+            skillsShowLevel={resume.skillsShowLevel}
+            languages={resume.languages}
+            languagesShowLevel={resume.languagesShowLevel}
+            customSections={resume.customSections}
+            sectionOrder={resume.sectionOrder}
+            templateId={resume.templateId}
+            accentColor={resume.accentColor}
+            textSettings={resume.textSettings}
+            layoutSettings={resume.layoutSettings}
+          />
+        </div>
+      )}
     </div>
   );
 }
