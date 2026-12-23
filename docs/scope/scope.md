@@ -283,7 +283,7 @@ Also fixes typing before startup, English only form messages, the mobile builder
 - [x] Design it (spec): `/architect quality builder ui`
 - [ ] Build it: `/develop quality builder ui`
   - [x] Forms: `useEntryList` and `RemovedEntryRow` (AC-1, AC-2)
-  - [ ] Shell: section table, collapse hook, one reorder function (AC-1, AC-3)
+  - [x] Shell: section table, collapse hook, one reorder function (AC-1, AC-3)
   - [ ] Preview: format helpers moved, dated sections merged, one block list (AC-1, AC-4)
   - [ ] Template styles: byte equality test first, shared cover letter rules (AC-1, AC-5)
   - [ ] Startup lock: saved values in server HTML, `ReadyFieldset`, `data-builder-ready` (AC-1, AC-6)
