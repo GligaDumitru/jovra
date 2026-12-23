@@ -25,9 +25,9 @@ Sign in and account security, built on Auth.js (`next-auth` v5 beta) with JWT se
 - `src/proxy.ts` never imports `src/auth.ts` or anything that reaches the database (spec 0009, AC-3); `src/proxy.test.ts` checks it.
 - Run the authorization check before any expensive work (rendering, AI calls, uploads).
 - Store only token hashes; the raw token goes only into the emailed link.
-- Claim a token in the same query that matches it (`findOneAndUpdate`), never read then clear.
+- Claim a token in the same query that matches it (`findOneAndUpdate`), never read then clear. In `service.ts` every claim goes through `claimTokenField`, which returns the account as it was before the claim.
 - Look GitHub accounts up by `githubId`, never by email. Trust only an email GitHub marks verified.
-- Log security events through `logSecurityEvent`; never an email, name, token, password or IP address.
+- Log security events through `logSecurityEvent`; never an email, name, token, password or IP address. A failure log takes the error's name only (`error instanceof Error ? error.name : "unknown"`), never the error object, which can quote an address.
 - Auth flows are rate limited (`src/lib/rate-limit.ts`, backed by the `RateLimit` model).
 
 ## Gotchas
