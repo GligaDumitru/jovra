@@ -255,5 +255,12 @@
     "noResumeCritique": "Rien à évaluer pour l'instant. Remplissez d'abord votre CV.",
     "noResumeKeywords": "Remplissez d'abord votre CV.",
     "noResumeCoverLetter": "Remplissez d'abord votre CV. Le brouillon est rédigé à partir de celui-ci."
+  },
+  "Validation": {
+    "textMax": "Limitez-le à moins de {max} caractères",
+    "nameRequired": "Donnez-lui un nom",
+    "endBeforeStart": "La date de fin ne peut pas précéder la date de début",
+    "invalidEmail": "Saisissez une adresse e-mail valide",
+    "invalidInput": "Vérifiez cette valeur"
   }
 }

@@ -167,6 +167,7 @@ import { loadDescriptionEditor } from "@/components/builder/load-description-edi
 import { downloadFile } from "@/lib/download-file";
 import type { BuilderLabels } from "@/lib/resume/builder-labels";
 import { TEST_UPLOAD_LABELS } from "@/lib/test/upload-labels";
+import { TEST_VALIDATION_LABELS } from "@/lib/test/validation-labels";
 import {
   defaultLayoutSettings,
   defaultPersonalDetails,
@@ -217,6 +218,7 @@ const labels: BuilderLabels = {
   shareNewLinkCreated: "New link created",
   shareExpiresHint: "Links expire 90 days after sharing is turned on.",
   upload: TEST_UPLOAD_LABELS,
+  validation: TEST_VALIDATION_LABELS,
   exportMessages: EN_EXPORT_MESSAGES,
 };
 

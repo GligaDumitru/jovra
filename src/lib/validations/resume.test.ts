@@ -635,7 +635,7 @@ describe.each([
     expect(result.error?.issues).toEqual([
       expect.objectContaining({
         path: ["endDate"],
-        message: "End date can't be before the start date",
+        message: "endBeforeStart",
       }),
     ]);
   });

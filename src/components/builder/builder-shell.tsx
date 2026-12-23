@@ -325,6 +325,7 @@ export function BuilderShell({
       form: (
         <EmploymentForm
           editorLoadFailedLabel={labels.editorLoadFailed}
+          validationLabels={labels.validation}
           defaultValues={employment}
           onValuesChange={setEmployment}
         />
@@ -337,6 +338,7 @@ export function BuilderShell({
       form: (
         <EducationForm
           editorLoadFailedLabel={labels.editorLoadFailed}
+          validationLabels={labels.validation}
           defaultValues={education}
           onValuesChange={setEducation}
         />
@@ -481,6 +483,7 @@ export function BuilderShell({
                         defaultValues={personalDetails}
                         onValuesChange={setPersonalDetails}
                         uploadLabels={labels.upload}
+                        validationLabels={labels.validation}
                       />
                     </CollapsibleSection>
                   </div>

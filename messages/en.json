@@ -255,5 +255,12 @@
     "noResumeCritique": "Nothing to critique yet. Fill in your resume first.",
     "noResumeKeywords": "Fill in your resume first.",
     "noResumeCoverLetter": "Fill in your resume first. The draft is built from it."
+  },
+  "Validation": {
+    "textMax": "Keep it under {max} characters",
+    "nameRequired": "Give it a name",
+    "endBeforeStart": "End date can't be before the start date",
+    "invalidEmail": "Enter a valid email",
+    "invalidInput": "Check this value"
   }
 }

@@ -30,6 +30,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { fieldError, type ValidationLabels } from "@/lib/i18n/field-error";
 import { useEntryList } from "@/lib/resume/use-entry-list";
 import { htmlToPlainText } from "@/lib/rich-text";
 import {
@@ -61,10 +62,12 @@ export const EducationForm = memo(function EducationForm({
   defaultValues,
   onValuesChange,
   editorLoadFailedLabel,
+  validationLabels,
 }: {
   defaultValues: EducationEntryInput[];
   onValuesChange: (value: EducationEntryInput[]) => void;
   editorLoadFailedLabel: string;
+  validationLabels: ValidationLabels;
 }) {
   const {
     register,
@@ -213,7 +216,7 @@ export const EducationForm = memo(function EducationForm({
                         />
                         {errors.items?.[index]?.endDate && (
                           <p className="t-caption text-destructive">
-                            {errors.items[index]?.endDate?.message}
+                            {fieldError(validationLabels, errors.items[index]?.endDate?.message)}
                           </p>
                         )}
                       </div>

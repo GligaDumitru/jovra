@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { TEST_VALIDATION_LABELS } from "@/lib/test/validation-labels";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -49,6 +50,7 @@ describe("EducationForm", () => {
     render(
       <EducationForm
         editorLoadFailedLabel="Load failed"
+        validationLabels={TEST_VALIDATION_LABELS}
         defaultValues={[makeEntry()]}
         onValuesChange={vi.fn()}
       />,
@@ -60,6 +62,7 @@ describe("EducationForm", () => {
     render(
       <EducationForm
         editorLoadFailedLabel="Load failed"
+        validationLabels={TEST_VALIDATION_LABELS}
         defaultValues={[makeEntry({ school: "", degree: "", startDate: "", endDate: "" })]}
         onValuesChange={vi.fn()}
       />,
@@ -71,6 +74,7 @@ describe("EducationForm", () => {
     render(
       <EducationForm
         editorLoadFailedLabel="Load failed"
+        validationLabels={TEST_VALIDATION_LABELS}
         defaultValues={[]}
         onValuesChange={vi.fn()}
       />,
@@ -83,6 +87,7 @@ describe("EducationForm", () => {
     render(
       <EducationForm
         editorLoadFailedLabel="Load failed"
+        validationLabels={TEST_VALIDATION_LABELS}
         defaultValues={[makeEntry()]}
         onValuesChange={vi.fn()}
       />,
@@ -95,6 +100,7 @@ describe("EducationForm", () => {
     render(
       <EducationForm
         editorLoadFailedLabel="Load failed"
+        validationLabels={TEST_VALIDATION_LABELS}
         defaultValues={[makeEntry({ startDate: "2020-01", endDate: "" })]}
         onValuesChange={vi.fn()}
       />,
@@ -108,6 +114,7 @@ describe("EducationForm", () => {
     render(
       <EducationForm
         editorLoadFailedLabel="Load failed"
+        validationLabels={TEST_VALIDATION_LABELS}
         defaultValues={[makeEntry()]}
         onValuesChange={vi.fn()}
       />,
@@ -122,6 +129,7 @@ describe("EducationForm", () => {
     render(
       <EducationForm
         editorLoadFailedLabel="Load failed"
+        validationLabels={TEST_VALIDATION_LABELS}
         defaultValues={[makeEntry()]}
         onValuesChange={vi.fn()}
       />,
@@ -137,6 +145,7 @@ describe("EducationForm", () => {
     render(
       <EducationForm
         editorLoadFailedLabel="Load failed"
+        validationLabels={TEST_VALIDATION_LABELS}
         defaultValues={[makeEntry()]}
         onValuesChange={vi.fn()}
       />,
@@ -170,6 +179,7 @@ describe("EducationForm", () => {
     render(
       <EducationForm
         editorLoadFailedLabel="Load failed"
+        validationLabels={TEST_VALIDATION_LABELS}
         defaultValues={[
           makeEntry({ school: "MIT", degree: "BSc" }),
           makeEntry({ school: "Stanford", degree: "MSc" }),

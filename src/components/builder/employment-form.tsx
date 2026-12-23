@@ -33,6 +33,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { fieldError, type ValidationLabels } from "@/lib/i18n/field-error";
 import { getBulletExamples } from "@/lib/resume/phrase-library";
 import { useEntryList } from "@/lib/resume/use-entry-list";
 import { htmlToPlainText, plainTextToHtml } from "@/lib/rich-text";
@@ -66,10 +67,12 @@ export const EmploymentForm = memo(function EmploymentForm({
   defaultValues,
   onValuesChange,
   editorLoadFailedLabel,
+  validationLabels,
 }: {
   defaultValues: EmploymentEntryInput[];
   onValuesChange: (value: EmploymentEntryInput[]) => void;
   editorLoadFailedLabel: string;
+  validationLabels: ValidationLabels;
 }) {
   const {
     register,
@@ -293,7 +296,7 @@ export const EmploymentForm = memo(function EmploymentForm({
                         />
                         {errors.items?.[index]?.endDate && (
                           <p className="t-caption text-destructive">
-                            {errors.items[index]?.endDate?.message}
+                            {fieldError(validationLabels, errors.items[index]?.endDate?.message)}
                           </p>
                         )}
                       </div>
