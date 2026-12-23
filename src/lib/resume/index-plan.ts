@@ -1,7 +1,7 @@
 import { SECTION_CAPS } from "@/lib/validations/resume";
 
-// The pure half of scripts/db/resume-indexes.ts: what the `resumes` and
-// `exportleases` collections should have, what to change to get there, and the queries
+// The pure half of scripts/db/resume-indexes.ts: what the `resumes`,
+// `exportleases`, `deletedresumeentries` and `ratelimits` collections should have, what to change to get there, and the queries
 // behind its report. No database and no "server-only" here, so the script
 // can run it under plain Node and the unit tests can pin it.
 
@@ -22,13 +22,16 @@ export type IndexDefinition = {
 // (spec 0005, AC-10). expires_ttl is on `exportleases`, not `resumes`: it
 // deletes export leases past their expiry (spec 0006, AC-4).
 // user_active_updated deletes nothing; it serves the dashboard list
-// (spec 0009, AC-6).
+// (spec 0009, AC-6). deleted_at_ttl is on `deletedresumeentries`: it
+// deletes a recently deleted entry after its 24 hour window (spec 0011,
+// AC-8).
 const MANAGED_INDEXES: ReadonlySet<string> = new Set([
   "archived_ttl",
   "anon_draft_ttl",
   "photo_pathname_1",
   "user_active_updated",
   "expires_ttl",
+  "deleted_at_ttl",
 ]);
 
 type IndexChange =
@@ -37,13 +40,24 @@ type IndexChange =
 
 export type IndexPlan = { changes: IndexChange[]; notes: string[] };
 
+// The name MongoDB gives an index declared without one: `<field>_<order>`
+// per key field, joined by `_` (`deletedAt_1`).
+function defaultIndexName(key: Record<string, unknown>): string {
+  return Object.entries(key)
+    .map(([field, order]) => `${field}_${String(order)}`)
+    .join("_");
+}
+
 // Mongoose's schema.indexes() gives [fields, options] pairs; this keeps
 // only what MongoDB stores on an index, in the shape listIndexes returns.
+// An index declared with no name (a field's `index: true`) gets the
+// default one MongoDB would build it under; it is never in MANAGED_INDEXES,
+// so it is reported, never applied.
 export function toIndexDefinitions(
   schemaIndexes: [Record<string, unknown>, Record<string, unknown>][],
 ): IndexDefinition[] {
   return schemaIndexes.map(([key, options]) => ({
-    name: String(options.name),
+    name: typeof options.name === "string" ? options.name : defaultIndexName(key),
     key: key as Record<string, number>,
     ...(options.unique === true && { unique: true }),
     ...(options.sparse === true && { sparse: true }),
@@ -136,6 +150,12 @@ export function planIndexChanges(live: IndexDefinition[], declared: IndexDefinit
           reason: `plain index on the key of ${want.name}`,
         });
         changes.push({ kind: "create", index: want, reason: `replaces ${byKey.name}` });
+      } else if (managed && sameOptions(byKey, want)) {
+        // The same index under the name MongoDB gave it: dropping it would
+        // briefly lose what it does, so that stays a deliberate step.
+        notes.push(
+          `${want.name} is live as ${describeIndex(byKey)}; drop ${byKey.name} by hand, then run --apply`,
+        );
       } else {
         notes.push(
           `${want.name} is missing; ${describeIndex(byKey)} holds its key, so it was left alone`,
@@ -227,4 +247,10 @@ export function expiryFilters(
       archivedAt: { $lt: new Date(now.getTime() - archivedRetentionSeconds * 1000) },
     },
   };
+}
+
+// The recently deleted entries the first pass of deleted_at_ttl removes
+// once it exists, counted before --apply builds it (spec 0011, AC-8).
+export function expiredDeletedEntriesFilter(now: Date, retentionSeconds: number) {
+  return { deletedAt: { $lt: new Date(now.getTime() - retentionSeconds * 1000) } };
 }

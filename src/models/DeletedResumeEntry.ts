@@ -3,7 +3,7 @@ import { Schema, model, models } from "mongoose";
 // Durable half of the undo story — the client-side toast is just a misclick
 // guard; this collection is what makes a deletion recoverable afterward,
 // self-purging via the TTL index below.
-const RETENTION_SECONDS = 60 * 60 * 24; // 24h same-day regret window
+export const RETENTION_SECONDS = 60 * 60 * 24; // 24h same-day regret window
 
 // The most "recently deleted" entries one resume keeps. Past it, a deletion
 // still happens but is not recorded, so it cannot be undone. Bounds what
@@ -29,7 +29,12 @@ const deletedResumeEntrySchema = new Schema({
   deletedAt: { type: Date, default: Date.now },
 });
 
-deletedResumeEntrySchema.index({ deletedAt: 1 }, { expireAfterSeconds: RETENTION_SECONDS });
+// Named so scripts/db/resume-indexes.ts can match and apply it (spec 0011,
+// AC-8); production never builds indexes at startup (autoIndex is off).
+deletedResumeEntrySchema.index(
+  { deletedAt: 1 },
+  { expireAfterSeconds: RETENTION_SECONDS, name: "deleted_at_ttl" },
+);
 
 export const DeletedResumeEntryModel =
   models.DeletedResumeEntry ?? model("DeletedResumeEntry", deletedResumeEntrySchema);
