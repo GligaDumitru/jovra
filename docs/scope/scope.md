@@ -267,7 +267,7 @@ Clarity and consistency in the largest server modules (`src/lib/resume/service.t
   - [x] Resume actions: one save helper, toggle message fix (AC-1, AC-3, AC-4) (812 → 697 lines)
   - [x] Auth service: one token claim helper, email logs name only (AC-1, AC-5, AC-6) (493 → 490 lines)
   - [x] Validations and index script: shared date refine, tombstone TTL index named and managed (AC-1, AC-7, AC-8)
-  - [ ] Translated errors: key table, shared test mock, catalogs, guard (AC-1, AC-9, AC-10)
+  - [x] Translated errors: key table, shared test mock, catalogs, guard (AC-1, AC-9, AC-10)
 - [ ] Verify it: `/check verify quality server logic`
 - [ ] Test it: `/test quality server logic`
 - [ ] Review it (fresh model): `/check review quality server logic`

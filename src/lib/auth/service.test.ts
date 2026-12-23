@@ -201,6 +201,7 @@ describe("resetPassword", () => {
     vi.mocked(UserModel.findOneAndUpdate).mockResolvedValue(null as never);
     expect(await resetPassword({ token: "bad", password: "long-enough" })).toEqual({
       error: "Invalid or expired reset link.",
+      code: "invalid_reset_link",
     });
     expect(UserModel.updateOne).not.toHaveBeenCalled();
     expect(sendPasswordChangedEmail).not.toHaveBeenCalled();
@@ -346,6 +347,7 @@ describe("verifyLoginLinkToken", () => {
     claims(null);
     expect(await verifyLoginLinkToken("bad-token")).toEqual({
       error: "Invalid or expired link.",
+      code: "invalid_login_link",
     });
     expect(completePendingGithubLink).not.toHaveBeenCalled();
   });
@@ -538,6 +540,7 @@ describe("consumeOnboardingClaimToken", () => {
 
     expect(result).toEqual({
       error: "Invalid or expired onboarding claim.",
+      code: "invalid_claim",
     });
   });
 
@@ -783,5 +786,26 @@ describe("token claims", () => {
       verifyEmailToken("raw-token"),
     ]);
     expect([first, second]).toEqual([{ success: true }, { success: false }]);
+  });
+});
+
+// Spec 0011, AC-9: the three invalid token results carry a code, so the
+// actions choose their own translated text; the English `error` stays.
+describe("invalid token codes", () => {
+  it.each([
+    [
+      () => resetPassword({ token: "t", password: "long-enough" }),
+      "Invalid or expired reset link.",
+      "invalid_reset_link",
+    ],
+    [
+      () => consumeOnboardingClaimToken("t"),
+      "Invalid or expired onboarding claim.",
+      "invalid_claim",
+    ],
+    [() => verifyLoginLinkToken("t"), "Invalid or expired link.", "invalid_login_link"],
+  ] as const)("%#: returns the code beside the unchanged error", async (run, error, code) => {
+    vi.mocked(UserModel.findOneAndUpdate).mockResolvedValue(null as never);
+    expect(await run()).toEqual({ error, code });
   });
 });

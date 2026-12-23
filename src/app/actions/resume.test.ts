@@ -22,17 +22,12 @@ vi.mock("@/lib/rate-limit", () => ({
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/headers", () => ({ cookies: vi.fn() }));
 vi.mock("@/lib/auth/dal", () => ({ requireUser: vi.fn() }));
-vi.mock("next-intl/server", () => ({
-  getTranslations: vi.fn(
-    async () => (key: string, values?: { max: number }) =>
-      key === "sectionCapError"
-        ? `This section can hold up to ${values?.max} entries.`
-        : key === "htmlTooLongError"
-          ? `This text is too long. Keep it under ${values?.max} characters.`
-          : key,
-  ),
-}));
+vi.mock("next-intl/server", async () => {
+  const { enTranslations } = await import("@/lib/test/translations");
+  return { getTranslations: vi.fn(enTranslations) };
+});
 
+import { getTranslations } from "next-intl/server";
 import { cookies } from "next/headers";
 
 import {
@@ -1213,5 +1208,26 @@ describe("clearAnonDraftCookie", () => {
     await clearAnonDraftCookie();
 
     expect(cookies).not.toHaveBeenCalled();
+  });
+});
+
+// Spec 0011, AC-9: a refused save answers in the caller's language.
+describe("translated errors", () => {
+  it("answers in the caller's language", async () => {
+    const fr = (await import("../../../messages/fr.json")).default as Record<
+      string,
+      Record<string, string>
+    >;
+    vi.mocked(getTranslations).mockImplementation(
+      (async (namespace: string) => (key: string) => fr[namespace][key]) as never,
+    );
+
+    expect(await saveSkillsShowLevelAction("yes" as never)).toEqual({
+      error: fr.Builder.formInvalid,
+    });
+    expect(await saveTemplateAction("minimal", "not-an-id")).toEqual({
+      error: fr.Builder.resumeNotFound,
+    });
+    expect(fr.Builder.formInvalid).not.toBe("Check the form for errors.");
   });
 });

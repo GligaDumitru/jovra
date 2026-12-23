@@ -156,7 +156,10 @@ export async function resetPassword(input: ResetPasswordInput) {
   const user = await claimTokenField("passwordResetToken", input.token);
 
   if (!user) {
-    return { error: "Invalid or expired reset link." as const };
+    return {
+      error: "Invalid or expired reset link." as const,
+      code: "invalid_reset_link" as const,
+    };
   }
 
   const passwordHash = await hashPassword(input.password);
@@ -312,7 +315,10 @@ export async function consumeOnboardingClaimToken(token: string) {
   const user = await claimTokenField("onboardingClaimToken", token);
 
   if (!user) {
-    return { error: "Invalid or expired onboarding claim." as const };
+    return {
+      error: "Invalid or expired onboarding claim." as const,
+      code: "invalid_claim" as const,
+    };
   }
 
   return { success: true as const, user };
@@ -324,7 +330,7 @@ export async function verifyLoginLinkToken(token: string) {
   const user = await claimTokenField("loginLinkToken", token);
 
   if (!user) {
-    return { error: "Invalid or expired link." as const };
+    return { error: "Invalid or expired link." as const, code: "invalid_login_link" as const };
   }
 
   // The link itself just proved ownership of this inbox — the same signal
