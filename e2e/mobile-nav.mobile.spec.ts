@@ -26,6 +26,7 @@ test("the bottom tab bar shows on the dashboard and account pages, not on the bu
   await expect(tabBar).toBeVisible();
 
   await page.goto("/builder");
+  await expect(page.locator("[data-builder-ready]").first()).toBeAttached();
   await expect(tabBar).toBeHidden();
 });
 

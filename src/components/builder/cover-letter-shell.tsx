@@ -8,6 +8,7 @@ import { saveCoverLetterAction } from "@/app/actions/resume";
 import { type AiError, AiErrorMessage, toAiError } from "@/components/builder/ai-error";
 import { CoverLetterEditor } from "@/components/builder/cover-letter-editor";
 import { CoverLetterPreview } from "@/components/builder/cover-letter-preview";
+import { ReadyFieldset } from "@/components/builder/ready-fieldset";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
@@ -151,7 +152,8 @@ export function CoverLetterShell({
           {/* Not tab-gated as a whole (only the form content inside is) —
           Export PDF lives in this column's own footer and must stay
           reachable from the Preview tab too. */}
-          <div className="flex min-w-0 flex-1 flex-col gap-6 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pr-2">
+          {/* The edit column is itself the startup lock (spec 0012, AC-6). */}
+          <ReadyFieldset className="flex min-w-0 flex-1 flex-col gap-6 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pr-2">
             <div className="flex items-center justify-between">
               <h1 className="text-2xl font-semibold tracking-tight">Cover letter</h1>
               <Button
@@ -239,7 +241,7 @@ export function CoverLetterShell({
                 </Button>
               </div>
             </div>
-          </div>
+          </ReadyFieldset>
           <div
             className={cn(
               "min-w-0 flex-1 lg:block lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pl-2",

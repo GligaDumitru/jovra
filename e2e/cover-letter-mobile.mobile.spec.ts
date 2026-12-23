@@ -20,6 +20,7 @@ test("the Edit/Preview mode-switcher works, and Export PDF stays reachable from 
   await expect(page).toHaveURL(/\/builder\/[a-f0-9]{24}/, { timeout: 10_000 });
   const resumeId = page.url().match(/\/builder\/([a-f0-9]{24})/)![1];
   await page.goto(`/builder/${resumeId}/cover-letter`);
+  await expect(page.locator("[data-builder-ready]").first()).toBeAttached();
 
   await expect(page.getByLabel("Generate from a job description")).toBeVisible();
 

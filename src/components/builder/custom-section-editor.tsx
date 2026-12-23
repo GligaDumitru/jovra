@@ -121,6 +121,7 @@ export const CustomSectionEditor = memo(function CustomSectionEditor({
         <Input
           aria-label="Section title"
           placeholder="Section title (e.g. Certifications)"
+          defaultValue={value.title}
           {...register("title")}
           className="flex-1"
         />
@@ -187,17 +188,20 @@ export const CustomSectionEditor = memo(function CustomSectionEditor({
                         <Input
                           aria-label="Heading"
                           placeholder="Heading"
+                          defaultValue={field.heading}
                           {...register(`items.${index}.heading`)}
                         />
                         <Input
                           aria-label="Subheading"
                           placeholder="Subheading"
+                          defaultValue={field.subheading}
                           {...register(`items.${index}.subheading`)}
                         />
                       </div>
                       <Input
                         aria-label="Date range"
                         placeholder="Date range (e.g. 2022 – 2023)"
+                        defaultValue={field.dateRange}
                         {...register(`items.${index}.dateRange`)}
                       />
                       <Controller

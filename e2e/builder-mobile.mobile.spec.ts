@@ -16,6 +16,7 @@ test.beforeEach(async ({ page }) => {
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL("/");
   await page.goto("/builder");
+  await expect(page.locator("[data-builder-ready]").first()).toBeAttached();
 });
 
 test("the mode-switcher shows a real Preview tab below lg, alongside Edit/Customize", async ({

@@ -104,6 +104,7 @@ export const LinksForm = memo(function LinksForm({
                   <select
                     id={`link-${index}-type`}
                     className="md:t-body h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
+                    defaultValue={field.type}
                     {...register(`items.${index}.type`)}
                   >
                     {LINK_TYPES.map((type) => (
@@ -120,6 +121,7 @@ export const LinksForm = memo(function LinksForm({
                     type="url"
                     inputMode="url"
                     placeholder="e.g. linkedin.com/in/you…"
+                    defaultValue={field.url}
                     {...register(`items.${index}.url`)}
                   />
                 </div>
@@ -129,6 +131,7 @@ export const LinksForm = memo(function LinksForm({
                 <Input
                   id={`link-${index}-label`}
                   placeholder="e.g. Portfolio…"
+                  defaultValue={field.label}
                   {...register(`items.${index}.label`)}
                 />
               </div>
