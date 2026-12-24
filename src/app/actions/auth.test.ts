@@ -14,6 +14,7 @@ vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("next/server", () => ({ after: vi.fn() }));
 vi.mock("next-intl/server", () => ({
   getTranslations: vi.fn(),
+  getLocale: vi.fn(),
 }));
 vi.mock("@/lib/auth/service", () => ({
   registerUser: vi.fn(),
@@ -33,7 +34,7 @@ vi.mock("@/lib/rate-limit", () => ({
   refundRateLimitForIp: vi.fn(),
 }));
 
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 
@@ -97,6 +98,7 @@ beforeEach(() => {
   // The real English catalog (spec 0011, AC-9), shared with the resume
   // action tests.
   vi.mocked(getTranslations).mockImplementation(enTranslations as never);
+  vi.mocked(getLocale).mockResolvedValue("en");
 });
 
 describe("loginAction", () => {
@@ -197,7 +199,19 @@ describe("forgotPasswordAction", () => {
 
     const afterResponse = vi.mocked(after).mock.calls[0][0] as () => unknown;
     await afterResponse();
-    expect(requestPasswordReset).toHaveBeenCalledExactlyOnceWith("a@b.com");
+    expect(requestPasswordReset).toHaveBeenCalledExactlyOnceWith("a@b.com", "en");
+  });
+
+  // Spec 0013, AC-10: `after()` runs once the request is gone and cannot
+  // read the locale cookie, so the action reads it first and passes it in.
+  it("sends the reset email in the reader's language, read before the response ends", async () => {
+    vi.mocked(getLocale).mockResolvedValue("fr");
+    await forgotPasswordAction({ email: "a@b.com" });
+
+    vi.mocked(getLocale).mockRejectedValue(new Error("cookies() outside a request"));
+    const afterResponse = vi.mocked(after).mock.calls[0][0] as () => unknown;
+    await afterResponse();
+    expect(requestPasswordReset).toHaveBeenCalledExactlyOnceWith("a@b.com", "fr");
   });
 
   it("logs a failure after the response by name only, never the address", async () => {
@@ -303,7 +317,7 @@ describe("requestLoginLinkAction", () => {
   it("returns a generic 'check your email' message", async () => {
     const result = await requestLoginLinkAction({ email: "a@b.com" });
     expect(result).toEqual({ message: "Check your email for the link." });
-    expect(requestLoginLink).toHaveBeenCalledWith("a@b.com");
+    expect(requestLoginLink).toHaveBeenCalledWith("a@b.com", "en");
   });
 });
 

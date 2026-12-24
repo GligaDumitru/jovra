@@ -17,6 +17,7 @@ import {
   updateProfile,
   verifyEmailToken,
 } from "@/lib/auth/service";
+import { getUiLocale } from "@/lib/i18n/ui-locale";
 import {
   consumeEmailRateLimit,
   consumeRateLimitForIp,
@@ -152,7 +153,7 @@ export async function registerAction(input: RegisterInput): Promise<ActionResult
     return tooManyRequests();
   }
 
-  const result = await registerUser(parsed.data);
+  const result = await registerUser(parsed.data, await getUiLocale());
   if (result.code) {
     return serviceError(result.code);
   }
@@ -173,11 +174,15 @@ export async function forgotPasswordAction(input: ForgotPasswordInput): Promise<
     return tooManyRequests();
   }
 
+  // Read now: `after()` runs once the request is gone, with no cookie left
+  // to say which language the email should be in.
+  const locale = await getUiLocale();
+
   // After the response: looking the account up and mailing it take longer for
   // a registered address, and that difference would say which ones are.
   after(async () => {
     try {
-      await requestPasswordReset(parsed.data.email);
+      await requestPasswordReset(parsed.data.email, locale);
     } catch (error) {
       // Nobody is waiting for this any more, so the log is the only trace.
       // The name only: a database error can quote the values it was given.
@@ -188,9 +193,8 @@ export async function forgotPasswordAction(input: ForgotPasswordInput): Promise<
     }
   });
 
-  return {
-    message: "If that email is registered, a reset link is on its way.",
-  };
+  const t = await getTranslations("Auth");
+  return { message: t("resetRequestedMessage") };
 }
 
 export async function resetPasswordAction(input: ResetPasswordInput): Promise<ActionResult> {
@@ -206,7 +210,7 @@ export async function resetPasswordAction(input: ResetPasswordInput): Promise<Ac
     return tooManyRequests();
   }
 
-  const result = await resetPassword(parsed.data);
+  const result = await resetPassword(parsed.data, await getUiLocale());
   if (result.code) {
     return serviceError(result.code);
   }
@@ -267,7 +271,7 @@ export async function requestLoginLinkAction(input: RequestLoginLinkInput): Prom
   // window rolls over.
   let sent: boolean;
   try {
-    ({ sent } = await requestLoginLink(parsed.data.email));
+    ({ sent } = await requestLoginLink(parsed.data.email, await getUiLocale()));
   } catch (error) {
     await refundEmailRateLimit(parsed.data.email);
     throw error;
@@ -277,7 +281,8 @@ export async function requestLoginLinkAction(input: RequestLoginLinkInput): Prom
     await refundEmailRateLimit(parsed.data.email);
   }
 
-  return { message: "Check your email for the link." };
+  const t = await getTranslations("Auth");
+  return { message: t("loginLinkSentMessage") };
 }
 
 // Shared by the onboarding wizard and the Upload-my-CV modal — claimEmail
@@ -311,7 +316,7 @@ export async function claimEmailAction(
 
   let result: Awaited<ReturnType<typeof claimEmail>>;
   try {
-    result = await claimEmail(parsed.data.email, parsed.data.name);
+    result = await claimEmail(parsed.data.email, parsed.data.name, await getUiLocale());
   } catch (error) {
     await refundEmailRateLimit(parsed.data.email);
     throw error;
@@ -372,7 +377,8 @@ export async function completeLoginLinkAction(token: string): Promise<ActionResu
     throw error;
   }
 
-  return { message: "Signed in." };
+  const t = await getTranslations("Auth");
+  return { message: t("signedInMessage") };
 }
 
 export async function linkGithubAccountAction(
@@ -390,7 +396,7 @@ export async function linkGithubAccountAction(
     return tooManyPasswordAttempts();
   }
 
-  const result = await linkGithubAccount(parsed.data);
+  const result = await linkGithubAccount(parsed.data, await getUiLocale());
   if (result.code) {
     return result.code === "rate_limited" ? tooManyPasswordAttempts() : serviceError(result.code);
   }

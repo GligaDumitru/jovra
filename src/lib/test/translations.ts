@@ -24,15 +24,22 @@ function fill(text: string, values?: Record<string, unknown>): string {
   );
 }
 
-export async function enTranslations(namespace?: string) {
-  const scope = (namespace ? (en as Catalog)[namespace] : en) as Catalog | undefined;
+const catalogs: Record<Locale, Catalog> = { en, es, fr, ro };
+
+// `getTranslations("Auth")` reads English; `getTranslations({ locale,
+// namespace })` reads that locale's catalog, as src/i18n/request.ts does
+// when a caller passes the locale itself (the emails, spec 0013 AC-10).
+export async function enTranslations(arg?: string | { locale?: Locale; namespace?: string }) {
+  const { locale = "en", namespace } = typeof arg === "object" ? arg : { namespace: arg };
+  const catalog = catalogs[locale];
+  const scope = (namespace ? catalog[namespace] : catalog) as Catalog | undefined;
   if (!scope) {
-    throw new Error(`No "${namespace}" namespace in messages/en.json`);
+    throw new Error(`No "${namespace}" namespace in messages/${locale}.json`);
   }
   return (key: string, values?: Record<string, unknown>) => {
     const text = key.split(".").reduce<unknown>((node, part) => (node as Catalog)?.[part], scope);
     if (typeof text !== "string") {
-      throw new Error(`No "${namespace ? `${namespace}.` : ""}${key}" in messages/en.json`);
+      throw new Error(`No "${namespace ? `${namespace}.` : ""}${key}" in messages/${locale}.json`);
     }
     return fill(text, values);
   };

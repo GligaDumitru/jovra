@@ -430,7 +430,7 @@ describe("uploadCvAction", () => {
 
     const result = await uploadCvAction(formDataWithEmail(fakePdf(), "new@b.com"));
 
-    expect(claimEmail).toHaveBeenCalledWith("new@b.com", "new");
+    expect(claimEmail).toHaveBeenCalledWith("new@b.com", "new", "en");
     expect(signIn).toHaveBeenCalledWith("onboarding-claim", {
       token: "claim-token",
       redirect: false,

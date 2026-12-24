@@ -3,6 +3,7 @@ import "server-only";
 
 import { z } from "zod";
 
+import type { Locale } from "@/i18n/locales";
 import { appUrl } from "@/lib/app-url";
 import { connectToDatabase } from "@/lib/db";
 import { sendGithubLinkedEmail } from "@/lib/email";
@@ -76,11 +77,12 @@ type LinkedUser = { _id: { toString(): string }; email: string };
 async function recordGithubLinked(
   user: LinkedUser,
   method: "password" | "magic_link" | "github_verified_email",
+  locale: Locale,
 ) {
   const userId = user._id.toString();
   logSecurityEvent({ event: "github_linked", method, userId });
   try {
-    await sendGithubLinkedEmail(user.email, new Date(), `${appUrl()}/forgot-password`);
+    await sendGithubLinkedEmail(user.email, new Date(), `${appUrl()}/forgot-password`, locale);
   } catch {
     // Without the error itself: Resend's messages can quote an address.
     console.error("Failed to send the GitHub linked email", userId);
@@ -95,6 +97,7 @@ async function recordGithubLinked(
 export async function completePendingGithubLink(
   user: LinkedUser & { pendingGithubId?: string | null; pendingGithubImage?: string | null },
   method: "password" | "magic_link",
+  locale: Locale,
 ): Promise<boolean> {
   if (!user.pendingGithubId) {
     return false;
@@ -131,7 +134,7 @@ export async function completePendingGithubLink(
     throw error;
   }
 
-  await recordGithubLinked(user, method);
+  await recordGithubLinked(user, method, locale);
   return true;
 }
 
@@ -149,7 +152,11 @@ type GithubIdentity = {
 // to the GitHub user, and everything a stranger could still hold is dropped:
 // the password, every outstanding token and every session. The filter makes
 // it one step: an account verified in the meantime is left alone.
-async function takeOverUnverifiedAccount(userId: unknown, { githubId, image }: GithubIdentity) {
+async function takeOverUnverifiedAccount(
+  userId: unknown,
+  { githubId, image }: GithubIdentity,
+  locale: Locale,
+) {
   const now = new Date();
   const user = await UserModel.findOneAndUpdate(
     { _id: userId, emailVerifiedAt: null },
@@ -179,11 +186,14 @@ async function takeOverUnverifiedAccount(userId: unknown, { githubId, image }: G
   }
 
   logSecurityEvent({ event: "email_verified", method: "github", userId: user._id.toString() });
-  await recordGithubLinked(user, "github_verified_email");
+  await recordGithubLinked(user, "github_verified_email", locale);
   return true;
 }
 
-async function signInWithIdentity(identity: GithubIdentity): Promise<true | string> {
+async function signInWithIdentity(
+  identity: GithubIdentity,
+  locale: Locale,
+): Promise<true | string> {
   const { githubId, email, name, image, emailLookupFailed } = identity;
 
   // The GitHub id first, and alone: whatever email GitHub reports today, a
@@ -213,7 +223,10 @@ async function signInWithIdentity(identity: GithubIdentity): Promise<true | stri
     return true;
   }
 
-  if (!existing.emailVerifiedAt && (await takeOverUnverifiedAccount(existing._id, identity))) {
+  if (
+    !existing.emailVerifiedAt &&
+    (await takeOverUnverifiedAccount(existing._id, identity, locale))
+  ) {
     return true;
   }
 
@@ -240,16 +253,20 @@ async function signInWithIdentity(identity: GithubIdentity): Promise<true | stri
 
 // Decides a GitHub sign-in for auth.ts's signIn callback: true to allow it,
 // or a path to send the visitor to instead.
-export async function resolveGithubSignIn(identity: GithubIdentity): Promise<true | string> {
+// The locale picks the language of the "GitHub was linked" email.
+export async function resolveGithubSignIn(
+  identity: GithubIdentity,
+  locale: Locale,
+): Promise<true | string> {
   await connectToDatabase();
   try {
-    return await signInWithIdentity(identity);
+    return await signInWithIdentity(identity, locale);
   } catch (error) {
     if (!isDuplicateKeyError(error)) {
       throw error;
     }
     // Two first sign-ins at once: the other one created the account, so
     // this time there is one to find.
-    return signInWithIdentity(identity);
+    return signInWithIdentity(identity, locale);
   }
 }

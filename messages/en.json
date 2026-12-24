@@ -71,7 +71,10 @@
     "wrongPassword": "Incorrect password.",
     "linkedSignInFailed": "Linked, but sign-in failed — try signing in below.",
     "nameInvalid": "Enter a valid name.",
-    "signInRequired": "Sign in required."
+    "signInRequired": "Sign in required.",
+    "resetRequestedMessage": "If that email is registered, a reset link is on its way.",
+    "loginLinkSentMessage": "Check your email for the link.",
+    "signedInMessage": "Signed in."
   },
   "LoginWizard": {
     "emailLabel": "Email",
@@ -653,5 +656,20 @@
   },
   "Share": {
     "madeWith": "Made with"
+  },
+  "Email": {
+    "verifySubject": "Verify your Jovra account",
+    "verifyBody": "Confirm your email to activate your Jovra account.",
+    "resetSubject": "Reset your Jovra password",
+    "resetBody": "Reset your password. This link expires in 1 hour.",
+    "loginSubject": "Sign in to Jovra",
+    "loginBody": "Click the link below to sign in to Jovra.",
+    "loginExpiry": "This link expires in 10 minutes.",
+    "ignoreNote": "If you didn't request this, you can ignore this email.",
+    "githubLinkedSubject": "GitHub was linked to your Jovra account",
+    "githubLinkedBody": "A GitHub account was linked to your Jovra account on {date}. It can now be used to sign in.",
+    "passwordChangedSubject": "Your Jovra password was changed",
+    "passwordChangedBody": "The password of your Jovra account was changed on {date}. Every device was signed out, and any linked GitHub account was removed.",
+    "notYouNote": "If this wasn't you, reset your password to secure your account:"
   }
 }
