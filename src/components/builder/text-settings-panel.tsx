@@ -9,6 +9,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useUiText } from "@/lib/i18n/ui-text-context";
 import { FONT_LABELS } from "@/lib/resume/fonts";
 import {
   FONT_IDS,
@@ -36,12 +37,16 @@ export function TextSettingsPanel({
   value: TextSettingsInput;
   onChange: (value: TextSettingsInput) => void;
 }) {
+  const t = useUiText("Builder.text");
+  // Generic families are words to translate; Inter, Lora and Lato are names.
+  const fontLabel = (id: FontId) =>
+    id === "system-sans" ? t("sansSerif") : id === "system-serif" ? t("serif") : FONT_LABELS[id];
   const hasOverride = value.fontFamily || value.lineHeight || value.fontSize;
 
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="text-font">Primary font</Label>
+        <Label htmlFor="text-font">{t("font")}</Label>
         {/* Base UI's Select needs a stable string value, never undefined —
         "" stands in for "no override" the same way personalDetails.locale
         already does, converted back to null on the way out. */}
@@ -52,15 +57,15 @@ export function TextSettingsPanel({
           }
         >
           <SelectTrigger id="text-font" className="w-full">
-            <SelectValue placeholder="Template default">
-              {(current: string) => (current ? FONT_LABELS[current as FontId] : "Template default")}
+            <SelectValue placeholder={t("templateDefault")}>
+              {(current: string) => (current ? fontLabel(current as FontId) : t("templateDefault"))}
             </SelectValue>
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="">Template default</SelectItem>
+            <SelectItem value="">{t("templateDefault")}</SelectItem>
             {FONT_IDS.map((id) => (
               <SelectItem key={id} value={id}>
-                {FONT_LABELS[id]}
+                {fontLabel(id)}
               </SelectItem>
             ))}
           </SelectContent>
@@ -69,7 +74,7 @@ export function TextSettingsPanel({
 
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between">
-          <Label htmlFor="text-line-height">Line height</Label>
+          <Label htmlFor="text-line-height">{t("lineHeight")}</Label>
           <span className="t-body text-muted-foreground">
             {value.lineHeight ?? TEMPLATE_DEFAULT_LINE_HEIGHT}%
           </span>
@@ -87,7 +92,7 @@ export function TextSettingsPanel({
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <Label>Font size</Label>
+        <Label>{t("fontSize")}</Label>
         <div className="flex gap-1">
           {FONT_SIZE_STEPS.map((step) => {
             // "m" (100%) is every template's own built-in default — treated
@@ -117,7 +122,7 @@ export function TextSettingsPanel({
           className="self-start"
           onClick={() => onChange(defaultTextSettings)}
         >
-          Reset to template defaults
+          {t("reset")}
         </Button>
       )}
     </div>

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { LoadingSkeleton } from "@/components/ui/loading";
 import { Textarea } from "@/components/ui/textarea";
+import { useUiText } from "@/lib/i18n/ui-text-context";
 import { useResumeId } from "@/lib/resume/resume-id-context";
 import type { KeywordGap } from "@/lib/validations/ai";
 
@@ -34,6 +35,7 @@ function KeywordChips({ keywords, tone }: { keywords: string[]; tone: "matched" 
 }
 
 export function KeywordGapPanel() {
+  const t = useUiText("Builder.ai");
   const [jobDescription, setJobDescription] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<AiError | null>(null);
@@ -57,13 +59,13 @@ export function KeywordGapPanel() {
 
   return (
     <div className="flex flex-col gap-3">
-      <Label htmlFor="keyword-gap-job-description">Job description keyword gap</Label>
+      <Label htmlFor="keyword-gap-job-description">{t("jobDescriptionLabel")}</Label>
       <Textarea
         id="keyword-gap-job-description"
         rows={4}
         value={jobDescription}
         onChange={(event) => setJobDescription(event.target.value)}
-        placeholder="Paste a job description to compare against your resume…"
+        placeholder={t("jobDescriptionPlaceholder")}
       />
       <Button
         type="button"
@@ -73,7 +75,7 @@ export function KeywordGapPanel() {
         onClick={handleAnalyze}
         className="self-start"
       >
-        {loading ? "Analyzing…" : "Analyze"}
+        {loading ? t("analyzing") : t("analyze")}
       </Button>
       {error && (
         <AiErrorMessage error={error} role="alert" aria-live="polite" className="t-caption" />
@@ -101,15 +103,11 @@ export function KeywordGapPanel() {
       {result && (
         <div aria-live="polite" className="flex flex-col gap-3">
           <div>
-            <p className="t-caption mb-1 font-medium text-muted-foreground">
-              Already on your resume
-            </p>
+            <p className="t-caption mb-1 font-medium text-muted-foreground">{t("matched")}</p>
             <KeywordChips keywords={result.matchedKeywords} tone="matched" />
           </div>
           <div>
-            <p className="t-caption mb-1 font-medium text-muted-foreground">
-              Missing from your resume
-            </p>
+            <p className="t-caption mb-1 font-medium text-muted-foreground">{t("missing")}</p>
             <KeywordChips keywords={result.missingKeywords} tone="missing" />
           </div>
         </div>

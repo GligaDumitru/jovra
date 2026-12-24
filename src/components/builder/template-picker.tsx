@@ -5,6 +5,7 @@ import { useState } from "react";
 import { saveAccentColorAction, saveTemplateAction } from "@/app/actions/resume";
 import { ResumePreview } from "@/components/builder/resume-preview";
 import { Button } from "@/components/ui/button";
+import { useUiText } from "@/lib/i18n/ui-text-context";
 import { useResumeId } from "@/lib/resume/resume-id-context";
 import { applyUpdatedAt, useResumeUpdatedAtRef } from "@/lib/resume/resume-updated-at-context";
 import {
@@ -71,6 +72,8 @@ export function TemplatePicker({
   accentColor: string | null;
   onAccentColorChange: (value: string | null) => void;
 }) {
+  const t = useUiText("Builder.template");
+  const tt = useUiText("Templates");
   const [filter, setFilter] = useState<TemplateFilter>("all");
   const visibleTemplates = TEMPLATE_IDS.filter((id) => matchesFilter(id, filter));
   const resumeId = useResumeId();
@@ -88,13 +91,13 @@ export function TemplatePicker({
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <p className="t-body mb-2 font-medium">Accent color</p>
+        <p className="t-body mb-2 font-medium">{t("accentColor")}</p>
         <div className="flex flex-wrap items-center gap-2">
           {PRESET_ACCENT_COLORS.map((color) => (
             <button
               key={color}
               type="button"
-              aria-label={`Accent color ${color}`}
+              aria-label={t("accentColorNamed", { color })}
               aria-pressed={accentColor === color}
               onClick={() => selectAccentColor(color)}
               className={cn(
@@ -106,7 +109,7 @@ export function TemplatePicker({
           ))}
           <label
             className="t-caption flex size-7 cursor-pointer items-center justify-center rounded-full border border-dashed border-border text-muted-foreground hover:bg-muted"
-            aria-label="Custom accent color"
+            aria-label={t("customAccentColor")}
           >
             +
             <input
@@ -118,29 +121,29 @@ export function TemplatePicker({
           </label>
           {accentColor && (
             <Button type="button" variant="ghost" size="sm" onClick={() => selectAccentColor(null)}>
-              Reset
+              {t("reset")}
             </Button>
           )}
         </div>
       </div>
 
       <div>
-        <p className="t-body mb-2 font-medium">Template</p>
+        <p className="t-body mb-2 font-medium">{t("title")}</p>
         <div className="mb-3 flex flex-wrap gap-1">
           {TEMPLATE_FILTERS.map((option) => (
             <button
-              key={option.id}
+              key={option}
               type="button"
-              onClick={() => setFilter(option.id)}
-              aria-pressed={filter === option.id}
+              onClick={() => setFilter(option)}
+              aria-pressed={filter === option}
               className={cn(
                 "t-caption cursor-pointer rounded-full border px-3 py-1 font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-                filter === option.id
+                filter === option
                   ? "border-foreground bg-foreground text-background"
                   : "border-border text-muted-foreground hover:bg-muted",
               )}
             >
-              {option.label}
+              {tt(`filters.${option}`)}
             </button>
           ))}
         </div>
@@ -151,7 +154,7 @@ export function TemplatePicker({
         w-[310%]/scale-[0.32] pair below), so this is a pure layout
         change, not a distortion risk. */}
         {visibleTemplates.length === 0 ? (
-          <p className="t-body text-muted-foreground">No templates match this filter yet.</p>
+          <p className="t-body text-muted-foreground">{t("noMatch")}</p>
         ) : (
           <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
             {visibleTemplates.map((id) => {
@@ -179,7 +182,7 @@ export function TemplatePicker({
                     </div>
                   </div>
                   <div className="flex items-center justify-between gap-1">
-                    <span className="t-body font-medium">{caps.label}</span>
+                    <span className="t-body font-medium">{tt(`names.${id}`)}</span>
                     {caps.atsFriendly && (
                       <span className="t-caption rounded bg-muted px-1.5 py-0.5 font-medium text-muted-foreground">
                         ATS

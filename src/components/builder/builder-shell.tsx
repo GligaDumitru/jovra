@@ -52,6 +52,7 @@ import { ShareDialog } from "@/components/builder/share-dialog";
 import { SkillsForm } from "@/components/builder/skills-form";
 import { SortableBlock } from "@/components/builder/sortable-block";
 import { Button } from "@/components/ui/button";
+import { UiTextProvider } from "@/lib/i18n/ui-text-context";
 import { PAGE_FORMAT_WIDTH_PX } from "@/lib/pdf/page-dimensions";
 import { useContainerScale } from "@/lib/pdf/use-container-scale";
 import type { BuilderLabels } from "@/lib/resume/builder-labels";
@@ -99,31 +100,7 @@ type OrderedSection = {
   form: ReactNode;
 };
 
-export function BuilderShell({
-  resumeId,
-  labels,
-  initialName,
-  initialPersonalDetails,
-  initialLinks,
-  initialEmployment,
-  initialEducation,
-  initialSkills,
-  initialSkillsShowLevel,
-  initialLanguages,
-  initialLanguagesShowLevel,
-  initialCustomSections,
-  initialSectionOrder,
-  initialTemplateId,
-  initialAccentColor,
-  initialTextSettings,
-  initialLayoutSettings,
-  initialShareId,
-  // Optional: a resume created before share expiry existed simply has
-  // none, and the dialog renders accordingly.
-  initialShareExpiresAt = null,
-  initialSharingEnabled,
-  initialUpdatedAt,
-}: {
+type BuilderShellProps = {
   // undefined on the anon-draft /builder route; a real id on the signed-in
   // /builder/[resumeId] route. Provided to descendants via ResumeIdProvider
   // rather than threaded as a prop through each one individually.
@@ -150,7 +127,43 @@ export function BuilderShell({
   // server-side on every save. Null on a brand-new, never-saved draft.
   initialUpdatedAt: string | null;
   labels: BuilderLabels;
-}) {
+};
+
+// Spec 0013: the provider sits above the shell body, because the body's own
+// hooks (useAutosave) read UI text too.
+export function BuilderShell(props: BuilderShellProps) {
+  return (
+    <UiTextProvider value={props.labels.uiText}>
+      <BuilderShellBody {...props} />
+    </UiTextProvider>
+  );
+}
+
+function BuilderShellBody({
+  resumeId,
+  labels,
+  initialName,
+  initialPersonalDetails,
+  initialLinks,
+  initialEmployment,
+  initialEducation,
+  initialSkills,
+  initialSkillsShowLevel,
+  initialLanguages,
+  initialLanguagesShowLevel,
+  initialCustomSections,
+  initialSectionOrder,
+  initialTemplateId,
+  initialAccentColor,
+  initialTextSettings,
+  initialLayoutSettings,
+  initialShareId,
+  // Optional: a resume created before share expiry existed simply has
+  // none, and the dialog renders accordingly.
+  initialShareExpiresAt = null,
+  initialSharingEnabled,
+  initialUpdatedAt,
+}: BuilderShellProps) {
   const [personalDetails, setPersonalDetails] = useState(initialPersonalDetails);
   const [links, setLinks] = useState(initialLinks);
   const [employment, setEmployment] = useState(initialEmployment);

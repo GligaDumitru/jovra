@@ -218,13 +218,7 @@ export function safeLinkUrl(raw: string): string | null {
 }
 
 export const LINK_TYPES = ["linkedin", "portfolio", "other"] as const;
-export type LinkType = (typeof LINK_TYPES)[number];
 const linkTypeSchema = z.enum(LINK_TYPES);
-export const LINK_TYPE_LABELS: Record<LinkType, string> = {
-  linkedin: "LinkedIn",
-  portfolio: "Portfolio",
-  other: "Website",
-};
 
 export const linkEntrySchema = z.object({
   id: entryIdSchema,

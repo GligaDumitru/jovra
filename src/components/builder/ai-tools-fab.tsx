@@ -7,14 +7,12 @@ import { AiFeedbackPanel } from "@/components/builder/ai-feedback-panel";
 import { KeywordGapPanel } from "@/components/builder/keyword-gap-panel";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useUiText } from "@/lib/i18n/ui-text-context";
 import { cn } from "@/lib/utils";
 
 type AiTool = "feedback" | "keywords";
 
-const TOOLS: { id: AiTool; label: string }[] = [
-  { id: "feedback", label: "AI feedback" },
-  { id: "keywords", label: "Keyword gap" },
-];
+const TOOLS: AiTool[] = ["feedback", "keywords"];
 
 // Floating AI-tools trigger (2026-08-30, direct user feedback: "no need to
 // take space from the preview pdf, when we can just have a float small
@@ -23,6 +21,7 @@ const TOOLS: { id: AiTool; label: string }[] = [
 // a single fixed-position button; both tools live behind it as tabs inside
 // one modal.
 export function AiToolsFab() {
+  const t = useUiText("Builder.ai");
   const [open, setOpen] = useState(false);
   const [tool, setTool] = useState<AiTool>("feedback");
 
@@ -31,7 +30,7 @@ export function AiToolsFab() {
       <Button
         type="button"
         onClick={() => setOpen(true)}
-        aria-label="AI tools"
+        aria-label={t("tools")}
         // icon-lg (44px), not icon (38px) overridden with a raw h-12/w-12
         // (48px) — that override silently bypassed the size-variant system
         // to land on a value that didn't match any real token. icon-lg
@@ -49,24 +48,28 @@ export function AiToolsFab() {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>AI tools</DialogTitle>
+            <DialogTitle>{t("tools")}</DialogTitle>
           </DialogHeader>
-          <div role="tablist" aria-label="AI tools" className="flex gap-1 rounded-md bg-muted p-1">
-            {TOOLS.map((item) => (
+          <div
+            role="tablist"
+            aria-label={t("tools")}
+            className="flex gap-1 rounded-md bg-muted p-1"
+          >
+            {TOOLS.map((id) => (
               <button
-                key={item.id}
+                key={id}
                 type="button"
                 role="tab"
-                aria-selected={tool === item.id}
-                onClick={() => setTool(item.id)}
+                aria-selected={tool === id}
+                onClick={() => setTool(id)}
                 className={cn(
                   "t-body flex-1 cursor-pointer rounded-sm px-3 py-1.5 font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-                  tool === item.id
+                  tool === id
                     ? "bg-background text-foreground shadow-sm"
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
-                {item.label}
+                {t(id)}
               </button>
             ))}
           </div>

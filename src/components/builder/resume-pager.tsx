@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { useUiText } from "@/lib/i18n/ui-text-context";
 
 // Floating pill control, rendered as an absolutely positioned sibling over
 // the ResumePreview it wraps, not inside it. Not used by PDF export or the
@@ -14,6 +15,7 @@ export function ResumePager({
   totalPages: number;
   onNavigate: (page: number) => void;
 }) {
+  const t = useUiText("Builder.pager");
   if (totalPages <= 1) {
     return null;
   }
@@ -30,7 +32,7 @@ export function ResumePager({
           className="text-white hover:bg-white/10 hover:text-white"
           disabled={page === 0}
           onClick={() => onNavigate(page - 1)}
-          aria-label="Previous page"
+          aria-label={t("previous")}
         >
           ‹
         </Button>
@@ -43,7 +45,7 @@ export function ResumePager({
           className="text-white hover:bg-white/10 hover:text-white"
           disabled={page === totalPages - 1}
           onClick={() => onNavigate(page + 1)}
-          aria-label="Next page"
+          aria-label={t("next")}
         >
           ›
         </Button>

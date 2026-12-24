@@ -145,7 +145,7 @@
     "skillsTitle": "Compétences",
     "skillsDescription": "Les compétences que les employeurs recherchent en premier — restez précis selon le poste visé.",
     "languagesTitle": "Langues",
-    "languagesDescription": "Les langues que vous parlez — affichées avec une barre de niveau sur le modèle Essential.",
+    "languagesDescription": "Les langues que vous parlez — affichées avec une barre de niveau sur le modèle Essentiel.",
     "customSectionTitle": "Section personnalisée",
     "addCustomSection": "Ajouter une section personnalisée",
     "editorLoadFailed": "Impossible de charger l'éditeur. Rechargez la page pour modifier cette description.",
@@ -173,7 +173,224 @@
     "resumeDuplicateFailed": "Impossible de dupliquer ce CV.",
     "resumeRenameFailed": "Impossible de renommer ce CV.",
     "resumeDeleteFailed": "Impossible de supprimer ce CV.",
-    "resumeRestoreFailed": "Impossible de restaurer ce CV."
+    "resumeRestoreFailed": "Impossible de restaurer ce CV.",
+    "form": {
+      "characters": "{count} / {max} caractères",
+      "undo": "Annuler",
+      "dragToReorder": "Faites glisser pour réorganiser",
+      "moveUp": "Monter",
+      "moveDown": "Descendre",
+      "start": "Début",
+      "end": "Fin",
+      "description": "Description",
+      "insertExample": "Insérer un exemple",
+      "showOnResume": "Afficher sur le CV",
+      "add": "Ajouter",
+      "removed": "Supprimé",
+      "removeNamed": "Supprimer {name}"
+    },
+    "pager": {
+      "previous": "Page précédente",
+      "next": "Page suivante"
+    },
+    "phone": {
+      "countryCode": "Indicatif téléphonique du pays",
+      "code": "Indicatif"
+    },
+    "level": {
+      "ariaLabel": "Niveau de {name}",
+      "none": "Aucun niveau",
+      "1": "Novice",
+      "2": "Débutant",
+      "3": "Compétent",
+      "4": "Expérimenté",
+      "5": "Expert"
+    },
+    "employment": {
+      "removed": "Poste supprimé.",
+      "remove": "Supprimer le poste",
+      "company": "Entreprise",
+      "title": "Intitulé du poste",
+      "location": "Lieu",
+      "current": "J'occupe ce poste actuellement",
+      "rewriting": "Réécriture…",
+      "rewrite": "Réécrire avec l'IA",
+      "add": "Ajouter un poste",
+      "newPosition": "Nouveau poste",
+      "titleAtCompany": "{title} chez {company}"
+    },
+    "education": {
+      "removed": "Formation supprimée.",
+      "remove": "Supprimer la formation",
+      "school": "Établissement",
+      "degree": "Diplôme",
+      "field": "Domaine d'études",
+      "current": "J'y étudie actuellement",
+      "add": "Ajouter une formation",
+      "newEntry": "Nouvelle formation",
+      "degreeAtSchool": "{degree}, {school}"
+    },
+    "links": {
+      "removed": "Lien supprimé.",
+      "numbered": "Lien {n}",
+      "remove": "Supprimer le lien",
+      "type": "Type de lien",
+      "types": {
+        "linkedin": "LinkedIn",
+        "portfolio": "Portfolio",
+        "other": "Site web"
+      },
+      "url": "URL",
+      "urlPlaceholder": "ex. linkedin.com/in/votre-nom…",
+      "label": "Libellé (facultatif)",
+      "labelPlaceholder": "ex. Portfolio…",
+      "add": "Ajouter un lien"
+    },
+    "skills": {
+      "showLevel": "Afficher le niveau des compétences sur le CV",
+      "input": "Compétence",
+      "placeholder": "ex. TypeScript…"
+    },
+    "languages": {
+      "showLevel": "Afficher le niveau des langues sur le CV",
+      "input": "Langue",
+      "placeholder": "ex. anglais"
+    },
+    "custom": {
+      "title": "Titre de la section",
+      "titlePlaceholder": "Titre de la section (ex. Certifications)",
+      "removeSection": "Supprimer la section",
+      "removed": "Élément supprimé.",
+      "removeItem": "Supprimer l'élément",
+      "heading": "Titre",
+      "subheading": "Sous-titre",
+      "dateRange": "Période",
+      "dateRangePlaceholder": "Période (ex. 2022 – 2023)",
+      "add": "Ajouter un élément",
+      "newItem": "Nouvel élément"
+    },
+    "editor": {
+      "bold": "Gras",
+      "italic": "Italique",
+      "underline": "Souligné",
+      "strikethrough": "Barré",
+      "numberedList": "Liste numérotée",
+      "bulletList": "Liste à puces",
+      "link": "Lien",
+      "textColor": "Couleur du texte",
+      "highlightColor": "Couleur de surlignage",
+      "linkUrl": "URL du lien",
+      "apply": "Appliquer"
+    },
+    "personal": {
+      "showPhoto": "Afficher la photo sur le CV",
+      "fullName": "Nom complet",
+      "headline": "Titre professionnel",
+      "headlinePlaceholder": "ex. Ingénieure frontend senior…",
+      "email": "E-mail",
+      "phone": "Téléphone",
+      "location": "Lieu",
+      "nationality": "Nationalité",
+      "targetCountry": "Pays visé",
+      "notSet": "Non défini",
+      "targetCountryHint": "Indique si la date de naissance, la situation familiale et la photo apparaissent sur votre CV par défaut, car les usages de recrutement varient selon les pays. Vous pouvez toujours les modifier.",
+      "dateOfBirth": "Date de naissance",
+      "maritalStatus": "Situation familiale",
+      "summary": "Résumé"
+    },
+    "photo": {
+      "label": "Photo",
+      "change": "Changer de photo",
+      "upload": "Importer une photo",
+      "removing": "Suppression…",
+      "remove": "Supprimer",
+      "chooseFile": "Choisir un fichier photo",
+      "processFailed": "Impossible de traiter cette photo. Réessayez.",
+      "adjust": "Ajustez votre photo",
+      "cancel": "Annuler",
+      "saving": "Enregistrement…",
+      "save": "Enregistrer la photo"
+    },
+    "ai": {
+      "tools": "Outils d'IA",
+      "feedback": "Avis de l'IA",
+      "keywords": "Mots-clés manquants",
+      "reviewing": "Analyse de votre CV…",
+      "clarity": "Clarté",
+      "impact": "Impact",
+      "length": "Longueur",
+      "suggestions": "Suggestions",
+      "suggestion": "Suggestion de l'IA",
+      "accept": "Accepter",
+      "rewording": "Reformulation…",
+      "reword": "Reformuler",
+      "jobDescriptionPlaceholder": "Collez une offre d'emploi pour la comparer à votre CV…",
+      "analyzing": "Analyse…",
+      "analyze": "Analyser",
+      "matched": "Déjà dans votre CV",
+      "missing": "Absent de votre CV",
+      "jobDescriptionLabel": "Mots-clés de l'offre absents de votre CV"
+    },
+    "recentlyDeleted": {
+      "title": "Supprimés récemment",
+      "loading": "Chargement",
+      "empty": "Rien n'a été supprimé ces dernières 24 heures.",
+      "restoring": "Restauration…",
+      "restore": "Restaurer",
+      "kinds": {
+        "employment": "Poste",
+        "education": "Formation",
+        "skills": "Compétence",
+        "languages": "Langue",
+        "links": "Lien",
+        "custom": "Élément de section personnalisée"
+      }
+    },
+    "template": {
+      "accentColor": "Couleur d'accent",
+      "accentColorNamed": "Couleur d'accent {color}",
+      "customAccentColor": "Couleur d'accent personnalisée",
+      "reset": "Réinitialiser",
+      "title": "Modèle",
+      "noMatch": "Aucun modèle ne correspond encore à ce filtre."
+    },
+    "text": {
+      "font": "Police principale",
+      "templateDefault": "Par défaut du modèle",
+      "sansSerif": "Sans empattement",
+      "serif": "Avec empattement",
+      "lineHeight": "Interligne",
+      "fontSize": "Taille de police",
+      "reset": "Rétablir les valeurs du modèle"
+    },
+    "layout": {
+      "format": "Format",
+      "formatDefault": "A4 (par défaut)",
+      "formatA4": "A4 (21 x 29,7 cm)",
+      "formatLetter": "Lettre US (21,6 x 27,9 cm)",
+      "marginsTitle": "Marges et espacements",
+      "sliders": {
+        "marginTopBottom": "Haut et bas",
+        "marginLeftRight": "Gauche et droite",
+        "sectionGap": "Entre les sections",
+        "titleGap": "Entre titres et contenu",
+        "entryGap": "Entre les blocs de contenu",
+        "contentGap": "À l'intérieur du bloc de contenu"
+      },
+      "dateFormat": "Format de date",
+      "dateFormatDefault": "2022-03 (par défaut)",
+      "reset": "Rétablir les valeurs du modèle"
+    },
+    "header": {
+      "moreActions": "Plus d'actions"
+    },
+    "autosave": {
+      "saving": "ENREGISTREMENT…",
+      "failed": "ÉCHEC DE L'ENREGISTREMENT",
+      "saved": "ENREGISTRÉ",
+      "conflictTitle": "MODIFIÉ AILLEURS",
+      "conflictDescription": "Ce CV a été modifié dans un autre onglet ou sur un autre appareil. Actualisez la page pour voir la dernière version."
+    }
   },
   "ShareDialog": {
     "share": "Partager",
@@ -263,5 +480,31 @@
     "endBeforeStart": "La date de fin ne peut pas précéder la date de début",
     "invalidEmail": "Saisissez une adresse e-mail valide",
     "invalidInput": "Vérifiez cette valeur"
+  },
+  "Templates": {
+    "filters": {
+      "all": "Tous",
+      "two-column": "Deux colonnes",
+      "ats": "ATS",
+      "docx": "DOCX"
+    },
+    "names": {
+      "minimal": "Minimaliste",
+      "modern": "Moderne",
+      "classic": "Classique",
+      "essential": "Essentiel",
+      "professional": "Professionnel",
+      "signal": "Signal ATS",
+      "fieldnote": "Carnet",
+      "numeral": "Numéral",
+      "banner": "Bannière",
+      "foundry": "Fonderie",
+      "fullstop": "Point final",
+      "council": "Conseil",
+      "confetti": "Confettis",
+      "ledger": "Registre",
+      "atelier": "Atelier",
+      "milan": "Milan"
+    }
   }
 }

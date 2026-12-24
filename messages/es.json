@@ -145,7 +145,7 @@
     "skillsTitle": "Habilidades",
     "skillsDescription": "Las habilidades que los empleadores buscan primero — sé específico según el puesto al que aspiras.",
     "languagesTitle": "Idiomas",
-    "languagesDescription": "Los idiomas que hablas — se muestran con una barra de nivel en la plantilla Essential.",
+    "languagesDescription": "Los idiomas que hablas — se muestran con una barra de nivel en la plantilla Esencial.",
     "customSectionTitle": "Sección personalizada",
     "addCustomSection": "Añadir sección personalizada",
     "editorLoadFailed": "No se pudo cargar el editor. Recarga la página para editar esta descripción.",
@@ -173,7 +173,224 @@
     "resumeDuplicateFailed": "No se pudo duplicar ese currículum.",
     "resumeRenameFailed": "No se pudo cambiar el nombre de ese currículum.",
     "resumeDeleteFailed": "No se pudo eliminar ese currículum.",
-    "resumeRestoreFailed": "No se pudo restaurar ese currículum."
+    "resumeRestoreFailed": "No se pudo restaurar ese currículum.",
+    "form": {
+      "characters": "{count} / {max} caracteres",
+      "undo": "Deshacer",
+      "dragToReorder": "Arrastra para reordenar",
+      "moveUp": "Subir",
+      "moveDown": "Bajar",
+      "start": "Inicio",
+      "end": "Fin",
+      "description": "Descripción",
+      "insertExample": "Insertar ejemplo",
+      "showOnResume": "Mostrar en el currículum",
+      "add": "Añadir",
+      "removed": "Eliminado",
+      "removeNamed": "Eliminar {name}"
+    },
+    "pager": {
+      "previous": "Página anterior",
+      "next": "Página siguiente"
+    },
+    "phone": {
+      "countryCode": "Prefijo telefónico del país",
+      "code": "Prefijo"
+    },
+    "level": {
+      "ariaLabel": "Nivel de {name}",
+      "none": "Sin nivel",
+      "1": "Principiante",
+      "2": "Básico",
+      "3": "Competente",
+      "4": "Experimentado",
+      "5": "Experto"
+    },
+    "employment": {
+      "removed": "Puesto eliminado.",
+      "remove": "Eliminar puesto",
+      "company": "Empresa",
+      "title": "Cargo",
+      "location": "Ubicación",
+      "current": "Trabajo aquí actualmente",
+      "rewriting": "Reescribiendo…",
+      "rewrite": "Reescribir con IA",
+      "add": "Añadir puesto",
+      "newPosition": "Nuevo puesto",
+      "titleAtCompany": "{title} en {company}"
+    },
+    "education": {
+      "removed": "Formación eliminada.",
+      "remove": "Eliminar formación",
+      "school": "Centro",
+      "degree": "Titulación",
+      "field": "Especialidad",
+      "current": "Estudio aquí actualmente",
+      "add": "Añadir formación",
+      "newEntry": "Nueva formación",
+      "degreeAtSchool": "{degree} en {school}"
+    },
+    "links": {
+      "removed": "Enlace eliminado.",
+      "numbered": "Enlace {n}",
+      "remove": "Eliminar enlace",
+      "type": "Tipo de enlace",
+      "types": {
+        "linkedin": "LinkedIn",
+        "portfolio": "Portafolio",
+        "other": "Sitio web"
+      },
+      "url": "URL",
+      "urlPlaceholder": "p. ej., linkedin.com/in/tu-nombre…",
+      "label": "Etiqueta (opcional)",
+      "labelPlaceholder": "p. ej., Portafolio…",
+      "add": "Añadir enlace"
+    },
+    "skills": {
+      "showLevel": "Mostrar el nivel de las habilidades en el currículum",
+      "input": "Habilidad",
+      "placeholder": "p. ej., TypeScript…"
+    },
+    "languages": {
+      "showLevel": "Mostrar el nivel de los idiomas en el currículum",
+      "input": "Idioma",
+      "placeholder": "p. ej., inglés"
+    },
+    "custom": {
+      "title": "Título de la sección",
+      "titlePlaceholder": "Título de la sección (p. ej., Certificaciones)",
+      "removeSection": "Eliminar sección",
+      "removed": "Elemento eliminado.",
+      "removeItem": "Eliminar elemento",
+      "heading": "Encabezado",
+      "subheading": "Subtítulo",
+      "dateRange": "Período",
+      "dateRangePlaceholder": "Período (p. ej., 2022 – 2023)",
+      "add": "Añadir elemento",
+      "newItem": "Nuevo elemento"
+    },
+    "editor": {
+      "bold": "Negrita",
+      "italic": "Cursiva",
+      "underline": "Subrayado",
+      "strikethrough": "Tachado",
+      "numberedList": "Lista numerada",
+      "bulletList": "Lista con viñetas",
+      "link": "Enlace",
+      "textColor": "Color del texto",
+      "highlightColor": "Color de resaltado",
+      "linkUrl": "URL del enlace",
+      "apply": "Aplicar"
+    },
+    "personal": {
+      "showPhoto": "Mostrar la foto en el currículum",
+      "fullName": "Nombre completo",
+      "headline": "Titular",
+      "headlinePlaceholder": "p. ej., Ingeniera frontend sénior…",
+      "email": "Correo electrónico",
+      "phone": "Teléfono",
+      "location": "Ubicación",
+      "nationality": "Nacionalidad",
+      "targetCountry": "País de destino",
+      "notSet": "Sin definir",
+      "targetCountryHint": "Sugiere si la fecha de nacimiento, el estado civil y la foto aparecen en tu currículum por defecto, ya que las costumbres de contratación varían según el país. Siempre puedes cambiarlo.",
+      "dateOfBirth": "Fecha de nacimiento",
+      "maritalStatus": "Estado civil",
+      "summary": "Resumen"
+    },
+    "photo": {
+      "label": "Foto",
+      "change": "Cambiar foto",
+      "upload": "Subir foto",
+      "removing": "Eliminando…",
+      "remove": "Eliminar",
+      "chooseFile": "Elegir archivo de foto",
+      "processFailed": "No se pudo procesar esa foto. Inténtalo de nuevo.",
+      "adjust": "Ajusta tu foto",
+      "cancel": "Cancelar",
+      "saving": "Guardando…",
+      "save": "Guardar foto"
+    },
+    "ai": {
+      "tools": "Herramientas de IA",
+      "feedback": "Opinión de la IA",
+      "keywords": "Palabras clave que faltan",
+      "reviewing": "Revisando tu currículum…",
+      "clarity": "Claridad",
+      "impact": "Impacto",
+      "length": "Extensión",
+      "suggestions": "Sugerencias",
+      "suggestion": "Sugerencia de la IA",
+      "accept": "Aceptar",
+      "rewording": "Reformulando…",
+      "reword": "Reformular",
+      "jobDescriptionPlaceholder": "Pega una oferta de empleo para compararla con tu currículum…",
+      "analyzing": "Analizando…",
+      "analyze": "Analizar",
+      "matched": "Ya está en tu currículum",
+      "missing": "Falta en tu currículum",
+      "jobDescriptionLabel": "Palabras clave de la oferta que faltan"
+    },
+    "recentlyDeleted": {
+      "title": "Eliminado recientemente",
+      "loading": "Cargando",
+      "empty": "No se ha eliminado nada en las últimas 24 horas.",
+      "restoring": "Restaurando…",
+      "restore": "Restaurar",
+      "kinds": {
+        "employment": "Puesto",
+        "education": "Formación",
+        "skills": "Habilidad",
+        "languages": "Idioma",
+        "links": "Enlace",
+        "custom": "Elemento de sección personalizada"
+      }
+    },
+    "template": {
+      "accentColor": "Color de acento",
+      "accentColorNamed": "Color de acento {color}",
+      "customAccentColor": "Color de acento personalizado",
+      "reset": "Restablecer",
+      "title": "Plantilla",
+      "noMatch": "Aún no hay plantillas con este filtro."
+    },
+    "text": {
+      "font": "Fuente principal",
+      "templateDefault": "Predeterminado de la plantilla",
+      "sansSerif": "Sin serifa",
+      "serif": "Con serifa",
+      "lineHeight": "Interlineado",
+      "fontSize": "Tamaño de fuente",
+      "reset": "Restablecer valores de la plantilla"
+    },
+    "layout": {
+      "format": "Formato",
+      "formatDefault": "A4 (predeterminado)",
+      "formatA4": "A4 (21 x 29,7 cm)",
+      "formatLetter": "Carta (21,6 x 27,9 cm)",
+      "marginsTitle": "Márgenes y espaciado",
+      "sliders": {
+        "marginTopBottom": "Arriba y abajo",
+        "marginLeftRight": "Izquierda y derecha",
+        "sectionGap": "Entre secciones",
+        "titleGap": "Entre títulos y contenido",
+        "entryGap": "Entre bloques de contenido",
+        "contentGap": "Dentro del bloque de contenido"
+      },
+      "dateFormat": "Formato de fecha",
+      "dateFormatDefault": "2022-03 (predeterminado)",
+      "reset": "Restablecer valores de la plantilla"
+    },
+    "header": {
+      "moreActions": "Más acciones"
+    },
+    "autosave": {
+      "saving": "GUARDANDO…",
+      "failed": "NO SE PUDO GUARDAR",
+      "saved": "GUARDADO",
+      "conflictTitle": "ACTUALIZADO EN OTRO LUGAR",
+      "conflictDescription": "Este currículum cambió en otra pestaña o dispositivo. Actualiza la página para ver la última versión."
+    }
   },
   "ShareDialog": {
     "share": "Compartir",
@@ -263,5 +480,31 @@
     "endBeforeStart": "La fecha de fin no puede ser anterior a la de inicio",
     "invalidEmail": "Introduce un correo electrónico válido",
     "invalidInput": "Revisa este valor"
+  },
+  "Templates": {
+    "filters": {
+      "all": "Todas",
+      "two-column": "Dos columnas",
+      "ats": "ATS",
+      "docx": "DOCX"
+    },
+    "names": {
+      "minimal": "Minimalista",
+      "modern": "Moderna",
+      "classic": "Clásica",
+      "essential": "Esencial",
+      "professional": "Profesional",
+      "signal": "Señal ATS",
+      "fieldnote": "Cuaderno",
+      "numeral": "Numeral",
+      "banner": "Pancarta",
+      "foundry": "Fundición",
+      "fullstop": "Punto final",
+      "council": "Consejo",
+      "confetti": "Confeti",
+      "ledger": "Libro mayor",
+      "atelier": "Taller",
+      "milan": "Milán"
+    }
   }
 }

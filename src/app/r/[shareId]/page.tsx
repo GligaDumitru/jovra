@@ -5,7 +5,10 @@ import { Suspense } from "react";
 
 import { LoadingSkeleton } from "@/components/ui/loading";
 
+import { getUiText } from "@/lib/i18n/ui-text";
+import { UiTextProvider } from "@/lib/i18n/ui-text-context";
 import { loadSharedResume } from "./load-shared-resume";
+
 import { SharedResumeViewer } from "./shared-resume-viewer";
 
 type ShareParams = Promise<{ shareId: string }>;
@@ -44,7 +47,7 @@ export default function SharedResumePage({ params }: { params: ShareParams }) {
 
 async function SharedResumeContent({ params }: { params: ShareParams }) {
   const { shareId } = await params;
-  const resume = await loadSharedResume(shareId);
+  const [resume, uiText] = await Promise.all([loadSharedResume(shareId), getUiText(["Builder"])]);
 
   if (!resume) {
     notFound();
@@ -54,7 +57,9 @@ async function SharedResumeContent({ params }: { params: ShareParams }) {
     <main className="flex flex-1 flex-col items-center gap-6 bg-canvas px-6 py-12">
       {/* Already cleaned, with the hidden private fields stripped, by the
           loader: this prop is sent to every visitor. */}
-      <SharedResumeViewer {...resume} />
+      <UiTextProvider value={uiText}>
+        <SharedResumeViewer {...resume} />
+      </UiTextProvider>
       <p className="t-label text-muted-foreground">
         Made with{" "}
         <Link href="/" className="underline underline-offset-4 hover:text-foreground">

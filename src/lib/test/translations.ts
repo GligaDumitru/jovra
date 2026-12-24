@@ -31,3 +31,8 @@ export async function enTranslations(namespace?: string) {
     return fill(text, values);
   };
 }
+
+// Spec 0013: the English catalog as <UiTextProvider> value, for a test that
+// mounts the provider itself. vitest.setup.ts already falls back to it when
+// no provider is mounted, so most component tests need nothing.
+export const enUiText = { locale: "en", messages: en as never };

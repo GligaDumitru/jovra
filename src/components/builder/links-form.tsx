@@ -11,10 +11,10 @@ import { RemovedEntryRow } from "@/components/builder/removed-entry-row";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { useUiText } from "@/lib/i18n/ui-text-context";
 import { useEntryList } from "@/lib/resume/use-entry-list";
 import {
   LINK_TYPES,
-  LINK_TYPE_LABELS,
   type LinkEntryInput,
   defaultLinkEntry,
   linksSchema,
@@ -31,6 +31,8 @@ export const LinksForm = memo(function LinksForm({
   defaultValues: LinkEntryInput[];
   onValuesChange: (value: LinkEntryInput[]) => void;
 }) {
+  const t = useUiText("Builder.links");
+  const f = useUiText("Builder.form");
   const { register, control } = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: { items: defaultValues },
@@ -49,7 +51,7 @@ export const LinksForm = memo(function LinksForm({
       {fields.map((field, index) => {
         if (pendingIds.has(field.id)) {
           return (
-            <RemovedEntryRow key={field.id} label="Link removed." onUndo={() => undo(field.id)} />
+            <RemovedEntryRow key={field.id} label={t("removed")} onUndo={() => undo(field.id)} />
           );
         }
 
@@ -57,7 +59,9 @@ export const LinksForm = memo(function LinksForm({
           <Card key={field.id}>
             <CardContent className="flex flex-col gap-3">
               <div className="flex items-center justify-between">
-                <span className="t-body font-medium text-muted-foreground">Link {index + 1}</span>
+                <span className="t-body font-medium text-muted-foreground">
+                  {t("numbered", { n: index + 1 })}
+                </span>
                 <div className="flex gap-1">
                   <Button
                     type="button"
@@ -65,7 +69,7 @@ export const LinksForm = memo(function LinksForm({
                     size="icon-sm"
                     disabled={index === 0}
                     onClick={() => move(index, index - 1)}
-                    aria-label="Move up"
+                    aria-label={f("moveUp")}
                   >
                     ↑
                   </Button>
@@ -75,7 +79,7 @@ export const LinksForm = memo(function LinksForm({
                     size="icon-sm"
                     disabled={index === fields.length - 1}
                     onClick={() => move(index, index + 1)}
-                    aria-label="Move down"
+                    aria-label={f("moveDown")}
                   >
                     ↓
                   </Button>
@@ -84,7 +88,7 @@ export const LinksForm = memo(function LinksForm({
                     variant="ghost"
                     size="icon-sm"
                     onClick={() => requestRemove(field.id)}
-                    aria-label="Remove link"
+                    aria-label={t("remove")}
                   >
                     ✕
                   </Button>
@@ -100,7 +104,7 @@ export const LinksForm = memo(function LinksForm({
                   document had both a "TypeScript" skill and a link on the
                   same page at once. Specific, not generic — same
                   reasoning as this app's "Skill"/"Language" input labels. */}
-                  <FieldLabel htmlFor={`link-${index}-type`}>Link type</FieldLabel>
+                  <FieldLabel htmlFor={`link-${index}-type`}>{t("type")}</FieldLabel>
                   <select
                     id={`link-${index}-type`}
                     className="md:t-body h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
@@ -109,28 +113,28 @@ export const LinksForm = memo(function LinksForm({
                   >
                     {LINK_TYPES.map((type) => (
                       <option key={type} value={type}>
-                        {LINK_TYPE_LABELS[type]}
+                        {t(`types.${type}`)}
                       </option>
                     ))}
                   </select>
                 </div>
                 <div className="col-span-2 flex flex-col gap-1.5">
-                  <FieldLabel htmlFor={`link-${index}-url`}>URL</FieldLabel>
+                  <FieldLabel htmlFor={`link-${index}-url`}>{t("url")}</FieldLabel>
                   <Input
                     id={`link-${index}-url`}
                     type="url"
                     inputMode="url"
-                    placeholder="e.g. linkedin.com/in/you…"
+                    placeholder={t("urlPlaceholder")}
                     defaultValue={field.url}
                     {...register(`items.${index}.url`)}
                   />
                 </div>
               </div>
               <div className="flex flex-col gap-1.5">
-                <FieldLabel htmlFor={`link-${index}-label`}>Label (optional)</FieldLabel>
+                <FieldLabel htmlFor={`link-${index}-label`}>{t("label")}</FieldLabel>
                 <Input
                   id={`link-${index}-label`}
-                  placeholder="e.g. Portfolio…"
+                  placeholder={t("labelPlaceholder")}
                   defaultValue={field.label}
                   {...register(`items.${index}.label`)}
                 />
@@ -144,7 +148,7 @@ export const LinksForm = memo(function LinksForm({
         variant="outline"
         onClick={() => append({ id: crypto.randomUUID(), ...defaultLinkEntry })}
       >
-        Add link
+        {t("add")}
       </Button>
     </div>
   );

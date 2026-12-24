@@ -5,7 +5,6 @@ import type { TemplateId } from "@/lib/validations/resume";
 export type TemplateFilter = "all" | "two-column" | "ats" | "docx";
 
 export type TemplateCapabilities = {
-  label: string;
   // Every template has a real photo slot now, kept as its own field even
   // though it's true across the board (see the removed "With photo"
   // filter below for why a shared capability doesn't get a filter chip).
@@ -22,7 +21,6 @@ export type TemplateCapabilities = {
 
 export const TEMPLATE_METADATA: Record<TemplateId, TemplateCapabilities> = {
   minimal: {
-    label: "Minimal",
     supportsPhoto: true,
     columns: 1,
     atsFriendly: true,
@@ -31,14 +29,12 @@ export const TEMPLATE_METADATA: Record<TemplateId, TemplateCapabilities> = {
     supportsDocxExport: true,
   },
   modern: {
-    label: "Modern",
     supportsPhoto: true,
     columns: 1,
     atsFriendly: true,
     supportsDocxExport: false,
   },
   classic: {
-    label: "Classic",
     supportsPhoto: true,
     columns: 1,
     atsFriendly: true,
@@ -47,7 +43,6 @@ export const TEMPLATE_METADATA: Record<TemplateId, TemplateCapabilities> = {
   // The first template with a genuinely different arrangement (a
   // sidebar), not just different colors/fonts.
   essential: {
-    label: "Essential",
     supportsPhoto: true,
     columns: 2,
     // A sidebar changes reading order in a way an ATS parser could misread.
@@ -57,14 +52,12 @@ export const TEMPLATE_METADATA: Record<TemplateId, TemplateCapabilities> = {
   // A left sidebar rather than Essential's right one — same reading-order
   // concern, same answer.
   professional: {
-    label: "Professional",
     supportsPhoto: true,
     columns: 2,
     atsFriendly: false,
     supportsDocxExport: false,
   },
   signal: {
-    label: "Signal ATS",
     supportsPhoto: true,
     columns: 1,
     atsFriendly: true,
@@ -74,7 +67,6 @@ export const TEMPLATE_METADATA: Record<TemplateId, TemplateCapabilities> = {
   // one, same as every template — this one's own CSS just never un-hides
   // the avatar box, matching its "no photo, no decoration" design brief.
   fieldnote: {
-    label: "Fieldnote",
     supportsPhoto: true,
     columns: 1,
     atsFriendly: true,
@@ -84,7 +76,6 @@ export const TEMPLATE_METADATA: Record<TemplateId, TemplateCapabilities> = {
   // real <h3> elements — decorative only, doesn't touch DOM order or
   // reading order, so this still qualifies as ATS-safe.
   numeral: {
-    label: "Numeral",
     supportsPhoto: true,
     columns: 1,
     atsFriendly: true,
@@ -94,14 +85,12 @@ export const TEMPLATE_METADATA: Record<TemplateId, TemplateCapabilities> = {
   // name, and a sidebar changes reading order — same reasoning as
   // Essential/Professional's own atsFriendly:false.
   banner: {
-    label: "Banner",
     supportsPhoto: true,
     columns: 2,
     atsFriendly: false,
     supportsDocxExport: false,
   },
   foundry: {
-    label: "Foundry",
     supportsPhoto: true,
     columns: 1,
     atsFriendly: false,
@@ -110,7 +99,6 @@ export const TEMPLATE_METADATA: Record<TemplateId, TemplateCapabilities> = {
   // A full-page color background is the boldest departure from a
   // parser-safe plain page in the whole set.
   fullstop: {
-    label: "Full Stop",
     supportsPhoto: true,
     columns: 1,
     atsFriendly: false,
@@ -120,7 +108,6 @@ export const TEMPLATE_METADATA: Record<TemplateId, TemplateCapabilities> = {
   // sub-layout, not a sidebar — so reading order is still affected enough
   // to keep this off the ATS-friendly list.
   council: {
-    label: "Council",
     supportsPhoto: true,
     columns: 1,
     atsFriendly: false,
@@ -129,7 +116,6 @@ export const TEMPLATE_METADATA: Record<TemplateId, TemplateCapabilities> = {
   // Two-column with decorative overlapping shapes behind the header — the
   // most overtly decorative template in the set.
   confetti: {
-    label: "Confetti",
     supportsPhoto: true,
     columns: 2,
     atsFriendly: false,
@@ -138,7 +124,6 @@ export const TEMPLATE_METADATA: Record<TemplateId, TemplateCapabilities> = {
   // Dark icon-labeled sidebar — a two-column reading-order change same as
   // Essential/Professional, just repainted dark.
   ledger: {
-    label: "Ledger",
     supportsPhoto: true,
     columns: 2,
     atsFriendly: false,
@@ -147,7 +132,6 @@ export const TEMPLATE_METADATA: Record<TemplateId, TemplateCapabilities> = {
   // Large photo hero + a decorative CSS blob shape — the most visually led
   // template in the set, and two-column on top of that.
   atelier: {
-    label: "Atelier",
     supportsPhoto: true,
     columns: 2,
     atsFriendly: false,
@@ -157,7 +141,6 @@ export const TEMPLATE_METADATA: Record<TemplateId, TemplateCapabilities> = {
   // headings only — a sidebar still changes reading order the same as
   // every other two-column template here, same atsFriendly:false answer.
   milan: {
-    label: "Milan",
     supportsPhoto: true,
     columns: 2,
     atsFriendly: false,
@@ -171,12 +154,9 @@ export const TEMPLATE_METADATA: Record<TemplateId, TemplateCapabilities> = {
 // photo" was a real filter chip before every template got a photo slot;
 // a capability every template now shares isn't something a filter chip
 // can usefully discriminate on.
-export const TEMPLATE_FILTERS: { id: TemplateFilter; label: string }[] = [
-  { id: "all", label: "All" },
-  { id: "two-column", label: "Two column" },
-  { id: "ats", label: "ATS" },
-  { id: "docx", label: "DOCX" },
-];
+// Shown names live in the `Templates` catalog namespace (spec 0013): a
+// template is `Templates.names.<id>`, a filter `Templates.filters.<id>`.
+export const TEMPLATE_FILTERS: TemplateFilter[] = ["all", "two-column", "ats", "docx"];
 
 export function matchesFilter(id: TemplateId, filter: TemplateFilter): boolean {
   if (filter === "all") {

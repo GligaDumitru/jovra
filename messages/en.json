@@ -173,7 +173,224 @@
     "resumeDuplicateFailed": "Couldn't duplicate that resume.",
     "resumeRenameFailed": "Couldn't rename that resume.",
     "resumeDeleteFailed": "Couldn't delete that resume.",
-    "resumeRestoreFailed": "Couldn't restore that resume."
+    "resumeRestoreFailed": "Couldn't restore that resume.",
+    "form": {
+      "characters": "{count} / {max} characters",
+      "undo": "Undo",
+      "dragToReorder": "Drag to reorder",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "start": "Start",
+      "end": "End",
+      "description": "Description",
+      "insertExample": "Insert example",
+      "showOnResume": "Show on resume",
+      "add": "Add",
+      "removed": "Removed",
+      "removeNamed": "Remove {name}"
+    },
+    "pager": {
+      "previous": "Previous page",
+      "next": "Next page"
+    },
+    "phone": {
+      "countryCode": "Phone country code",
+      "code": "Code"
+    },
+    "level": {
+      "ariaLabel": "{name} level",
+      "none": "No level",
+      "1": "Novice",
+      "2": "Beginner",
+      "3": "Skillful",
+      "4": "Experienced",
+      "5": "Expert"
+    },
+    "employment": {
+      "removed": "Position removed.",
+      "remove": "Remove position",
+      "company": "Company",
+      "title": "Title",
+      "location": "Location",
+      "current": "Currently working here",
+      "rewriting": "Rewriting…",
+      "rewrite": "Rewrite with AI",
+      "add": "Add position",
+      "newPosition": "New position",
+      "titleAtCompany": "{title} at {company}"
+    },
+    "education": {
+      "removed": "Education entry removed.",
+      "remove": "Remove education entry",
+      "school": "School",
+      "degree": "Degree",
+      "field": "Field of study",
+      "current": "Currently studying here",
+      "add": "Add education",
+      "newEntry": "New education",
+      "degreeAtSchool": "{degree} at {school}"
+    },
+    "links": {
+      "removed": "Link removed.",
+      "numbered": "Link {n}",
+      "remove": "Remove link",
+      "type": "Link type",
+      "types": {
+        "linkedin": "LinkedIn",
+        "portfolio": "Portfolio",
+        "other": "Website"
+      },
+      "url": "URL",
+      "urlPlaceholder": "e.g. linkedin.com/in/you…",
+      "label": "Label (optional)",
+      "labelPlaceholder": "e.g. Portfolio…",
+      "add": "Add link"
+    },
+    "skills": {
+      "showLevel": "Show skill level on resume",
+      "input": "Skill",
+      "placeholder": "e.g. TypeScript…"
+    },
+    "languages": {
+      "showLevel": "Show language level on resume",
+      "input": "Language",
+      "placeholder": "e.g. Spanish"
+    },
+    "custom": {
+      "title": "Section title",
+      "titlePlaceholder": "Section title (e.g. Certifications)",
+      "removeSection": "Remove section",
+      "removed": "Item removed.",
+      "removeItem": "Remove item",
+      "heading": "Heading",
+      "subheading": "Subheading",
+      "dateRange": "Date range",
+      "dateRangePlaceholder": "Date range (e.g. 2022 – 2023)",
+      "add": "Add item",
+      "newItem": "New item"
+    },
+    "editor": {
+      "bold": "Bold",
+      "italic": "Italic",
+      "underline": "Underline",
+      "strikethrough": "Strikethrough",
+      "numberedList": "Numbered list",
+      "bulletList": "Bullet list",
+      "link": "Link",
+      "textColor": "Text color",
+      "highlightColor": "Highlight color",
+      "linkUrl": "Link URL",
+      "apply": "Apply"
+    },
+    "personal": {
+      "showPhoto": "Show photo on resume",
+      "fullName": "Full name",
+      "headline": "Headline",
+      "headlinePlaceholder": "e.g. Senior Frontend Engineer…",
+      "email": "Email",
+      "phone": "Phone",
+      "location": "Location",
+      "nationality": "Nationality",
+      "targetCountry": "Target country",
+      "notSet": "Not set",
+      "targetCountryHint": "Suggests whether date of birth / marital status / photo show on your resume by default — hiring norms vary by country. Always overridable, either way.",
+      "dateOfBirth": "Date of birth",
+      "maritalStatus": "Marital status",
+      "summary": "Summary"
+    },
+    "photo": {
+      "label": "Photo",
+      "change": "Change photo",
+      "upload": "Upload photo",
+      "removing": "Removing…",
+      "remove": "Remove",
+      "chooseFile": "Choose photo file",
+      "processFailed": "Couldn't process that photo. Try again.",
+      "adjust": "Adjust your photo",
+      "cancel": "Cancel",
+      "saving": "Saving…",
+      "save": "Save photo"
+    },
+    "ai": {
+      "tools": "AI tools",
+      "feedback": "AI feedback",
+      "keywords": "Keyword gap",
+      "reviewing": "Reviewing your resume…",
+      "clarity": "Clarity",
+      "impact": "Impact",
+      "length": "Length",
+      "suggestions": "Suggestions",
+      "suggestion": "AI suggestion",
+      "accept": "Accept",
+      "rewording": "Rewording…",
+      "reword": "Reword",
+      "jobDescriptionPlaceholder": "Paste a job description to compare against your resume…",
+      "analyzing": "Analyzing…",
+      "analyze": "Analyze",
+      "matched": "Already on your resume",
+      "missing": "Missing from your resume",
+      "jobDescriptionLabel": "Job description keyword gap"
+    },
+    "recentlyDeleted": {
+      "title": "Recently deleted",
+      "loading": "Loading",
+      "empty": "Nothing removed in the last 24 hours.",
+      "restoring": "Restoring…",
+      "restore": "Restore",
+      "kinds": {
+        "employment": "Position",
+        "education": "Education entry",
+        "skills": "Skill",
+        "languages": "Language",
+        "links": "Link",
+        "custom": "Custom section item"
+      }
+    },
+    "template": {
+      "accentColor": "Accent color",
+      "accentColorNamed": "Accent color {color}",
+      "customAccentColor": "Custom accent color",
+      "reset": "Reset",
+      "title": "Template",
+      "noMatch": "No templates match this filter yet."
+    },
+    "text": {
+      "font": "Primary font",
+      "templateDefault": "Template default",
+      "sansSerif": "Sans-serif",
+      "serif": "Serif",
+      "lineHeight": "Line height",
+      "fontSize": "Font size",
+      "reset": "Reset to template defaults"
+    },
+    "layout": {
+      "format": "Format",
+      "formatDefault": "A4 (default)",
+      "formatA4": "A4 (8.27” x 11.69”)",
+      "formatLetter": "Letter (8.5” x 11”)",
+      "marginsTitle": "Margins & paddings",
+      "sliders": {
+        "marginTopBottom": "Top & bottom",
+        "marginLeftRight": "Left & right",
+        "sectionGap": "Between sections",
+        "titleGap": "Between Titles & Content",
+        "entryGap": "Between Content blocks",
+        "contentGap": "Inside the content block"
+      },
+      "dateFormat": "Date format",
+      "dateFormatDefault": "2022-03 (default)",
+      "reset": "Reset to template defaults"
+    },
+    "header": {
+      "moreActions": "More actions"
+    },
+    "autosave": {
+      "saving": "SAVING…",
+      "failed": "COULDN'T SAVE",
+      "saved": "SAVED",
+      "conflictTitle": "UPDATED ELSEWHERE",
+      "conflictDescription": "This resume changed in another tab or device. Refresh to see the latest."
+    }
   },
   "ShareDialog": {
     "share": "Share",
@@ -263,5 +480,31 @@
     "endBeforeStart": "End date can't be before the start date",
     "invalidEmail": "Enter a valid email",
     "invalidInput": "Check this value"
+  },
+  "Templates": {
+    "filters": {
+      "all": "All",
+      "two-column": "Two column",
+      "ats": "ATS",
+      "docx": "DOCX"
+    },
+    "names": {
+      "minimal": "Minimal",
+      "modern": "Modern",
+      "classic": "Classic",
+      "essential": "Essential",
+      "professional": "Professional",
+      "signal": "Signal ATS",
+      "fieldnote": "Fieldnote",
+      "numeral": "Numeral",
+      "banner": "Banner",
+      "foundry": "Foundry",
+      "fullstop": "Full Stop",
+      "council": "Council",
+      "confetti": "Confetti",
+      "ledger": "Ledger",
+      "atelier": "Atelier",
+      "milan": "Milan"
+    }
   }
 }

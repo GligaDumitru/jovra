@@ -31,6 +31,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { fieldError, type ValidationLabels } from "@/lib/i18n/field-error";
+import { useUiText, type UiText } from "@/lib/i18n/ui-text-context";
 import { useEntryList } from "@/lib/resume/use-entry-list";
 import { htmlToPlainText } from "@/lib/rich-text";
 import {
@@ -51,8 +52,11 @@ function dateRange(start: string, end: string, current: boolean) {
 }
 
 // Collapsed-row summary (Epic 17b) — same pattern as employment-form.tsx.
-function summarizeEducation(entry: EducationEntryInput) {
-  const heading = [entry.degree, entry.school].filter(Boolean).join(" at ") || "New education";
+function summarizeEducation(entry: EducationEntryInput, t: UiText) {
+  const heading =
+    entry.degree && entry.school
+      ? t("degreeAtSchool", { degree: entry.degree, school: entry.school })
+      : entry.degree || entry.school || t("newEntry");
   const range = dateRange(entry.startDate, entry.endDate, entry.current);
   return range ? `${heading} · ${range}` : heading;
 }
@@ -69,6 +73,8 @@ export const EducationForm = memo(function EducationForm({
   editorLoadFailedLabel: string;
   validationLabels: ValidationLabels;
 }) {
+  const t = useUiText("Builder.education");
+  const f = useUiText("Builder.form");
   const {
     register,
     control,
@@ -136,7 +142,7 @@ export const EducationForm = memo(function EducationForm({
               return (
                 <RemovedEntryRow
                   key={field.id}
-                  label="Education entry removed."
+                  label={t("removed")}
                   onUndo={() => undo(field.id)}
                 />
               );
@@ -146,7 +152,7 @@ export const EducationForm = memo(function EducationForm({
               <SortableBlock
                 key={field.id}
                 id={field.id}
-                title={summarizeEducation(items[index] ?? field)}
+                title={summarizeEducation(items[index] ?? field, t)}
                 compact
                 collapsed={collapsedIds.has(field.id)}
                 onToggleCollapsed={() => toggleCollapsed(field.id)}
@@ -160,7 +166,7 @@ export const EducationForm = memo(function EducationForm({
                     variant="ghost"
                     size="icon-sm"
                     onClick={() => requestRemove(field.id)}
-                    aria-label="Remove education entry"
+                    aria-label={t("remove")}
                   >
                     ✕
                   </Button>
@@ -170,7 +176,7 @@ export const EducationForm = memo(function EducationForm({
                   <CardContent className="flex flex-col gap-3">
                     <div className="grid grid-cols-2 gap-4">
                       <div className="flex flex-col gap-1.5">
-                        <FieldLabel htmlFor={`education-${index}-school`}>School</FieldLabel>
+                        <FieldLabel htmlFor={`education-${index}-school`}>{t("school")}</FieldLabel>
                         <Input
                           id={`education-${index}-school`}
                           defaultValue={field.school}
@@ -178,7 +184,7 @@ export const EducationForm = memo(function EducationForm({
                         />
                       </div>
                       <div className="flex flex-col gap-1.5">
-                        <FieldLabel htmlFor={`education-${index}-degree`}>Degree</FieldLabel>
+                        <FieldLabel htmlFor={`education-${index}-degree`}>{t("degree")}</FieldLabel>
                         <Input
                           id={`education-${index}-degree`}
                           defaultValue={field.degree}
@@ -188,7 +194,7 @@ export const EducationForm = memo(function EducationForm({
                     </div>
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                       <div className="flex flex-col gap-1.5">
-                        <FieldLabel htmlFor={`education-${index}-field`}>Field of study</FieldLabel>
+                        <FieldLabel htmlFor={`education-${index}-field`}>{t("field")}</FieldLabel>
                         <Input
                           id={`education-${index}-field`}
                           defaultValue={field.field}
@@ -196,7 +202,7 @@ export const EducationForm = memo(function EducationForm({
                         />
                       </div>
                       <div className="flex flex-col gap-1.5">
-                        <FieldLabel htmlFor={`education-${index}-start`}>Start</FieldLabel>
+                        <FieldLabel htmlFor={`education-${index}-start`}>{f("start")}</FieldLabel>
                         <Input
                           id={`education-${index}-start`}
                           type="month"
@@ -205,7 +211,7 @@ export const EducationForm = memo(function EducationForm({
                         />
                       </div>
                       <div className="flex flex-col gap-1.5">
-                        <FieldLabel htmlFor={`education-${index}-end`}>End</FieldLabel>
+                        <FieldLabel htmlFor={`education-${index}-end`}>{f("end")}</FieldLabel>
                         <Input
                           id={`education-${index}-end`}
                           type="month"
@@ -230,13 +236,13 @@ export const EducationForm = memo(function EducationForm({
                             checked={currentField.value}
                             onCheckedChange={currentField.onChange}
                           />
-                          Currently studying here
+                          {t("current")}
                         </Label>
                       )}
                     />
                     <div className="flex flex-col gap-1.5">
                       <FieldLabel htmlFor={`education-${index}-description`}>
-                        Description
+                        {f("description")}
                       </FieldLabel>
                       <Controller
                         control={control}
@@ -246,7 +252,7 @@ export const EducationForm = memo(function EducationForm({
                             name={descriptionField.name}
                             loadFailedLabel={editorLoadFailedLabel}
                             id={`education-${index}-description`}
-                            label="Description"
+                            label={f("description")}
                             defaultValue={descriptionField.value}
                             onChange={descriptionField.onChange}
                           />
@@ -269,7 +275,7 @@ export const EducationForm = memo(function EducationForm({
         variant="outline"
         onClick={() => append({ id: crypto.randomUUID(), ...defaultEducationEntry })}
       >
-        Add education
+        {t("add")}
       </Button>
     </div>
   );

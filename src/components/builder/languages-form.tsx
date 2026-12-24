@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useUiText } from "@/lib/i18n/ui-text-context";
 import { useResumeId } from "@/lib/resume/resume-id-context";
 import { useResumeUpdatedAtRef } from "@/lib/resume/resume-updated-at-context";
 import { useEntryList } from "@/lib/resume/use-entry-list";
@@ -38,6 +39,8 @@ export const LanguagesForm = memo(function LanguagesForm({
   onShowLevelChange: (value: boolean) => void;
   onValuesChange: (value: LanguageEntryInput[]) => void;
 }) {
+  const t = useUiText("Builder.languages");
+  const f = useUiText("Builder.form");
   const [draft, setDraft] = useState("");
   const { control } = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -77,7 +80,7 @@ export const LanguagesForm = memo(function LanguagesForm({
     <div className="flex flex-col gap-4">
       <Label className="t-body gap-2 font-normal">
         <Checkbox checked={showLevel} onCheckedChange={handleShowLevelChange} />
-        Show language level on resume
+        {t("showLevel")}
       </Label>
       <div className="flex flex-col gap-2">
         {fields.map((field, index) => {
@@ -85,7 +88,7 @@ export const LanguagesForm = memo(function LanguagesForm({
           return pendingIds.has(field.id) ? (
             <RemovedEntryRow
               key={field.id}
-              label="Removed"
+              label={f("removed")}
               variant="chip"
               onUndo={() => undo(field.id)}
             />
@@ -105,7 +108,7 @@ export const LanguagesForm = memo(function LanguagesForm({
               <button
                 type="button"
                 onClick={() => requestRemove(field.id)}
-                aria-label={`Remove ${value.name}`}
+                aria-label={f("removeNamed", { name: value.name })}
                 className="t-body shrink-0 cursor-pointer rounded text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
               >
                 ✕
@@ -116,7 +119,7 @@ export const LanguagesForm = memo(function LanguagesForm({
       </div>
       <div className="flex gap-2">
         <Input
-          aria-label="Language"
+          aria-label={t("input")}
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={(event) => {
@@ -125,11 +128,11 @@ export const LanguagesForm = memo(function LanguagesForm({
               addLanguage();
             }
           }}
-          placeholder="e.g. Spanish"
+          placeholder={t("placeholder")}
           className="flex-1"
         />
         <Button type="button" variant="outline" onClick={addLanguage}>
-          Add
+          {f("add")}
         </Button>
       </div>
     </div>

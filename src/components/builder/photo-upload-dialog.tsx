@@ -11,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useUiText } from "@/lib/i18n/ui-text-context";
 import { getCroppedImageBlob } from "@/lib/photo/crop-image-client";
 
 // Epic 10 — a fixed 1:1 crop (cropShape="round" is just the on-screen
@@ -36,6 +37,7 @@ export function PhotoUploadDialog({
   onCropped: (blob: Blob) => Promise<string | void>;
   sizeHint: string;
 }) {
+  const t = useUiText("Builder.photo");
   const [crop, setCrop] = useState({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1);
   const [croppedAreaPixels, setCroppedAreaPixels] = useState<Area | null>(null);
@@ -62,7 +64,7 @@ export function PhotoUploadDialog({
       }
       onOpenChange(false);
     } catch {
-      setError("Couldn't process that photo. Try again.");
+      setError(t("processFailed"));
     } finally {
       setSaving(false);
     }
@@ -79,7 +81,7 @@ export function PhotoUploadDialog({
     >
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Adjust your photo</DialogTitle>
+          <DialogTitle>{t("adjust")}</DialogTitle>
         </DialogHeader>
         <div className="relative h-72 w-full overflow-hidden rounded-md bg-muted">
           <Cropper
@@ -101,10 +103,10 @@ export function PhotoUploadDialog({
         )}
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
+            {t("cancel")}
           </Button>
           <Button type="button" onClick={handleSave} disabled={saving || !croppedAreaPixels}>
-            {saving ? "Saving…" : "Save photo"}
+            {saving ? t("saving") : t("save")}
           </Button>
         </DialogFooter>
       </DialogContent>

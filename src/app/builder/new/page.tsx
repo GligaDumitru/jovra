@@ -4,6 +4,8 @@ import { Suspense } from "react";
 import { OnboardingWizard } from "@/components/onboarding/onboarding-wizard";
 import { LoadingSkeleton } from "@/components/ui/loading";
 import { getSession } from "@/lib/auth/dal";
+import { getUiText } from "@/lib/i18n/ui-text";
+import { UiTextProvider } from "@/lib/i18n/ui-text-context";
 import { TEMPLATE_IDS, type TemplateId } from "@/lib/validations/resume";
 
 export const metadata: Metadata = {
@@ -24,7 +26,11 @@ export default function OnboardingPage({ searchParams }: { searchParams: Onboard
 }
 
 async function OnboardingData({ searchParams }: { searchParams: OnboardingSearchParams }) {
-  const [session, params] = await Promise.all([getSession(), searchParams]);
+  const [session, params, uiText] = await Promise.all([
+    getSession(),
+    searchParams,
+    getUiText(["Builder", "Templates"]),
+  ]);
 
   const initialTemplate = TEMPLATE_IDS.includes(params.template as TemplateId)
     ? (params.template as TemplateId)
@@ -32,13 +38,15 @@ async function OnboardingData({ searchParams }: { searchParams: OnboardingSearch
   const initialStep = params.step === "name" && initialTemplate ? "name" : "template";
 
   return (
-    <OnboardingWizard
-      initialStep={initialStep}
-      initialTemplate={initialTemplate}
-      signedIn={!!session?.user}
-      signedInEmail={session?.user?.email ?? null}
-      signedInName={session?.user?.name ?? null}
-    />
+    <UiTextProvider value={uiText}>
+      <OnboardingWizard
+        initialStep={initialStep}
+        initialTemplate={initialTemplate}
+        signedIn={!!session?.user}
+        signedInEmail={session?.user?.email ?? null}
+        signedInName={session?.user?.name ?? null}
+      />
+    </UiTextProvider>
   );
 }
 

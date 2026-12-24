@@ -1,3 +1,4 @@
+import { DocumentLang } from "@/components/document-lang";
 import { MobileTabBar } from "@/components/mobile-tab-bar";
 import { SiteHeader } from "@/components/site-header";
 import { ThemeProvider } from "@/components/theme-provider";
@@ -16,19 +17,19 @@ import "./globals.css";
 // document templates' own separate fonts, untouched by this.
 const manropeFont = Manrope({
   variable: "--font-manrope",
-  subsets: ["latin"],
+  subsets: ["latin", "latin-ext"],
   weight: ["400", "500", "600", "700", "800"],
 });
 
 const ibmPlexMonoFont = IBM_Plex_Mono({
   variable: "--font-ibm-plex-mono",
-  subsets: ["latin"],
+  subsets: ["latin", "latin-ext"],
   weight: ["400", "500"],
 });
 
 const instrumentSerifFont = Instrument_Serif({
   variable: "--font-instrument-serif",
-  subsets: ["latin"],
+  subsets: ["latin", "latin-ext"],
   weight: "400",
   style: ["normal", "italic"],
 });
@@ -76,6 +77,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             {children}
           </div>
         </ThemeProvider>
+        <Suspense>
+          <DocumentLang />
+        </Suspense>
         {/* usePathname() blocks static-shell prerendering unless wrapped in
         Suspense. No fallback: MobileTabBar already renders null on most
         routes, so an empty gap during the dynamic phase is correct. */}

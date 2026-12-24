@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { type ValidationLabels, fieldError } from "@/lib/i18n/field-error";
+import { useUiText } from "@/lib/i18n/ui-text-context";
 import { getLocaleVisibilityDefaults } from "@/lib/resume/locale-visibility";
 import { getSummaryExamples } from "@/lib/resume/phrase-library";
 import { useResumeId } from "@/lib/resume/resume-id-context";
@@ -34,15 +35,14 @@ import {
 } from "@/lib/validations/resume";
 import type { UploadLabels } from "@/lib/validations/upload";
 
-const LOCALE_LABELS: Record<(typeof TARGET_LOCALES)[number], string> = {
-  US: "United States",
-  UK: "United Kingdom",
-  CA: "Canada",
-  DE: "Germany",
-  AT: "Austria",
-  CH: "Switzerland",
-  FR: "France",
-};
+// Country names in the reader's language. `UK` is stored for history; its
+// region code is `GB`.
+function countryName(locale: string, country: (typeof TARGET_LOCALES)[number]) {
+  return (
+    new Intl.DisplayNames([locale], { type: "region" }).of(country === "UK" ? "GB" : country) ??
+    country
+  );
+}
 
 // Memoised so a keystroke in another section skips this one (spec 0010, AC-11).
 export const PersonalDetailsForm = memo(function PersonalDetailsForm({
@@ -56,6 +56,8 @@ export const PersonalDetailsForm = memo(function PersonalDetailsForm({
   uploadLabels: UploadLabels;
   validationLabels: ValidationLabels;
 }) {
+  const t = useUiText("Builder.personal");
+  const f = useUiText("Builder.form");
   const {
     register,
     watch,
@@ -126,13 +128,13 @@ export const PersonalDetailsForm = memo(function PersonalDetailsForm({
           render={({ field }) => (
             <Label className="t-body gap-2 font-normal">
               <Checkbox checked={field.value} onCheckedChange={field.onChange} />
-              Show photo on resume
+              {t("showPhoto")}
             </Label>
           )}
         />
       )}
       <div className="flex flex-col gap-1.5">
-        <FieldLabel htmlFor="fullName">Full name</FieldLabel>
+        <FieldLabel htmlFor="fullName">{t("fullName")}</FieldLabel>
         <Input
           id="fullName"
           autoComplete="name"
@@ -148,10 +150,10 @@ export const PersonalDetailsForm = memo(function PersonalDetailsForm({
         )}
       </div>
       <div className="flex flex-col gap-1.5">
-        <FieldLabel htmlFor="headline">Headline</FieldLabel>
+        <FieldLabel htmlFor="headline">{t("headline")}</FieldLabel>
         <Input
           id="headline"
-          placeholder="e.g. Senior Frontend Engineer…"
+          placeholder={t("headlinePlaceholder")}
           aria-invalid={!!errors.headline}
           aria-describedby={errors.headline ? "headline-error" : undefined}
           defaultValue={defaultValues.headline}
@@ -165,7 +167,7 @@ export const PersonalDetailsForm = memo(function PersonalDetailsForm({
       </div>
       <div className="grid grid-cols-2 gap-4">
         <div className="flex flex-col gap-1.5">
-          <FieldLabel htmlFor="email">Email</FieldLabel>
+          <FieldLabel htmlFor="email">{t("email")}</FieldLabel>
           <Input
             id="email"
             type="email"
@@ -182,7 +184,7 @@ export const PersonalDetailsForm = memo(function PersonalDetailsForm({
           )}
         </div>
         <div className="flex flex-col gap-1.5">
-          <FieldLabel htmlFor="phone">Phone</FieldLabel>
+          <FieldLabel htmlFor="phone">{t("phone")}</FieldLabel>
           <PhoneInput
             phone={values.phone}
             phoneCountry={values.phoneCountry}
@@ -201,7 +203,7 @@ export const PersonalDetailsForm = memo(function PersonalDetailsForm({
         </div>
       </div>
       <div className="flex flex-col gap-1.5">
-        <FieldLabel htmlFor="location">Location</FieldLabel>
+        <FieldLabel htmlFor="location">{t("location")}</FieldLabel>
         <Input
           id="location"
           aria-invalid={!!errors.location}
@@ -216,7 +218,7 @@ export const PersonalDetailsForm = memo(function PersonalDetailsForm({
         )}
       </div>
       <div className="flex flex-col gap-1.5">
-        <FieldLabel htmlFor="nationality">Nationality</FieldLabel>
+        <FieldLabel htmlFor="nationality">{t("nationality")}</FieldLabel>
         <Input
           id="nationality"
           aria-invalid={!!errors.nationality}
@@ -231,7 +233,7 @@ export const PersonalDetailsForm = memo(function PersonalDetailsForm({
         )}
       </div>
       <div className="flex flex-col gap-1.5">
-        <FieldLabel htmlFor="locale">Target country</FieldLabel>
+        <FieldLabel htmlFor="locale">{t("targetCountry")}</FieldLabel>
         <Controller
           control={control}
           name="locale"
@@ -241,30 +243,27 @@ export const PersonalDetailsForm = memo(function PersonalDetailsForm({
               onValueChange={(next) => handleLocaleChange(next as PersonalDetailsInput["locale"])}
             >
               <SelectTrigger id="locale" className="w-full">
-                <SelectValue placeholder="Not set">
+                <SelectValue placeholder={t("notSet")}>
                   {(value: PersonalDetailsInput["locale"]) =>
-                    value ? LOCALE_LABELS[value] : "Not set"
+                    value ? countryName(t.locale, value) : t("notSet")
                   }
                 </SelectValue>
               </SelectTrigger>
               <SelectContent>
                 {TARGET_LOCALES.map((locale) => (
                   <SelectItem key={locale} value={locale}>
-                    {LOCALE_LABELS[locale]}
+                    {countryName(t.locale, locale)}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           )}
         />
-        <p className="t-caption text-muted-foreground">
-          Suggests whether date of birth / marital status / photo show on your resume by default —
-          hiring norms vary by country. Always overridable, either way.
-        </p>
+        <p className="t-caption text-muted-foreground">{t("targetCountryHint")}</p>
       </div>
       <div className="grid grid-cols-2 gap-4">
         <div className="flex flex-col gap-1.5">
-          <FieldLabel htmlFor="dateOfBirth">Date of birth</FieldLabel>
+          <FieldLabel htmlFor="dateOfBirth">{t("dateOfBirth")}</FieldLabel>
           <Input
             id="dateOfBirth"
             type="date"
@@ -277,13 +276,13 @@ export const PersonalDetailsForm = memo(function PersonalDetailsForm({
             render={({ field }) => (
               <Label className="t-body gap-2 font-normal">
                 <Checkbox checked={field.value} onCheckedChange={field.onChange} />
-                Show on resume
+                {f("showOnResume")}
               </Label>
             )}
           />
         </div>
         <div className="flex flex-col gap-1.5">
-          <FieldLabel htmlFor="maritalStatus">Marital status</FieldLabel>
+          <FieldLabel htmlFor="maritalStatus">{t("maritalStatus")}</FieldLabel>
           <Input
             id="maritalStatus"
             defaultValue={defaultValues.maritalStatus}
@@ -295,7 +294,7 @@ export const PersonalDetailsForm = memo(function PersonalDetailsForm({
             render={({ field }) => (
               <Label className="t-body gap-2 font-normal">
                 <Checkbox checked={field.value} onCheckedChange={field.onChange} />
-                Show on resume
+                {f("showOnResume")}
               </Label>
             )}
           />
@@ -303,9 +302,9 @@ export const PersonalDetailsForm = memo(function PersonalDetailsForm({
       </div>
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between">
-          <FieldLabel htmlFor="summary">Summary</FieldLabel>
+          <FieldLabel htmlFor="summary">{t("summary")}</FieldLabel>
           <Button type="button" variant="ghost" size="sm" onClick={insertSummaryExample}>
-            Insert example
+            {f("insertExample")}
           </Button>
         </div>
         <Textarea

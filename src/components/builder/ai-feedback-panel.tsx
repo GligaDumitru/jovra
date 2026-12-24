@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { critiqueResumeAction } from "@/app/actions/ai";
 import { type AiError, AiErrorMessage, toAiError } from "@/components/builder/ai-error";
 import { LoadingSkeleton } from "@/components/ui/loading";
+import { useUiText } from "@/lib/i18n/ui-text-context";
 import { useResumeId } from "@/lib/resume/resume-id-context";
 import type { ResumeCritique } from "@/lib/validations/ai";
 
@@ -38,6 +39,7 @@ function ScoreRow({ label, score, feedback }: { label: string; score: number; fe
 // pure content, fetching once on mount, rendered inside AiToolsFab's
 // dialog rather than owning its own toggle button/Card chrome.
 export function AiFeedbackPanel() {
+  const t = useUiText("Builder.ai");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<AiError | null>(null);
   const [critique, setCritique] = useState<ResumeCritique | null>(null);
@@ -72,7 +74,7 @@ export function AiFeedbackPanel() {
     <div className="flex flex-col gap-3" aria-live="polite">
       {loading && (
         <>
-          <p className="sr-only">Reviewing your resume…</p>
+          <p className="sr-only">{t("reviewing")}</p>
           <ScoreRowSkeleton />
           <ScoreRowSkeleton />
           <ScoreRowSkeleton />
@@ -82,23 +84,23 @@ export function AiFeedbackPanel() {
       {critique && (
         <>
           <ScoreRow
-            label="Clarity"
+            label={t("clarity")}
             score={critique.clarity.score}
             feedback={critique.clarity.feedback}
           />
           <ScoreRow
-            label="Impact"
+            label={t("impact")}
             score={critique.impact.score}
             feedback={critique.impact.feedback}
           />
           <ScoreRow
-            label="Length"
+            label={t("length")}
             score={critique.length.score}
             feedback={critique.length.feedback}
           />
           {critique.suggestions.length > 0 && (
             <div>
-              <span className="t-body font-medium">Suggestions</span>
+              <span className="t-body font-medium">{t("suggestions")}</span>
               <ul className="t-caption mt-1 list-disc pl-5 text-muted-foreground">
                 {critique.suggestions.map((suggestion) => (
                   <li key={suggestion}>{suggestion}</li>

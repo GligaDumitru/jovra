@@ -6,6 +6,8 @@ import { BuilderRouteSkeleton } from "@/components/builder/builder-route-skeleto
 import { ClearAnonDraftCookie } from "@/components/builder/clear-anon-draft-cookie";
 import { CoverLetterShell } from "@/components/builder/cover-letter-shell";
 import { getExportMessages } from "@/lib/i18n/export-messages";
+import { getUiText } from "@/lib/i18n/ui-text";
+import { UiTextProvider } from "@/lib/i18n/ui-text-context";
 import { getBuilderResume, resolveLinks, resolvePersonalDetails } from "@/lib/resume/service";
 import { defaultCoverLetter } from "@/lib/validations/resume";
 
@@ -28,9 +30,10 @@ export default function CoverLetterResumePage({
 
 async function CoverLetterData({ params }: { params: Promise<{ resumeId: string }> }) {
   const { resumeId } = await params;
-  const [{ resume, anonDraftClaimed }, exportMessages] = await Promise.all([
+  const [{ resume, anonDraftClaimed }, exportMessages, uiText] = await Promise.all([
     getBuilderResume(resumeId),
     getExportMessages(),
+    getUiText(["Builder"]),
   ]);
   if (!resume) {
     notFound();
@@ -39,14 +42,16 @@ async function CoverLetterData({ params }: { params: Promise<{ resumeId: string 
   return (
     <>
       {anonDraftClaimed && <ClearAnonDraftCookie />}
-      <CoverLetterShell
-        resumeId={resumeId}
-        initialCoverLetter={resume.coverLetter ?? defaultCoverLetter}
-        personalDetails={resolvePersonalDetails(resume.personalDetails)}
-        links={resolveLinks(resume)}
-        exportMessages={exportMessages}
-        initialUpdatedAt={resume.updatedAt ? resume.updatedAt.toISOString() : null}
-      />
+      <UiTextProvider value={uiText}>
+        <CoverLetterShell
+          resumeId={resumeId}
+          initialCoverLetter={resume.coverLetter ?? defaultCoverLetter}
+          personalDetails={resolvePersonalDetails(resume.personalDetails)}
+          links={resolveLinks(resume)}
+          exportMessages={exportMessages}
+          initialUpdatedAt={resume.updatedAt ? resume.updatedAt.toISOString() : null}
+        />
+      </UiTextProvider>
     </>
   );
 }
