@@ -77,7 +77,7 @@ vi.mock("@/lib/i18n/app-text", async (importOriginal) => {
   return {
     ...actual,
     useAppText: (namespace: string) => {
-      const value = useContext(AppTextContext)?.value ?? enUiText;
+      const value = useContext(AppTextContext) ?? enUiText;
       return useMemo(() => makeUiText(value, namespace), [value, namespace]);
     },
   };
