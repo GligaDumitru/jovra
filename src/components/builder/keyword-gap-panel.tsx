@@ -82,7 +82,7 @@ export function KeywordGapPanel() {
       )}
       {loading && (
         <div aria-live="polite" className="flex flex-col gap-3">
-          <p className="sr-only">Analyzing…</p>
+          <p className="sr-only">{t("analyzing")}</p>
           <div>
             <LoadingSkeleton className="mb-1.5 h-3 w-40" />
             <div className="flex flex-wrap gap-1.5">

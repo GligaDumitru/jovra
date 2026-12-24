@@ -60,7 +60,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
     >
       <body className="flex min-h-full flex-col" suppressHydrationWarning>
+        {/* Still English until spec 0013 slice 4 (the French e2e walk skips
+        it until then); remove data-no-english-skip when it is translated. */}
         <a
+          data-no-english-skip=""
           href="#main-content"
           className="focus:t-body sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-background focus:px-4 focus:py-2 focus:font-medium focus:text-foreground focus:shadow-lg focus:ring-3 focus:ring-ring/50"
         >

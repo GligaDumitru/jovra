@@ -5,17 +5,13 @@ import StarterKit from "@tiptap/starter-kit";
 import { useEffect } from "react";
 
 import { Button } from "@/components/ui/button";
+import { useUiText } from "@/lib/i18n/ui-text-context";
 import { cn } from "@/lib/utils";
 import {
   COVER_LETTER_TEMPLATE_IDS,
   type CoverLetterInput,
   type CoverLetterTemplateId,
 } from "@/lib/validations/resume";
-
-const TEMPLATE_LABELS: Record<CoverLetterTemplateId, string> = {
-  formal: "Formal",
-  modern: "Modern",
-};
 
 function ToolbarButton({
   active,
@@ -53,6 +49,8 @@ export function CoverLetterEditor({
   defaultValues: CoverLetterInput;
   onValuesChange: (value: CoverLetterInput) => void;
 }) {
+  const t = useUiText("Builder.editor");
+  const templates = useUiText("Builder.coverLetterPage.templates");
   const editor = useEditor({
     extensions: [StarterKit],
     content: defaultValues.body,
@@ -87,7 +85,7 @@ export function CoverLetterEditor({
             size="sm"
             onClick={() => setTemplateId(id)}
           >
-            {TEMPLATE_LABELS[id]}
+            {templates(id)}
           </Button>
         ))}
       </div>
@@ -100,28 +98,28 @@ export function CoverLetterEditor({
           <ToolbarButton
             active={editor?.isActive("bold") ?? false}
             onClick={() => editor?.chain().focus().toggleBold().run()}
-            label="Bold"
+            label={t("bold")}
           >
             B
           </ToolbarButton>
           <ToolbarButton
             active={editor?.isActive("italic") ?? false}
             onClick={() => editor?.chain().focus().toggleItalic().run()}
-            label="Italic"
+            label={t("italic")}
           >
             <span className="italic">I</span>
           </ToolbarButton>
           <ToolbarButton
             active={editor?.isActive("bulletList") ?? false}
             onClick={() => editor?.chain().focus().toggleBulletList().run()}
-            label="Bullet list"
+            label={t("bulletList")}
           >
             •
           </ToolbarButton>
           <ToolbarButton
             active={editor?.isActive("orderedList") ?? false}
             onClick={() => editor?.chain().focus().toggleOrderedList().run()}
-            label="Numbered list"
+            label={t("numberedList")}
           >
             1.
           </ToolbarButton>

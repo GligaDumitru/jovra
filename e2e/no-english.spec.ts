@@ -42,8 +42,9 @@ const ENGLISH_FRAGMENTS = [
   ),
 ];
 
-// Nothing is skipped since slice 2: the resume document prints in its own
-// language too (spec 0013, AC-7), so the preview sheet is checked as well.
+// The resume document prints in its own language (spec 0013, AC-7), so the
+// preview sheet is checked too. Only the skip link and the mobile tab bar
+// carry data-no-english-skip, until slice 4 translates them.
 const SKIP = "[data-no-english-skip]";
 
 async function englishOnPage(page: Page) {
@@ -176,6 +177,13 @@ const SCREENS = [
     ready: BUILDER_READY,
   },
   { name: "shared resume", path: () => `/r/${shareId}`, ready: ".resume-sheet" },
+  {
+    name: "cover letter",
+    path: () => `/builder/${resumeId}/cover-letter`,
+    ready: BUILDER_READY,
+  },
+  { name: "dashboard", path: () => "/dashboard", ready: "[data-resume-thumbnail]" },
+  { name: "onboarding templates", path: () => "/builder/new", ready: "main h1" },
 ];
 
 for (const screen of SCREENS) {
@@ -199,6 +207,35 @@ for (const screen of SCREENS) {
     expect(overflow).toBeLessThanOrEqual(0);
   });
 }
+
+// covers: spec 0013 AC-12
+test("the dashboard import dialog shows no English in French", async ({ page }) => {
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: fr.Dashboard.importFromPdf }).click();
+  await expect(page.getByRole("dialog", { name: fr.Dashboard.import.title })).toBeVisible();
+  expect(await englishOnPage(page)).toEqual([]);
+});
+
+// covers: spec 0013 AC-12
+test("every onboarding step shows no English in French", async ({ page, baseURL }) => {
+  const steps = fr.Onboarding;
+  // Signed in, the wizard goes template, name, contact.
+  await page.goto("/builder/new");
+  await page.getByRole("button", { name: fr.Templates.names.minimal }).first().click();
+  await expect(page.getByRole("heading", { name: steps.nameTitle })).toBeVisible();
+  expect(await englishOnPage(page)).toEqual([]);
+  await page.getByRole("button", { name: steps.continue }).click();
+  await expect(page.getByRole("heading", { name: steps.contactTitle })).toBeVisible();
+  expect(await englishOnPage(page)).toEqual([]);
+
+  // Signed out, the social step comes between template and name.
+  await page.context().clearCookies();
+  await page.context().addCookies([{ name: "locale", value: "fr", url: baseURL! }]);
+  await page.goto("/builder/new");
+  await page.getByRole("button", { name: fr.Templates.names.minimal }).first().click();
+  await expect(page.getByRole("heading", { name: steps.socialTitle })).toBeVisible();
+  expect(await englishOnPage(page)).toEqual([]);
+});
 
 // covers: spec 0013 AC-7
 test("a shared French resume prints French headings", async ({ page }) => {

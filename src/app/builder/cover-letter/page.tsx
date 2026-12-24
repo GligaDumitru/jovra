@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
@@ -17,10 +18,11 @@ import {
 } from "@/lib/resume/service";
 import { defaultCoverLetter } from "@/lib/validations/resume";
 
-export const metadata: Metadata = {
-  title: "Cover letter",
-  robots: { index: false },
-};
+// The tab title in the UI locale (spec 0013).
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("Metadata");
+  return { title: t("coverLetter"), robots: { index: false } };
+}
 
 export default function CoverLetterPage() {
   return (

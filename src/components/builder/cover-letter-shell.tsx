@@ -15,6 +15,7 @@ import { Chip } from "@/components/ui/chip";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { ExportMessages } from "@/lib/i18n/export-message-keys";
+import { useUiText } from "@/lib/i18n/ui-text-context";
 import { PAGE_FORMAT_WIDTH_PX } from "@/lib/pdf/page-dimensions";
 import { useContainerScale } from "@/lib/pdf/use-container-scale";
 import type { DocumentText } from "@/lib/resume/document-text";
@@ -31,15 +32,6 @@ import {
   type LinkEntryInput,
   type PersonalDetailsInput,
 } from "@/lib/validations/resume";
-
-// A real generation input threaded into generateCoverLetterAction's system
-// prompt, not decoration. Deselecting falls back to no tone instruction.
-const TONE_LABELS: Record<CoverLetterTone, string> = {
-  direct: "Direct",
-  warm: "Warm",
-  formal: "Formal",
-  brief: "Brief",
-};
 
 export function CoverLetterShell({
   resumeId,
@@ -62,6 +54,8 @@ export function CoverLetterShell({
   // The resume's language and its ResumeDocument text (spec 0013, AC-7).
   documentText: DocumentText;
 }) {
+  const t = useUiText("Builder");
+  const page = useUiText("Builder.coverLetterPage");
   const [coverLetter, setCoverLetter] = useState(initialCoverLetter);
   useAutosave(coverLetter, (value, expectedUpdatedAt) =>
     saveCoverLetterAction(value, resumeId, expectedUpdatedAt),
@@ -138,7 +132,7 @@ export function CoverLetterShell({
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
-              Edit
+              {t("edit")}
             </button>
             <button
               type="button"
@@ -150,7 +144,7 @@ export function CoverLetterShell({
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
-              Preview
+              {t("preview")}
             </button>
           </div>
           {/* Not tab-gated as a whole (only the form content inside is) —
@@ -159,12 +153,12 @@ export function CoverLetterShell({
           {/* The edit column is itself the startup lock (spec 0012, AC-6). */}
           <ReadyFieldset className="flex min-w-0 flex-1 flex-col gap-6 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pr-2">
             <div className="flex items-center justify-between">
-              <h1 className="text-2xl font-semibold tracking-tight">Cover letter</h1>
+              <h1 className="text-2xl font-semibold tracking-tight">{t("coverLetter")}</h1>
               <Button
                 variant="ghost"
                 size="sm"
                 nativeButton={false}
-                render={<Link href={backHref}>Back to resume</Link>}
+                render={<Link href={backHref}>{page("backToResume")}</Link>}
               />
             </div>
             <div
@@ -176,14 +170,14 @@ export function CoverLetterShell({
               <Card>
                 <CardContent className="flex flex-col gap-2">
                   <Label htmlFor="cover-letter-job-description">
-                    Generate from a job description
+                    {page("jobDescriptionLabel")}
                   </Label>
                   <Textarea
                     id="cover-letter-job-description"
                     rows={4}
                     value={jobDescription}
                     onChange={(event) => setJobDescription(event.target.value)}
-                    placeholder="Paste the job description here…"
+                    placeholder={page("jobDescriptionPlaceholder")}
                   />
                   <Button
                     type="button"
@@ -193,14 +187,15 @@ export function CoverLetterShell({
                     onClick={handleGenerate}
                     className="self-start"
                   >
-                    {generating ? "Generating…" : "Generate draft"}
+                    {generating ? page("generating") : page("generate")}
                   </Button>
                   {generateError && <AiErrorMessage error={generateError} className="t-caption" />}
                 </CardContent>
               </Card>
 
               {/* A real generation input — handleGenerate threads whichever
-              chip is selected into generateCoverLetterAction's prompt. */}
+              chip is selected into generateCoverLetterAction's prompt.
+              Deselecting falls back to no tone instruction. */}
               <div className="flex gap-2">
                 {COVER_LETTER_TONES.map((id) => (
                   <Chip
@@ -209,7 +204,7 @@ export function CoverLetterShell({
                     selected={tone === id}
                     onClick={() => setTone((current) => (current === id ? null : id))}
                   >
-                    {TONE_LABELS[id]}
+                    {page(`tones.${id}`)}
                   </Chip>
                 ))}
               </div>
@@ -224,7 +219,9 @@ export function CoverLetterShell({
             {/* Outside the tab-gated form wrapper above — stays reachable
             regardless of tab. */}
             <div className="flex items-center justify-between">
-              <p className="t-label text-muted-foreground">{wordCount} words</p>
+              <p className="t-label text-muted-foreground">
+                {page.plural("wordCount", "count", wordCount)}
+              </p>
               <div className="flex gap-2">
                 <Button
                   type="button"
@@ -233,7 +230,7 @@ export function CoverLetterShell({
                   disabled={generating}
                   onClick={handleGenerate}
                 >
-                  {generating ? "Regenerating…" : "Regenerate"}
+                  {generating ? page("regenerating") : page("regenerate")}
                 </Button>
                 <Button
                   type="button"
@@ -241,7 +238,7 @@ export function CoverLetterShell({
                   disabled={exportPending === "pdf"}
                   onClick={() => exportFile("pdf", exportHref, "coverLetter")}
                 >
-                  {exportPending === "pdf" ? "Exporting PDF…" : "Export PDF"}
+                  {exportPending === "pdf" ? t("exportingPdf") : t("exportPdf")}
                 </Button>
               </div>
             </div>

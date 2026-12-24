@@ -22,3 +22,17 @@ export type UploadLabels = {
   uploadFailed: string;
   removeFailed: string;
 };
+
+// The signed in import dialog's own text (`Dashboard.import`), used by the
+// dashboard and the signed in home page.
+export type ImportLabels = {
+  title: string;
+  description: string;
+  chooseFile: string;
+  chooseDifferentFile: string;
+  fileInputLabel: string;
+  reading: string;
+  cancel: string;
+  importing: string;
+  import: string;
+};

@@ -1,7 +1,7 @@
 import { HomeSignedInCta } from "@/components/marketing/home-signed-in-cta";
 import { HomeSignedOutCta } from "@/components/marketing/home-signed-out-cta";
 import { getSession } from "@/lib/auth/dal";
-import { getUploadLabels } from "@/lib/i18n/upload-messages";
+import { getImportLabels, getUploadLabels } from "@/lib/i18n/upload-messages";
 
 // Signed-in visitors get the exact same two CTAs as signed-out ones
 // (Create my resume / Upload my CV) — no separate "go to your account"
@@ -10,9 +10,13 @@ import { getUploadLabels } from "@/lib/i18n/upload-messages";
 // through the anonymous onboarding wizard or the upload dialog's email
 // step, since both are already satisfied by the existing session.
 export async function HomeCta() {
-  const [session, uploadLabels] = await Promise.all([getSession(), getUploadLabels()]);
+  const [session, uploadLabels, importLabels] = await Promise.all([
+    getSession(),
+    getUploadLabels(),
+    getImportLabels(),
+  ]);
   return session?.user ? (
-    <HomeSignedInCta uploadLabels={uploadLabels} />
+    <HomeSignedInCta uploadLabels={uploadLabels} importLabels={importLabels} />
   ) : (
     <HomeSignedOutCta uploadLabels={uploadLabels} />
   );

@@ -7,7 +7,7 @@ vi.mock("@/app/actions/resume-import", () => ({ importResumeAction: vi.fn() }));
 
 import { importResumeAction } from "@/app/actions/resume-import";
 import { ImportResumeDialog } from "@/components/dashboard/import-resume-dialog";
-import { TEST_UPLOAD_LABELS } from "@/lib/test/upload-labels";
+import { TEST_IMPORT_LABELS, TEST_UPLOAD_LABELS } from "@/lib/test/upload-labels";
 import { UPLOAD_MAX_BYTES } from "@/lib/validations/upload";
 
 function makePdfFile(name = "resume.pdf") {
@@ -23,6 +23,7 @@ describe("ImportResumeDialog", () => {
     render(
       <ImportResumeDialog
         uploadLabels={TEST_UPLOAD_LABELS}
+        labels={TEST_IMPORT_LABELS}
         open={false}
         onOpenChange={vi.fn()}
         onImported={vi.fn()}
@@ -35,6 +36,7 @@ describe("ImportResumeDialog", () => {
     render(
       <ImportResumeDialog
         uploadLabels={TEST_UPLOAD_LABELS}
+        labels={TEST_IMPORT_LABELS}
         open={true}
         onOpenChange={vi.fn()}
         onImported={vi.fn()}
@@ -47,6 +49,7 @@ describe("ImportResumeDialog", () => {
     render(
       <ImportResumeDialog
         uploadLabels={TEST_UPLOAD_LABELS}
+        labels={TEST_IMPORT_LABELS}
         open={true}
         onOpenChange={vi.fn()}
         onImported={vi.fn()}
@@ -66,6 +69,7 @@ describe("ImportResumeDialog", () => {
     render(
       <ImportResumeDialog
         uploadLabels={TEST_UPLOAD_LABELS}
+        labels={TEST_IMPORT_LABELS}
         open={true}
         onOpenChange={vi.fn()}
         onImported={onImported}
@@ -82,6 +86,7 @@ describe("ImportResumeDialog", () => {
     render(
       <ImportResumeDialog
         uploadLabels={TEST_UPLOAD_LABELS}
+        labels={TEST_IMPORT_LABELS}
         open={true}
         onOpenChange={vi.fn()}
         onImported={onImported}
@@ -98,6 +103,7 @@ describe("ImportResumeDialog", () => {
     render(
       <ImportResumeDialog
         uploadLabels={TEST_UPLOAD_LABELS}
+        labels={TEST_IMPORT_LABELS}
         open={true}
         onOpenChange={onOpenChange}
         onImported={vi.fn()}
@@ -112,6 +118,7 @@ describe("ImportResumeDialog", () => {
     render(
       <ImportResumeDialog
         uploadLabels={TEST_UPLOAD_LABELS}
+        labels={TEST_IMPORT_LABELS}
         open={true}
         onOpenChange={vi.fn()}
         onImported={vi.fn()}
@@ -133,6 +140,7 @@ describe("ImportResumeDialog", () => {
     render(
       <ImportResumeDialog
         uploadLabels={TEST_UPLOAD_LABELS}
+        labels={TEST_IMPORT_LABELS}
         open={true}
         onOpenChange={vi.fn()}
         onImported={vi.fn()}
@@ -154,6 +162,7 @@ describe("ImportResumeDialog", () => {
     render(
       <ImportResumeDialog
         uploadLabels={TEST_UPLOAD_LABELS}
+        labels={TEST_IMPORT_LABELS}
         open={true}
         onOpenChange={onOpenChange}
         onImported={vi.fn()}
@@ -171,6 +180,7 @@ describe("ImportResumeDialog", () => {
     render(
       <ImportResumeDialog
         uploadLabels={TEST_UPLOAD_LABELS}
+        labels={TEST_IMPORT_LABELS}
         open={true}
         onOpenChange={vi.fn()}
         onImported={vi.fn()}
@@ -183,6 +193,7 @@ describe("ImportResumeDialog", () => {
     render(
       <ImportResumeDialog
         uploadLabels={TEST_UPLOAD_LABELS}
+        labels={TEST_IMPORT_LABELS}
         open={true}
         onOpenChange={vi.fn()}
         onImported={vi.fn()}
@@ -202,6 +213,7 @@ describe("ImportResumeDialog", () => {
     render(
       <ImportResumeDialog
         uploadLabels={TEST_UPLOAD_LABELS}
+        labels={TEST_IMPORT_LABELS}
         open={true}
         onOpenChange={vi.fn()}
         onImported={vi.fn()}

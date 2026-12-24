@@ -120,7 +120,36 @@
     "restoring": "Restaurando…",
     "restore": "Restaurar",
     "emptyHeadline": "Aún no hay currículums",
-    "emptyDescription": "Crea tu primer currículum para empezar, o importa uno que ya tengas."
+    "emptyDescription": "Crea tu primer currículum para empezar, o importa uno que ya tengas.",
+    "import": {
+      "title": "Importar currículum",
+      "description": "Sube un currículum en PDF o DOCX de cualquier origen (cualquier plantilla, cualquier sitio) y pasaremos su contenido a un currículum nuevo y totalmente editable aquí.",
+      "chooseFile": "Elegir archivo",
+      "chooseDifferentFile": "Elegir otro archivo",
+      "fileInputLabel": "Elegir el archivo del currículum",
+      "reading": "Leyendo tu currículum, puede tardar unos segundos…",
+      "cancel": "Cancelar",
+      "importing": "Importando…",
+      "import": "Importar"
+    }
+  },
+  "Onboarding": {
+    "templateTitle": "Elige una plantilla",
+    "templateDescription": "Elige un punto de partida; podrás cambiarlo cuando quieras en el editor.",
+    "socialTitle": "Conecta tu perfil social",
+    "socialDescription": "Rellena tu currículum con los datos de tu perfil social.",
+    "continueWithGithub": "Continuar con GitHub",
+    "nameTitle": "Añade tu nombre",
+    "nameDescription": "¡Has elegido muy bien la plantilla! Ahora añadamos tu nombre.",
+    "firstName": "Nombre",
+    "lastName": "Apellidos",
+    "contactTitle": "Añade tus datos de contacto",
+    "contactDescription": "Es importante que los empleadores sepan cómo contactarte. Escribe tu correo electrónico abajo.",
+    "email": "Correo electrónico",
+    "back": "Atrás",
+    "skip": "Omitir",
+    "continue": "Continuar",
+    "creating": "Creando tu currículum…"
   },
   "Builder": {
     "myResumes": "Mis currículums",
@@ -139,6 +168,26 @@
     "expandAll": "Expandir todo",
     "collapseAll": "Contraer todo",
     "coverLetter": "Carta de presentación",
+    "coverLetterPage": {
+      "backToResume": "Volver al currículum",
+      "jobDescriptionLabel": "Generar a partir de una oferta de empleo",
+      "jobDescriptionPlaceholder": "Pega aquí la oferta de empleo…",
+      "generate": "Generar borrador",
+      "generating": "Generando…",
+      "regenerate": "Volver a generar",
+      "regenerating": "Volviendo a generar…",
+      "wordCount": "{count, plural, one {# palabra} other {# palabras}}",
+      "tones": {
+        "direct": "Directo",
+        "warm": "Cálido",
+        "formal": "Formal",
+        "brief": "Breve"
+      },
+      "templates": {
+        "formal": "Formal",
+        "modern": "Moderno"
+      }
+    },
     "personalDetailsTitle": "Datos personales",
     "personalDetailsDescription": "Cómo te contactan los empleadores y la primera impresión que da tu currículum.",
     "linksTitle": "Enlaces",
@@ -205,13 +254,13 @@
       "code": "Prefijo"
     },
     "level": {
-      "ariaLabel": "Nivel de {name}",
-      "none": "Sin nivel",
       "1": "Principiante",
       "2": "Básico",
       "3": "Competente",
       "4": "Experimentado",
-      "5": "Experto"
+      "5": "Experto",
+      "ariaLabel": "Nivel de {name}",
+      "none": "Sin nivel"
     },
     "employment": {
       "removed": "Puesto eliminado.",
@@ -545,5 +594,10 @@
     "present": "Actualidad",
     "proficiency": "Nivel: {level} de 5",
     "coverLetterEmpty": "Tu carta de presentación aparecerá aquí."
+  },
+  "Metadata": {
+    "coverLetter": "Carta de presentación",
+    "dashboard": "Mis currículums",
+    "createResume": "Crea tu currículum"
   }
 }

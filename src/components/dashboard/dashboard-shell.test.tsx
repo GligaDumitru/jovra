@@ -47,7 +47,7 @@ import {
   type DashboardResumeItem,
 } from "@/components/dashboard/dashboard-shell";
 import { documentText } from "@/lib/test/translations";
-import { TEST_UPLOAD_LABELS } from "@/lib/test/upload-labels";
+import { TEST_IMPORT_LABELS, TEST_UPLOAD_LABELS } from "@/lib/test/upload-labels";
 import {
   defaultLayoutSettings,
   defaultPersonalDetails,
@@ -55,7 +55,9 @@ import {
 } from "@/lib/validations/resume";
 
 const labels: DashboardLabels = {
+  locale: "en",
   upload: TEST_UPLOAD_LABELS,
+  import: TEST_IMPORT_LABELS,
   title: "My resumes",
   importFromPdf: "Import from PDF",
   newResume: "New resume",
@@ -137,6 +139,17 @@ describe("DashboardShell", () => {
       />,
     );
     expect(screen.getByText(/Edited .* · Exported/)).toBeInTheDocument();
+  });
+
+  // Spec 0013: the card date follows the UI locale, not a fixed en-US.
+  it("formats the card date in the UI locale", () => {
+    render(
+      <DashboardShell
+        initialResumes={[makeResume({ updatedAt: new Date("2024-03-15T12:00:00.000Z") })]}
+        labels={{ ...labels, locale: "fr", editedOn: "Modifié le {date}" }}
+      />,
+    );
+    expect(screen.getByText("Modifié le 15 mars")).toBeInTheDocument();
   });
 
   it("clicking the thumbnail navigates to the builder route", async () => {
