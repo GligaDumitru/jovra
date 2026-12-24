@@ -251,7 +251,7 @@ export async function analyzeJobDescriptionAction(
       maxOutputTokens: AI_MAX_OUTPUT_TOKENS.keywordGap,
       schema: keywordGapSchema,
       system: systemPrompt(
-        "Compare the job description's key skills/requirements against the resume content. Return matchedKeywords (skills/terms present in both) and missingKeywords (skills/terms the job description emphasizes that the resume doesn't mention). Keep each list to specific, concrete terms — not generic filler words.",
+        "Compare the job description's key skills/requirements against the resume content. Return matchedKeywords (skills/terms present in both) and missingKeywords (skills/terms the job description emphasizes that the resume doesn't mention). Keep each list to specific, concrete terms — not generic filler words. Copy every keyword exactly as written in the job description or resume, in its original language: never translate a keyword, even when the output language below is different.",
         await getUiLocale(),
       ),
       prompt: `${resumeBlock(data)}\n\n${wrapUntrusted("job_description", parsed.data)}`,

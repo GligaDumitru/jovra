@@ -539,4 +539,10 @@ describe("output language", () => {
       expect(system(f)).toContain("Write the output in Romanian.");
     },
   );
+
+  it("keyword_gap: keywords stay as written, never translated", async () => {
+    vi.mocked(getLocale).mockResolvedValue("ro");
+    await analyzeJobDescriptionAction("React developer", RESUME_ID);
+    expect(system("keyword_gap")).toContain("never translate a keyword");
+  });
 });
