@@ -151,7 +151,7 @@ describe("TextSettingsPanel", () => {
     expect(select).toHaveTextContent("Français");
     await userEvent.click(select);
     for (const name of ["English", "Español", "Français", "Română"]) {
-      expect(screen.getByRole("option", { name })).toBeInTheDocument();
+      expect(await screen.findByRole("option", { name })).toBeInTheDocument();
     }
     await userEvent.click(screen.getByRole("option", { name: "Română" }));
     expect(onDocumentLanguageChange).toHaveBeenCalledWith("ro");
