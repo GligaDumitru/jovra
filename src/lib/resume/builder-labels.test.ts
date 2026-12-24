@@ -31,7 +31,7 @@ describe("getBuilderLabels", () => {
   });
 
   it("leaves no field unresolved", async () => {
-    const { upload, validation, exportMessages, ...labels } = await getBuilderLabels();
+    const { upload, validation, exportMessages, uiText, ...labels } = await getBuilderLabels();
     for (const value of [
       ...Object.values(labels),
       ...Object.values(upload),
@@ -41,5 +41,10 @@ describe("getBuilderLabels", () => {
       expect(typeof value).toBe("string");
       expect(value.length).toBeGreaterThan(0);
     }
+    // Spec 0013: the raw namespaces the builder's client components read.
+    expect(uiText).toEqual({
+      locale: "en",
+      messages: { Builder: "undefined.Builder", Templates: "undefined.Templates" },
+    });
   });
 });

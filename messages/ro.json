@@ -145,7 +145,7 @@
     "skillsTitle": "Aptitudini",
     "skillsDescription": "Aptitudinile pe care angajatorii le caută primele — fii specific în funcție de rolul vizat.",
     "languagesTitle": "Limbi străine",
-    "languagesDescription": "Limbile pe care le vorbești — afișate cu o bară de nivel pe șablonul Essential.",
+    "languagesDescription": "Limbile pe care le vorbești — afișate cu o bară de nivel pe șablonul Esențial.",
     "customSectionTitle": "Secțiune personalizată",
     "addCustomSection": "Adaugă secțiune personalizată",
     "editorLoadFailed": "Editorul nu s-a putut încărca. Reîncarcă pagina ca să editezi această descriere.",
@@ -173,7 +173,224 @@
     "resumeDuplicateFailed": "Nu am putut duplica acel CV.",
     "resumeRenameFailed": "Nu am putut redenumi acel CV.",
     "resumeDeleteFailed": "Nu am putut șterge acel CV.",
-    "resumeRestoreFailed": "Nu am putut restaura acel CV."
+    "resumeRestoreFailed": "Nu am putut restaura acel CV.",
+    "form": {
+      "characters": "{count} / {max} caractere",
+      "undo": "Anulează",
+      "dragToReorder": "Trage pentru a reordona",
+      "moveUp": "Mută în sus",
+      "moveDown": "Mută în jos",
+      "start": "Început",
+      "end": "Sfârșit",
+      "description": "Descriere",
+      "insertExample": "Inserează un exemplu",
+      "showOnResume": "Afișează în CV",
+      "add": "Adaugă",
+      "removed": "Eliminat",
+      "removeNamed": "Elimină {name}"
+    },
+    "pager": {
+      "previous": "Pagina anterioară",
+      "next": "Pagina următoare"
+    },
+    "phone": {
+      "countryCode": "Prefixul telefonic al țării",
+      "code": "Prefix"
+    },
+    "level": {
+      "ariaLabel": "Nivel {name}",
+      "none": "Fără nivel",
+      "1": "Începător",
+      "2": "Elementar",
+      "3": "Competent",
+      "4": "Experimentat",
+      "5": "Expert"
+    },
+    "employment": {
+      "removed": "Post eliminat.",
+      "remove": "Elimină postul",
+      "company": "Companie",
+      "title": "Funcție",
+      "location": "Locație",
+      "current": "Lucrez aici în prezent",
+      "rewriting": "Se rescrie…",
+      "rewrite": "Rescrie cu AI",
+      "add": "Adaugă un post",
+      "newPosition": "Post nou",
+      "titleAtCompany": "{title} la {company}"
+    },
+    "education": {
+      "removed": "Studiu eliminat.",
+      "remove": "Elimină studiul",
+      "school": "Instituție",
+      "degree": "Diplomă",
+      "field": "Domeniu de studiu",
+      "current": "Studiez aici în prezent",
+      "add": "Adaugă studii",
+      "newEntry": "Studii noi",
+      "degreeAtSchool": "{degree}, {school}"
+    },
+    "links": {
+      "removed": "Link eliminat.",
+      "numbered": "Link {n}",
+      "remove": "Elimină linkul",
+      "type": "Tip de link",
+      "types": {
+        "linkedin": "LinkedIn",
+        "portfolio": "Portofoliu",
+        "other": "Site web"
+      },
+      "url": "URL",
+      "urlPlaceholder": "ex. linkedin.com/in/numele-tau…",
+      "label": "Etichetă (opțional)",
+      "labelPlaceholder": "ex. Portofoliu…",
+      "add": "Adaugă un link"
+    },
+    "skills": {
+      "showLevel": "Afișează nivelul competențelor în CV",
+      "input": "Competență",
+      "placeholder": "ex. TypeScript…"
+    },
+    "languages": {
+      "showLevel": "Afișează nivelul limbilor în CV",
+      "input": "Limbă",
+      "placeholder": "ex. engleză"
+    },
+    "custom": {
+      "title": "Titlul secțiunii",
+      "titlePlaceholder": "Titlul secțiunii (ex. Certificări)",
+      "removeSection": "Elimină secțiunea",
+      "removed": "Element eliminat.",
+      "removeItem": "Elimină elementul",
+      "heading": "Titlu",
+      "subheading": "Subtitlu",
+      "dateRange": "Perioadă",
+      "dateRangePlaceholder": "Perioadă (ex. 2022 – 2023)",
+      "add": "Adaugă un element",
+      "newItem": "Element nou"
+    },
+    "editor": {
+      "bold": "Aldin",
+      "italic": "Cursiv",
+      "underline": "Subliniat",
+      "strikethrough": "Tăiat",
+      "numberedList": "Listă numerotată",
+      "bulletList": "Listă cu buline",
+      "link": "Link",
+      "textColor": "Culoarea textului",
+      "highlightColor": "Culoarea evidențierii",
+      "linkUrl": "URL-ul linkului",
+      "apply": "Aplică"
+    },
+    "personal": {
+      "showPhoto": "Afișează fotografia în CV",
+      "fullName": "Nume complet",
+      "headline": "Titlu profesional",
+      "headlinePlaceholder": "ex. Inginer frontend senior…",
+      "email": "E-mail",
+      "phone": "Telefon",
+      "location": "Locație",
+      "nationality": "Naționalitate",
+      "targetCountry": "Țara vizată",
+      "notSet": "Nesetat",
+      "targetCountryHint": "Sugerează dacă data nașterii, starea civilă și fotografia apar implicit în CV, deoarece obiceiurile de angajare diferă de la o țară la alta. Poți schimba oricând.",
+      "dateOfBirth": "Data nașterii",
+      "maritalStatus": "Stare civilă",
+      "summary": "Rezumat"
+    },
+    "photo": {
+      "label": "Fotografie",
+      "change": "Schimbă fotografia",
+      "upload": "Încarcă o fotografie",
+      "removing": "Se elimină…",
+      "remove": "Elimină",
+      "chooseFile": "Alege fișierul foto",
+      "processFailed": "Fotografia nu a putut fi procesată. Încearcă din nou.",
+      "adjust": "Ajustează fotografia",
+      "cancel": "Anulează",
+      "saving": "Se salvează…",
+      "save": "Salvează fotografia"
+    },
+    "ai": {
+      "tools": "Instrumente AI",
+      "feedback": "Feedback AI",
+      "keywords": "Cuvinte-cheie lipsă",
+      "reviewing": "Se analizează CV-ul…",
+      "clarity": "Claritate",
+      "impact": "Impact",
+      "length": "Lungime",
+      "suggestions": "Sugestii",
+      "suggestion": "Sugestie AI",
+      "accept": "Acceptă",
+      "rewording": "Se reformulează…",
+      "reword": "Reformulează",
+      "jobDescriptionPlaceholder": "Lipește un anunț de angajare pentru a-l compara cu CV-ul tău…",
+      "analyzing": "Se analizează…",
+      "analyze": "Analizează",
+      "matched": "Deja în CV-ul tău",
+      "missing": "Lipsește din CV-ul tău",
+      "jobDescriptionLabel": "Cuvinte-cheie din anunț care lipsesc"
+    },
+    "recentlyDeleted": {
+      "title": "Șterse recent",
+      "loading": "Se încarcă",
+      "empty": "Nimic nu a fost eliminat în ultimele 24 de ore.",
+      "restoring": "Se restaurează…",
+      "restore": "Restaurează",
+      "kinds": {
+        "employment": "Post",
+        "education": "Studii",
+        "skills": "Competență",
+        "languages": "Limbă",
+        "links": "Link",
+        "custom": "Element din secțiune personalizată"
+      }
+    },
+    "template": {
+      "accentColor": "Culoare de accent",
+      "accentColorNamed": "Culoare de accent {color}",
+      "customAccentColor": "Culoare de accent personalizată",
+      "reset": "Resetează",
+      "title": "Șablon",
+      "noMatch": "Niciun șablon nu se potrivește încă acestui filtru."
+    },
+    "text": {
+      "font": "Font principal",
+      "templateDefault": "Implicit din șablon",
+      "sansSerif": "Fără serife",
+      "serif": "Cu serife",
+      "lineHeight": "Spațiere între rânduri",
+      "fontSize": "Dimensiunea fontului",
+      "reset": "Revino la valorile șablonului"
+    },
+    "layout": {
+      "format": "Format",
+      "formatDefault": "A4 (implicit)",
+      "formatA4": "A4 (21 x 29,7 cm)",
+      "formatLetter": "Letter (21,6 x 27,9 cm)",
+      "marginsTitle": "Margini și spațieri",
+      "sliders": {
+        "marginTopBottom": "Sus și jos",
+        "marginLeftRight": "Stânga și dreapta",
+        "sectionGap": "Între secțiuni",
+        "titleGap": "Între titluri și conținut",
+        "entryGap": "Între blocurile de conținut",
+        "contentGap": "În interiorul blocului de conținut"
+      },
+      "dateFormat": "Formatul datei",
+      "dateFormatDefault": "2022-03 (implicit)",
+      "reset": "Revino la valorile șablonului"
+    },
+    "header": {
+      "moreActions": "Mai multe acțiuni"
+    },
+    "autosave": {
+      "saving": "SE SALVEAZĂ…",
+      "failed": "NU S-A PUTUT SALVA",
+      "saved": "SALVAT",
+      "conflictTitle": "ACTUALIZAT ÎN ALTĂ PARTE",
+      "conflictDescription": "Acest CV a fost modificat în altă filă sau pe alt dispozitiv. Reîncarcă pagina pentru a vedea ultima versiune."
+    }
   },
   "ShareDialog": {
     "share": "Distribuie",
@@ -263,5 +480,31 @@
     "endBeforeStart": "Data de sfârșit nu poate fi înaintea datei de început",
     "invalidEmail": "Introdu o adresă de e-mail validă",
     "invalidInput": "Verifică această valoare"
+  },
+  "Templates": {
+    "filters": {
+      "all": "Toate",
+      "two-column": "Două coloane",
+      "ats": "ATS",
+      "docx": "DOCX"
+    },
+    "names": {
+      "minimal": "Minimalist",
+      "modern": "Modern",
+      "classic": "Clasic",
+      "essential": "Esențial",
+      "professional": "Profesional",
+      "signal": "Semnal ATS",
+      "fieldnote": "Carnet",
+      "numeral": "Numeral",
+      "banner": "Banner",
+      "foundry": "Turnătorie",
+      "fullstop": "Punct final",
+      "council": "Consiliu",
+      "confetti": "Confetti",
+      "ledger": "Registru",
+      "atelier": "Atelier",
+      "milan": "Milano"
+    }
   }
 }

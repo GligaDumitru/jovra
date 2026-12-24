@@ -8,6 +8,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useUiText } from "@/lib/i18n/ui-text-context";
 import { getFlagEmoji, getPhoneCountry, PHONE_COUNTRIES } from "@/lib/resume/phone-countries";
 
 // Country select (flag + name + dial code) + local number field, the same
@@ -28,6 +29,7 @@ export function PhoneInput({
   invalid?: boolean;
   describedBy?: string;
 }) {
+  const t = useUiText("Builder.phone");
   const country = getPhoneCountry(phoneCountry);
   // `phone` always carries its own dial-code prefix once a country's been
   // picked (composed below) — strip it back off so the number field only
@@ -53,11 +55,11 @@ export function PhoneInput({
   return (
     <div className="flex gap-2">
       <Select value={phoneCountry} onValueChange={selectCountry}>
-        <SelectTrigger className="w-[6.5rem] shrink-0" aria-label="Phone country code">
-          <SelectValue placeholder="Code">
+        <SelectTrigger className="w-[6.5rem] shrink-0" aria-label={t("countryCode")}>
+          <SelectValue placeholder={t("code")}>
             {(value: string) => {
               const selected = getPhoneCountry(value);
-              return selected ? `${getFlagEmoji(selected.code)} ${selected.dialCode}` : "Code";
+              return selected ? `${getFlagEmoji(selected.code)} ${selected.dialCode}` : t("code");
             }}
           </SelectValue>
         </SelectTrigger>

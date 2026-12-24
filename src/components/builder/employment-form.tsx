@@ -34,6 +34,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { fieldError, type ValidationLabels } from "@/lib/i18n/field-error";
+import { useUiText, type UiText } from "@/lib/i18n/ui-text-context";
 import { getBulletExamples } from "@/lib/resume/phrase-library";
 import { useEntryList } from "@/lib/resume/use-entry-list";
 import { htmlToPlainText, plainTextToHtml } from "@/lib/rich-text";
@@ -56,8 +57,11 @@ function dateRange(start: string, end: string, current: boolean) {
 
 // Falls back to a placeholder for a freshly append()-ed blank entry so
 // the row never renders as just " · ".
-function summarizePosition(entry: EmploymentEntryInput) {
-  const heading = [entry.title, entry.company].filter(Boolean).join(" at ") || "New position";
+function summarizePosition(entry: EmploymentEntryInput, t: UiText) {
+  const heading =
+    entry.title && entry.company
+      ? t("titleAtCompany", { title: entry.title, company: entry.company })
+      : entry.title || entry.company || t("newPosition");
   const range = dateRange(entry.startDate, entry.endDate, entry.current);
   return range ? `${heading} · ${range}` : heading;
 }
@@ -74,6 +78,8 @@ export const EmploymentForm = memo(function EmploymentForm({
   editorLoadFailedLabel: string;
   validationLabels: ValidationLabels;
 }) {
+  const t = useUiText("Builder.employment");
+  const f = useUiText("Builder.form");
   const {
     register,
     control,
@@ -216,7 +222,7 @@ export const EmploymentForm = memo(function EmploymentForm({
               return (
                 <RemovedEntryRow
                   key={field.id}
-                  label="Position removed."
+                  label={t("removed")}
                   onUndo={() => undo(field.id)}
                 />
               );
@@ -226,7 +232,7 @@ export const EmploymentForm = memo(function EmploymentForm({
               <SortableBlock
                 key={field.id}
                 id={field.id}
-                title={summarizePosition(items[index] ?? field)}
+                title={summarizePosition(items[index] ?? field, t)}
                 compact
                 collapsed={collapsedIds.has(field.id)}
                 onToggleCollapsed={() => toggleCollapsed(field.id)}
@@ -240,7 +246,7 @@ export const EmploymentForm = memo(function EmploymentForm({
                     variant="ghost"
                     size="icon-sm"
                     onClick={() => requestRemove(field.id)}
-                    aria-label="Remove position"
+                    aria-label={t("remove")}
                   >
                     ✕
                   </Button>
@@ -250,7 +256,9 @@ export const EmploymentForm = memo(function EmploymentForm({
                   <CardContent className="flex flex-col gap-3">
                     <div className="grid grid-cols-2 gap-4">
                       <div className="flex flex-col gap-1.5">
-                        <FieldLabel htmlFor={`employment-${index}-company`}>Company</FieldLabel>
+                        <FieldLabel htmlFor={`employment-${index}-company`}>
+                          {t("company")}
+                        </FieldLabel>
                         <Input
                           id={`employment-${index}-company`}
                           defaultValue={field.company}
@@ -258,7 +266,7 @@ export const EmploymentForm = memo(function EmploymentForm({
                         />
                       </div>
                       <div className="flex flex-col gap-1.5">
-                        <FieldLabel htmlFor={`employment-${index}-title`}>Title</FieldLabel>
+                        <FieldLabel htmlFor={`employment-${index}-title`}>{t("title")}</FieldLabel>
                         <Input
                           id={`employment-${index}-title`}
                           defaultValue={field.title}
@@ -268,7 +276,9 @@ export const EmploymentForm = memo(function EmploymentForm({
                     </div>
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                       <div className="flex flex-col gap-1.5">
-                        <FieldLabel htmlFor={`employment-${index}-location`}>Location</FieldLabel>
+                        <FieldLabel htmlFor={`employment-${index}-location`}>
+                          {t("location")}
+                        </FieldLabel>
                         <Input
                           id={`employment-${index}-location`}
                           defaultValue={field.location}
@@ -276,7 +286,7 @@ export const EmploymentForm = memo(function EmploymentForm({
                         />
                       </div>
                       <div className="flex flex-col gap-1.5">
-                        <FieldLabel htmlFor={`employment-${index}-start`}>Start</FieldLabel>
+                        <FieldLabel htmlFor={`employment-${index}-start`}>{f("start")}</FieldLabel>
                         <Input
                           id={`employment-${index}-start`}
                           type="month"
@@ -285,7 +295,7 @@ export const EmploymentForm = memo(function EmploymentForm({
                         />
                       </div>
                       <div className="flex flex-col gap-1.5">
-                        <FieldLabel htmlFor={`employment-${index}-end`}>End</FieldLabel>
+                        <FieldLabel htmlFor={`employment-${index}-end`}>{f("end")}</FieldLabel>
                         <Input
                           id={`employment-${index}-end`}
                           type="month"
@@ -310,14 +320,14 @@ export const EmploymentForm = memo(function EmploymentForm({
                             checked={currentField.value}
                             onCheckedChange={currentField.onChange}
                           />
-                          Currently working here
+                          {t("current")}
                         </Label>
                       )}
                     />
                     <div className="flex flex-col gap-1.5">
                       <div className="flex items-center justify-between">
                         <FieldLabel htmlFor={`employment-${index}-description`}>
-                          Description
+                          {f("description")}
                         </FieldLabel>
                         {!suggestions[field.id] && (
                           <div className="flex gap-1">
@@ -327,7 +337,7 @@ export const EmploymentForm = memo(function EmploymentForm({
                               size="sm"
                               onClick={() => insertBulletExample(index, field.id)}
                             >
-                              Insert example
+                              {f("insertExample")}
                             </Button>
                             <Button
                               type="button"
@@ -336,7 +346,7 @@ export const EmploymentForm = memo(function EmploymentForm({
                               disabled={rewritingIndex === index}
                               onClick={() => handleRewrite(index, field.id)}
                             >
-                              {rewritingIndex === index ? "Rewriting…" : "Rewrite with AI"}
+                              {rewritingIndex === index ? t("rewriting") : t("rewrite")}
                             </Button>
                           </div>
                         )}
@@ -350,7 +360,7 @@ export const EmploymentForm = memo(function EmploymentForm({
                             loadFailedLabel={editorLoadFailedLabel}
                             key={`${field.id}-${descriptionEditorKey[field.id] ?? 0}`}
                             id={`employment-${index}-description`}
-                            label="Description"
+                            label={f("description")}
                             defaultValue={descriptionField.value}
                             onChange={(html) => {
                               descriptionField.onChange(html);
@@ -389,7 +399,7 @@ export const EmploymentForm = memo(function EmploymentForm({
         variant="outline"
         onClick={() => append({ id: crypto.randomUUID(), ...defaultEmploymentEntry })}
       >
-        Add position
+        {t("add")}
       </Button>
     </div>
   );

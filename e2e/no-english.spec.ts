@@ -1,0 +1,165 @@
+import { randomUUID } from "node:crypto";
+
+import bcrypt from "bcryptjs";
+import mongoose from "mongoose";
+
+import en from "../messages/en.json";
+import fr from "../messages/fr.json";
+import { ResumeModel } from "../src/models/Resume";
+import {
+  connectAccounts,
+  createAccount,
+  deleteAccount,
+  disconnectAccounts,
+} from "./fixtures/accounts";
+import { expect, test, type Page } from "./fixtures/test";
+
+// Spec 0013, AC-12: in French, the main screens show no English catalog text,
+// and nothing scrolls sideways at phone width. Each slice adds its screens.
+
+type Catalog = { [key: string]: string | Catalog };
+
+function flatten(catalog: Catalog, prefix = ""): [string, string][] {
+  return Object.entries(catalog).flatMap(([key, value]) =>
+    typeof value === "string" ? [[`${prefix}${key}`, value]] : flatten(value, `${prefix}${key}.`),
+  );
+}
+
+// Fragments of the English text that must not appear: each value is split at
+// its `{placeholders}`, and a fragment is skipped when it is short or when
+// French spells that key the same way (Description, Photo, LinkedIn).
+const frText = new Map(flatten(fr as Catalog));
+const ENGLISH_FRAGMENTS = [
+  ...new Set(
+    flatten(en as Catalog)
+      .filter(([key, value]) => frText.get(key) !== value)
+      // ICU plurals are formatted before display, so their raw form never shows.
+      .filter(([, value]) => !value.includes(", plural,"))
+      .flatMap(([, value]) => value.split(/\{[^}]*\}/))
+      .map((fragment) => fragment.trim())
+      .filter((fragment) => fragment.length >= 4),
+  ),
+];
+
+// Spec 0013, slice 2 translates the resume document itself, so until then the
+// preview sheet is left out of the check.
+const SKIP = ".resume-sheet";
+
+async function englishOnPage(page: Page) {
+  const texts = await page.evaluate((skip) => {
+    const out: string[] = [document.title];
+    const skipped = (el: Element) => !!el.closest(skip);
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const parent = node.parentElement;
+      if (!parent || skipped(parent) || parent.closest("script,style,noscript")) continue;
+      const style = getComputedStyle(parent);
+      const srOnly = parent.closest(".sr-only");
+      if (!srOnly && (style.display === "none" || style.visibility === "hidden")) continue;
+      out.push(node.textContent ?? "");
+    }
+    for (const el of document.querySelectorAll("[aria-label],[placeholder]")) {
+      if (skipped(el)) continue;
+      out.push(el.getAttribute("aria-label") ?? "", el.getAttribute("placeholder") ?? "");
+    }
+    return out.map((text) => text.replace(/\s+/g, " ").trim()).filter(Boolean);
+  }, SKIP);
+  // Whole words only, so "Link" does not match inside "LinkedIn".
+  return ENGLISH_FRAGMENTS.filter((fragment) => {
+    const word = new RegExp(
+      `(?<!\\p{L})${fragment.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?!\\p{L})`,
+      "u",
+    );
+    return texts.some((text) => word.test(text));
+  });
+}
+
+const password = randomUUID();
+let accountId = "";
+let email = "";
+let resumeId = "";
+
+test.beforeAll(async () => {
+  await connectAccounts();
+  const account = await createAccount("no-english", {
+    name: "Camille Martin",
+    passwordHash: await bcrypt.hash(password, 12),
+  });
+  accountId = account.id;
+  email = account.email;
+  // Written in French, so user content can never match an English value.
+  const resume = await ResumeModel.create({
+    userId: new mongoose.Types.ObjectId(accountId),
+    name: "Mon CV",
+    personalDetails: { fullName: "Camille Martin", headline: "Développeuse" },
+    employment: [
+      {
+        id: randomUUID(),
+        title: "Développeuse",
+        company: "Société Générale",
+        location: "Lyon",
+        startDate: "2021-03",
+        endDate: "",
+        current: true,
+        description: "<p>Conception des écrans de paiement.</p>",
+      },
+    ],
+    education: [
+      {
+        id: randomUUID(),
+        school: "Université de Lyon",
+        degree: "Licence",
+        field: "Informatique",
+        startDate: "2016-09",
+        endDate: "2019-06",
+        current: false,
+        description: "",
+      },
+    ],
+    skills: [{ id: randomUUID(), name: "Accessibilité", level: 4 }],
+    languages: [{ id: randomUUID(), name: "Espagnol", level: 3 }],
+  });
+  resumeId = resume._id.toString();
+});
+
+test.afterAll(async () => {
+  await ResumeModel.deleteMany({ userId: new mongoose.Types.ObjectId(accountId) });
+  await deleteAccount(accountId);
+  await disconnectAccounts();
+});
+
+test.beforeEach(async ({ page, baseURL }) => {
+  await page.context().addCookies([{ name: "locale", value: "fr", url: baseURL! }]);
+  await page.goto("/login");
+  const login = fr.LoginWizard;
+  await page.getByLabel(login.emailLabel).fill(email);
+  await page.getByRole("button", { name: login.next }).click();
+  await page.getByRole("button", { name: login.usePasswordInstead }).click();
+  await page.getByLabel(login.passwordLabel).fill(password);
+  await page.getByRole("button", { name: login.signIn }).click();
+  await expect(page).toHaveURL("/");
+});
+
+const SCREENS = [{ name: "builder", path: () => `/builder/${resumeId}` }];
+
+for (const screen of SCREENS) {
+  test(`${screen.name} shows no English in French`, async ({ page }) => {
+    await page.goto(screen.path());
+    await expect(page.locator("[data-builder-ready]").first()).toBeAttached();
+    // Expand every section, so each form's labels are on the page.
+    const expand = page.getByRole("button", { name: fr.Builder.expandAll });
+    if (await expand.isVisible()) await expand.click();
+    await expect(page.locator("html")).toHaveAttribute("lang", "fr");
+    expect(await englishOnPage(page)).toEqual([]);
+  });
+
+  test(`${screen.name} does not scroll sideways at 375px in French`, async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto(screen.path());
+    await expect(page.locator("[data-builder-ready]").first()).toBeAttached();
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+  });
+}

@@ -9,6 +9,7 @@ vi.mock("@/app/actions/resume", () => ({ setSharingAction: vi.fn() }));
 import { setSharingAction } from "@/app/actions/resume";
 import { ShareDialog } from "@/components/builder/share-dialog";
 import type { BuilderLabels } from "@/lib/resume/builder-labels";
+import { enUiText } from "@/lib/test/translations";
 import { TEST_UPLOAD_LABELS } from "@/lib/test/upload-labels";
 import { TEST_VALIDATION_LABELS } from "@/lib/test/validation-labels";
 
@@ -58,6 +59,7 @@ const labels: BuilderLabels = {
   upload: TEST_UPLOAD_LABELS,
   validation: TEST_VALIDATION_LABELS,
   exportMessages: EN_EXPORT_MESSAGES,
+  uiText: enUiText,
 };
 
 beforeEach(() => {

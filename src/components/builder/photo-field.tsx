@@ -6,6 +6,7 @@ import { removePhotoAction, uploadPhotoAction } from "@/app/actions/photo";
 import { PhotoUploadDialog } from "@/components/builder/photo-upload-dialog";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { useUiText } from "@/lib/i18n/ui-text-context";
 import { useResumeId } from "@/lib/resume/resume-id-context";
 import { useResumeUpdatedAtRef } from "@/lib/resume/resume-updated-at-context";
 import type { PhotoInput } from "@/lib/validations/resume";
@@ -24,6 +25,7 @@ export function PhotoField({
   onChange: (photo: PhotoInput) => void;
   uploadLabels: UploadLabels;
 }) {
+  const t = useUiText("Builder.photo");
   const resumeId = useResumeId();
   // Bypasses useAutosave, so it updates the shared stale-write ref itself.
   const updatedAtRef = useResumeUpdatedAtRef();
@@ -94,7 +96,7 @@ export function PhotoField({
 
   return (
     <div className="flex flex-col gap-1.5">
-      <Label>Photo</Label>
+      <Label>{t("label")}</Label>
       <div className="flex items-center gap-3">
         {value?.url ? (
           // A small builder-only thumbnail preview, not worth next/image's
@@ -117,7 +119,7 @@ export function PhotoField({
             size="sm"
             onClick={() => fileInputRef.current?.click()}
           >
-            {value?.url ? "Change photo" : "Upload photo"}
+            {value?.url ? t("change") : t("upload")}
           </Button>
           {value?.url && (
             <Button
@@ -127,7 +129,7 @@ export function PhotoField({
               onClick={handleRemove}
               disabled={removing}
             >
-              {removing ? "Removing…" : "Remove"}
+              {removing ? t("removing") : t("remove")}
             </Button>
           )}
         </div>
@@ -138,7 +140,7 @@ export function PhotoField({
         // Distinct from the visible Button text — <input type="file"> has
         // an implicit ARIA role of "button", so the same label would
         // collide with the real button.
-        aria-label="Choose photo file"
+        aria-label={t("chooseFile")}
         accept="image/jpeg,image/png,image/webp"
         className="sr-only"
         onChange={handleFileSelected}

@@ -11,6 +11,7 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useUiText } from "@/lib/i18n/ui-text-context";
 import { hexStyleColors } from "@/lib/rich-text";
 import { cn } from "@/lib/utils";
 
@@ -60,6 +61,7 @@ export function DescriptionEditor({
   onChange: (html: string) => void;
   placeholder?: string;
 }) {
+  const t = useUiText("Builder.editor");
   const [linkDraftOpen, setLinkDraftOpen] = useState(false);
   const [linkDraft, setLinkDraft] = useState("");
 
@@ -113,46 +115,46 @@ export function DescriptionEditor({
         <ToolbarButton
           active={editor?.isActive("bold") ?? false}
           onClick={() => editor?.chain().focus().toggleBold().run()}
-          label="Bold"
+          label={t("bold")}
         >
           B
         </ToolbarButton>
         <ToolbarButton
           active={editor?.isActive("italic") ?? false}
           onClick={() => editor?.chain().focus().toggleItalic().run()}
-          label="Italic"
+          label={t("italic")}
         >
           <span className="italic">I</span>
         </ToolbarButton>
         <ToolbarButton
           active={editor?.isActive("underline") ?? false}
           onClick={() => editor?.chain().focus().toggleUnderline().run()}
-          label="Underline"
+          label={t("underline")}
         >
           <span className="underline">U</span>
         </ToolbarButton>
         <ToolbarButton
           active={editor?.isActive("strike") ?? false}
           onClick={() => editor?.chain().focus().toggleStrike().run()}
-          label="Strikethrough"
+          label={t("strikethrough")}
         >
           <span className="line-through">S</span>
         </ToolbarButton>
         <ToolbarButton
           active={editor?.isActive("orderedList") ?? false}
           onClick={() => editor?.chain().focus().toggleOrderedList().run()}
-          label="Numbered list"
+          label={t("numberedList")}
         >
           1.
         </ToolbarButton>
         <ToolbarButton
           active={editor?.isActive("bulletList") ?? false}
           onClick={() => editor?.chain().focus().toggleBulletList().run()}
-          label="Bullet list"
+          label={t("bulletList")}
         >
           •
         </ToolbarButton>
-        <ToolbarButton active={linkDraftOpen} onClick={openLinkDraft} label="Link">
+        <ToolbarButton active={linkDraftOpen} onClick={openLinkDraft} label={t("link")}>
           🔗
         </ToolbarButton>
         {/* Native color inputs, not a custom swatch picker — pragmatic for
@@ -161,7 +163,7 @@ export function DescriptionEditor({
           A
           <input
             type="color"
-            aria-label="Text color"
+            aria-label={t("textColor")}
             className="size-0 opacity-0"
             onChange={(event) => editor?.chain().focus().setColor(event.target.value).run()}
           />
@@ -170,7 +172,7 @@ export function DescriptionEditor({
           ▧
           <input
             type="color"
-            aria-label="Highlight color"
+            aria-label={t("highlightColor")}
             className="size-0 opacity-0"
             onChange={(event) =>
               editor?.chain().focus().toggleHighlight({ color: event.target.value }).run()
@@ -184,11 +186,11 @@ export function DescriptionEditor({
             value={linkDraft}
             onChange={(event) => setLinkDraft(event.target.value)}
             placeholder="https://…"
-            aria-label="Link URL"
+            aria-label={t("linkUrl")}
             className="t-body h-8 flex-1"
           />
           <Button type="button" size="sm" onClick={applyLink}>
-            Apply
+            {t("apply")}
           </Button>
         </div>
       )}

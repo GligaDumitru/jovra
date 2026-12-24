@@ -25,6 +25,7 @@ import { SortableBlock } from "@/components/builder/sortable-block";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { useUiText } from "@/lib/i18n/ui-text-context";
 import { useEntryList } from "@/lib/resume/use-entry-list";
 import { htmlToPlainText } from "@/lib/rich-text";
 import {
@@ -37,8 +38,8 @@ import {
 
 // Custom items are free-form (no fixed "title at company" shape), so the
 // collapsed-row summary is just heading, or a placeholder for a blank item.
-function summarizeItem(item: CustomSectionItemInput) {
-  const heading = item.heading || "New item";
+function summarizeItem(item: CustomSectionItemInput, newItem: string) {
+  const heading = item.heading || newItem;
   return item.dateRange ? `${heading} · ${item.dateRange}` : heading;
 }
 
@@ -59,6 +60,8 @@ export const CustomSectionEditor = memo(function CustomSectionEditor({
   onRemove: (id: string) => void;
   editorLoadFailedLabel: string;
 }) {
+  const t = useUiText("Builder.custom");
+  const f = useUiText("Builder.form");
   const { register, control } = useForm<CustomSectionInput>({
     resolver: zodResolver(customSectionSchema),
     defaultValues: value,
@@ -119,8 +122,8 @@ export const CustomSectionEditor = memo(function CustomSectionEditor({
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-3">
         <Input
-          aria-label="Section title"
-          placeholder="Section title (e.g. Certifications)"
+          aria-label={t("title")}
+          placeholder={t("titlePlaceholder")}
           defaultValue={value.title}
           {...register("title")}
           className="flex-1"
@@ -130,7 +133,7 @@ export const CustomSectionEditor = memo(function CustomSectionEditor({
           variant="ghost"
           size="icon-sm"
           onClick={() => onRemove(value.id)}
-          aria-label="Remove section"
+          aria-label={t("removeSection")}
         >
           ✕
         </Button>
@@ -151,7 +154,7 @@ export const CustomSectionEditor = memo(function CustomSectionEditor({
                 return (
                   <RemovedEntryRow
                     key={field.id}
-                    label="Item removed."
+                    label={t("removed")}
                     variant="card-sm"
                     onUndo={() => undo(field.id)}
                   />
@@ -162,7 +165,7 @@ export const CustomSectionEditor = memo(function CustomSectionEditor({
                 <SortableBlock
                   key={field.id}
                   id={field.id}
-                  title={summarizeItem(watched.items?.[index] ?? field)}
+                  title={summarizeItem(watched.items?.[index] ?? field, t("newItem"))}
                   compact
                   collapsed={collapsedIds.has(field.id)}
                   onToggleCollapsed={() => toggleCollapsed(field.id)}
@@ -176,7 +179,7 @@ export const CustomSectionEditor = memo(function CustomSectionEditor({
                       variant="ghost"
                       size="icon-sm"
                       onClick={() => requestRemove(field.id)}
-                      aria-label="Remove item"
+                      aria-label={t("removeItem")}
                     >
                       ✕
                     </Button>
@@ -186,21 +189,21 @@ export const CustomSectionEditor = memo(function CustomSectionEditor({
                     <CardContent className="flex flex-col gap-2">
                       <div className="grid grid-cols-2 gap-3">
                         <Input
-                          aria-label="Heading"
-                          placeholder="Heading"
+                          aria-label={t("heading")}
+                          placeholder={t("heading")}
                           defaultValue={field.heading}
                           {...register(`items.${index}.heading`)}
                         />
                         <Input
-                          aria-label="Subheading"
-                          placeholder="Subheading"
+                          aria-label={t("subheading")}
+                          placeholder={t("subheading")}
                           defaultValue={field.subheading}
                           {...register(`items.${index}.subheading`)}
                         />
                       </div>
                       <Input
-                        aria-label="Date range"
-                        placeholder="Date range (e.g. 2022 – 2023)"
+                        aria-label={t("dateRange")}
+                        placeholder={t("dateRangePlaceholder")}
                         defaultValue={field.dateRange}
                         {...register(`items.${index}.dateRange`)}
                       />
@@ -211,8 +214,8 @@ export const CustomSectionEditor = memo(function CustomSectionEditor({
                           <DescriptionField
                             name={descriptionField.name}
                             loadFailedLabel={editorLoadFailedLabel}
-                            label="Description"
-                            placeholder="Description"
+                            label={f("description")}
+                            placeholder={f("description")}
                             defaultValue={descriptionField.value}
                             onChange={descriptionField.onChange}
                           />
@@ -235,7 +238,7 @@ export const CustomSectionEditor = memo(function CustomSectionEditor({
           size="sm"
           onClick={() => append({ id: crypto.randomUUID(), ...defaultCustomSectionItem })}
         >
-          Add item
+          {t("add")}
         </Button>
       </div>
     </div>

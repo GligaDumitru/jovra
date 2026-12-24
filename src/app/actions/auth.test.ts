@@ -731,7 +731,7 @@ describe("translated errors", () => {
   });
 
   it("answers in the caller's language", async () => {
-    const fr = (await import("../../../messages/fr.json")).default as Record<
+    const fr = (await import("../../../messages/fr.json")).default as unknown as Record<
       string,
       Record<string, string>
     >;

@@ -131,6 +131,7 @@ vi.mock("@/components/builder/ai-tools-fab", () => ({ AiToolsFab: () => null }))
 import { saveEmploymentAction } from "@/app/actions/resume";
 import { BuilderShell } from "@/components/builder/builder-shell";
 import type { BuilderLabels } from "@/lib/resume/builder-labels";
+import { enUiText } from "@/lib/test/translations";
 import { TEST_UPLOAD_LABELS } from "@/lib/test/upload-labels";
 import { TEST_VALIDATION_LABELS } from "@/lib/test/validation-labels";
 import {
@@ -145,6 +146,7 @@ const labels = new Proxy(
     upload: TEST_UPLOAD_LABELS,
     validation: TEST_VALIDATION_LABELS,
     exportMessages: EN_EXPORT_MESSAGES,
+    uiText: enUiText,
   },
   { get: (target, key: string) => (key in target ? target[key as keyof typeof target] : key) },
 ) as unknown as BuilderLabels;

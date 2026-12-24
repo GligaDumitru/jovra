@@ -9,6 +9,7 @@ import { saveResumeNameAction } from "@/app/actions/resume";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { formatMessage } from "@/lib/i18n/format";
+import { useUiText } from "@/lib/i18n/ui-text-context";
 import type { BuilderLabels } from "@/lib/resume/builder-labels";
 import { useResumeId } from "@/lib/resume/resume-id-context";
 import { useAutosave } from "@/lib/resume/use-autosave";
@@ -43,6 +44,7 @@ export function BuilderHeaderBar({
   allCollapsed: boolean;
   onToggleAllCollapsed: () => void;
 }) {
+  const t = useUiText("Builder.header");
   const [name, setName] = useState(initialName);
   // Reads as plain text by default — a click (or the pencil affordance)
   // switches it into an editable input, rather than always looking like
@@ -163,7 +165,7 @@ export function BuilderHeaderBar({
                     type="button"
                     variant="ghost"
                     size="icon-sm"
-                    aria-label="More actions"
+                    aria-label={t("moreActions")}
                     className="lg:hidden"
                   >
                     <EllipsisIcon aria-hidden="true" />
@@ -171,7 +173,7 @@ export function BuilderHeaderBar({
                 }
               />
               <SheetContent>
-                <SheetTitle>More actions</SheetTitle>
+                <SheetTitle>{t("moreActions")}</SheetTitle>
                 <Button
                   type="button"
                   variant="ghost"

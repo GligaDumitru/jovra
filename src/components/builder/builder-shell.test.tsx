@@ -166,6 +166,7 @@ import { BuilderShell, deriveSectionOrder } from "@/components/builder/builder-s
 import { loadDescriptionEditor } from "@/components/builder/load-description-editor";
 import { downloadFile } from "@/lib/download-file";
 import type { BuilderLabels } from "@/lib/resume/builder-labels";
+import { enUiText } from "@/lib/test/translations";
 import { TEST_UPLOAD_LABELS } from "@/lib/test/upload-labels";
 import { TEST_VALIDATION_LABELS } from "@/lib/test/validation-labels";
 import {
@@ -221,6 +222,7 @@ const labels: BuilderLabels = {
   upload: TEST_UPLOAD_LABELS,
   validation: TEST_VALIDATION_LABELS,
   exportMessages: EN_EXPORT_MESSAGES,
+  uiText: enUiText,
 };
 
 function baseProps() {

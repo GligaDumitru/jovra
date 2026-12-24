@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
-import { afterEach } from "vitest";
+import { afterEach, vi } from "vitest";
 
 // Not automatic under Vitest without `test.globals: true` (this project
 // imports describe/it/expect explicitly instead) — without this, a
@@ -35,3 +35,21 @@ if (typeof globalThis.IntersectionObserver === "undefined") {
   globalThis.IntersectionObserver =
     OnScreenIntersectionObserver as unknown as typeof IntersectionObserver;
 }
+
+// Spec 0013: a component that reads its text with useUiText renders the real
+// English catalog when the test mounts no <UiTextProvider>. Production has no
+// such fallback (the hook throws), and a test can mount its own provider, for
+// example with French text.
+vi.mock("@/lib/i18n/ui-text-context", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/i18n/ui-text-context")>();
+  const { useContext, useMemo } = await import("react");
+  const { UiTextContext } = await import("@/lib/i18n/ui-text-store");
+  const { enUiText } = await import("@/lib/test/translations");
+  return {
+    ...actual,
+    useUiText: (namespace: string) => {
+      const value = useContext(UiTextContext) ?? enUiText;
+      return useMemo(() => actual.makeUiText(value, namespace), [value, namespace]);
+    },
+  };
+});

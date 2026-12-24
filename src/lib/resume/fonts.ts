@@ -5,15 +5,18 @@ import type { FontId } from "@/lib/validations/resume";
 // Self-hosted-at-build-time fonts, applied once on <html> in layout.tsx —
 // every route, including the PDF export's print pages, gets these CSS
 // custom properties without its own font-loading setup.
-export const interFont = Inter({ variable: "--font-resume-inter", subsets: ["latin"] });
-export const loraFont = Lora({ variable: "--font-resume-lora", subsets: ["latin"] });
+export const interFont = Inter({
+  variable: "--font-resume-inter",
+  subsets: ["latin", "latin-ext"],
+});
+export const loraFont = Lora({ variable: "--font-resume-lora", subsets: ["latin", "latin-ext"] });
 // Both Milan's own baked-in default (template-styles.ts's milan block)
 // and a selectable FontId any template can opt into below — Lato has no
 // variable axis on Google Fonts, so the static cuts it actually needs
 // are listed explicitly.
 export const latoFont = Lato({
   variable: "--font-resume-lato",
-  subsets: ["latin"],
+  subsets: ["latin", "latin-ext"],
   weight: ["400", "700"],
 });
 

@@ -11,6 +11,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useUiText } from "@/lib/i18n/ui-text-context";
 import { cn } from "@/lib/utils";
 import {
   PAGE_MARGIN_MAX,
@@ -34,20 +35,18 @@ import {
 // - No "Header & Footer" row — no Jovra template has a running
 //   header/footer region distinct from ordinary page padding for a third
 //   inches control to move (the same reasoning the old panel documented).
-const PAGE_FORMAT_LABELS: Record<PageFormat, string> = {
-  a4: "A4 (8.27” x 11.69”)",
-  letter: "Letter (8.5” x 11”)",
-};
-
-const DATE_FORMAT_LABELS: Record<DateFormat, string> = {
-  iso: "2022-03",
-  "short-month-year": "Mar 2022",
-  "numeric-slash": "03/2022",
-};
+// The short month sample is written in the reader's language (spec 0013).
+function shortMonthSample(locale: string) {
+  return new Intl.DateTimeFormat(locale, {
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(2022, 2, 1)));
+}
 
 const SLIDER_CONFIG: Record<
   "marginTopBottom" | "marginLeftRight" | "sectionGap" | "titleGap" | "entryGap" | "contentGap",
-  { unit: "in" | "pt"; min: number; max: number; step: number; fallback: number; label: string }
+  { unit: "in" | "pt"; min: number; max: number; step: number; fallback: number }
 > = {
   marginTopBottom: {
     unit: "in",
@@ -60,7 +59,6 @@ const SLIDER_CONFIG: Record<
     // inputs.
     step: 0.25,
     fallback: 0.5,
-    label: "Top & bottom",
   },
   marginLeftRight: {
     unit: "in",
@@ -68,7 +66,6 @@ const SLIDER_CONFIG: Record<
     max: PAGE_MARGIN_MAX,
     step: 0.25,
     fallback: 0.5,
-    label: "Left & right",
   },
   sectionGap: {
     unit: "pt",
@@ -76,7 +73,6 @@ const SLIDER_CONFIG: Record<
     max: SPACING_PT_MAX,
     step: 1,
     fallback: 18,
-    label: "Between sections",
   },
   titleGap: {
     unit: "pt",
@@ -84,7 +80,6 @@ const SLIDER_CONFIG: Record<
     max: SPACING_PT_MAX,
     step: 1,
     fallback: 6,
-    label: "Between Titles & Content",
   },
   entryGap: {
     unit: "pt",
@@ -92,7 +87,6 @@ const SLIDER_CONFIG: Record<
     max: SPACING_PT_MAX,
     step: 1,
     fallback: 9,
-    label: "Between Content blocks",
   },
   contentGap: {
     unit: "pt",
@@ -100,7 +94,6 @@ const SLIDER_CONFIG: Record<
     max: SPACING_PT_MAX,
     step: 1,
     fallback: 3,
-    label: "Inside the content block",
   },
 };
 
@@ -248,6 +241,7 @@ export function MarginsAndPaddingsPanel({
   value: LayoutSettingsInput;
   onChange: (value: LayoutSettingsInput) => void;
 }) {
+  const t = useUiText("Builder.layout");
   // useId, not a hardcoded string — two panel instances on one page (e.g.
   // the demo route's default/min/max states) would otherwise collide on
   // duplicate DOM ids, breaking label association and producing invalid
@@ -259,18 +253,18 @@ export function MarginsAndPaddingsPanel({
     <div className="flex w-full flex-col">
       <SettingsSelect
         id={`${uid}-format`}
-        label="Format"
+        label={t("format")}
         value={value.pageFormat ?? ""}
         onChange={(next) => onChange({ ...value, pageFormat: next ? (next as PageFormat) : null })}
         options={[
-          { value: "", label: "A4 (default)" },
-          { value: "a4", label: PAGE_FORMAT_LABELS.a4 },
-          { value: "letter", label: PAGE_FORMAT_LABELS.letter },
+          { value: "", label: t("formatDefault") },
+          { value: "a4", label: t("formatA4") },
+          { value: "letter", label: t("formatLetter") },
         ]}
       />
 
       <h2 className="mt-[41px] text-[11px] font-bold tracking-[0.14em] text-[#828A9F] uppercase">
-        Margins &amp; paddings
+        {t("marginsTitle")}
       </h2>
 
       <div className="mt-[27px] flex flex-col gap-[29px]">
@@ -280,7 +274,7 @@ export function MarginsAndPaddingsPanel({
             <SliderField
               key={key}
               id={`${uid}-${key}`}
-              label={config.label}
+              label={t(`sliders.${key}`)}
               unit={config.unit}
               min={config.min}
               max={config.max}
@@ -296,16 +290,16 @@ export function MarginsAndPaddingsPanel({
       <div className="mt-9">
         <SettingsSelect
           id={`${uid}-date-format`}
-          label="Date format"
+          label={t("dateFormat")}
           value={value.dateFormat ?? ""}
           onChange={(next) =>
             onChange({ ...value, dateFormat: next ? (next as DateFormat) : null })
           }
           options={[
-            { value: "", label: "2022-03 (default)" },
-            { value: "iso", label: DATE_FORMAT_LABELS.iso },
-            { value: "short-month-year", label: DATE_FORMAT_LABELS["short-month-year"] },
-            { value: "numeric-slash", label: DATE_FORMAT_LABELS["numeric-slash"] },
+            { value: "", label: t("dateFormatDefault") },
+            { value: "iso", label: "2022-03" },
+            { value: "short-month-year", label: shortMonthSample(t.locale) },
+            { value: "numeric-slash", label: "03/2022" },
           ]}
           variant="inline"
         />
@@ -319,7 +313,7 @@ export function MarginsAndPaddingsPanel({
           className="mt-6 self-start"
           onClick={() => onChange(defaultLayoutSettings)}
         >
-          Reset to template defaults
+          {t("reset")}
         </Button>
       )}
     </div>

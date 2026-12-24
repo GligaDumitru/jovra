@@ -5,6 +5,7 @@ import { useState } from "react";
 import { getRecentlyDeletedEntriesAction, restoreDeletedEntryAction } from "@/app/actions/resume";
 import { Button } from "@/components/ui/button";
 import { LoadingSkeleton } from "@/components/ui/loading";
+import { type UiText, useUiText } from "@/lib/i18n/ui-text-context";
 import { useResumeId } from "@/lib/resume/resume-id-context";
 import type { DeletedEntrySection } from "@/lib/validations/resume";
 
@@ -22,6 +23,7 @@ type Entry = {
 // state; a full reload of a resume builder page is cheap and this action is
 // rare by design.
 export function RecentlyDeletedPanel() {
+  const t = useUiText("Builder.recentlyDeleted");
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [entries, setEntries] = useState<Entry[] | null>(null);
@@ -48,16 +50,16 @@ export function RecentlyDeletedPanel() {
   if (!open) {
     return (
       <Button type="button" variant="ghost" size="sm" onClick={handleOpen} className="self-start">
-        Recently deleted
+        {t("title")}
       </Button>
     );
   }
 
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-dashed border-border p-3">
-      <span className="t-body font-medium text-muted-foreground">Recently deleted</span>
+      <span className="t-body font-medium text-muted-foreground">{t("title")}</span>
       {loading && (
-        <div className="flex flex-col gap-2" role="status" aria-label="Loading">
+        <div className="flex flex-col gap-2" role="status" aria-label={t("loading")}>
           {Array.from({ length: 2 }, (_, i) => (
             <div key={i} className="flex items-center justify-between gap-2">
               <LoadingSkeleton className="h-4 w-32" />
@@ -67,11 +69,11 @@ export function RecentlyDeletedPanel() {
         </div>
       )}
       {!loading && entries?.length === 0 && (
-        <p className="t-caption text-muted-foreground">Nothing removed in the last 24 hours.</p>
+        <p className="t-caption text-muted-foreground">{t("empty")}</p>
       )}
       {entries?.map((entry) => (
         <div key={entry.id} className="t-body flex items-center justify-between gap-2">
-          <span className="text-muted-foreground">{describeEntry(entry)}</span>
+          <span className="text-muted-foreground">{describeEntry(entry, t)}</span>
           <Button
             type="button"
             variant="ghost"
@@ -79,7 +81,7 @@ export function RecentlyDeletedPanel() {
             disabled={restoringId === entry.id}
             onClick={() => handleRestore(entry.id)}
           >
-            {restoringId === entry.id ? "Restoring…" : "Restore"}
+            {restoringId === entry.id ? t("restoring") : t("restore")}
           </Button>
         </div>
       ))}
@@ -87,21 +89,22 @@ export function RecentlyDeletedPanel() {
   );
 }
 
-function describeEntry(entry: Entry): string {
+function describeEntry(entry: Entry, t: UiText): string {
   const data = entry.data;
   switch (entry.section) {
     case "employment":
-      return ([data.title, data.company].filter(Boolean).join(" · ") || "Position") as string;
+      return ([data.title, data.company].filter(Boolean).join(" · ") ||
+        t("kinds.employment")) as string;
     case "education":
       return ([data.degree, data.school].filter(Boolean).join(" · ") ||
-        "Education entry") as string;
+        t("kinds.education")) as string;
     case "skills":
-      return (data.name as string) || "Skill";
+      return (data.name as string) || t("kinds.skills");
     case "languages":
-      return (data.name as string) || "Language";
+      return (data.name as string) || t("kinds.languages");
     case "links":
-      return (data.label as string) || (data.url as string) || "Link";
+      return (data.label as string) || (data.url as string) || t("kinds.links");
     case "custom":
-      return (data.heading as string) || "Custom section item";
+      return (data.heading as string) || t("kinds.custom");
   }
 }

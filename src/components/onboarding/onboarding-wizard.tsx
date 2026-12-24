@@ -9,6 +9,7 @@ import { ResumePreview } from "@/components/builder/resume-preview";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useUiText } from "@/lib/i18n/ui-text-context";
 import {
   TEMPLATE_FILTERS,
   TEMPLATE_METADATA,
@@ -126,6 +127,7 @@ function TemplateStep({
   value: TemplateId | null;
   onSelect: (id: TemplateId) => void;
 }) {
+  const tt = useUiText("Templates");
   const [filter, setFilter] = useState<TemplateFilter>("all");
   const visibleTemplates = TEMPLATE_IDS.filter((id) => matchesFilter(id, filter));
 
@@ -140,18 +142,18 @@ function TemplateStep({
       <div className="flex flex-wrap gap-1">
         {TEMPLATE_FILTERS.map((option) => (
           <button
-            key={option.id}
+            key={option}
             type="button"
-            onClick={() => setFilter(option.id)}
-            aria-pressed={filter === option.id}
+            onClick={() => setFilter(option)}
+            aria-pressed={filter === option}
             className={cn(
               "t-caption cursor-pointer rounded-full border px-3 py-1 font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-              filter === option.id
+              filter === option
                 ? "border-foreground bg-foreground text-background"
                 : "border-border text-muted-foreground hover:bg-muted",
             )}
           >
-            {option.label}
+            {tt(`filters.${option}`)}
           </button>
         ))}
       </div>
@@ -177,7 +179,7 @@ function TemplateStep({
                 </div>
               </div>
               <div className="flex items-center justify-between gap-1">
-                <span className="t-body font-medium">{caps.label}</span>
+                <span className="t-body font-medium">{tt(`names.${id}`)}</span>
                 {caps.atsFriendly && (
                   <span className="t-caption rounded bg-muted px-1.5 py-0.5 font-medium text-muted-foreground">
                     ATS

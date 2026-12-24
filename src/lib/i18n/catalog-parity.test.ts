@@ -33,11 +33,54 @@ function lookup(catalog: Catalog, key: string): string | undefined {
 
 const english = keys(en);
 
+// Spec 0013, AC-2: a translation is never a copy of the English text, unless
+// the words really are the same in that language (a brand, a format name).
+// Key it as `<locale>:<key path>` so a word shared by one language only
+// stays an error in the others.
+const SAME_AS_ENGLISH = new Set<string>([
+  // Brand and format names, the same everywhere.
+  ...[
+    "Builder.links.types.linkedin",
+    "Builder.links.url",
+    "Templates.filters.ats",
+    "Templates.filters.docx",
+  ].flatMap((key) => ["es", "fr", "ro"].map((locale) => `${locale}:${key}`)),
+  ...["Templates.names.numeral"].map((key) => `es:${key}`),
+  // French words spelled like the English ones (Description, Photo, Impact).
+  ...[
+    "Builder.form.description",
+    "Builder.level.1",
+    "Builder.level.5",
+    "Builder.links.types.portfolio",
+    "Builder.photo.label",
+    "Builder.ai.impact",
+    "Builder.ai.suggestions",
+    "Builder.layout.format",
+    "Templates.names.signal",
+    "Templates.names.atelier",
+    "Templates.names.milan",
+  ].map((key) => `fr:${key}`),
+  // Romanian words spelled like the English ones (Link, Format, Expert).
+  ...[
+    "Builder.level.5",
+    "Builder.links.numbered",
+    "Builder.editor.link",
+    "Builder.ai.impact",
+    "Builder.recentlyDeleted.kinds.links",
+    "Builder.layout.format",
+    "Templates.names.modern",
+    "Templates.names.numeral",
+    "Templates.names.banner",
+    "Templates.names.confetti",
+    "Templates.names.atelier",
+  ].map((key) => `ro:${key}`),
+]);
+
 describe.each([
   ["es", es],
   ["fr", fr],
   ["ro", ro],
-] as const)("the %s catalog", (_, catalog) => {
+] as const)("the %s catalog", (locale, catalog) => {
   it("has every key in messages/en.json", () => {
     expect(english.filter((key) => lookup(catalog, key) === undefined)).toEqual([]);
   });
@@ -50,5 +93,12 @@ describe.each([
       );
     });
     expect(mismatched).toEqual([]);
+  });
+
+  it("translates every value instead of copying the English", () => {
+    const copied = english.filter(
+      (key) => lookup(catalog, key) === lookup(en, key) && !SAME_AS_ENGLISH.has(`${locale}:${key}`),
+    );
+    expect(copied).toEqual([]);
   });
 });

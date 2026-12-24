@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { CollapsibleSection } from "@/components/builder/collapsible-section";
 import { Button } from "@/components/ui/button";
 import { useIsMobile } from "@/lib/hooks/use-is-mobile";
+import { useUiText } from "@/lib/i18n/ui-text-context";
 
 export function SortableBlock({
   id,
@@ -21,8 +22,8 @@ export function SortableBlock({
   onMoveDown,
   canMoveUp,
   canMoveDown,
-  moveUpLabel = "Move up",
-  moveDownLabel = "Move down",
+  moveUpLabel,
+  moveDownLabel,
   scrollAnchorId,
 }: {
   id: string;
@@ -52,6 +53,7 @@ export function SortableBlock({
   moveUpLabel?: string;
   moveDownLabel?: string;
 }) {
+  const t = useUiText("Builder.form");
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id,
   });
@@ -81,7 +83,7 @@ export function SortableBlock({
                 size="icon-sm"
                 disabled={!canMoveUp}
                 onClick={onMoveUp}
-                aria-label={moveUpLabel}
+                aria-label={moveUpLabel ?? t("moveUp")}
               >
                 ↑
               </Button>
@@ -91,7 +93,7 @@ export function SortableBlock({
                 size="icon-sm"
                 disabled={!canMoveDown}
                 onClick={onMoveDown}
-                aria-label={moveDownLabel}
+                aria-label={moveDownLabel ?? t("moveDown")}
               >
                 ↓
               </Button>
@@ -101,7 +103,7 @@ export function SortableBlock({
               type="button"
               {...attributes}
               {...listeners}
-              aria-label="Drag to reorder"
+              aria-label={t("dragToReorder")}
               className="cursor-grab touch-none rounded p-1 text-muted-foreground outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 active:cursor-grabbing"
             >
               ⠿

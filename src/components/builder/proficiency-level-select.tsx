@@ -7,6 +7,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useUiText } from "@/lib/i18n/ui-text-context";
 import { PROFICIENCY_LEVEL_MAX, PROFICIENCY_LEVEL_MIN } from "@/lib/validations/resume";
 
 // resume.io-style level naming (2026-08-30 redesign) — replaces the old
@@ -14,14 +15,7 @@ import { PROFICIENCY_LEVEL_MAX, PROFICIENCY_LEVEL_MIN } from "@/lib/validations/
 // per direct user feedback) with a real dropdown. Same 1-5 numeric scale
 // underneath (proficiencyLevelSchema, unchanged) — only the input control
 // and its labels changed, so no data migration needed for existing
-// resumes that already have a level set.
-const LEVEL_LABELS: Record<number, string> = {
-  1: "Novice",
-  2: "Beginner",
-  3: "Skillful",
-  4: "Experienced",
-  5: "Expert",
-};
+// resumes that already have a level set. The names are `Builder.level.<n>`.
 
 const LEVELS = Array.from(
   { length: PROFICIENCY_LEVEL_MAX - PROFICIENCY_LEVEL_MIN + 1 },
@@ -37,21 +31,26 @@ export function ProficiencyLevelSelect({
   onChange: (level: number | null) => void;
   label: string;
 }) {
+  const t = useUiText("Builder.level");
   return (
     <Select
       value={level != null ? String(level) : ""}
       onValueChange={(next) => onChange(next ? Number(next) : null)}
     >
-      <SelectTrigger aria-label={`${label} level`} size="sm" className="w-[132px] shrink-0">
-        <SelectValue placeholder="No level">
-          {(current: string) => (current ? LEVEL_LABELS[Number(current)] : "No level")}
+      <SelectTrigger
+        aria-label={t("ariaLabel", { name: label })}
+        size="sm"
+        className="w-[132px] shrink-0"
+      >
+        <SelectValue placeholder={t("none")}>
+          {(current: string) => (current ? t(current) : t("none"))}
         </SelectValue>
       </SelectTrigger>
       <SelectContent>
-        <SelectItem value="">No level</SelectItem>
+        <SelectItem value="">{t("none")}</SelectItem>
         {LEVELS.map((value) => (
           <SelectItem key={value} value={String(value)}>
-            {LEVEL_LABELS[value]}
+            {t(String(value))}
           </SelectItem>
         ))}
       </SelectContent>

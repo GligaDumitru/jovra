@@ -2,18 +2,23 @@ import { getTranslations } from "next-intl/server";
 
 import { getExportMessages } from "@/lib/i18n/export-messages";
 import { VALIDATION_KEYS, type ValidationLabels } from "@/lib/i18n/field-error";
+import { getUiText } from "@/lib/i18n/ui-text";
 import { getUploadLabels } from "@/lib/i18n/upload-messages";
 
 // Resolved once per request and prop-drilled down through BuilderShell —
 // this app prop-drills translated chrome strings rather than using a
 // context provider (see src/lib/i18n/format.ts).
+const BUILDER_UI_NAMESPACES = ["Builder", "Templates"] as const;
+
 export async function getBuilderLabels() {
-  const [b, s, v, upload, exportMessages] = await Promise.all([
+  const [b, s, v, upload, exportMessages, uiText] = await Promise.all([
     getTranslations("Builder"),
     getTranslations("ShareDialog"),
     getTranslations("Validation"),
     getUploadLabels(),
     getExportMessages(),
+    // Spec 0013: the text builder components read through useUiText.
+    getUiText(BUILDER_UI_NAMESPACES),
   ]);
   return {
     myResumes: b("myResumes"),
@@ -66,6 +71,7 @@ export async function getBuilderLabels() {
     ) as ValidationLabels,
     upload,
     exportMessages,
+    uiText,
   };
 }
 

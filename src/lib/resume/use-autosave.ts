@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { toast } from "@/components/ui/toast";
 
+import { useUiText } from "@/lib/i18n/ui-text-context";
 import { applyUpdatedAt, useResumeUpdatedAtRef } from "./resume-updated-at-context";
 
 export type AutosaveStatus = "idle" | "saving" | "saved" | "error";
@@ -31,6 +32,13 @@ export function useAutosave<T>(
   ) => Promise<{ error?: string; updatedAt?: string; conflict?: boolean } | undefined>,
 ): AutosaveStatus {
   const [status, setStatus] = useState<AutosaveStatus>("idle");
+  // Read through a ref inside the effect, so the toast text never becomes a
+  // dependency that could start a save on its own.
+  const text = useUiText("Builder.autosave");
+  const textRef = useRef(text);
+  useEffect(() => {
+    textRef.current = text;
+  }, [text]);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const saveRef = useRef(save);
   const updatedAtRef = useResumeUpdatedAtRef();
@@ -59,7 +67,12 @@ export function useAutosave<T>(
     setStatus("saving");
     // timeout: 0 until the real result is known, so it can't disappear
     // on a slow connection before the outcome is settled.
-    toast.add({ id: AUTOSAVE_TOAST_ID, type: "loading", title: "SAVING…", timeout: 0 });
+    toast.add({
+      id: AUTOSAVE_TOAST_ID,
+      type: "loading",
+      title: textRef.current("saving"),
+      timeout: 0,
+    });
     timeoutRef.current = setTimeout(async () => {
       const result = await saveRef.current(value, updatedAtRef?.current ?? undefined);
       if (result?.error) {
@@ -71,7 +84,7 @@ export function useAutosave<T>(
         toast.add({
           id: AUTOSAVE_TOAST_ID,
           type: "error",
-          title: "COULDN'T SAVE",
+          title: textRef.current("failed"),
           description: result.error,
           timeout: 0,
         });
@@ -81,7 +94,12 @@ export function useAutosave<T>(
       setStatus("saved");
       // The auto-dismiss clock starts here, once the outcome is actually
       // known, so it never claims "Saved" before that's true.
-      toast.add({ id: AUTOSAVE_TOAST_ID, type: "success", title: "SAVED", timeout: 1500 });
+      toast.add({
+        id: AUTOSAVE_TOAST_ID,
+        type: "success",
+        title: textRef.current("saved"),
+        timeout: 1500,
+      });
 
       // The write above always succeeded (advisory-only) — this just
       // warns the user their view may be missing a change made
@@ -90,8 +108,8 @@ export function useAutosave<T>(
         toast.add({
           id: STALE_WRITE_TOAST_ID,
           type: "warning",
-          title: "UPDATED ELSEWHERE",
-          description: "This resume changed in another tab or device. Refresh to see the latest.",
+          title: textRef.current("conflictTitle"),
+          description: textRef.current("conflictDescription"),
           timeout: 0,
         });
       }
