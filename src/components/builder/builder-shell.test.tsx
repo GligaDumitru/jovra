@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { EN_EXPORT_MESSAGES } from "@/lib/test/export-messages";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -34,6 +34,7 @@ vi.mock("@/app/actions/resume", () => ({
   saveLayoutSettingsAction: vi.fn().mockResolvedValue(undefined),
   saveSectionOrderAction: vi.fn().mockResolvedValue(undefined),
   saveTextSettingsAction: vi.fn().mockResolvedValue(undefined),
+  saveDocumentLanguageAction: vi.fn().mockResolvedValue(undefined),
   saveResumeNameAction: vi.fn().mockResolvedValue(undefined),
 }));
 
@@ -94,7 +95,18 @@ vi.mock("@/components/builder/custom-section-editor", () => ({
   ),
 }));
 vi.mock("@/components/builder/customize-panel", () => ({
-  CustomizePanel: () => <div>customize-panel</div>,
+  CustomizePanel: ({
+    onDocumentLanguageChange,
+  }: {
+    onDocumentLanguageChange: (value: "ro") => void;
+  }) => (
+    <div>
+      customize-panel
+      <button type="button" onClick={() => onDocumentLanguageChange("ro")}>
+        to-romanian
+      </button>
+    </div>
+  ),
 }));
 vi.mock("@/components/builder/education-form", () => ({
   EducationForm: () => <div>education-form</div>,
@@ -116,7 +128,20 @@ vi.mock("@/components/builder/resume-pager", () => ({
   ResumePager: () => <div>resume-pager</div>,
 }));
 vi.mock("@/components/builder/resume-preview", () => ({
-  ResumePreview: () => <div>resume-preview</div>,
+  ResumePreview: ({
+    documentLanguage,
+    documentMessages,
+  }: {
+    documentLanguage: string;
+    documentMessages: { experience: string };
+  }) => (
+    <div>
+      resume-preview
+      <span data-testid="preview-language">
+        {documentLanguage}:{documentMessages.experience}
+      </span>
+    </div>
+  ),
 }));
 vi.mock("@/components/builder/share-dialog", () => ({
   ShareDialog: () => <div>share-dialog</div>,
@@ -161,12 +186,16 @@ vi.mock("@/components/builder/ai-tools-fab", () => ({ AiToolsFab: () => <div>ai-
 
 import { useSearchParams } from "next/navigation";
 
-import { saveCustomSectionsAction, saveSectionOrderAction } from "@/app/actions/resume";
+import {
+  saveCustomSectionsAction,
+  saveDocumentLanguageAction,
+  saveSectionOrderAction,
+} from "@/app/actions/resume";
 import { BuilderShell, deriveSectionOrder } from "@/components/builder/builder-shell";
 import { loadDescriptionEditor } from "@/components/builder/load-description-editor";
 import { downloadFile } from "@/lib/download-file";
 import type { BuilderLabels } from "@/lib/resume/builder-labels";
-import { enUiText } from "@/lib/test/translations";
+import { allDocumentMessages, enUiText } from "@/lib/test/translations";
 import { TEST_UPLOAD_LABELS } from "@/lib/test/upload-labels";
 import { TEST_VALIDATION_LABELS } from "@/lib/test/validation-labels";
 import {
@@ -244,6 +273,8 @@ function baseProps() {
     initialAccentColor: null,
     initialTextSettings: defaultTextSettings,
     initialLayoutSettings: defaultLayoutSettings,
+    initialDocumentLanguage: "en" as const,
+    documentMessages: allDocumentMessages,
     initialShareId: null,
     initialSharingEnabled: false,
     initialUpdatedAt: null,
@@ -322,6 +353,26 @@ describe("BuilderShell", () => {
     expect(screen.getByText("skills-form")).toBeInTheDocument();
     expect(screen.getByText("languages-form")).toBeInTheDocument();
     expect(screen.queryByText("customize-panel")).not.toBeInTheDocument();
+  });
+
+  // covers: spec 0013 AC-6
+  it("switches the preview language at once and autosaves it", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.mocked(useSearchParams).mockReturnValue(new URLSearchParams("tab=customize") as never);
+      render(<BuilderShell {...baseProps()} initialDocumentLanguage="fr" />);
+      expect(screen.getAllByTestId("preview-language")[0]).toHaveTextContent("fr:Expérience");
+
+      fireEvent.click(screen.getByRole("button", { name: "to-romanian" }));
+      expect(screen.getAllByTestId("preview-language")[0]).toHaveTextContent("ro:Experiență");
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1000);
+      });
+      expect(saveDocumentLanguageAction).toHaveBeenCalledWith("ro", "r1", undefined);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("shows the Customize tab instead when ?tab=customize", () => {

@@ -6,6 +6,7 @@ import { BuilderRouteSkeleton } from "@/components/builder/builder-route-skeleto
 import { BuilderShell } from "@/components/builder/builder-shell";
 import { ClearAnonDraftCookie } from "@/components/builder/clear-anon-draft-cookie";
 import { getBuilderLabels } from "@/lib/resume/builder-labels";
+import { getAllDocumentMessages } from "@/lib/resume/document-messages";
 import { getBuilderResume, resolveLinks, resolvePersonalDetails } from "@/lib/resume/service";
 import {
   DEFAULT_RESUME_NAME,
@@ -32,9 +33,10 @@ export default function BuilderResumePage({ params }: { params: Promise<{ resume
 
 async function BuilderData({ params }: { params: Promise<{ resumeId: string }> }) {
   const { resumeId } = await params;
-  const [{ resume, anonDraftClaimed }, labels] = await Promise.all([
+  const [{ resume, anonDraftClaimed }, labels, documentMessages] = await Promise.all([
     getBuilderResume(resumeId),
     getBuilderLabels(),
+    getAllDocumentMessages(),
   ]);
   if (!resume) {
     notFound();
@@ -61,6 +63,8 @@ async function BuilderData({ params }: { params: Promise<{ resumeId: string }> }
         initialAccentColor={resume.accentColor ?? null}
         initialTextSettings={resume.textSettings ?? defaultTextSettings}
         initialLayoutSettings={resume.layoutSettings ?? defaultLayoutSettings}
+        initialDocumentLanguage={resume.documentLanguage}
+        documentMessages={documentMessages}
         initialShareId={resume.shareId ?? null}
         initialShareExpiresAt={
           resume.shareExpiresAt ? new Date(resume.shareExpiresAt).toISOString() : null

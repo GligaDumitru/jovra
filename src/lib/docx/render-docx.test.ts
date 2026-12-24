@@ -2,60 +2,9 @@ import { inflateRawSync } from "node:zlib";
 
 import { describe, expect, it } from "vitest";
 
-import {
-  dateRange,
-  formatMonthYear,
-  htmlToDocxBlocks,
-  renderResumeDocx,
-} from "@/lib/docx/render-docx";
+import { htmlToDocxBlocks, renderResumeDocx } from "@/lib/docx/render-docx";
+import { documentText } from "@/lib/test/translations";
 import { defaultPersonalDetails } from "@/lib/validations/resume";
-
-describe("formatMonthYear", () => {
-  it("formats numeric-slash as MM/YYYY", () => {
-    expect(formatMonthYear("2022-03", "numeric-slash")).toBe("03/2022");
-  });
-
-  it("formats short-month-year as an abbreviated month name", () => {
-    expect(formatMonthYear("2022-03", "short-month-year")).toBe("Mar 2022");
-  });
-
-  it("passes iso through as a genuine no-op", () => {
-    expect(formatMonthYear("2022-03", "iso")).toBe("2022-03");
-  });
-
-  it("returns the raw value unchanged when it doesn't match YYYY-MM", () => {
-    expect(formatMonthYear("not-a-date", "short-month-year")).toBe("not-a-date");
-  });
-
-  it("handles every month index without throwing", () => {
-    for (let m = 1; m <= 12; m++) {
-      const month = String(m).padStart(2, "0");
-      expect(() => formatMonthYear(`2022-${month}`, "short-month-year")).not.toThrow();
-    }
-  });
-});
-
-describe("dateRange", () => {
-  it("returns empty string when nothing is set", () => {
-    expect(dateRange("", "", false, "iso")).toBe("");
-  });
-
-  it("formats a closed range", () => {
-    expect(dateRange("2020-01", "2022-01", false, "iso")).toBe("2020-01 – 2022-01");
-  });
-
-  it("shows 'Present' for a current role", () => {
-    expect(dateRange("2020-01", "", true, "iso")).toBe("2020-01 – Present");
-  });
-
-  it("shows '?' for a missing end date on a non-current entry", () => {
-    expect(dateRange("2020-01", "", false, "iso")).toBe("2020-01 – ?");
-  });
-
-  it("shows '?' for a missing start date", () => {
-    expect(dateRange("", "2022-01", false, "iso")).toBe("? – 2022-01");
-  });
-});
 
 describe("htmlToDocxBlocks", () => {
   it("converts <li> items into bulleted blocks", () => {
@@ -104,6 +53,7 @@ describe("renderResumeDocx", () => {
       customSections: [],
       sectionOrder: [],
       dateFormat: "iso",
+      document: documentText("en"),
     });
 
     expect(buffer.length).toBeGreaterThan(0);
@@ -160,6 +110,7 @@ describe("renderResumeDocx", () => {
       ],
       sectionOrder: ["employment", "education", "skills", "languages", "custom:cs1"],
       dateFormat: "short-month-year",
+      document: documentText("en"),
     });
 
     expect(buffer.length).toBeGreaterThan(0);
@@ -185,6 +136,7 @@ describe("renderResumeDocx", () => {
       customSections: [],
       sectionOrder: [],
       dateFormat: "iso",
+      document: documentText("en"),
     });
     expect(buffer.length).toBeGreaterThan(0);
   });
@@ -234,8 +186,69 @@ describe("renderResumeDocx", () => {
       // skipped.
       sectionOrder: ["employment", "education", "custom:missing", "custom:cs1", "custom:cs2"],
       dateFormat: "iso",
+      document: documentText("en"),
     });
     expect(buffer.length).toBeGreaterThan(0);
+  });
+});
+
+// covers: spec 0013 AC-7
+describe("renderResumeDocx in the document's language", () => {
+  const input = {
+    personalDetails: { ...defaultPersonalDetails, fullName: "" },
+    links: [],
+    employment: [
+      {
+        id: "1",
+        company: "Acme",
+        title: "",
+        location: "",
+        startDate: "2020-01",
+        endDate: "",
+        current: true,
+        description: "",
+      },
+    ],
+    education: [],
+    skills: [{ id: "s1", name: "Rust", level: null }],
+    languages: [],
+    customSections: [],
+    sectionOrder: ["employment", "skills"],
+    dateFormat: "short-month-year" as const,
+  };
+
+  it("prints headings, fallbacks, months and Present in French", async () => {
+    const xml = readZipEntry(
+      await renderResumeDocx({ ...input, document: documentText("fr") }),
+      "word/document.xml",
+    );
+    for (const text of [
+      "Votre nom",
+      "Expérience",
+      "Poste sans titre",
+      "Compétences",
+      "janv. 2020 – Aujourd&apos;hui",
+    ]) {
+      expect(xml).toContain(text);
+    }
+    expect(xml).not.toContain("Experience");
+    expect(xml).not.toContain("Present");
+  });
+
+  it("prints the same English text as before", async () => {
+    const xml = readZipEntry(
+      await renderResumeDocx({ ...input, document: documentText("en") }),
+      "word/document.xml",
+    );
+    for (const text of [
+      "Your name",
+      "Experience",
+      "Untitled role",
+      "Skills",
+      "Jan 2020 – Present",
+    ]) {
+      expect(xml).toContain(text);
+    }
   });
 });
 
@@ -293,6 +306,7 @@ describe("DOCX export safety", () => {
       customSections: [],
       sectionOrder: ["employment"],
       dateFormat: "iso",
+      document: documentText("en"),
     });
 
     const xml = readZipEntry(buffer, "word/document.xml");

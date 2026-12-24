@@ -19,6 +19,8 @@ import { defaultLayoutSettings, defaultTextSettings } from "@/lib/validations/re
 function renderPanel() {
   return render(
     <CustomizePanel
+      documentLanguage="en"
+      onDocumentLanguageChange={vi.fn()}
       templateId="minimal"
       onTemplateChange={vi.fn()}
       accentColor={null}

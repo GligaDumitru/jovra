@@ -131,7 +131,7 @@ vi.mock("@/components/builder/ai-tools-fab", () => ({ AiToolsFab: () => null }))
 import { saveEmploymentAction } from "@/app/actions/resume";
 import { BuilderShell } from "@/components/builder/builder-shell";
 import type { BuilderLabels } from "@/lib/resume/builder-labels";
-import { enUiText } from "@/lib/test/translations";
+import { allDocumentMessages, enUiText } from "@/lib/test/translations";
 import { TEST_UPLOAD_LABELS } from "@/lib/test/upload-labels";
 import { TEST_VALIDATION_LABELS } from "@/lib/test/validation-labels";
 import {
@@ -187,6 +187,8 @@ function renderShell(employment = [job("e1", "Acme"), job("e2", "Globex")]) {
       initialAccentColor={null}
       initialTextSettings={defaultTextSettings}
       initialLayoutSettings={defaultLayoutSettings}
+      initialDocumentLanguage="en"
+      documentMessages={allDocumentMessages}
       initialShareId={null}
       initialSharingEnabled={false}
       initialUpdatedAt={null}

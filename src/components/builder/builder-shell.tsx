@@ -28,6 +28,7 @@ import {
 
 import {
   saveCustomSectionsAction,
+  saveDocumentLanguageAction,
   saveLayoutSettingsAction,
   saveSectionOrderAction,
   saveTextSettingsAction,
@@ -52,10 +53,12 @@ import { ShareDialog } from "@/components/builder/share-dialog";
 import { SkillsForm } from "@/components/builder/skills-form";
 import { SortableBlock } from "@/components/builder/sortable-block";
 import { Button } from "@/components/ui/button";
+import type { Locale } from "@/i18n/locales";
 import { UiTextProvider } from "@/lib/i18n/ui-text-context";
 import { PAGE_FORMAT_WIDTH_PX } from "@/lib/pdf/page-dimensions";
 import { useContainerScale } from "@/lib/pdf/use-container-scale";
 import type { BuilderLabels } from "@/lib/resume/builder-labels";
+import type { DocumentMessages } from "@/lib/resume/document-text";
 import { ResumeIdProvider } from "@/lib/resume/resume-id-context";
 import { ResumeUpdatedAtProvider } from "@/lib/resume/resume-updated-at-context";
 import { TEMPLATE_METADATA } from "@/lib/resume/template-metadata";
@@ -120,6 +123,10 @@ type BuilderShellProps = {
   initialAccentColor: string | null;
   initialTextSettings: TextSettingsInput;
   initialLayoutSettings: LayoutSettingsInput;
+  // Spec 0013, AC-6/AC-7: the language the document prints in, and the
+  // ResumeDocument text for all four, so a change shows at once.
+  initialDocumentLanguage: Locale;
+  documentMessages: Record<Locale, DocumentMessages>;
   initialShareId: string | null;
   initialShareExpiresAt?: string | null;
   initialSharingEnabled: boolean;
@@ -157,6 +164,8 @@ function BuilderShellBody({
   initialAccentColor,
   initialTextSettings,
   initialLayoutSettings,
+  initialDocumentLanguage,
+  documentMessages,
   initialShareId,
   // Optional: a resume created before share expiry existed simply has
   // none, and the dialog renders accordingly.
@@ -178,6 +187,7 @@ function BuilderShellBody({
   const [accentColor, setAccentColor] = useState(initialAccentColor);
   const [textSettings, setTextSettings] = useState(initialTextSettings);
   const [layoutSettings, setLayoutSettings] = useState(initialLayoutSettings);
+  const [documentLanguage, setDocumentLanguage] = useState(initialDocumentLanguage);
   // Spec 0010, AC-3: fetch the editor chunk once the page is idle after
   // mount, so it is usually there before the first click. A failure is
   // shown by the field that needs the editor, not here.
@@ -224,6 +234,8 @@ function BuilderShellBody({
       accentColor,
       textSettings,
       layoutSettings,
+      documentLanguage,
+      documentMessages: documentMessages[documentLanguage],
     }),
     [
       personalDetails,
@@ -240,6 +252,8 @@ function BuilderShellBody({
       accentColor,
       textSettings,
       layoutSettings,
+      documentLanguage,
+      documentMessages,
     ],
   );
   const deferredPreviewContent = useDeferredValue(previewContent);
@@ -281,6 +295,9 @@ function BuilderShellBody({
   );
   useAutosave(layoutSettings, (value, expectedUpdatedAt) =>
     saveLayoutSettingsAction(value, resumeId, expectedUpdatedAt),
+  );
+  useAutosave(documentLanguage, (value, expectedUpdatedAt) =>
+    saveDocumentLanguageAction(value, resumeId, expectedUpdatedAt),
   );
 
   // KeyboardSensor gives section reordering a non-drag path — Tab to the
@@ -341,6 +358,7 @@ function BuilderShellBody({
           validationLabels={labels.validation}
           defaultValues={employment}
           onValuesChange={setEmployment}
+          documentLanguage={documentLanguage}
         />
       ),
     },
@@ -483,6 +501,8 @@ function BuilderShellBody({
                   onAccentColorChange={setAccentColor}
                   textSettings={textSettings}
                   onTextSettingsChange={setTextSettings}
+                  documentLanguage={documentLanguage}
+                  onDocumentLanguageChange={setDocumentLanguage}
                   layoutSettings={layoutSettings}
                   onLayoutSettingsChange={setLayoutSettings}
                 />

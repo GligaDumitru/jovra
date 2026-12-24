@@ -14,6 +14,7 @@ import { UNTRUSTED_DATA_RULE, wrapUntrusted } from "@/lib/ai/prompt";
 import { requireUser } from "@/lib/auth/dal";
 import { type AiFeature, logSecurityEvent } from "@/lib/auth/security-log";
 import { claimEmail } from "@/lib/auth/service";
+import { getUiLocale } from "@/lib/i18n/ui-locale";
 import { getUploadMessages } from "@/lib/i18n/upload-messages";
 import { type CheckedImport, checkImportFile } from "@/lib/import/check-file";
 import {
@@ -49,6 +50,7 @@ Rules:
 - Classify each link by its domain/context: linkedin.com links are "linkedin"; a personal site or portfolio is "portfolio"; anything else (GitHub, Twitter/X, other) is "other".
 - Skills and languages are separate lists — do not put programming languages or tools under languages, and do not put spoken/written languages under skills.
 - Anything real that doesn't fit employment, education, skills, or languages — certifications, projects, awards, publications, volunteer work — goes into customSections, grouped one section per category actually present (e.g. one "Certifications" section with one item per certification). Never invent a category that has no real content behind it.
+- Set documentLanguage to the main language the résumé itself is written in: "en" (English), "es" (Spanish), "fr" (French) or "ro" (Romanian). If it is written in another language, or you cannot tell, set it to null.
 - If the document has no extractable résumé content at all, return the schema with every field empty rather than guessing.
 
 Every "description" field is rendered as rich text, not plain text — preserve the source document's own formatting instead of flattening it:
@@ -151,7 +153,7 @@ export async function importResumeAction(
 
   try {
     const object = await extractResume(checked);
-    const id = await createResumeFromImport(object);
+    const id = await createResumeFromImport(object, await getUiLocale());
     revalidatePath("/dashboard");
     return { id };
   } catch (error) {
@@ -252,7 +254,11 @@ export async function uploadCvAction(
   // already signed in, so the message says the account is ready.
   try {
     const object = await extractResume(checked);
-    const id = await createResumeFromImport(object, claimResult.user._id.toString());
+    const id = await createResumeFromImport(
+      object,
+      await getUiLocale(),
+      claimResult.user._id.toString(),
+    );
     revalidatePath("/dashboard");
     return { id };
   } catch (error) {

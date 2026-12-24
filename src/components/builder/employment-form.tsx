@@ -33,8 +33,10 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import type { Locale } from "@/i18n/locales";
 import { fieldError, type ValidationLabels } from "@/lib/i18n/field-error";
 import { useUiText, type UiText } from "@/lib/i18n/ui-text-context";
+import { rangeText } from "@/lib/resume/format";
 import { getBulletExamples } from "@/lib/resume/phrase-library";
 import { useEntryList } from "@/lib/resume/use-entry-list";
 import { htmlToPlainText, plainTextToHtml } from "@/lib/rich-text";
@@ -48,21 +50,14 @@ import {
 const formSchema = z.object({ items: employmentSchema });
 type FormValues = z.infer<typeof formSchema>;
 
-function dateRange(start: string, end: string, current: boolean) {
-  if (!start && !end && !current) {
-    return "";
-  }
-  return `${start || "?"} – ${current ? "Present" : end || "?"}`;
-}
-
 // Falls back to a placeholder for a freshly append()-ed blank entry so
 // the row never renders as just " · ".
-function summarizePosition(entry: EmploymentEntryInput, t: UiText) {
+function summarizePosition(entry: EmploymentEntryInput, t: UiText, present: string) {
   const heading =
     entry.title && entry.company
       ? t("titleAtCompany", { title: entry.title, company: entry.company })
       : entry.title || entry.company || t("newPosition");
-  const range = dateRange(entry.startDate, entry.endDate, entry.current);
+  const range = rangeText(entry.startDate, entry.endDate, entry.current, present);
   return range ? `${heading} · ${range}` : heading;
 }
 
@@ -72,11 +67,15 @@ export const EmploymentForm = memo(function EmploymentForm({
   onValuesChange,
   editorLoadFailedLabel,
   validationLabels,
+  documentLanguage,
 }: {
   defaultValues: EmploymentEntryInput[];
   onValuesChange: (value: EmploymentEntryInput[]) => void;
   editorLoadFailedLabel: string;
   validationLabels: ValidationLabels;
+  // A rewritten bullet goes into the document, so the AI writes it in the
+  // resume's language (spec 0013, AC-8).
+  documentLanguage: Locale;
 }) {
   const t = useUiText("Builder.employment");
   const f = useUiText("Builder.form");
@@ -179,6 +178,7 @@ export const EmploymentForm = memo(function EmploymentForm({
     setRewritingIndex(index);
     const result = await rewriteBulletAction(
       htmlToPlainText(getValues(`items.${index}.description`)),
+      documentLanguage,
     );
     setRewritingIndex(null);
     const error = toAiError(result);
@@ -232,7 +232,7 @@ export const EmploymentForm = memo(function EmploymentForm({
               <SortableBlock
                 key={field.id}
                 id={field.id}
-                title={summarizePosition(items[index] ?? field, t)}
+                title={summarizePosition(items[index] ?? field, t, f("present"))}
                 compact
                 collapsed={collapsedIds.has(field.id)}
                 onToggleCollapsed={() => toggleCollapsed(field.id)}

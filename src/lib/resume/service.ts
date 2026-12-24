@@ -4,9 +4,11 @@ import { cookies } from "next/headers";
 import { randomBytes, randomUUID } from "node:crypto";
 import "server-only";
 
+import { type Locale } from "@/i18n/locales";
 import { getSession } from "@/lib/auth/dal";
 import { logSecurityEvent } from "@/lib/auth/security-log";
 import { connectToDatabase } from "@/lib/db";
+import { formatMessage } from "@/lib/i18n/format";
 import { isTrustedPhotoPathname, isTrustedPhotoUrl } from "@/lib/photo/photo-url";
 import {
   consumeRateLimitForIp,
@@ -21,6 +23,7 @@ import {
   type StoredHtmlFields,
   type StoredHtmlLoader,
 } from "@/lib/sanitize-html";
+
 import type { ImportedResume } from "@/lib/validations/ai";
 import { objectIdSchema } from "@/lib/validations/ids";
 import {
@@ -49,6 +52,8 @@ import {
   MAX_DELETED_ENTRIES_PER_RESUME,
 } from "@/models/DeletedResumeEntry";
 import { ResumeModel } from "@/models/Resume";
+import { getDocumentText } from "./document-messages";
+import { normalizeDocumentLanguage, type DocumentMessages } from "./document-text";
 
 import { ANON_DRAFT_COOKIE } from "./anon-cookie";
 import { clampImportedResume } from "./import-caps";
@@ -99,10 +104,16 @@ function findOwnedResumeId(filter: NonNullable<ReturnType<typeof resumeFilter>>)
 // read that, so the upsert's own result decides: when it updated a draft a
 // sibling save had just created, or the write threw, the unit goes back.
 // Saves into an existing draft never touch the bucket.
+//
+// A draft this write creates gets its `documentLanguage` (the caller's UI
+// locale) and the default name in it (spec 0013, AC-5), unless the update
+// itself sets that field: Mongo refuses one path in both $set and
+// $setOnInsert.
 async function upsertAnonDraft(
   anonId: string,
   isNew: boolean,
-  update: Record<string, unknown>,
+  update: { $set: Record<string, unknown> },
+  documentLanguage: Locale,
   options: { runValidators?: boolean; context?: "query"; select?: string } = {},
 ) {
   if (isNew && !(await consumeRateLimitForIp("anon-draft")).allowed) {
@@ -110,12 +121,19 @@ async function upsertAnonDraft(
   }
   try {
     const { select, ...writeOptions } = options;
-    const query = ResumeModel.findOneAndUpdate({ anonId }, update, {
-      ...writeOptions,
-      upsert: true,
-      new: true,
-      includeResultMetadata: true,
-    });
+    const onInsert = Object.fromEntries(
+      Object.entries(await newRowFields(documentLanguage)).filter(([key]) => !(key in update.$set)),
+    );
+    const query = ResumeModel.findOneAndUpdate(
+      { anonId },
+      { ...update, $setOnInsert: onInsert },
+      {
+        ...writeOptions,
+        upsert: true,
+        new: true,
+        includeResultMetadata: true,
+      },
+    );
     if (select) {
       query.select(select);
     }
@@ -154,15 +172,19 @@ async function claimAnonDraftIfPresent(userId: string) {
 // stored resume to a render cleans its HTML fields again on the way out
 // and reports a field that was not already clean. Saves keep sanitizing
 // too; this catches a missed save path, an old row or a sanitizer gap.
-function cleanOnRead<T extends StoredHtmlFields & { _id: unknown }>(
+// Every loader that returns a resume goes through here, so it is also where
+// `documentLanguage` is normalised: a row from before the field, or an
+// unknown value, reads as "en" (spec 0013, AC-4).
+function cleanOnRead<T extends StoredHtmlFields & { _id: unknown; documentLanguage?: unknown }>(
   doc: T | null,
   loader: StoredHtmlLoader,
-) {
+): (T & { documentLanguage: Locale }) | null {
   const { doc: clean, changed } = sanitizeStoredResume(doc);
-  if (clean) {
-    logStoredHtmlChange(String(clean._id), loader, changed);
+  if (!clean) {
+    return null;
   }
-  return clean;
+  logStoredHtmlChange(String(clean._id), loader, changed);
+  return { ...clean, documentLanguage: normalizeDocumentLanguage(clean.documentLanguage) };
 }
 
 // resumeId-aware, ownership-checked when given. Without one, falls back
@@ -244,7 +266,7 @@ export async function getExportTarget(resumeId?: string): Promise<ExportTarget |
 // of the ambiguous "whichever resume matches {userId}". Claims a
 // pending anon draft first, then resolves to (or creates) the
 // most-recently-updated resume.
-export async function resolveDefaultResumeId(): Promise<string | null> {
+export async function resolveDefaultResumeId(documentLanguage: Locale): Promise<string | null> {
   const session = await getSession();
   if (!session?.user) {
     return null;
@@ -260,7 +282,7 @@ export async function resolveDefaultResumeId(): Promise<string | null> {
     return String(existing._id);
   }
 
-  const created = await ResumeModel.create({ userId: session.user.id });
+  const created = await createResumeRow({ userId: session.user.id }, documentLanguage);
   return String(created._id);
 }
 
@@ -362,6 +384,7 @@ export type ResumeSectionUpdate = PersonalDetailsFieldUpdate & {
   skillsShowLevel?: boolean;
   languagesShowLevel?: boolean;
   textSettings?: TextSettingsInput;
+  documentLanguage?: Locale;
   layoutSettings?: LayoutSettingsInput;
   coverLetter?: CoverLetterInput;
 };
@@ -379,8 +402,11 @@ export type ResumeSectionUpdate = PersonalDetailsFieldUpdate & {
 // stale.
 export async function saveResumeSection(
   input: ResumeSectionUpdate,
-  resumeId?: string,
-  expectedUpdatedAt?: string,
+  resumeId: string | undefined,
+  expectedUpdatedAt: string | undefined,
+  // The caller's UI locale, used only when this save creates an anon
+  // draft (spec 0013, AC-5). The service never reads the cookie itself.
+  documentLanguage: Locale,
 ): Promise<{ updatedAt: Date; conflict: boolean } | null> {
   const { userId, anonId } = await resolveIdentity();
   await connectToDatabase();
@@ -432,6 +458,7 @@ export async function saveResumeSection(
     anonId!,
     !(await ResumeModel.exists({ anonId })),
     { $set: input },
+    documentLanguage,
     { runValidators, context: "query", select: "updatedAt" },
   );
   if (!saved) {
@@ -585,7 +612,9 @@ export async function canAttachPhoto(resumeId?: string): Promise<boolean> {
 // `previous` legitimately comes back null (and is the "new draft" read
 // the anon draft limit needs); for a signed in caller null is a real
 // error.
-export async function setPhoto(photo: PhotoInput, resumeId?: string) {
+// `documentLanguage` (the caller's UI locale) is used only when this creates
+// an anon draft (spec 0013, AC-5).
+export async function setPhoto(photo: PhotoInput, documentLanguage: Locale, resumeId?: string) {
   const { userId, anonId } = await resolveIdentity();
   await connectToDatabase();
 
@@ -614,7 +643,7 @@ export async function setPhoto(photo: PhotoInput, resumeId?: string) {
   const update = { $set: { "personalDetails.photo": photo } };
   const saved = userId
     ? await ResumeModel.findOneAndUpdate(filter, update, { upsert: false, new: true }).lean()
-    : await upsertAnonDraft(anonId!, !previous, update);
+    : await upsertAnonDraft(anonId!, !previous, update, documentLanguage);
 
   return {
     previousPhoto: previous?.personalDetails?.photo ?? null,
@@ -694,6 +723,9 @@ async function readSharedResume(resumeId: string, updatedAt: string) {
     return null;
   }
   const shared = {
+    // Normalised inside the cache, so an entry written before this field
+    // existed simply has none and the page reads it as "en" (spec 0013).
+    documentLanguage: normalizeDocumentLanguage(resume.documentLanguage),
     personalDetails: toSharedPersonalDetails(resolvePersonalDetails(resume.personalDetails)),
     links: resolveLinks(resume),
     employment: resume.employment ?? [],
@@ -937,10 +969,29 @@ export async function listArchivedResumes() {
     .lean();
 }
 
-export async function createResume() {
+// The one way a resume row is created outside the anon upsert (spec 0013,
+// AC-5): it carries its `documentLanguage`, and its default name is written
+// in that language. `name` picks which catalog name; a caller with a real
+// name (an imported full name) passes it as a field instead.
+async function newRowFields(documentLanguage: Locale, name: NameKey = "defaultName") {
+  const { messages } = await getDocumentText(documentLanguage);
+  return { documentLanguage, name: messages[name] };
+}
+
+type NameKey = keyof Pick<DocumentMessages, "defaultName" | "importedName">;
+
+async function createResumeRow(
+  fields: Record<string, unknown>,
+  documentLanguage: Locale,
+  name: NameKey = "defaultName",
+) {
+  return ResumeModel.create({ ...(await newRowFields(documentLanguage, name)), ...fields });
+}
+
+export async function createResume(documentLanguage: Locale) {
   const userId = await requireSignedInUserId();
   await connectToDatabase();
-  const resume = await ResumeModel.create({ userId });
+  const resume = await createResumeRow({ userId }, documentLanguage);
   return String(resume._id);
 }
 
@@ -948,18 +999,24 @@ export async function createResume() {
 // gate as createResume above, called only once a real session exists
 // (either GitHub or claimEmailAction's onboarding-claim provider), never for
 // an anonymous visitor.
-export async function createResumeFromOnboarding(input: {
-  templateId: TemplateId;
-  fullName: string;
-  email: string;
-}) {
+export async function createResumeFromOnboarding(
+  input: {
+    templateId: TemplateId;
+    fullName: string;
+    email: string;
+  },
+  documentLanguage: Locale,
+) {
   const userId = await requireSignedInUserId();
   await connectToDatabase();
-  const resume = await ResumeModel.create({
-    userId,
-    templateId: input.templateId,
-    personalDetails: { ...defaultPersonalDetails, fullName: input.fullName, email: input.email },
-  });
+  const resume = await createResumeRow(
+    {
+      userId,
+      templateId: input.templateId,
+      personalDetails: { ...defaultPersonalDetails, fullName: input.fullName, email: input.email },
+    },
+    documentLanguage,
+  );
   return String(resume._id);
 }
 
@@ -980,11 +1037,17 @@ export async function duplicateResume(resumeId: string) {
   // never gets a second dirty twin.
   const { doc: clean, changed } = sanitizeStoredResume(rest);
   logStoredHtmlChange(String(_id), "duplicateResume", changed);
-  const copy = await ResumeModel.create({
-    ...clean,
-    userId,
-    name: `${original.name || "Resume"} copy`,
-  });
+  // The copy keeps the source's language, and its name says "copy" in it.
+  const documentLanguage = normalizeDocumentLanguage(original.documentLanguage);
+  const { messages } = await getDocumentText(documentLanguage);
+  const copy = await createResumeRow(
+    {
+      ...clean,
+      userId,
+      name: formatMessage(messages.copyName, { name: original.name || messages.defaultName }),
+    },
+    documentLanguage,
+  );
   return String(copy._id);
 }
 
@@ -997,7 +1060,13 @@ export async function duplicateResume(resumeId: string) {
 // `ownerId` is for a caller that signed the user in during this same request:
 // auth() reads the request's own headers, which don't hold the new session
 // cookie until the next one. Only pass an id the server itself established.
-export async function createResumeFromImport(input: ImportedResume, ownerId?: string) {
+// `uiLocale` is the caller's UI language, the fallback when the model did
+// not name the CV's language (spec 0013, AC-5).
+export async function createResumeFromImport(
+  input: ImportedResume,
+  uiLocale: Locale,
+  ownerId?: string,
+) {
   const userId = ownerId ?? (await requireSignedInUserId());
   await connectToDatabase();
 
@@ -1007,21 +1076,26 @@ export async function createResumeFromImport(input: ImportedResume, ownerId?: st
   // model as easily as a user can type it). Spec 0005, AC-7.
   const { data, changed } = clampImportedResume(input);
 
-  const resume = await ResumeModel.create({
-    userId,
-    name: data.personalDetails.fullName || "Imported resume",
-    personalDetails: { ...defaultPersonalDetails, ...data.personalDetails },
-    links: data.links.map((link) => ({ ...link, id: randomUUID() })),
-    employment: data.employment.map((entry) => ({ ...entry, id: randomUUID() })),
-    education: data.education.map((entry) => ({ ...entry, id: randomUUID() })),
-    skills: data.skills.map((entry) => ({ ...entry, id: randomUUID() })),
-    languages: data.languages.map((entry) => ({ ...entry, id: randomUUID() })),
-    customSections: data.customSections.map((section) => ({
-      ...section,
-      id: randomUUID(),
-      items: section.items.map((item) => ({ ...item, id: randomUUID() })),
-    })),
-  });
+  const documentLanguage = input.documentLanguage ?? uiLocale;
+  const resume = await createResumeRow(
+    {
+      userId,
+      ...(data.personalDetails.fullName ? { name: data.personalDetails.fullName } : {}),
+      personalDetails: { ...defaultPersonalDetails, ...data.personalDetails },
+      links: data.links.map((link) => ({ ...link, id: randomUUID() })),
+      employment: data.employment.map((entry) => ({ ...entry, id: randomUUID() })),
+      education: data.education.map((entry) => ({ ...entry, id: randomUUID() })),
+      skills: data.skills.map((entry) => ({ ...entry, id: randomUUID() })),
+      languages: data.languages.map((entry) => ({ ...entry, id: randomUUID() })),
+      customSections: data.customSections.map((section) => ({
+        ...section,
+        id: randomUUID(),
+        items: section.items.map((item) => ({ ...item, id: randomUUID() })),
+      })),
+    },
+    documentLanguage,
+    "importedName",
+  );
   const resumeId = String(resume._id);
   if (changed.length > 0) {
     logSecurityEvent({

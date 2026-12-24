@@ -25,6 +25,7 @@ vi.mock("@/components/builder/resume-preview", () => ({
 }));
 
 import { SharedResumeViewer } from "@/app/r/[shareId]/shared-resume-viewer";
+import { allDocumentMessages } from "@/lib/test/translations";
 import {
   defaultLayoutSettings,
   defaultPersonalDetails,
@@ -52,18 +53,36 @@ function baseProps() {
 
 describe("SharedResumeViewer", () => {
   it("renders ResumePreview in paginated mode", () => {
-    render(<SharedResumeViewer {...baseProps()} />);
+    render(
+      <SharedResumeViewer
+        documentLanguage="en"
+        documentMessages={allDocumentMessages.en}
+        {...baseProps()}
+      />,
+    );
     expect(screen.getByText("resume-preview (paginated: true)")).toBeInTheDocument();
   });
 
   it("hides the pager until ResumePreview reports more than one page", () => {
-    render(<SharedResumeViewer {...baseProps()} />);
+    render(
+      <SharedResumeViewer
+        documentLanguage="en"
+        documentMessages={allDocumentMessages.en}
+        {...baseProps()}
+      />,
+    );
     expect(screen.queryByRole("button", { name: "Next page" })).not.toBeInTheDocument();
   });
 
   it("shows and drives the pager once ResumePreview reports multiple pages", async () => {
     const goToPage = vi.fn();
-    render(<SharedResumeViewer {...baseProps()} />);
+    render(
+      <SharedResumeViewer
+        documentLanguage="en"
+        documentMessages={allDocumentMessages.en}
+        {...baseProps()}
+      />,
+    );
 
     act(() => {
       capturedOnPageChange?.({ page: 0, totalPages: 2, goToPage });
@@ -75,7 +94,13 @@ describe("SharedResumeViewer", () => {
   });
 
   it("renders at the real physical page width for the resume's format, defaulting to A4", () => {
-    const { container } = render(<SharedResumeViewer {...baseProps()} />);
+    const { container } = render(
+      <SharedResumeViewer
+        documentLanguage="en"
+        documentMessages={allDocumentMessages.en}
+        {...baseProps()}
+      />,
+    );
     const wrapper = container.querySelector(".elev-2") as HTMLElement;
     expect(wrapper.style.maxWidth).toBe("794px");
   });
@@ -83,6 +108,8 @@ describe("SharedResumeViewer", () => {
   it("renders at Letter's physical width when that's the resume's page format", () => {
     const { container } = render(
       <SharedResumeViewer
+        documentLanguage="en"
+        documentMessages={allDocumentMessages.en}
         {...baseProps()}
         layoutSettings={{ ...defaultLayoutSettings, pageFormat: "letter" }}
       />,
@@ -98,7 +125,13 @@ describe("SharedResumeViewer", () => {
     // from the real PDF export's page count on a narrow phone. The
     // scale-to-fit is a pure CSS transform on this wrapper, not a change
     // to ResumePreview's own rendered width.
-    const { container } = render(<SharedResumeViewer {...baseProps()} />);
+    const { container } = render(
+      <SharedResumeViewer
+        documentLanguage="en"
+        documentMessages={allDocumentMessages.en}
+        {...baseProps()}
+      />,
+    );
     const wrapper = container.querySelector(".elev-2") as HTMLElement;
     const content = wrapper.firstElementChild as HTMLElement;
     expect(content.style.width).toBe("794px");

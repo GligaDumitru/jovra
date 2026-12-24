@@ -13,6 +13,7 @@ import { ResumePreview } from "@/components/builder/resume-preview";
 import { sanitizeHtml } from "@/lib/sanitize-html";
 import { BYPASS_CORPUS } from "@/lib/sanitize-html.corpus";
 import { expectSafeHtml } from "@/lib/test/safe-html";
+import { allDocumentMessages } from "@/lib/test/translations";
 import { defaultPersonalDetails } from "@/lib/validations/resume";
 
 // The two raw HTML sinks, rendered with every bypass payload after the
@@ -29,6 +30,8 @@ describe("ResumePreview with the sanitized bypass corpus", () => {
   it.each(CASES)("%s renders safely in every description", (_name, html) => {
     const { container } = render(
       <ResumePreview
+        documentLanguage="en"
+        documentMessages={allDocumentMessages.en}
         personalDetails={{ ...defaultPersonalDetails, fullName: "Ada Lovelace" }}
         links={[]}
         employment={[
@@ -83,6 +86,8 @@ describe("CoverLetterPreview with the sanitized bypass corpus", () => {
   it.each(CASES)("%s renders safely in the body", (_name, html) => {
     const { container } = render(
       <CoverLetterPreview
+        documentLanguage="en"
+        documentMessages={allDocumentMessages.en}
         personalDetails={defaultPersonalDetails}
         links={[]}
         body={html}

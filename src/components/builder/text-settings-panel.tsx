@@ -9,6 +9,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { LOCALE_LABELS, SUPPORTED_LOCALES, type Locale } from "@/i18n/locales";
 import { useUiText } from "@/lib/i18n/ui-text-context";
 import { FONT_LABELS } from "@/lib/resume/fonts";
 import {
@@ -33,9 +34,13 @@ const TEMPLATE_DEFAULT_LINE_HEIGHT = 140;
 export function TextSettingsPanel({
   value,
   onChange,
+  documentLanguage,
+  onDocumentLanguageChange,
 }: {
   value: TextSettingsInput;
   onChange: (value: TextSettingsInput) => void;
+  documentLanguage: Locale;
+  onDocumentLanguageChange: (value: Locale) => void;
 }) {
   const t = useUiText("Builder.text");
   // Generic families are words to translate; Inter, Lora and Lato are names.
@@ -45,6 +50,29 @@ export function TextSettingsPanel({
 
   return (
     <div className="flex flex-col gap-6">
+      {/* The language the resume itself prints in (headings, dates, AI
+      text), apart from the app's own language (spec 0013, AC-6). Each
+      language is named in itself. Not reset with the text settings. */}
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="text-document-language">{t("documentLanguage")}</Label>
+        <Select
+          value={documentLanguage}
+          onValueChange={(next) => onDocumentLanguageChange(next as Locale)}
+        >
+          <SelectTrigger id="text-document-language" className="w-full">
+            <SelectValue>{(current: Locale) => LOCALE_LABELS[current]}</SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            {SUPPORTED_LOCALES.map((locale) => (
+              <SelectItem key={locale} value={locale} lang={locale}>
+                {LOCALE_LABELS[locale]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <p className="t-label text-muted-foreground">{t("documentLanguageHint")}</p>
+      </div>
+
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="text-font">{t("font")}</Label>
         {/* Base UI's Select needs a stable string value, never undefined —

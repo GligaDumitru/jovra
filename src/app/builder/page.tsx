@@ -4,7 +4,10 @@ import { Suspense } from "react";
 
 import { BuilderRouteSkeleton } from "@/components/builder/builder-route-skeleton";
 import { BuilderShell } from "@/components/builder/builder-shell";
+import type { Locale } from "@/i18n/locales";
+import { getUiLocale } from "@/lib/i18n/ui-locale";
 import { getBuilderLabels } from "@/lib/resume/builder-labels";
+import { getAllDocumentMessages } from "@/lib/resume/document-messages";
 import {
   getActiveResume,
   resolveDefaultResumeId,
@@ -12,7 +15,6 @@ import {
   resolvePersonalDetails,
 } from "@/lib/resume/service";
 import {
-  DEFAULT_RESUME_NAME,
   defaultLayoutSettings,
   defaultSectionOrder,
   defaultTextSettings,
@@ -38,17 +40,25 @@ async function BuilderData() {
   // This no-id route stays the signed-out anon draft; a signed-in user is
   // redirected to their default resume's real /builder/[resumeId] URL, so
   // every mutating action after that operates against an explicit id.
-  const defaultResumeId = await resolveDefaultResumeId();
+  const uiLocale = await getUiLocale();
+  const defaultResumeId = await resolveDefaultResumeId(uiLocale);
   if (defaultResumeId) {
     redirect(`/builder/${defaultResumeId}`);
   }
 
-  const [resume, labels] = await Promise.all([getActiveResume(), getBuilderLabels()]);
+  const [resume, labels, documentMessages] = await Promise.all([
+    getActiveResume(),
+    getBuilderLabels(),
+    getAllDocumentMessages(),
+  ]);
+  // No draft yet: the first save creates it in the UI locale (spec 0013,
+  // AC-5), so the preview starts there too.
+  const documentLanguage: Locale = resume?.documentLanguage ?? uiLocale;
 
   return (
     <BuilderShell
       labels={labels}
-      initialName={resume?.name ?? DEFAULT_RESUME_NAME}
+      initialName={resume?.name ?? documentMessages[documentLanguage].defaultName}
       initialPersonalDetails={resolvePersonalDetails(resume?.personalDetails)}
       initialLinks={resume ? resolveLinks(resume) : []}
       initialEmployment={resume?.employment ?? []}
@@ -63,6 +73,8 @@ async function BuilderData() {
       initialAccentColor={resume?.accentColor ?? null}
       initialTextSettings={resume?.textSettings ?? defaultTextSettings}
       initialLayoutSettings={resume?.layoutSettings ?? defaultLayoutSettings}
+      initialDocumentLanguage={documentLanguage}
+      documentMessages={documentMessages}
       initialShareId={resume?.shareId ?? null}
       initialShareExpiresAt={
         resume?.shareExpiresAt ? new Date(resume?.shareExpiresAt).toISOString() : null

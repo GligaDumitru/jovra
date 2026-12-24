@@ -5,8 +5,10 @@ import { Suspense } from "react";
 import { BuilderRouteSkeleton } from "@/components/builder/builder-route-skeleton";
 import { CoverLetterShell } from "@/components/builder/cover-letter-shell";
 import { getExportMessages } from "@/lib/i18n/export-messages";
+import { getUiLocale } from "@/lib/i18n/ui-locale";
 import { getUiText } from "@/lib/i18n/ui-text";
 import { UiTextProvider } from "@/lib/i18n/ui-text-context";
+import { getDocumentText } from "@/lib/resume/document-messages";
 import {
   getActiveResume,
   resolveDefaultResumeId,
@@ -30,7 +32,8 @@ export default function CoverLetterPage() {
 
 async function CoverLetterData() {
   // Same redirect-to-explicit-id reasoning as /builder/page.tsx.
-  const defaultResumeId = await resolveDefaultResumeId();
+  const uiLocale = await getUiLocale();
+  const defaultResumeId = await resolveDefaultResumeId(uiLocale);
   if (defaultResumeId) {
     redirect(`/builder/${defaultResumeId}/cover-letter`);
   }
@@ -40,6 +43,7 @@ async function CoverLetterData() {
     getExportMessages(),
     getUiText(["Builder"]),
   ]);
+  const documentText = await getDocumentText(resume?.documentLanguage ?? uiLocale);
 
   return (
     <UiTextProvider value={uiText}>
@@ -48,6 +52,7 @@ async function CoverLetterData() {
         personalDetails={resolvePersonalDetails(resume?.personalDetails)}
         links={resume ? resolveLinks(resume) : []}
         exportMessages={exportMessages}
+        documentText={documentText}
         initialUpdatedAt={resume?.updatedAt ? resume.updatedAt.toISOString() : null}
       />
     </UiTextProvider>

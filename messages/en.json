@@ -131,6 +131,11 @@
     "edit": "Edit",
     "preview": "Preview",
     "customize": "Customize",
+    "customizeTabs": {
+      "template": "Template & Colors",
+      "text": "Text",
+      "layout": "Layout"
+    },
     "expandAll": "Expand all",
     "collapseAll": "Collapse all",
     "coverLetter": "Cover letter",
@@ -162,6 +167,7 @@
     "resumeNameInvalid": "Invalid name.",
     "accentColorInvalid": "Use a hex color like #2563eb.",
     "textSettingsInvalid": "Check the text settings.",
+    "documentLanguageInvalid": "Pick one of the listed languages.",
     "layoutSettingsInvalid": "Check the layout settings.",
     "templateInvalid": "Invalid template.",
     "coverLetterInvalid": "Check the cover letter for errors.",
@@ -175,6 +181,7 @@
     "resumeDeleteFailed": "Couldn't delete that resume.",
     "resumeRestoreFailed": "Couldn't restore that resume.",
     "form": {
+      "present": "Present",
       "characters": "{count} / {max} characters",
       "undo": "Undo",
       "dragToReorder": "Drag to reorder",
@@ -355,6 +362,8 @@
       "noMatch": "No templates match this filter yet."
     },
     "text": {
+      "documentLanguage": "Resume language",
+      "documentLanguageHint": "Headings, dates and AI text in your resume use this language.",
       "font": "Primary font",
       "templateDefault": "Template default",
       "sansSerif": "Sans-serif",
@@ -506,5 +515,35 @@
       "atelier": "Atelier",
       "milan": "Milan"
     }
+  },
+  "ResumeDocument": {
+    "defaultName": "Resume",
+    "importedName": "Imported resume",
+    "copyName": "{name} copy",
+    "yourName": "Your name",
+    "experience": "Experience",
+    "education": "Education",
+    "skills": "Skills",
+    "languages": "Languages",
+    "details": "Details",
+    "links": "Links",
+    "untitledRole": "Untitled role",
+    "untitledProgram": "Untitled program",
+    "untitled": "Untitled",
+    "section": "Section",
+    "address": "Address",
+    "phone": "Phone",
+    "email": "Email",
+    "dateOfBirth": "Date of birth",
+    "maritalStatus": "Marital status",
+    "nationality": "Nationality",
+    "linkTypes": {
+      "linkedin": "LinkedIn",
+      "portfolio": "Portfolio",
+      "other": "Website"
+    },
+    "present": "Present",
+    "proficiency": "Proficiency: {level} of 5",
+    "coverLetterEmpty": "Your cover letter will appear here."
   }
 }

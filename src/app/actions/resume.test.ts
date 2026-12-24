@@ -24,10 +24,10 @@ vi.mock("next/headers", () => ({ cookies: vi.fn() }));
 vi.mock("@/lib/auth/dal", () => ({ requireUser: vi.fn() }));
 vi.mock("next-intl/server", async () => {
   const { enTranslations } = await import("@/lib/test/translations");
-  return { getTranslations: vi.fn(enTranslations) };
+  return { getTranslations: vi.fn(enTranslations), getLocale: vi.fn(async () => "en") };
 });
 
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { cookies } from "next/headers";
 
 import {
@@ -46,6 +46,7 @@ import {
   saveAccentColorAction,
   saveCoverLetterAction,
   saveCustomSectionsAction,
+  saveDocumentLanguageAction,
   saveEducationAction,
   saveEmploymentAction,
   saveLanguagesAction,
@@ -611,11 +612,10 @@ describe("dashboard actions", () => {
     });
 
     expect(result).toEqual({ id: "new-id" });
-    expect(createResumeFromOnboarding).toHaveBeenCalledWith({
-      templateId: "minimal",
-      fullName: "Ada Lovelace",
-      email: "ada@example.com",
-    });
+    expect(createResumeFromOnboarding).toHaveBeenCalledWith(
+      { templateId: "minimal", fullName: "Ada Lovelace", email: "ada@example.com" },
+      "en",
+    );
     expect(revalidatePath).toHaveBeenCalledWith("/dashboard");
   });
 
@@ -813,7 +813,12 @@ describe("saveSkillsShowLevelAction", () => {
     expect(await saveSkillsShowLevelAction(false)).toEqual({
       updatedAt: "2024-01-01T00:00:00.000Z",
     });
-    expect(saveResumeSection).toHaveBeenCalledWith({ skillsShowLevel: false }, undefined);
+    expect(saveResumeSection).toHaveBeenCalledWith(
+      { skillsShowLevel: false },
+      undefined,
+      undefined,
+      "en",
+    );
   });
 });
 
@@ -825,7 +830,12 @@ describe("saveLanguagesShowLevelAction", () => {
     expect(await saveLanguagesShowLevelAction(true)).toEqual({
       updatedAt: "2024-01-01T00:00:00.000Z",
     });
-    expect(saveResumeSection).toHaveBeenCalledWith({ languagesShowLevel: true }, undefined);
+    expect(saveResumeSection).toHaveBeenCalledWith(
+      { languagesShowLevel: true },
+      undefined,
+      undefined,
+      "en",
+    );
   });
 
   it("reports 'resume not found' when the service returns null", async () => {
@@ -1234,5 +1244,42 @@ describe("translated errors", () => {
       error: fr.Builder.resumeNotFound,
     });
     expect(fr.Builder.formInvalid).not.toBe("Check the form for errors.");
+  });
+});
+
+// covers: spec 0013 AC-5, AC-6
+describe("saveDocumentLanguageAction", () => {
+  it("saves only documentLanguage, through the stale write check", async () => {
+    vi.mocked(saveResumeSection).mockResolvedValue({
+      updatedAt: new Date("2024-01-01T00:00:00.000Z"),
+      conflict: false,
+    } as never);
+    const result = await saveDocumentLanguageAction(
+      "ro",
+      "6740000000000000000000a1",
+      "2024-01-01T00:00:00.000Z",
+    );
+    expect(result).toEqual({ updatedAt: "2024-01-01T00:00:00.000Z", conflict: false });
+    expect(saveResumeSection).toHaveBeenCalledWith(
+      { documentLanguage: "ro" },
+      "6740000000000000000000a1",
+      "2024-01-01T00:00:00.000Z",
+      "en",
+    );
+  });
+
+  it("refuses a language outside the four with catalog text and writes nothing", async () => {
+    const result = await saveDocumentLanguageAction("de" as never, "6740000000000000000000a1");
+    expect(result).toEqual({ error: "Pick one of the listed languages." });
+    expect(saveResumeSection).not.toHaveBeenCalled();
+  });
+});
+
+describe("createResumeAction language", () => {
+  it("creates the resume in the UI locale", async () => {
+    vi.mocked(getLocale).mockResolvedValueOnce("fr");
+    vi.mocked(createResume).mockResolvedValue("new-id");
+    await createResumeAction();
+    expect(createResume).toHaveBeenCalledWith("fr");
   });
 });

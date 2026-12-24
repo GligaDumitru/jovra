@@ -32,6 +32,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { fieldError, type ValidationLabels } from "@/lib/i18n/field-error";
 import { useUiText, type UiText } from "@/lib/i18n/ui-text-context";
+import { rangeText } from "@/lib/resume/format";
 import { useEntryList } from "@/lib/resume/use-entry-list";
 import { htmlToPlainText } from "@/lib/rich-text";
 import {
@@ -44,20 +45,13 @@ import {
 const formSchema = z.object({ items: educationSchema });
 type FormValues = z.infer<typeof formSchema>;
 
-function dateRange(start: string, end: string, current: boolean) {
-  if (!start && !end && !current) {
-    return "";
-  }
-  return `${start || "?"} – ${current ? "Present" : end || "?"}`;
-}
-
 // Collapsed-row summary (Epic 17b) — same pattern as employment-form.tsx.
-function summarizeEducation(entry: EducationEntryInput, t: UiText) {
+function summarizeEducation(entry: EducationEntryInput, t: UiText, present: string) {
   const heading =
     entry.degree && entry.school
       ? t("degreeAtSchool", { degree: entry.degree, school: entry.school })
       : entry.degree || entry.school || t("newEntry");
-  const range = dateRange(entry.startDate, entry.endDate, entry.current);
+  const range = rangeText(entry.startDate, entry.endDate, entry.current, present);
   return range ? `${heading} · ${range}` : heading;
 }
 
@@ -152,7 +146,7 @@ export const EducationForm = memo(function EducationForm({
               <SortableBlock
                 key={field.id}
                 id={field.id}
-                title={summarizeEducation(items[index] ?? field, t)}
+                title={summarizeEducation(items[index] ?? field, t, f("present"))}
                 compact
                 collapsed={collapsedIds.has(field.id)}
                 onToggleCollapsed={() => toggleCollapsed(field.id)}

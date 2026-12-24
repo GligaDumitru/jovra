@@ -21,6 +21,7 @@ function imported(overrides: Partial<ImportedResume> = {}): ImportedResume {
     skills: [],
     languages: [],
     customSections: [],
+    documentLanguage: null,
     ...overrides,
   };
 }
@@ -38,7 +39,10 @@ const job = {
 describe("clampImportedResume", () => {
   it("returns clean data unchanged and reports nothing", () => {
     const input = imported({ employment: [job], skills: [{ name: "TypeScript" }] });
-    expect(clampImportedResume(input)).toEqual({ data: input, changed: [] });
+    // The detected language is not content: the caller reads it from the input.
+    const { documentLanguage, ...content } = input;
+    expect(documentLanguage).toBeNull();
+    expect(clampImportedResume(input)).toEqual({ data: content, changed: [] });
   });
 
   it("trims every string without reporting it", () => {

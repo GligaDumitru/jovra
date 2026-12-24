@@ -44,12 +44,23 @@ vi.mock("@/lib/i18n/ui-text-context", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/i18n/ui-text-context")>();
   const { useContext, useMemo } = await import("react");
   const { UiTextContext } = await import("@/lib/i18n/ui-text-store");
-  const { enUiText } = await import("@/lib/test/translations");
+  const { documentText, enUiText } = await import("@/lib/test/translations");
   return {
     ...actual,
     useUiText: (namespace: string) => {
       const value = useContext(UiTextContext) ?? enUiText;
       return useMemo(() => actual.makeUiText(value, namespace), [value, namespace]);
+    },
+    // Same fallback for the sample previews: the real English document text.
+    useSampleDocumentText: () => {
+      const value = useContext(UiTextContext);
+      return useMemo(
+        () =>
+          value
+            ? { language: value.locale, messages: value.messages.ResumeDocument }
+            : documentText("en"),
+        [value],
+      );
     },
   };
 });

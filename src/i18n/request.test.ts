@@ -46,6 +46,23 @@ describe("i18n request config", () => {
     expect(result.locale).toBe("en");
   });
 
+  it("uses an explicit supported locale without reading the cookie", async () => {
+    // @ts-expect-error - next-intl's GetRequestConfigParams isn't needed here
+    const result = await requestConfig({ locale: "fr" });
+    expect(result.locale).toBe("fr");
+    expect(
+      (result.messages as { ResumeDocument: { experience: string } }).ResumeDocument.experience,
+    ).toBe("Expérience");
+    expect(cookies).not.toHaveBeenCalled();
+  });
+
+  it("ignores an unsupported explicit locale and reads the cookie", async () => {
+    vi.mocked(cookies).mockResolvedValue(cookieStore("es") as never);
+    // @ts-expect-error - next-intl's GetRequestConfigParams isn't needed here
+    const result = await requestConfig({ locale: "de" });
+    expect(result.locale).toBe("es");
+  });
+
   it("exposes the cookie name used to persist the locale", () => {
     expect(LOCALE_COOKIE).toBe("locale");
   });

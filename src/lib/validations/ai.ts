@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { SUPPORTED_LOCALES } from "@/i18n/locales";
 import { COVER_LETTER_TONES } from "@/lib/validations/resume";
 
 // Every AI action is a model invocation billed to this deployment, and
@@ -126,6 +127,11 @@ export const importedResumeSchema = z.object({
       }),
     )
     .default([]),
+  // The CV's main language, so the new resume prints in it (spec 0013,
+  // AC-5). Untrusted model output: anything outside the four locales, or
+  // nothing, reads as null and the caller falls back to the UI locale. It
+  // never fails the import.
+  documentLanguage: z.enum(SUPPORTED_LOCALES).nullable().catch(null),
 });
 
 export type ImportedResume = z.infer<typeof importedResumeSchema>;

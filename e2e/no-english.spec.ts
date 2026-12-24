@@ -5,6 +5,7 @@ import mongoose from "mongoose";
 
 import en from "../messages/en.json";
 import fr from "../messages/fr.json";
+import ro from "../messages/ro.json";
 import { ResumeModel } from "../src/models/Resume";
 import {
   connectAccounts,
@@ -41,9 +42,9 @@ const ENGLISH_FRAGMENTS = [
   ),
 ];
 
-// Spec 0013, slice 2 translates the resume document itself, so until then the
-// preview sheet is left out of the check.
-const SKIP = ".resume-sheet";
+// Nothing is skipped since slice 2: the resume document prints in its own
+// language too (spec 0013, AC-7), so the preview sheet is checked as well.
+const SKIP = "[data-no-english-skip]";
 
 async function englishOnPage(page: Page) {
   const texts = await page.evaluate((skip) => {
@@ -78,6 +79,9 @@ const password = randomUUID();
 let accountId = "";
 let email = "";
 let resumeId = "";
+let romanianId = "";
+let switchId = "";
+const shareId = `no-english-${randomUUID()}`;
 
 test.beforeAll(async () => {
   await connectAccounts();
@@ -91,6 +95,9 @@ test.beforeAll(async () => {
   const resume = await ResumeModel.create({
     userId: new mongoose.Types.ObjectId(accountId),
     name: "Mon CV",
+    documentLanguage: "fr",
+    shareId,
+    sharingEnabled: true,
     personalDetails: { fullName: "Camille Martin", headline: "Développeuse" },
     employment: [
       {
@@ -120,6 +127,26 @@ test.beforeAll(async () => {
     languages: [{ id: randomUUID(), name: "Espagnol", level: 3 }],
   });
   resumeId = resume._id.toString();
+  // A Romanian resume opened from the French UI: the document is Romanian,
+  // the screen around it French (spec 0013, AC-7).
+  const userId = new mongoose.Types.ObjectId(accountId);
+  const romanian = await ResumeModel.create({
+    userId,
+    name: "CV Ana",
+    documentLanguage: "ro",
+    personalDetails: { fullName: "Ana Popescu", headline: "Inginer software" },
+    skills: [{ id: randomUUID(), name: "Accesibilitate", level: 4 }],
+  });
+  romanianId = romanian._id.toString();
+  // Its own row, since the switch test changes the language.
+  const toSwitch = await ResumeModel.create({
+    userId,
+    name: "CV à changer",
+    documentLanguage: "fr",
+    personalDetails: { fullName: "Léa Bernard" },
+    skills: [{ id: randomUUID(), name: "Gestion de projet", level: 3 }],
+  });
+  switchId = toSwitch._id.toString();
 });
 
 test.afterAll(async () => {
@@ -140,12 +167,21 @@ test.beforeEach(async ({ page, baseURL }) => {
   await expect(page).toHaveURL("/");
 });
 
-const SCREENS = [{ name: "builder", path: () => `/builder/${resumeId}` }];
+const BUILDER_READY = "[data-builder-ready]";
+const SCREENS = [
+  { name: "builder", path: () => `/builder/${resumeId}`, ready: BUILDER_READY },
+  {
+    name: "builder customize",
+    path: () => `/builder/${resumeId}?tab=customize`,
+    ready: BUILDER_READY,
+  },
+  { name: "shared resume", path: () => `/r/${shareId}`, ready: ".resume-sheet" },
+];
 
 for (const screen of SCREENS) {
   test(`${screen.name} shows no English in French`, async ({ page }) => {
     await page.goto(screen.path());
-    await expect(page.locator("[data-builder-ready]").first()).toBeAttached();
+    await expect(page.locator(screen.ready).first()).toBeAttached();
     // Expand every section, so each form's labels are on the page.
     const expand = page.getByRole("button", { name: fr.Builder.expandAll });
     if (await expand.isVisible()) await expand.click();
@@ -156,10 +192,56 @@ for (const screen of SCREENS) {
   test(`${screen.name} does not scroll sideways at 375px in French`, async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 800 });
     await page.goto(screen.path());
-    await expect(page.locator("[data-builder-ready]").first()).toBeAttached();
+    await expect(page.locator(screen.ready).first()).toBeAttached();
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - window.innerWidth,
     );
     expect(overflow).toBeLessThanOrEqual(0);
   });
 }
+
+// covers: spec 0013 AC-7
+test("a shared French resume prints French headings", async ({ page }) => {
+  await page.goto(`/r/${shareId}`);
+  const sheet = page.locator(".resume-sheet").first();
+  await expect(sheet).toHaveAttribute("lang", "fr");
+  await expect(sheet).toContainText(fr.ResumeDocument.experience);
+  await expect(sheet).toContainText(fr.ResumeDocument.present);
+  // The social image's alt text is document text too, and the image loads.
+  const ogImage = page.locator('meta[property="og:image"]');
+  await expect(page.locator('meta[property="og:image:alt"]')).toHaveAttribute(
+    "content",
+    fr.ResumeDocument.defaultName,
+  );
+  const image = await page.request.get((await ogImage.getAttribute("content"))!);
+  expect(image.status()).toBe(200);
+  expect(image.headers()["content-type"]).toBe("image/png");
+});
+
+test("a Romanian resume prints in Romanian inside the French builder", async ({ page }) => {
+  await page.goto(`/builder/${romanianId}`);
+  await expect(page.locator(BUILDER_READY).first()).toBeAttached();
+  const sheet = page.locator(".resume-sheet").first();
+  await expect(sheet).toHaveAttribute("lang", "ro");
+  await expect(sheet).toContainText(ro.ResumeDocument.skills);
+  await expect(page.locator("html")).toHaveAttribute("lang", "fr");
+  expect(await englishOnPage(page)).toEqual([]);
+});
+
+// covers: spec 0013 AC-6
+test("changing the resume language switches the preview at once and is saved", async ({ page }) => {
+  await page.goto(`/builder/${switchId}?tab=customize`);
+  await expect(page.locator(BUILDER_READY).first()).toBeAttached();
+  const sheet = page.locator(".resume-sheet").first();
+  await expect(sheet).toContainText(fr.ResumeDocument.skills);
+
+  await page.getByRole("button", { name: fr.Builder.customizeTabs.text, exact: true }).click();
+  await page.getByRole("combobox", { name: fr.Builder.text.documentLanguage }).click();
+  await page.getByRole("option", { name: "Română" }).click();
+  await expect(sheet).toHaveAttribute("lang", "ro");
+  await expect(sheet).toContainText(ro.ResumeDocument.skills);
+
+  await expect
+    .poll(async () => (await ResumeModel.findById(switchId).lean())?.documentLanguage)
+    .toBe("ro");
+});

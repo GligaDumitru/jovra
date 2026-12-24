@@ -156,6 +156,7 @@ const ACTIONS: Record<string, Row | "no arguments"> = {
   saveLanguagesShowLevelAction: { args: [true, ID] },
   saveTextSettingsAction: { args: [defaultTextSettings, ID, WHEN] },
   saveLayoutSettingsAction: { args: [defaultLayoutSettings, ID, WHEN] },
+  saveDocumentLanguageAction: { args: ["fr", ID, WHEN] },
   saveTemplateAction: { args: ["modern", ID] },
   saveCoverLetterAction: { args: [defaultCoverLetter, ID, WHEN] },
   setSharingAction: { args: [true, ID] },

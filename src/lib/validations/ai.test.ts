@@ -69,6 +69,20 @@ describe("importedResumeSchema", () => {
     }
   });
 
+  // covers: spec 0013 AC-5
+  it.each([
+    ["fr", "fr"],
+    ["ro", "ro"],
+    ["de", null],
+    [null, null],
+    [undefined, null],
+    [42, null],
+  ])("reads a detected language of %j as %j and never fails the import", (value, expected) => {
+    const result = importedResumeSchema.safeParse({ personalDetails: {}, documentLanguage: value });
+    expect(result.success).toBe(true);
+    expect(result.data?.documentLanguage).toBe(expected);
+  });
+
   it("fills per-field defaults for a partially specified entry", () => {
     const result = importedResumeSchema.safeParse({
       personalDetails: {},

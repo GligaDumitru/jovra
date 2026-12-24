@@ -1,11 +1,15 @@
+import type { Locale } from "@/i18n/locales";
 import type { DateFormat } from "@/lib/validations/resume";
 
-// Text helpers for the resume preview (and so the PDF, which renders the
-// same tree).
+import type { DocumentText } from "./document-text";
 
-// "iso" is a no-op formatter — returns the value unchanged, matching how
-// resumes already rendered before this setting existed.
-export function formatMonthYear(value: string, format: DateFormat): string {
+// Text helpers for the resume document: the preview (and so the PDF, which
+// renders the same tree) and the DOCX share them (spec 0013, AC-7).
+
+// "iso" is a no-op formatter: returns the value unchanged, matching how
+// resumes already rendered before this setting existed. Month names come
+// from Intl in the document's language; UTC so the month never shifts.
+export function formatMonthYear(value: string, format: DateFormat, language: Locale): string {
   const match = /^(\d{4})-(\d{2})$/.exec(value);
   if (!match) {
     return value;
@@ -15,22 +19,14 @@ export function formatMonthYear(value: string, format: DateFormat): string {
     return `${month}/${year}`;
   }
   if (format === "short-month-year") {
-    const monthNames = [
-      "Jan",
-      "Feb",
-      "Mar",
-      "Apr",
-      "May",
-      "Jun",
-      "Jul",
-      "Aug",
-      "Sep",
-      "Oct",
-      "Nov",
-      "Dec",
-    ];
     const index = Number(month) - 1;
-    return index >= 0 && index < 12 ? `${monthNames[index]} ${year}` : value;
+    if (index < 0 || index > 11) {
+      return value;
+    }
+    const monthName = new Intl.DateTimeFormat(language, { month: "short", timeZone: "UTC" }).format(
+      Date.UTC(Number(year), index, 1),
+    );
+    return `${monthName} ${year}`;
   }
   return value;
 }
@@ -45,11 +41,27 @@ export function initials(fullName: string): string {
   return (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase();
 }
 
-export function dateRange(start: string, end: string, current: boolean, format: DateFormat) {
+// "start – end", "start – Present", with "?" for a missing end. `present`
+// is the caller's word for it: the document's language in the resume, the
+// UI language in the builder's collapsed rows (spec 0013).
+export function rangeText(start: string, end: string, current: boolean, present: string) {
   if (!start && !end && !current) {
     return "";
   }
-  const formattedStart = start ? formatMonthYear(start, format) : "?";
-  const formattedEnd = current ? "Present" : end ? formatMonthYear(end, format) : "?";
-  return `${formattedStart} – ${formattedEnd}`;
+  return `${start || "?"} – ${current ? present : end || "?"}`;
+}
+
+export function dateRange(
+  start: string,
+  end: string,
+  current: boolean,
+  format: DateFormat,
+  { language, messages }: DocumentText,
+) {
+  return rangeText(
+    start && formatMonthYear(start, format, language),
+    end && formatMonthYear(end, format, language),
+    current,
+    messages.present,
+  );
 }

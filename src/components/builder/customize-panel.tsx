@@ -5,6 +5,8 @@ import { useState } from "react";
 import { MarginsAndPaddingsPanel } from "@/components/builder/margins-and-paddings-panel";
 import { TemplatePicker } from "@/components/builder/template-picker";
 import { TextSettingsPanel } from "@/components/builder/text-settings-panel";
+import type { Locale } from "@/i18n/locales";
+import { useUiText } from "@/lib/i18n/ui-text-context";
 import { cn } from "@/lib/utils";
 import type { LayoutSettingsInput, TemplateId, TextSettingsInput } from "@/lib/validations/resume";
 
@@ -14,11 +16,8 @@ import type { LayoutSettingsInput, TemplateId, TextSettingsInput } from "@/lib/v
 // between them.
 type CustomizeTab = "template" | "text" | "layout";
 
-const TABS: { id: CustomizeTab; label: string }[] = [
-  { id: "template", label: "Template & Colors" },
-  { id: "text", label: "Text" },
-  { id: "layout", label: "Layout" },
-];
+// Labels come from Builder.customizeTabs, keyed by id.
+const TABS: CustomizeTab[] = ["template", "text", "layout"];
 
 export function CustomizePanel({
   templateId,
@@ -27,6 +26,8 @@ export function CustomizePanel({
   onAccentColorChange,
   textSettings,
   onTextSettingsChange,
+  documentLanguage,
+  onDocumentLanguageChange,
   layoutSettings,
   onLayoutSettingsChange,
 }: {
@@ -36,28 +37,31 @@ export function CustomizePanel({
   onAccentColorChange: (value: string | null) => void;
   textSettings: TextSettingsInput;
   onTextSettingsChange: (value: TextSettingsInput) => void;
+  documentLanguage: Locale;
+  onDocumentLanguageChange: (value: Locale) => void;
   layoutSettings: LayoutSettingsInput;
   onLayoutSettingsChange: (value: LayoutSettingsInput) => void;
 }) {
   const [tab, setTab] = useState<CustomizeTab>("template");
+  const t = useUiText("Builder.customizeTabs");
 
   return (
     <div className="flex flex-col gap-6">
       <div className="flex gap-1 border-b border-border">
-        {TABS.map((option) => (
+        {TABS.map((id) => (
           <button
-            key={option.id}
+            key={id}
             type="button"
-            onClick={() => setTab(option.id)}
-            aria-current={tab === option.id}
+            onClick={() => setTab(id)}
+            aria-current={tab === id}
             className={cn(
               "t-body border-b-2 px-3 py-2 font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-              tab === option.id
+              tab === id
                 ? "border-foreground text-foreground"
                 : "border-transparent text-muted-foreground hover:text-foreground",
             )}
           >
-            {option.label}
+            {t(id)}
           </button>
         ))}
       </div>
@@ -70,7 +74,14 @@ export function CustomizePanel({
           onAccentColorChange={onAccentColorChange}
         />
       )}
-      {tab === "text" && <TextSettingsPanel value={textSettings} onChange={onTextSettingsChange} />}
+      {tab === "text" && (
+        <TextSettingsPanel
+          value={textSettings}
+          onChange={onTextSettingsChange}
+          documentLanguage={documentLanguage}
+          onDocumentLanguageChange={onDocumentLanguageChange}
+        />
+      )}
       {tab === "layout" && (
         <MarginsAndPaddingsPanel value={layoutSettings} onChange={onLayoutSettingsChange} />
       )}

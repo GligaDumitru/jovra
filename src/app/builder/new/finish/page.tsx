@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { LoadingBars } from "@/components/ui/loading";
+import { getUiLocale } from "@/lib/i18n/ui-locale";
 import { consumeRateLimitForCaller } from "@/lib/rate-limit";
 import { createResumeFromOnboarding } from "@/lib/resume/service";
 import { onboardingResumeParamsSchema } from "@/lib/validations/resume";
@@ -52,7 +53,7 @@ async function OnboardingFinishData({ searchParams }: { searchParams: FinishSear
     email: params.email,
   });
 
-  const id = await createResumeFromOnboarding(seed);
+  const id = await createResumeFromOnboarding(seed, await getUiLocale());
 
   redirect(`/builder/${id}`);
   return null;

@@ -1,4 +1,10 @@
+import type { Locale } from "@/i18n/locales";
+import type { DocumentMessages, DocumentText } from "@/lib/resume/document-text";
+
 import en from "../../../messages/en.json";
+import es from "../../../messages/es.json";
+import fr from "../../../messages/fr.json";
+import ro from "../../../messages/ro.json";
 
 // The one translation mock the server action tests share (spec 0011,
 // AC-9): `getTranslations(namespace)` resolves to a translator over the
@@ -36,3 +42,16 @@ export async function enTranslations(namespace?: string) {
 // mounts the provider itself. vitest.setup.ts already falls back to it when
 // no provider is mounted, so most component tests need nothing.
 export const enUiText = { locale: "en", messages: en as never };
+
+// Spec 0013, AC-7: the real `ResumeDocument` text for a language, as the
+// server loads it, for tests of the preview, DOCX and date helpers.
+export const allDocumentMessages: Record<Locale, DocumentMessages> = {
+  en: en.ResumeDocument,
+  es: es.ResumeDocument,
+  fr: fr.ResumeDocument,
+  ro: ro.ResumeDocument,
+};
+
+export function documentText(language: Locale = "en"): DocumentText {
+  return { language, messages: allDocumentMessages[language] };
+}
