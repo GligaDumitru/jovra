@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { useUiText } from "@/lib/i18n/ui-text-context";
 import type { UploadLabels } from "@/lib/validations/upload";
 
 // The dialog is the heaviest thing on an otherwise static marketing page
@@ -24,6 +25,8 @@ export function HomeSignedOutCta({ uploadLabels }: { uploadLabels: UploadLabels 
   // Separate from uploadOpen so the dialog element survives its own close
   // animation: once requested it stays mounted, and only `open` toggles.
   const [uploadRequested, setUploadRequested] = useState(false);
+  const header = useUiText("Header");
+  const marketing = useUiText("Marketing");
 
   function openUpload() {
     setUploadRequested(true);
@@ -33,10 +36,10 @@ export function HomeSignedOutCta({ uploadLabels }: { uploadLabels: UploadLabels 
   return (
     <div className="flex gap-3">
       <Link href="/builder/new">
-        <Button>Create my resume</Button>
+        <Button>{header("createMyResume")}</Button>
       </Link>
       <Button type="button" variant="secondary" onClick={openUpload}>
-        Upload my CV
+        {marketing("uploadMyCv")}
       </Button>
       {uploadRequested ? (
         <UploadCvDialog

@@ -5,7 +5,15 @@
     "description": "Jovra vous aide à créer un CV, une lettre de motivation et une histoire de carrière dont vous êtes fier — aperçu en direct pendant que vous tapez, et un véritable export PDF, pas un aperçu verrouillé.",
     "trustLine": "Gratuit pour toujours · Aucune carte bancaire · Aucun compte requis pour commencer",
     "previewExperience": "Expérience",
-    "previewSkills": "Compétences"
+    "previewSkills": "Compétences",
+    "uploadMyCv": "Importer mon CV",
+    "upload": {
+      "title": "Importer un CV",
+      "emailLabel": "Indiquez votre adresse e-mail pour continuer",
+      "consent": "En indiquant votre e-mail, vous acceptez nos Conditions d'utilisation et notre Politique de confidentialité.",
+      "improving": "Amélioration de votre CV…",
+      "improve": "Améliorer mon CV"
+    }
   },
   "Header": {
     "account": "Compte",
@@ -18,7 +26,8 @@
     "theme": "Thème",
     "themeSystem": "Système",
     "themeLight": "Clair",
-    "themeDark": "Sombre"
+    "themeDark": "Sombre",
+    "toggleTheme": "Changer de thème"
   },
   "Auth": {
     "signInTitle": "Se connecter",
@@ -598,6 +607,51 @@
   "Metadata": {
     "coverLetter": "Lettre de motivation",
     "dashboard": "Mes CV",
-    "createResume": "Créez votre CV"
+    "createResume": "Créez votre CV",
+    "siteDescription": "Créez un CV, une lettre de motivation et un parcours professionnel qui méritent d'être partagés.",
+    "account": "Compte",
+    "builder": "Éditeur",
+    "forgotPassword": "Mot de passe oublié",
+    "linkAccount": "Liez votre compte",
+    "signIn": "Se connecter",
+    "register": "Inscription",
+    "resetPassword": "Réinitialiser le mot de passe",
+    "verifyEmail": "Confirmez votre e-mail",
+    "shareNotFound": "CV introuvable",
+    "shareDescription": "Consultez le CV de {name} sur Jovra."
+  },
+  "Account": {
+    "title": "Votre compte",
+    "email": "E-mail",
+    "verified": "Vérifié",
+    "yes": "Oui",
+    "no": "Non",
+    "nameLabel": "Nom",
+    "save": "Enregistrer",
+    "saving": "Enregistrement…",
+    "saved": "Enregistré."
+  },
+  "Errors": {
+    "title": "Une erreur s'est produite",
+    "description": "Une erreur inattendue s'est produite. Vous pouvez réessayer ou revenir à l'accueil.",
+    "globalDescription": "Une erreur inattendue s'est produite lors du chargement de Jovra.",
+    "tryAgain": "Réessayer",
+    "backHome": "Retour à l'accueil",
+    "notFoundTitle": "Cette page n'a pas été retenue",
+    "notFoundDescription": "La page que vous cherchez n'existe pas ou a peut-être été déplacée.",
+    "docxNoResume": "Aucun CV à exporter pour l'instant",
+    "docxUnsupported": "L'export DOCX n'est pas encore disponible pour ce modèle."
+  },
+  "Common": {
+    "skipToContent": "Aller au contenu",
+    "close": "Fermer",
+    "closeToast": "Fermer la notification",
+    "loading": "Chargement",
+    "primaryNav": "Navigation principale",
+    "resumes": "CV",
+    "createNewResume": "Créer un nouveau CV"
+  },
+  "Share": {
+    "madeWith": "Créé avec"
   }
 }

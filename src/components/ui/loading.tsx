@@ -1,5 +1,8 @@
+"use client";
+
 import type { CSSProperties } from "react";
 
+import { useAppText } from "@/lib/i18n/app-text";
 import { cn } from "@/lib/utils";
 
 // Brand identity rollout (Epic 4) — wired PR #63 as HeaderAuthSection's
@@ -11,8 +14,9 @@ import { cn } from "@/lib/utils";
 // media query or not. `--jrise-delay` is the one per-bar value that still
 // needs to vary, so it's the only thing set inline.
 function LoadingBars({ className }: { className?: string }) {
+  const t = useAppText("Common");
   return (
-    <div role="status" aria-label="Loading" className={cn("flex items-end gap-1", className)}>
+    <div role="status" aria-label={t("loading")} className={cn("flex items-end gap-1", className)}>
       {[0, 0.18, 0.36].map((delay) => (
         <span
           key={delay}

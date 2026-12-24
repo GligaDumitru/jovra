@@ -4,6 +4,7 @@ import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import * as React from "react";
 
 import { Button } from "@/components/ui/button";
+import { useAppText } from "@/lib/i18n/app-text";
 import { cn } from "@/lib/utils";
 import { XIcon } from "lucide-react";
 
@@ -13,6 +14,11 @@ import { XIcon } from "lucide-react";
 // should always render as a sheet regardless of viewport (dialog.tsx itself
 // switches to sheetContentClassName below `lg` for everything else).
 const Sheet = DialogPrimitive.Root;
+
+// The shared "Close" word, in the UI locale (spec 0013).
+function CloseLabel() {
+  return useAppText("Common")("close");
+}
 const SheetTrigger = DialogPrimitive.Trigger;
 const SheetPortal = DialogPrimitive.Portal;
 const SheetClose = DialogPrimitive.Close;
@@ -59,7 +65,9 @@ function SheetContent({
             render={<Button variant="ghost" className="absolute top-2 right-2" size="icon-sm" />}
           >
             <XIcon aria-hidden="true" />
-            <span className="sr-only">Close</span>
+            <span className="sr-only">
+              <CloseLabel />
+            </span>
           </DialogPrimitive.Close>
         )}
       </DialogPrimitive.Popup>

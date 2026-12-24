@@ -1,12 +1,17 @@
 import { DocumentLang } from "@/components/document-lang";
 import { MobileTabBar } from "@/components/mobile-tab-bar";
 import { SiteHeader } from "@/components/site-header";
+import { SkipLink } from "@/components/skip-link";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/toast";
 import { VercelInsights } from "@/components/vercel-insights";
+import { DEFAULT_LOCALE } from "@/i18n/locales";
 import { appUrl } from "@/lib/app-url";
+import { AppTextProvider } from "@/lib/i18n/app-text";
+import { getAppText } from "@/lib/i18n/ui-text";
 import { interFont, latoFont, loraFont } from "@/lib/resume/fonts";
 import type { Metadata, Viewport } from "next";
+import { getTranslations } from "next-intl/server";
 import { IBM_Plex_Mono, Instrument_Serif, Manrope } from "next/font/google";
 import { Suspense } from "react";
 import "./globals.css";
@@ -34,11 +39,15 @@ const instrumentSerifFont = Instrument_Serif({
   style: ["normal", "italic"],
 });
 
-export const metadata: Metadata = {
-  metadataBase: new URL(appUrl()),
-  title: { default: "Jovra", template: "%s | Jovra" },
-  description: "Build a resume, cover letter, and career story worth sharing.",
-};
+// The description in the UI locale (spec 0013, AC-9); the brand title stays.
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("Metadata");
+  return {
+    metadataBase: new URL(appUrl()),
+    title: { default: "Jovra", template: "%s | Jovra" },
+    description: t("siteDescription"),
+  };
+}
 
 // Matches --background so browser chrome doesn't clash with the page.
 // viewportFit: "cover" lets content draw under the iOS notch — required
@@ -52,7 +61,9 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  // English in the static shell; <DocumentLang> swaps in the reader's locale.
+  const appText = await getAppText(DEFAULT_LOCALE);
   return (
     <html
       lang="en"
@@ -60,37 +71,31 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
     >
       <body className="flex min-h-full flex-col" suppressHydrationWarning>
-        {/* Still English until spec 0013 slice 4 (the French e2e walk skips
-        it until then); remove data-no-english-skip when it is translated. */}
-        <a
-          data-no-english-skip=""
-          href="#main-content"
-          className="focus:t-body sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-background focus:px-4 focus:py-2 focus:font-medium focus:text-foreground focus:shadow-lg focus:ring-3 focus:ring-ring/50"
-        >
-          Skip to content
-        </a>
-        <ThemeProvider
-          attribute="class"
-          defaultTheme="system"
-          enableSystem
-          disableTransitionOnChange
-        >
-          <SiteHeader />
-          <div id="main-content" className="flex flex-1 flex-col">
-            {children}
-          </div>
-        </ThemeProvider>
-        <Suspense>
-          <DocumentLang />
-        </Suspense>
-        {/* usePathname() blocks static-shell prerendering unless wrapped in
-        Suspense. No fallback: MobileTabBar already renders null on most
-        routes, so an empty gap during the dynamic phase is correct. */}
-        <Suspense>
-          <MobileTabBar />
-        </Suspense>
-        <VercelInsights />
-        <Toaster />
+        <AppTextProvider initial={appText}>
+          <SkipLink />
+          <ThemeProvider
+            attribute="class"
+            defaultTheme="system"
+            enableSystem
+            disableTransitionOnChange
+          >
+            <SiteHeader />
+            <div id="main-content" className="flex flex-1 flex-col">
+              {children}
+            </div>
+          </ThemeProvider>
+          <Suspense>
+            <DocumentLang />
+          </Suspense>
+          {/* usePathname() blocks static-shell prerendering unless wrapped in
+          Suspense. No fallback: MobileTabBar already renders null on most
+          routes, so an empty gap during the dynamic phase is correct. */}
+          <Suspense>
+            <MobileTabBar />
+          </Suspense>
+          <VercelInsights />
+          <Toaster />
+        </AppTextProvider>
       </body>
     </html>
   );

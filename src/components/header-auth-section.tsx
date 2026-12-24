@@ -42,7 +42,12 @@ export async function HeaderAuthSection() {
 
   return (
     <>
-      <ThemeToggle />
+      {/* Below 640px the row is wider than a 375px phone (French more so),
+      so the theme toggle is left out there and the page follows the system
+      theme. Signed in visitors keep it in the account menu. */}
+      <span className="hidden sm:contents">
+        <ThemeToggle label={t("toggleTheme")} />
+      </span>
       <LanguageSwitcher />
       <Link href="/login" className="t-body text-muted-foreground hover:text-foreground">
         {t("signIn")}

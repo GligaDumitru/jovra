@@ -5,7 +5,15 @@
     "description": "Jovra helps you put together a resume, cover letter, and career story you're proud of — live preview as you type, and a real PDF export, not a locked preview.",
     "trustLine": "Free forever · No credit card · No account required to start",
     "previewExperience": "Experience",
-    "previewSkills": "Skills"
+    "previewSkills": "Skills",
+    "uploadMyCv": "Upload my CV",
+    "upload": {
+      "title": "Upload resume",
+      "emailLabel": "Please share your email address to continue",
+      "consent": "By sharing your email you agree with our Terms of Use and Privacy Policy.",
+      "improving": "Improving your resume…",
+      "improve": "Improve my resume"
+    }
   },
   "Header": {
     "account": "Account",
@@ -18,7 +26,8 @@
     "theme": "Theme",
     "themeSystem": "Match system",
     "themeLight": "Light",
-    "themeDark": "Dark"
+    "themeDark": "Dark",
+    "toggleTheme": "Toggle theme"
   },
   "Auth": {
     "signInTitle": "Sign in",
@@ -598,6 +607,51 @@
   "Metadata": {
     "coverLetter": "Cover letter",
     "dashboard": "My resumes",
-    "createResume": "Create your resume"
+    "createResume": "Create your resume",
+    "siteDescription": "Build a resume, cover letter, and career story worth sharing.",
+    "account": "Account",
+    "builder": "Builder",
+    "forgotPassword": "Forgot password",
+    "linkAccount": "Link your account",
+    "signIn": "Sign in",
+    "register": "Register",
+    "resetPassword": "Reset password",
+    "verifyEmail": "Confirm your email",
+    "shareNotFound": "Resume not found",
+    "shareDescription": "View {name}'s resume on Jovra."
+  },
+  "Account": {
+    "title": "Your account",
+    "email": "Email",
+    "verified": "Verified",
+    "yes": "Yes",
+    "no": "No",
+    "nameLabel": "Name",
+    "save": "Save",
+    "saving": "Saving…",
+    "saved": "Saved."
+  },
+  "Errors": {
+    "title": "Something went wrong",
+    "description": "An unexpected error occurred. You can try again, or head back home.",
+    "globalDescription": "An unexpected error occurred loading Jovra.",
+    "tryAgain": "Try again",
+    "backHome": "Back home",
+    "notFoundTitle": "This page didn't make the cut",
+    "notFoundDescription": "The page you're looking for doesn't exist or may have moved.",
+    "docxNoResume": "No resume to export yet",
+    "docxUnsupported": "DOCX export isn't available for this template yet."
+  },
+  "Common": {
+    "skipToContent": "Skip to content",
+    "close": "Close",
+    "closeToast": "Close toast",
+    "loading": "Loading",
+    "primaryNav": "Primary",
+    "resumes": "Resumes",
+    "createNewResume": "Create new resume"
+  },
+  "Share": {
+    "madeWith": "Made with"
   }
 }

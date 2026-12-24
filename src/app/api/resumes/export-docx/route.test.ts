@@ -20,6 +20,10 @@ vi.mock("@/lib/resume/service", () => ({
   resolveLinks: vi.fn(() => []),
 }));
 vi.mock("@/lib/docx/render-docx", () => ({ renderResumeDocx: vi.fn() }));
+vi.mock("next-intl/server", async () => {
+  const { enTranslations } = await import("@/lib/test/translations");
+  return { getTranslations: vi.fn(enTranslations) };
+});
 vi.mock("@/lib/resume/document-messages", async () => {
   const { documentText } = await import("@/lib/test/translations");
   return { getDocumentText: vi.fn(async (language: "en" | "fr") => documentText(language)) };

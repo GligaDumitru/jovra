@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useUiText } from "@/lib/i18n/ui-text-context";
 import { UPLOAD_MAX_BYTES, type UploadLabels } from "@/lib/validations/upload";
 
 // Excludes legacy .doc (application/msword) — uploadCvAction rejects it
@@ -40,6 +41,9 @@ export function UploadCvDialog({
   const [email, setEmail] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The file picker words match the dashboard import dialog's.
+  const t = useUiText("Marketing.upload");
+  const picker = useUiText("Dashboard.import");
 
   function handleFileSelected(event: ChangeEvent<HTMLInputElement>) {
     const selected = event.target.files?.[0];
@@ -101,7 +105,7 @@ export function UploadCvDialog({
     >
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Upload resume</DialogTitle>
+          <DialogTitle>{t("title")}</DialogTitle>
         </DialogHeader>
         <p className="t-body text-muted-foreground">{uploadLabels.fileKindsHint}</p>
         <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-border px-6 py-8 text-center">
@@ -112,7 +116,7 @@ export function UploadCvDialog({
             onClick={() => fileInputRef.current?.click()}
             disabled={submitting}
           >
-            {file ? "Choose a different file" : "Choose file"}
+            {file ? picker("chooseDifferentFile") : picker("chooseFile")}
           </Button>
           {file && <p className="t-caption text-muted-foreground">{file.name}</p>}
         </div>
@@ -121,13 +125,13 @@ export function UploadCvDialog({
           type="file"
           // <input type="file"> has an implicit ARIA role of "button" —
           // distinct label so it doesn't collide with the visible one above.
-          aria-label="Choose resume file"
+          aria-label={picker("fileInputLabel")}
           accept={ACCEPTED_TYPES}
           className="sr-only"
           onChange={handleFileSelected}
         />
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="upload-cv-email">Please share your email address to continue</Label>
+          <Label htmlFor="upload-cv-email">{t("emailLabel")}</Label>
           <Input
             id="upload-cv-email"
             type="email"
@@ -136,12 +140,10 @@ export function UploadCvDialog({
             disabled={submitting}
           />
         </div>
-        <p className="t-caption text-muted-foreground">
-          By sharing your email you agree with our Terms of Use and Privacy Policy.
-        </p>
+        <p className="t-caption text-muted-foreground">{t("consent")}</p>
         {submitting && (
           <p role="status" aria-live="polite" className="t-body text-muted-foreground">
-            Reading your resume — this can take a few seconds…
+            {picker("reading")}
           </p>
         )}
         {error && (
@@ -156,14 +158,14 @@ export function UploadCvDialog({
             onClick={() => onOpenChange(false)}
             disabled={submitting}
           >
-            Cancel
+            {picker("cancel")}
           </Button>
           <Button
             type="button"
             onClick={handleSubmit}
             disabled={!file || !email.trim() || submitting}
           >
-            {submitting ? "Improving your resume…" : "Improve my resume"}
+            {submitting ? t("improving") : t("improve")}
           </Button>
         </DialogFooter>
       </DialogContent>

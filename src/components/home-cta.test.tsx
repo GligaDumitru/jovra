@@ -10,6 +10,10 @@ vi.mock("@/lib/i18n/upload-messages", async () => {
     getImportLabels: vi.fn().mockResolvedValue(TEST_IMPORT_LABELS),
   };
 });
+vi.mock("@/lib/i18n/ui-text", async () => {
+  const { enUiText } = await import("@/lib/test/translations");
+  return { getUiText: vi.fn().mockResolvedValue(enUiText) };
+});
 // Both signed-in and signed-out CTA components transitively import
 // "@/auth" (real next-auth, unimportable outside Next's own bundler, same
 // reasoning as every other test file that touches this chain) via the

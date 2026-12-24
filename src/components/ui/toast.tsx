@@ -4,6 +4,7 @@ import { Toast as ToastPrimitive } from "@base-ui/react/toast";
 import * as React from "react";
 
 import { Button } from "@/components/ui/button";
+import { useAppText } from "@/lib/i18n/app-text";
 import { cn } from "@/lib/utils";
 import {
   CircleCheckIcon,
@@ -128,10 +129,11 @@ function ToastClose({
   render = <Button variant="ghost" size="icon-sm" />,
   ...props
 }: ToastPrimitive.Close.Props) {
+  const t = useAppText("Common");
   return (
     <ToastPrimitive.Close
       data-slot="toast-close"
-      aria-label="Close toast"
+      aria-label={t("closeToast")}
       render={render}
       className={cn(
         "relative shrink-0 text-muted-foreground after:absolute after:-inset-2 after:content-[''] hover:text-foreground",

@@ -43,29 +43,27 @@ const ENGLISH_FRAGMENTS = [
 ];
 
 // The resume document prints in its own language (spec 0013, AC-7), so the
-// preview sheet is checked too. Only the skip link and the mobile tab bar
-// carry data-no-english-skip, until slice 4 translates them.
-const SKIP = "[data-no-english-skip]";
-
+// preview sheet is checked too. Nothing on the page is skipped.
 async function englishOnPage(page: Page) {
-  const texts = await page.evaluate((skip) => {
+  // The static shell holds English text (the skip link, the auth and home
+  // headings) until the reader's locale streams in; wait for that first.
+  await expect(page.locator("a[href='#main-content']")).toHaveText(fr.Common.skipToContent);
+  const texts = await page.evaluate(() => {
     const out: string[] = [document.title];
-    const skipped = (el: Element) => !!el.closest(skip);
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       const parent = node.parentElement;
-      if (!parent || skipped(parent) || parent.closest("script,style,noscript")) continue;
+      if (!parent || parent.closest("script,style,noscript")) continue;
       const style = getComputedStyle(parent);
       const srOnly = parent.closest(".sr-only");
       if (!srOnly && (style.display === "none" || style.visibility === "hidden")) continue;
       out.push(node.textContent ?? "");
     }
     for (const el of document.querySelectorAll("[aria-label],[placeholder]")) {
-      if (skipped(el)) continue;
       out.push(el.getAttribute("aria-label") ?? "", el.getAttribute("placeholder") ?? "");
     }
     return out.map((text) => text.replace(/\s+/g, " ").trim()).filter(Boolean);
-  }, SKIP);
+  });
   // Whole words only, so "Link" does not match inside "LinkedIn".
   return ENGLISH_FRAGMENTS.filter((fragment) => {
     const word = new RegExp(
@@ -184,6 +182,13 @@ const SCREENS = [
   },
   { name: "dashboard", path: () => "/dashboard", ready: "[data-resume-thumbnail]" },
   { name: "onboarding templates", path: () => "/builder/new", ready: "main h1" },
+  { name: "home", path: () => "/", ready: `h1:has-text("${fr.Marketing.headline}")` },
+  { name: "account", path: () => "/account", ready: `h1:has-text("${fr.Account.title}")` },
+  {
+    name: "missing page",
+    path: () => "/no-such-page",
+    ready: `h1:has-text("${fr.Errors.notFoundTitle}")`,
+  },
 ];
 
 for (const screen of SCREENS) {
@@ -207,6 +212,50 @@ for (const screen of SCREENS) {
     expect(overflow).toBeLessThanOrEqual(0);
   });
 }
+
+// Signed out screens (spec 0013, slice 4): the home page, its upload dialog
+// and the auth pages, each checked once its French heading has streamed in.
+const SIGNED_OUT_SCREENS = [
+  { name: "home", path: "/", heading: fr.Marketing.headline },
+  { name: "login", path: "/login", heading: fr.Auth.signInTitle },
+  { name: "register", path: "/register", heading: fr.Auth.createAccountTitle },
+  { name: "forgot password", path: "/forgot-password", heading: fr.Auth.resetPasswordTitle },
+];
+
+test.describe("signed out", () => {
+  test.beforeEach(async ({ page, baseURL }) => {
+    await page.context().clearCookies();
+    await page.context().addCookies([{ name: "locale", value: "fr", url: baseURL! }]);
+  });
+
+  for (const screen of SIGNED_OUT_SCREENS) {
+    // covers: spec 0013 AC-12
+    test(`${screen.name} shows no English in French`, async ({ page }) => {
+      await page.goto(screen.path);
+      await expect(page.getByRole("heading", { level: 1, name: screen.heading })).toBeVisible();
+      await expect(page.locator("html")).toHaveAttribute("lang", "fr");
+      expect(await englishOnPage(page)).toEqual([]);
+    });
+
+    test(`${screen.name} does not scroll sideways at 375px in French`, async ({ page }) => {
+      await page.setViewportSize({ width: 375, height: 800 });
+      await page.goto(screen.path);
+      await expect(page.getByRole("heading", { level: 1, name: screen.heading })).toBeVisible();
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      );
+      expect(overflow).toBeLessThanOrEqual(0);
+    });
+  }
+
+  // covers: spec 0013 AC-12
+  test("the home upload dialog shows no English in French", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: fr.Marketing.uploadMyCv }).click();
+    await expect(page.getByRole("dialog", { name: fr.Marketing.upload.title })).toBeVisible();
+    expect(await englishOnPage(page)).toEqual([]);
+  });
+});
 
 // covers: spec 0013 AC-12
 test("the dashboard import dialog shows no English in French", async ({ page }) => {

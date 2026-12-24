@@ -7,7 +7,11 @@ import { AuthFormSkeleton } from "@/components/auth/auth-form-skeleton";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { LoginLinkForm } from "@/components/auth/login-link-form";
 
-export const metadata: Metadata = { title: "Sign in" };
+// The tab title in the UI locale (spec 0013).
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("Metadata");
+  return { title: t("signIn") };
+}
 
 // Where an emailed magic link now lands. The link used to point at a
 // Route Handler that signed the visitor in on GET; see login-link-form

@@ -7,7 +7,11 @@ import { AuthFormSkeleton } from "@/components/auth/auth-form-skeleton";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { VerifyEmailForm } from "@/components/auth/verify-email-form";
 
-export const metadata: Metadata = { title: "Confirm your email" };
+// The tab title in the UI locale (spec 0013).
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("Metadata");
+  return { title: t("verifyEmail") };
+}
 
 // Where an emailed verification link lands. Opening it changes nothing; see
 // verify-email-form for why the extra click is worth it.

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
@@ -20,10 +21,11 @@ import {
   defaultTextSettings,
 } from "@/lib/validations/resume";
 
-export const metadata: Metadata = {
-  title: "Builder",
-  robots: { index: false },
-};
+// The tab title in the UI locale (spec 0013).
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("Metadata");
+  return { title: t("builder"), robots: { index: false } };
+}
 
 // The resume read depends on the session/anon cookie, so it's isolated in
 // its own Suspense boundary — that's the only part of this route that can't

@@ -5,7 +5,15 @@
     "description": "Jovra te ayuda a crear un currículum, una carta de presentación y una historia profesional de la que te sientas orgulloso — vista previa en vivo mientras escribes, y una exportación real a PDF, no una vista previa bloqueada.",
     "trustLine": "Gratis para siempre · Sin tarjeta de crédito · No se requiere cuenta para empezar",
     "previewExperience": "Experiencia",
-    "previewSkills": "Habilidades"
+    "previewSkills": "Habilidades",
+    "uploadMyCv": "Subir mi CV",
+    "upload": {
+      "title": "Subir currículum",
+      "emailLabel": "Comparte tu correo para continuar",
+      "consent": "Al compartir tu correo aceptas nuestros Términos de uso y nuestra Política de privacidad.",
+      "improving": "Mejorando tu currículum…",
+      "improve": "Mejorar mi currículum"
+    }
   },
   "Header": {
     "account": "Cuenta",
@@ -18,7 +26,8 @@
     "theme": "Tema",
     "themeSystem": "Igual que el sistema",
     "themeLight": "Claro",
-    "themeDark": "Oscuro"
+    "themeDark": "Oscuro",
+    "toggleTheme": "Cambiar tema"
   },
   "Auth": {
     "signInTitle": "Iniciar sesión",
@@ -598,6 +607,51 @@
   "Metadata": {
     "coverLetter": "Carta de presentación",
     "dashboard": "Mis currículums",
-    "createResume": "Crea tu currículum"
+    "createResume": "Crea tu currículum",
+    "siteDescription": "Crea un currículum, una carta de presentación y una trayectoria profesional que valga la pena compartir.",
+    "account": "Cuenta",
+    "builder": "Editor",
+    "forgotPassword": "Contraseña olvidada",
+    "linkAccount": "Vincula tu cuenta",
+    "signIn": "Iniciar sesión",
+    "register": "Registrarse",
+    "resetPassword": "Restablecer contraseña",
+    "verifyEmail": "Confirma tu correo",
+    "shareNotFound": "Currículum no encontrado",
+    "shareDescription": "Mira el currículum de {name} en Jovra."
+  },
+  "Account": {
+    "title": "Tu cuenta",
+    "email": "Correo",
+    "verified": "Verificado",
+    "yes": "Sí",
+    "no": "No",
+    "nameLabel": "Nombre",
+    "save": "Guardar",
+    "saving": "Guardando…",
+    "saved": "Guardado."
+  },
+  "Errors": {
+    "title": "Algo salió mal",
+    "description": "Se produjo un error inesperado. Puedes intentarlo de nuevo o volver al inicio.",
+    "globalDescription": "Se produjo un error inesperado al cargar Jovra.",
+    "tryAgain": "Intentar de nuevo",
+    "backHome": "Volver al inicio",
+    "notFoundTitle": "Esta página no ha pasado el corte",
+    "notFoundDescription": "La página que buscas no existe o puede que se haya movido.",
+    "docxNoResume": "Todavía no hay ningún currículum que exportar",
+    "docxUnsupported": "La exportación a DOCX todavía no está disponible para esta plantilla."
+  },
+  "Common": {
+    "skipToContent": "Ir al contenido",
+    "close": "Cerrar",
+    "closeToast": "Cerrar aviso",
+    "loading": "Cargando",
+    "primaryNav": "Principal",
+    "resumes": "Currículums",
+    "createNewResume": "Crear un currículum nuevo"
+  },
+  "Share": {
+    "madeWith": "Hecho con"
   }
 }
