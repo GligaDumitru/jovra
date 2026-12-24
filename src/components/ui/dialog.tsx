@@ -6,8 +6,14 @@ import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { sheetContentClassName } from "@/components/ui/sheet";
 import { useIsMobile } from "@/lib/hooks/use-is-mobile";
+import { useAppText } from "@/lib/i18n/app-text";
 import { cn } from "@/lib/utils";
 import { XIcon } from "lucide-react";
+
+// The shared "Close" word, in the UI locale (spec 0013).
+function CloseLabel() {
+  return useAppText("Common")("close");
+}
 
 function Dialog({ ...props }: DialogPrimitive.Root.Props) {
   return <DialogPrimitive.Root data-slot="dialog" {...props} />;
@@ -84,7 +90,9 @@ function DialogContent({
             render={<Button variant="ghost" className="absolute top-2 right-2" size="icon-sm" />}
           >
             <XIcon aria-hidden="true" />
-            <span className="sr-only">Close</span>
+            <span className="sr-only">
+              <CloseLabel />
+            </span>
           </DialogPrimitive.Close>
         )}
       </DialogPrimitive.Popup>
@@ -117,7 +125,9 @@ function DialogFooter({
     >
       {children}
       {showCloseButton && (
-        <DialogPrimitive.Close render={<Button variant="outline" />}>Close</DialogPrimitive.Close>
+        <DialogPrimitive.Close render={<Button variant="outline" />}>
+          <CloseLabel />
+        </DialogPrimitive.Close>
       )}
     </div>
   );

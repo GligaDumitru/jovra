@@ -8,7 +8,11 @@ import { AuthShell } from "@/components/auth/auth-shell";
 import { LinkAccountForm } from "@/components/auth/link-account-form";
 import { getPendingGithubLink } from "@/lib/auth/service";
 
-export const metadata: Metadata = { title: "Link your account" };
+// The tab title in the UI locale (spec 0013).
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("Metadata");
+  return { title: t("linkAccount") };
+}
 
 type LinkAccountSearchParams = Promise<{ email?: string }>;
 

@@ -13,7 +13,7 @@ describe("ThemeToggle", () => {
   it("toggles from light to dark on click", async () => {
     const setTheme = vi.fn();
     vi.mocked(useTheme).mockReturnValue({ resolvedTheme: "light", setTheme } as never);
-    render(<ThemeToggle />);
+    render(<ThemeToggle label="Toggle theme" />);
     await userEvent.click(screen.getByRole("button", { name: "Toggle theme" }));
     expect(setTheme).toHaveBeenCalledWith("dark");
   });
@@ -21,7 +21,7 @@ describe("ThemeToggle", () => {
   it("toggles from dark to light on click", async () => {
     const setTheme = vi.fn();
     vi.mocked(useTheme).mockReturnValue({ resolvedTheme: "dark", setTheme } as never);
-    render(<ThemeToggle />);
+    render(<ThemeToggle label="Toggle theme" />);
     await userEvent.click(screen.getByRole("button", { name: "Toggle theme" }));
     expect(setTheme).toHaveBeenCalledWith("light");
   });

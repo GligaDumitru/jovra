@@ -6,7 +6,11 @@ import { AuthFormSkeleton } from "@/components/auth/auth-form-skeleton";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { LoginWizard } from "@/components/auth/login-wizard";
 
-export const metadata: Metadata = { title: "Sign in" };
+// The tab title in the UI locale (spec 0013).
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("Metadata");
+  return { title: t("signIn") };
+}
 
 type LoginSearchParams = Promise<{
   registered?: string;
@@ -21,7 +25,7 @@ type LoginSearchParams = Promise<{
 export default function LoginPage({ searchParams }: { searchParams: LoginSearchParams }) {
   return (
     <AuthShell>
-      <Suspense fallback={<AuthFormSkeleton fields={1} title="Sign in" />}>
+      <Suspense fallback={<AuthFormSkeleton fields={1} titleKey="signInTitle" />}>
         <LoginBody searchParams={searchParams} />
       </Suspense>
     </AuthShell>

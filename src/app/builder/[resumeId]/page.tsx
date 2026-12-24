@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
@@ -15,10 +16,11 @@ import {
   defaultTextSettings,
 } from "@/lib/validations/resume";
 
-export const metadata: Metadata = {
-  title: "Builder",
-  robots: { index: false },
-};
+// The tab title in the UI locale (spec 0013).
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("Metadata");
+  return { title: t("builder"), robots: { index: false } };
+}
 
 // Every save action is scoped to this exact resumeId, never an ambiguous
 // "whichever resume matches this user" — getActiveResume checks ownership

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -25,18 +26,23 @@ export async function generateMetadata({
   const resume = await loadSharedResume(shareId);
 
   if (!resume) {
-    return { title: "Resume not found" };
+    return { title: (await getTranslations("Metadata"))("shareNotFound") };
   }
 
-  const name = resume.personalDetails.fullName || "Resume";
   // The social image's alt text is document text, in the resume's own
   // language (spec 0013, AC-7). Set here because only the page can read the
   // row; page metadata wins over the opengraph-image file's own tags.
-  const { messages } = await getDocumentText(resume.documentLanguage ?? DEFAULT_LOCALE);
+  // The description is for link previews too, so it follows the same language.
+  const language = resume.documentLanguage ?? DEFAULT_LOCALE;
+  const [{ messages }, t] = await Promise.all([
+    getDocumentText(language),
+    getTranslations({ locale: language, namespace: "Metadata" }),
+  ]);
+  const name = resume.personalDetails.fullName || messages.defaultName;
 
   return {
     title: name,
-    description: resume.personalDetails.headline || `View ${name}'s resume on Jovra.`,
+    description: resume.personalDetails.headline || t("shareDescription", { name }),
     openGraph: {
       images: [{ url: `/r/${shareId}/opengraph-image`, ...size, alt: messages.defaultName }],
     },
@@ -57,7 +63,11 @@ export default function SharedResumePage({ params }: { params: ShareParams }) {
 
 async function SharedResumeContent({ params }: { params: ShareParams }) {
   const { shareId } = await params;
-  const [resume, uiText] = await Promise.all([loadSharedResume(shareId), getUiText(["Builder"])]);
+  const [resume, uiText, t] = await Promise.all([
+    loadSharedResume(shareId),
+    getUiText(["Builder"]),
+    getTranslations("Share"),
+  ]);
 
   if (!resume) {
     notFound();
@@ -73,7 +83,7 @@ async function SharedResumeContent({ params }: { params: ShareParams }) {
         <SharedResumeViewer {...resume} documentLanguage={language} documentMessages={messages} />
       </UiTextProvider>
       <p className="t-label text-muted-foreground">
-        Made with{" "}
+        {t("madeWith")}{" "}
         <Link href="/" className="underline underline-offset-4 hover:text-foreground">
           Jovra
         </Link>

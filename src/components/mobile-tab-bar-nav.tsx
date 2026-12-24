@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { createResumeAction } from "@/app/actions/resume";
+import { useAppText } from "@/lib/i18n/app-text";
 import { cn } from "@/lib/utils";
 
 // The bar itself. mobile-tab-bar.tsx decides whether this renders at all;
@@ -13,15 +14,13 @@ import { cn } from "@/lib/utils";
 // reference — only reaches the browser on a route that shows it.
 //
 // "+ New" calls the same createResumeAction() dashboard-shell.tsx's own
-// button does.
-//
-// English-only for now — wiring translated labels through here means
-// making the root layout async to resolve them server-side, a bigger lift
-// than this component's scope. A real gap, not an oversight.
+// button does. Its labels come from the shared app text (app-text.tsx).
 export function MobileTabBarNav() {
   const pathname = usePathname();
   const router = useRouter();
   const [creating, setCreating] = useState(false);
+  const common = useAppText("Common");
+  const header = useAppText("Header");
 
   async function handleCreate() {
     setCreating(true);
@@ -33,11 +32,8 @@ export function MobileTabBarNav() {
   }
 
   return (
-    // Still English until spec 0013 slice 4; the French e2e walk skips it
-    // until then. Remove data-no-english-skip when this text is translated.
     <nav
-      data-no-english-skip=""
-      aria-label="Primary"
+      aria-label={common("primaryNav")}
       className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-around border-t bg-background pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:hidden"
     >
       <Link
@@ -48,7 +44,7 @@ export function MobileTabBarNav() {
         )}
       >
         <FileTextIcon className="size-5" aria-hidden="true" />
-        Resumes
+        {common("resumes")}
       </Link>
       <button
         type="button"
@@ -57,7 +53,7 @@ export function MobileTabBarNav() {
         // Distinct from dashboard-shell.tsx's own "New resume" button (still
         // in the DOM below lg, just CSS-hidden) — same accessible name would
         // be indistinguishable to a screen reader.
-        aria-label="Create new resume"
+        aria-label={common("createNewResume")}
         // size-11 (44px), not the previous size-12 (48px) — matches
         // Button's own icon-lg token exactly rather than a second,
         // unexplained one-off value; see ai-tools-fab.tsx for the other
@@ -74,7 +70,7 @@ export function MobileTabBarNav() {
         )}
       >
         <UserIcon className="size-5" aria-hidden="true" />
-        Account
+        {header("account")}
       </Link>
     </nav>
   );

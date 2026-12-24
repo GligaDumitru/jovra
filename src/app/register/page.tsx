@@ -7,12 +7,16 @@ import { AuthFormSkeleton } from "@/components/auth/auth-form-skeleton";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { RegisterForm } from "@/components/auth/register-form";
 
-export const metadata: Metadata = { title: "Register" };
+// The tab title in the UI locale (spec 0013).
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("Metadata");
+  return { title: t("register") };
+}
 
 export default function RegisterPage() {
   return (
     <AuthShell>
-      <Suspense fallback={<AuthFormSkeleton fields={3} title="Create your account" />}>
+      <Suspense fallback={<AuthFormSkeleton fields={3} titleKey="createAccountTitle" />}>
         <RegisterBody />
       </Suspense>
     </AuthShell>

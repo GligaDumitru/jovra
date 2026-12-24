@@ -40,6 +40,8 @@ const ALLOWED_LITERALS = new Set([
   "PDF",
   "DOCX",
   "ATS",
+  // The root layout's title template: the brand stays as is (AC-9).
+  "%s | Jovra",
   // Text editor toolbar glyphs (bold, italic, underline, strike, text color);
   // each button's translated aria-label carries its meaning.
   "B",
@@ -52,35 +54,7 @@ const ALLOWED_LITERALS = new Set([
 
 // Files not converted yet. Each slice of spec 0013 removes the files it
 // converts; the list only shrinks and is empty when the spec is done.
-const PENDING_FILES = new Set<string>([
-  "src/app/account/page.tsx",
-  "src/app/api/resumes/export-docx/route.ts",
-  "src/app/builder/[resumeId]/page.tsx",
-  "src/app/builder/page.tsx",
-  "src/app/error.tsx",
-  "src/app/forgot-password/page.tsx",
-  "src/app/global-error.tsx",
-  "src/app/layout.tsx",
-  "src/app/link-account/page.tsx",
-  "src/app/login-link/page.tsx",
-  "src/app/login/page.tsx",
-  "src/app/not-found.tsx",
-  "src/app/opengraph-image.tsx",
-  "src/app/page.tsx",
-  "src/app/r/[shareId]/page.tsx",
-  "src/app/register/page.tsx",
-  "src/app/reset-password/page.tsx",
-  "src/app/verify-email/page.tsx",
-  "src/components/marketing/home-signed-in-cta.tsx",
-  "src/components/marketing/home-signed-out-cta.tsx",
-  "src/components/marketing/upload-cv-dialog.tsx",
-  "src/components/mobile-tab-bar-nav.tsx",
-  "src/components/theme-toggle.tsx",
-  "src/components/ui/dialog.tsx",
-  "src/components/ui/loading.tsx",
-  "src/components/ui/sheet.tsx",
-  "src/components/ui/toast.tsx",
-]);
+const PENDING_FILES = new Set<string>([]);
 
 const READ_PROPS = new Set([
   "aria-label",

@@ -47,10 +47,12 @@ const SAME_AS_ENGLISH = new Set<string>([
     "Templates.filters.docx",
   ].flatMap((key) => ["es", "fr", "ro"].map((locale) => `${locale}:${key}`)),
   ...["Templates.names.numeral"].map((key) => `es:${key}`),
-  // Spanish words spelled like the English ones (Formal).
-  ...["Builder.coverLetterPage.tones.formal", "Builder.coverLetterPage.templates.formal"].map(
-    (key) => `es:${key}`,
-  ),
+  // Spanish words spelled like the English ones (Formal, No).
+  ...[
+    "Builder.coverLetterPage.tones.formal",
+    "Builder.coverLetterPage.templates.formal",
+    "Account.no",
+  ].map((key) => `es:${key}`),
   // French words spelled like the English ones (Description, Photo, Impact).
   ...[
     "Builder.form.description",

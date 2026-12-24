@@ -6,12 +6,16 @@ import { AuthFormSkeleton } from "@/components/auth/auth-form-skeleton";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { ForgotPasswordForm } from "@/components/auth/forgot-password-form";
 
-export const metadata: Metadata = { title: "Forgot password" };
+// The tab title in the UI locale (spec 0013).
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("Metadata");
+  return { title: t("forgotPassword") };
+}
 
 export default function ForgotPasswordPage() {
   return (
     <AuthShell>
-      <Suspense fallback={<AuthFormSkeleton fields={1} title="Reset your password" />}>
+      <Suspense fallback={<AuthFormSkeleton fields={1} titleKey="resetPasswordTitle" />}>
         <ForgotPasswordBody />
       </Suspense>
     </AuthShell>

@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import { NextResponse } from "next/server";
 
 import { renderResumeDocx } from "@/lib/docx/render-docx";
@@ -24,7 +25,10 @@ export async function GET(request: Request) {
         return {
           ok: false,
           refund: false,
-          response: NextResponse.json({ error: "No resume to export yet" }, { status: 404 }),
+          response: NextResponse.json(
+            { error: (await getTranslations("Errors"))("docxNoResume") },
+            { status: 404 },
+          ),
         };
       }
       const templateId: TemplateId = resume.templateId ?? "minimal";
@@ -34,7 +38,7 @@ export async function GET(request: Request) {
           ok: false,
           refund: true,
           response: NextResponse.json(
-            { error: "DOCX export isn't available for this template yet." },
+            { error: (await getTranslations("Errors"))("docxUnsupported") },
             { status: 404 },
           ),
         };

@@ -6,6 +6,7 @@ import { useState } from "react";
 import { createResumeAction } from "@/app/actions/resume";
 import { ImportResumeDialog } from "@/components/dashboard/import-resume-dialog";
 import { Button } from "@/components/ui/button";
+import { useUiText } from "@/lib/i18n/ui-text-context";
 import type { ImportLabels, UploadLabels } from "@/lib/validations/upload";
 
 // Same visual pair as HomeSignedOutCta ("show those 2 buttons as the
@@ -28,6 +29,9 @@ export function HomeSignedInCta({
   const [creating, setCreating] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const header = useUiText("Header");
+  const marketing = useUiText("Marketing");
+  const dashboard = useUiText("Dashboard");
 
   async function handleCreate() {
     setCreating(true);
@@ -50,10 +54,10 @@ export function HomeSignedInCta({
     <div className="flex flex-col gap-2">
       <div className="flex gap-3">
         <Button type="button" onClick={handleCreate} disabled={creating}>
-          {creating ? "Creating…" : "Create my resume"}
+          {creating ? dashboard("creatingResume") : header("createMyResume")}
         </Button>
         <Button type="button" variant="secondary" onClick={() => setImportOpen(true)}>
-          Upload my CV
+          {marketing("uploadMyCv")}
         </Button>
       </div>
       {error && (

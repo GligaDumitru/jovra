@@ -5,7 +5,15 @@
     "description": "Jovra te ajută să creezi un CV, o scrisoare de intenție și o poveste de carieră de care să fii mândru — previzualizare live pe măsură ce scrii, și un export PDF real, nu o previzualizare blocată.",
     "trustLine": "Gratuit pentru totdeauna · Fără card bancar · Nu este necesar niciun cont pentru a începe",
     "previewExperience": "Experiență",
-    "previewSkills": "Aptitudini"
+    "previewSkills": "Aptitudini",
+    "uploadMyCv": "Încarcă-mi CV-ul",
+    "upload": {
+      "title": "Încarcă un CV",
+      "emailLabel": "Lasă-ne adresa de e-mail ca să continui",
+      "consent": "Dacă îți lași e-mailul, ești de acord cu Termenii de utilizare și Politica de confidențialitate.",
+      "improving": "Îți îmbunătățim CV-ul…",
+      "improve": "Îmbunătățește-mi CV-ul"
+    }
   },
   "Header": {
     "account": "Cont",
@@ -18,7 +26,8 @@
     "theme": "Temă",
     "themeSystem": "Ca sistemul",
     "themeLight": "Deschisă",
-    "themeDark": "Întunecată"
+    "themeDark": "Întunecată",
+    "toggleTheme": "Schimbă tema"
   },
   "Auth": {
     "signInTitle": "Autentificare",
@@ -598,6 +607,51 @@
   "Metadata": {
     "coverLetter": "Scrisoare de intenție",
     "dashboard": "CV-urile mele",
-    "createResume": "Creează-ți CV-ul"
+    "createResume": "Creează-ți CV-ul",
+    "siteDescription": "Creează un CV, o scrisoare de intenție și o poveste profesională care merită împărtășite.",
+    "account": "Cont",
+    "builder": "Editor",
+    "forgotPassword": "Parolă uitată",
+    "linkAccount": "Asociază-ți contul",
+    "signIn": "Autentificare",
+    "register": "Înregistrare",
+    "resetPassword": "Resetează parola",
+    "verifyEmail": "Confirmă-ți e-mailul",
+    "shareNotFound": "CV-ul nu a fost găsit",
+    "shareDescription": "Vezi CV-ul lui {name} pe Jovra."
+  },
+  "Account": {
+    "title": "Contul tău",
+    "email": "E-mail",
+    "verified": "Verificat",
+    "yes": "Da",
+    "no": "Nu",
+    "nameLabel": "Nume",
+    "save": "Salvează",
+    "saving": "Se salvează…",
+    "saved": "Salvat."
+  },
+  "Errors": {
+    "title": "Ceva nu a mers bine",
+    "description": "A apărut o eroare neașteptată. Poți încerca din nou sau te poți întoarce la pagina principală.",
+    "globalDescription": "A apărut o eroare neașteptată la încărcarea Jovra.",
+    "tryAgain": "Încearcă din nou",
+    "backHome": "Înapoi la pagina principală",
+    "notFoundTitle": "Pagina asta nu a trecut selecția",
+    "notFoundDescription": "Pagina pe care o cauți nu există sau a fost mutată.",
+    "docxNoResume": "Încă nu există niciun CV de exportat",
+    "docxUnsupported": "Exportul DOCX nu este încă disponibil pentru acest șablon."
+  },
+  "Common": {
+    "skipToContent": "Sari la conținut",
+    "close": "Închide",
+    "closeToast": "Închide notificarea",
+    "loading": "Se încarcă",
+    "primaryNav": "Navigare principală",
+    "resumes": "CV-uri",
+    "createNewResume": "Creează un CV nou"
+  },
+  "Share": {
+    "madeWith": "Realizat cu"
   }
 }

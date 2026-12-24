@@ -64,3 +64,21 @@ vi.mock("@/lib/i18n/ui-text-context", async (importOriginal) => {
     },
   };
 });
+
+// Same English fallback for useAppText (src/lib/i18n/app-text.tsx), the
+// shared text of dialogs, toasts and the error pages, when a test mounts no
+// <AppTextProvider>.
+vi.mock("@/lib/i18n/app-text", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/i18n/app-text")>();
+  const { useContext, useMemo } = await import("react");
+  const { AppTextContext } = await import("@/lib/i18n/app-text-store");
+  const { makeUiText } = await import("@/lib/i18n/ui-text-context");
+  const { enUiText } = await import("@/lib/test/translations");
+  return {
+    ...actual,
+    useAppText: (namespace: string) => {
+      const value = useContext(AppTextContext) ?? enUiText;
+      return useMemo(() => makeUiText(value, namespace), [value, namespace]);
+    },
+  };
+});
