@@ -120,7 +120,36 @@
     "restoring": "Restoring…",
     "restore": "Restore",
     "emptyHeadline": "No resumes yet",
-    "emptyDescription": "Create your first resume to get started, or import one you already have."
+    "emptyDescription": "Create your first resume to get started, or import one you already have.",
+    "import": {
+      "title": "Import resume",
+      "description": "Upload a resume PDF or DOCX from anywhere — any template, any site — and we'll pull the content into a new, fully editable resume here.",
+      "chooseFile": "Choose file",
+      "chooseDifferentFile": "Choose a different file",
+      "fileInputLabel": "Choose resume file",
+      "reading": "Reading your resume — this can take a few seconds…",
+      "cancel": "Cancel",
+      "importing": "Importing…",
+      "import": "Import"
+    }
+  },
+  "Onboarding": {
+    "templateTitle": "Select a template",
+    "templateDescription": "Pick a starting point — you can change it anytime once you're in the builder.",
+    "socialTitle": "Connect your social profile",
+    "socialDescription": "Prefill your resume with data from your social profile.",
+    "continueWithGithub": "Continue with GitHub",
+    "nameTitle": "Add your name",
+    "nameDescription": "You made a great template selection! Now let's add your name to it.",
+    "firstName": "First Name",
+    "lastName": "Last Name",
+    "contactTitle": "Supply contact information",
+    "contactDescription": "It's important to let employers know how to contact you. Enter your email address below.",
+    "email": "Email",
+    "back": "Back",
+    "skip": "Skip",
+    "continue": "Continue",
+    "creating": "Creating your resume…"
   },
   "Builder": {
     "myResumes": "My resumes",
@@ -139,6 +168,26 @@
     "expandAll": "Expand all",
     "collapseAll": "Collapse all",
     "coverLetter": "Cover letter",
+    "coverLetterPage": {
+      "backToResume": "Back to resume",
+      "jobDescriptionLabel": "Generate from a job description",
+      "jobDescriptionPlaceholder": "Paste the job description here…",
+      "generate": "Generate draft",
+      "generating": "Generating…",
+      "regenerate": "Regenerate",
+      "regenerating": "Regenerating…",
+      "wordCount": "{count, plural, one {# word} other {# words}}",
+      "tones": {
+        "direct": "Direct",
+        "warm": "Warm",
+        "formal": "Formal",
+        "brief": "Brief"
+      },
+      "templates": {
+        "formal": "Formal",
+        "modern": "Modern"
+      }
+    },
     "personalDetailsTitle": "Personal details",
     "personalDetailsDescription": "How employers reach you and the first impression your resume makes.",
     "linksTitle": "Links",
@@ -205,13 +254,13 @@
       "code": "Code"
     },
     "level": {
-      "ariaLabel": "{name} level",
-      "none": "No level",
       "1": "Novice",
       "2": "Beginner",
       "3": "Skillful",
       "4": "Experienced",
-      "5": "Expert"
+      "5": "Expert",
+      "ariaLabel": "{name} level",
+      "none": "No level"
     },
     "employment": {
       "removed": "Position removed.",
@@ -545,5 +594,10 @@
     "present": "Present",
     "proficiency": "Proficiency: {level} of 5",
     "coverLetterEmpty": "Your cover letter will appear here."
+  },
+  "Metadata": {
+    "coverLetter": "Cover letter",
+    "dashboard": "My resumes",
+    "createResume": "Create your resume"
   }
 }

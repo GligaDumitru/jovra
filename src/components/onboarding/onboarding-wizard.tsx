@@ -127,6 +127,7 @@ function TemplateStep({
   value: TemplateId | null;
   onSelect: (id: TemplateId) => void;
 }) {
+  const t = useUiText("Onboarding");
   const tt = useUiText("Templates");
   const sample = useSampleDocumentText();
   const [filter, setFilter] = useState<TemplateFilter>("all");
@@ -135,10 +136,8 @@ function TemplateStep({
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="t-h2">Select a template</h1>
-        <p className="t-body text-muted-foreground">
-          Pick a starting point — you can change it anytime once you&apos;re in the builder.
-        </p>
+        <h1 className="t-h2">{t("templateTitle")}</h1>
+        <p className="t-body text-muted-foreground">{t("templateDescription")}</p>
       </div>
       <div className="flex flex-wrap gap-1">
         {TEMPLATE_FILTERS.map((option) => (
@@ -210,27 +209,26 @@ function SocialStep({
   onBack: () => void;
   onSkip: () => void;
 }) {
+  const t = useUiText("Onboarding");
   const redirectTo = `/builder/new?step=name&template=${templateId}`;
 
   return (
     <div className="flex flex-col items-start gap-4">
       <div>
-        <h1 className="t-h2">Connect your social profile</h1>
-        <p className="t-body text-muted-foreground">
-          Prefill your resume with data from your social profile.
-        </p>
+        <h1 className="t-h2">{t("socialTitle")}</h1>
+        <p className="t-body text-muted-foreground">{t("socialDescription")}</p>
       </div>
       <form action={githubSignInAction.bind(null, redirectTo)}>
         <Button type="submit" variant="outline">
-          Continue with GitHub
+          {t("continueWithGithub")}
         </Button>
       </form>
       <div className="mt-4 flex gap-2">
         <Button type="button" variant="ghost" onClick={onBack}>
-          Back
+          {t("back")}
         </Button>
         <Button type="button" variant="ghost" onClick={onSkip}>
-          Skip
+          {t("skip")}
         </Button>
       </div>
     </div>
@@ -252,6 +250,7 @@ function NameStep({
   onBack: () => void;
   onContinue: () => void;
 }) {
+  const t = useUiText("Onboarding");
   return (
     <form
       onSubmit={(event) => {
@@ -261,13 +260,11 @@ function NameStep({
       className="flex w-full max-w-sm flex-col gap-4"
     >
       <div>
-        <h1 className="t-h2">Add your name</h1>
-        <p className="t-body text-muted-foreground">
-          You made a great template selection! Now let&apos;s add your name to it.
-        </p>
+        <h1 className="t-h2">{t("nameTitle")}</h1>
+        <p className="t-body text-muted-foreground">{t("nameDescription")}</p>
       </div>
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="onboarding-first-name">First Name</Label>
+        <Label htmlFor="onboarding-first-name">{t("firstName")}</Label>
         <Input
           id="onboarding-first-name"
           value={firstName}
@@ -276,7 +273,7 @@ function NameStep({
         />
       </div>
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="onboarding-last-name">Last Name</Label>
+        <Label htmlFor="onboarding-last-name">{t("lastName")}</Label>
         <Input
           id="onboarding-last-name"
           value={lastName}
@@ -285,10 +282,10 @@ function NameStep({
       </div>
       <div className="flex gap-2">
         <Button type="button" variant="ghost" onClick={onBack}>
-          Back
+          {t("back")}
         </Button>
         <Button type="submit" disabled={!firstName.trim()}>
-          Continue
+          {t("continue")}
         </Button>
       </div>
     </form>
@@ -308,6 +305,7 @@ function ContactStep({
   signedInEmail: string | null;
   onBack: () => void;
 }) {
+  const t = useUiText("Onboarding");
   const router = useRouter();
   const [email, setEmail] = useState(signedInEmail ?? "");
   const [submitting, setSubmitting] = useState(false);
@@ -345,14 +343,11 @@ function ContactStep({
       className="flex w-full max-w-sm flex-col gap-4"
     >
       <div>
-        <h1 className="t-h2">Supply contact information</h1>
-        <p className="t-body text-muted-foreground">
-          It&apos;s important to let employers know how to contact you. Enter your email address
-          below.
-        </p>
+        <h1 className="t-h2">{t("contactTitle")}</h1>
+        <p className="t-body text-muted-foreground">{t("contactDescription")}</p>
       </div>
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="onboarding-email">Email</Label>
+        <Label htmlFor="onboarding-email">{t("email")}</Label>
         <Input
           id="onboarding-email"
           type="email"
@@ -369,10 +364,10 @@ function ContactStep({
       )}
       <div className="flex gap-2">
         <Button type="button" variant="ghost" onClick={onBack} disabled={submitting}>
-          Back
+          {t("back")}
         </Button>
         <Button type="submit" disabled={submitting || !email.trim()}>
-          {submitting ? "Creating your resume…" : "Continue"}
+          {submitting ? t("creating") : t("continue")}
         </Button>
       </div>
     </form>

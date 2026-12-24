@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 
 import { OnboardingWizard } from "@/components/onboarding/onboarding-wizard";
@@ -8,9 +9,11 @@ import { getUiText } from "@/lib/i18n/ui-text";
 import { UiTextProvider } from "@/lib/i18n/ui-text-context";
 import { TEMPLATE_IDS, type TemplateId } from "@/lib/validations/resume";
 
-export const metadata: Metadata = {
-  title: "Create your resume",
-};
+// The tab title in the UI locale (spec 0013).
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("Metadata");
+  return { title: t("createResume") };
+}
 
 type OnboardingSearchParams = Promise<{ step?: string; template?: string }>;
 
@@ -29,7 +32,7 @@ async function OnboardingData({ searchParams }: { searchParams: OnboardingSearch
   const [session, params, uiText] = await Promise.all([
     getSession(),
     searchParams,
-    getUiText(["Builder", "Templates", "ResumeDocument"]),
+    getUiText(["Builder", "Templates", "ResumeDocument", "Onboarding"]),
   ]);
 
   const initialTemplate = TEMPLATE_IDS.includes(params.template as TemplateId)

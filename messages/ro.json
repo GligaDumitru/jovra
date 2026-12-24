@@ -120,7 +120,36 @@
     "restoring": "Se restaurează…",
     "restore": "Restaurează",
     "emptyHeadline": "Niciun CV încă",
-    "emptyDescription": "Creează primul tău CV pentru a începe, sau importă unul pe care îl ai deja."
+    "emptyDescription": "Creează primul tău CV pentru a începe, sau importă unul pe care îl ai deja.",
+    "import": {
+      "title": "Importă un CV",
+      "description": "Încarcă un CV PDF sau DOCX de oriunde (orice șablon, orice site), iar noi îi preluăm conținutul într-un CV nou, complet editabil.",
+      "chooseFile": "Alege fișierul",
+      "chooseDifferentFile": "Alege alt fișier",
+      "fileInputLabel": "Alege fișierul CV-ului",
+      "reading": "Citim CV-ul tău, poate dura câteva secunde…",
+      "cancel": "Anulează",
+      "importing": "Se importă…",
+      "import": "Importă"
+    }
+  },
+  "Onboarding": {
+    "templateTitle": "Alege un șablon",
+    "templateDescription": "Alege un punct de plecare; îl poți schimba oricând în editor.",
+    "socialTitle": "Conectează-ți profilul social",
+    "socialDescription": "Precompletează-ți CV-ul cu datele din profilul tău social.",
+    "continueWithGithub": "Continuă cu GitHub",
+    "nameTitle": "Adaugă-ți numele",
+    "nameDescription": "Ai ales un șablon foarte bun! Acum să adăugăm numele tău.",
+    "firstName": "Prenume",
+    "lastName": "Nume",
+    "contactTitle": "Adaugă datele de contact",
+    "contactDescription": "E important ca angajatorii să știe cum te pot contacta. Introdu adresa ta de e-mail mai jos.",
+    "email": "E-mail",
+    "back": "Înapoi",
+    "skip": "Omite",
+    "continue": "Continuă",
+    "creating": "Se creează CV-ul tău…"
   },
   "Builder": {
     "myResumes": "CV-urile mele",
@@ -139,6 +168,26 @@
     "expandAll": "Extinde tot",
     "collapseAll": "Restrânge tot",
     "coverLetter": "Scrisoare de intenție",
+    "coverLetterPage": {
+      "backToResume": "Înapoi la CV",
+      "jobDescriptionLabel": "Generează pornind de la un anunț de angajare",
+      "jobDescriptionPlaceholder": "Lipește aici anunțul de angajare…",
+      "generate": "Generează o ciornă",
+      "generating": "Se generează…",
+      "regenerate": "Generează din nou",
+      "regenerating": "Se generează din nou…",
+      "wordCount": "{count, plural, one {# cuvânt} few {# cuvinte} other {# de cuvinte}}",
+      "tones": {
+        "direct": "Direct",
+        "warm": "Cald",
+        "formal": "Formal",
+        "brief": "Scurt"
+      },
+      "templates": {
+        "formal": "Formal",
+        "modern": "Modern"
+      }
+    },
     "personalDetailsTitle": "Date personale",
     "personalDetailsDescription": "Cum te contactează angajatorii și prima impresie pe care o lasă CV-ul tău.",
     "linksTitle": "Linkuri",
@@ -205,13 +254,13 @@
       "code": "Prefix"
     },
     "level": {
-      "ariaLabel": "Nivel {name}",
-      "none": "Fără nivel",
       "1": "Începător",
       "2": "Elementar",
       "3": "Competent",
       "4": "Experimentat",
-      "5": "Expert"
+      "5": "Expert",
+      "ariaLabel": "Nivel {name}",
+      "none": "Fără nivel"
     },
     "employment": {
       "removed": "Post eliminat.",
@@ -545,5 +594,10 @@
     "present": "Prezent",
     "proficiency": "Nivel: {level} din 5",
     "coverLetterEmpty": "Scrisoarea ta de intenție va apărea aici."
+  },
+  "Metadata": {
+    "coverLetter": "Scrisoare de intenție",
+    "dashboard": "CV-urile mele",
+    "createResume": "Creează-ți CV-ul"
   }
 }

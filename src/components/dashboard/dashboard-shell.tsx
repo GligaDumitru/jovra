@@ -33,7 +33,7 @@ import type {
   TemplateId,
   TextSettingsInput,
 } from "@/lib/validations/resume";
-import type { UploadLabels } from "@/lib/validations/upload";
+import type { ImportLabels, UploadLabels } from "@/lib/validations/upload";
 
 export type DashboardResumeItem = {
   id: string;
@@ -67,12 +67,15 @@ export type DashboardResumeItem = {
 // the whole subtree. Same reasoning src/lib/resume/format.ts's
 // formatMonthYear already avoids by never calling toLocaleDateString at
 // all — this fixes it the more minimal way (pin the locale) since this
-// call only needs a short display date, not full i18n.
-function formatDate(date: Date) {
-  return new Date(date).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+// call only needs a short display date. The locale is the UI locale the
+// server resolved, so both sides still format with the same one.
+function formatDate(date: Date, locale: string) {
+  return new Date(date).toLocaleDateString(locale, { month: "short", day: "numeric" });
 }
 
 export type DashboardLabels = {
+  // The UI locale, for the card dates.
+  locale: string;
   upload: UploadLabels;
   title: string;
   importFromPdf: string;
@@ -90,6 +93,7 @@ export type DashboardLabels = {
   restore: string;
   emptyHeadline: string;
   emptyDescription: string;
+  import: ImportLabels;
 };
 
 // Same scaled-preview thumbnail technique TemplatePicker uses — a real,
@@ -208,9 +212,11 @@ function ResumeCard({
           className="h-8"
         />
         <p className="t-label text-muted-foreground">
-          {formatMessage(labels.editedOn, { date: formatDate(resume.updatedAt) })}
+          {formatMessage(labels.editedOn, { date: formatDate(resume.updatedAt, labels.locale) })}
           {resume.lastExportedAt &&
-            formatMessage(labels.exportedOn, { date: formatDate(resume.lastExportedAt) })}
+            formatMessage(labels.exportedOn, {
+              date: formatDate(resume.lastExportedAt, labels.locale),
+            })}
         </p>
         <div className="flex items-center gap-2">
           <Button
@@ -459,6 +465,7 @@ export function DashboardShell({
         onOpenChange={setImportOpen}
         onImported={handleImported}
         uploadLabels={labels.upload}
+        labels={labels.import}
       />
     </main>
   );

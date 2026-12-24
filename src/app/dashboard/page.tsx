@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
@@ -8,7 +8,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { LoadingSkeleton } from "@/components/ui/loading";
 import type { Locale } from "@/i18n/locales";
 import { requireUser } from "@/lib/auth/dal";
-import { getUploadLabels } from "@/lib/i18n/upload-messages";
+import { getImportLabels, getUploadLabels } from "@/lib/i18n/upload-messages";
 import { getAllDocumentMessages } from "@/lib/resume/document-messages";
 import { listUserResumes, resolveLinks, resolvePersonalDetails } from "@/lib/resume/service";
 import {
@@ -17,7 +17,11 @@ import {
   defaultTextSettings,
 } from "@/lib/validations/resume";
 
-export const metadata: Metadata = { title: "My resumes", robots: { index: false } };
+// The tab title in the UI locale (spec 0013).
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("Metadata");
+  return { title: t("dashboard"), robots: { index: false } };
+}
 
 // Signed-in only — anon drafts stay single-document, no dashboard access.
 // The session read needs its own Suspense boundary, same as every other
@@ -36,15 +40,17 @@ async function DashboardData() {
     redirect("/login?callbackUrl=/dashboard");
   }
 
-  const [resumes, t, upload, documentMessages] = await Promise.all([
+  const [resumes, t, locale, upload, importLabels, documentMessages] = await Promise.all([
     listUserResumes(),
     getTranslations("Dashboard"),
+    getLocale(),
     getUploadLabels(),
+    getImportLabels(),
     getAllDocumentMessages(),
   ]);
   const items = resumes.map((resume) => ({
     id: String(resume._id),
-    name: resume.name || "Resume",
+    name: resume.name || documentMessages[resume.documentLanguage as Locale].defaultName,
     templateId: resume.templateId ?? "minimal",
     accentColor: resume.accentColor ?? null,
     updatedAt: resume.updatedAt ?? new Date(),
@@ -71,6 +77,7 @@ async function DashboardData() {
     <DashboardShell
       initialResumes={items}
       labels={{
+        locale,
         upload,
         title: t("title"),
         importFromPdf: t("importFromPdf"),
@@ -90,6 +97,7 @@ async function DashboardData() {
         restore: t("restore"),
         emptyHeadline: t("emptyHeadline"),
         emptyDescription: t("emptyDescription"),
+        import: importLabels,
       }}
     />
   );

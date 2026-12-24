@@ -10,7 +10,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 
 import { createResumeAction } from "@/app/actions/resume";
 import { HomeSignedInCta } from "@/components/marketing/home-signed-in-cta";
-import { TEST_UPLOAD_LABELS } from "@/lib/test/upload-labels";
+import { TEST_IMPORT_LABELS, TEST_UPLOAD_LABELS } from "@/lib/test/upload-labels";
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -19,7 +19,7 @@ beforeEach(() => {
 describe("HomeSignedInCta", () => {
   it("creates a resume and redirects straight into its builder route, no wizard", async () => {
     vi.mocked(createResumeAction).mockResolvedValue({ id: "r1" });
-    render(<HomeSignedInCta uploadLabels={TEST_UPLOAD_LABELS} />);
+    render(<HomeSignedInCta uploadLabels={TEST_UPLOAD_LABELS} importLabels={TEST_IMPORT_LABELS} />);
 
     await userEvent.click(screen.getByRole("button", { name: "Create my resume" }));
 
@@ -29,7 +29,7 @@ describe("HomeSignedInCta", () => {
 
   it("shows the server error and doesn't navigate when creation fails", async () => {
     vi.mocked(createResumeAction).mockResolvedValue({ error: "Something went wrong." });
-    render(<HomeSignedInCta uploadLabels={TEST_UPLOAD_LABELS} />);
+    render(<HomeSignedInCta uploadLabels={TEST_UPLOAD_LABELS} importLabels={TEST_IMPORT_LABELS} />);
 
     await userEvent.click(screen.getByRole("button", { name: "Create my resume" }));
 
@@ -38,7 +38,7 @@ describe("HomeSignedInCta", () => {
   });
 
   it("opens the (signed-in) import dialog on Upload my CV, not the anonymous email-collecting one", async () => {
-    render(<HomeSignedInCta uploadLabels={TEST_UPLOAD_LABELS} />);
+    render(<HomeSignedInCta uploadLabels={TEST_UPLOAD_LABELS} importLabels={TEST_IMPORT_LABELS} />);
 
     await userEvent.click(screen.getByRole("button", { name: "Upload my CV" }));
 

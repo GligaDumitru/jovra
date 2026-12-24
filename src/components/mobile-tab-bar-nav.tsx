@@ -33,7 +33,10 @@ export function MobileTabBarNav() {
   }
 
   return (
+    // Still English until spec 0013 slice 4; the French e2e walk skips it
+    // until then. Remove data-no-english-skip when this text is translated.
     <nav
+      data-no-english-skip=""
       aria-label="Primary"
       className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-around border-t bg-background pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:hidden"
     >
