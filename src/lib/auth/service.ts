@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import "server-only";
 
+import type { Locale } from "@/i18n/locales";
 import { appUrl } from "@/lib/app-url";
 import { connectToDatabase } from "@/lib/db";
 import {
@@ -31,7 +32,7 @@ const LOGIN_LINK_RESEND_COOLDOWN_MS = 60 * 1000;
 // leaves the server, it only has to survive the same request that minted it.
 const ONBOARDING_CLAIM_TTL_MS = 2 * 60 * 1000;
 
-export async function registerUser(input: RegisterInput) {
+export async function registerUser(input: RegisterInput, locale: Locale) {
   await connectToDatabase();
 
   const existing = await UserModel.findOne({ email: input.email }).lean();
@@ -57,7 +58,7 @@ export async function registerUser(input: RegisterInput) {
   // components/auth/verify-email-form.tsx.
   const verifyUrl = `${appUrl()}/verify-email?token=${raw}`;
   try {
-    await sendVerificationEmail(input.email, verifyUrl);
+    await sendVerificationEmail(input.email, verifyUrl, locale);
   } catch (error) {
     // Roll back — an unverifiable account with no way to resend the email
     // is a dead end, so let the user retry registration cleanly instead.
@@ -122,7 +123,7 @@ export async function verifyEmailToken(token: string) {
   return { success: true as const };
 }
 
-export async function requestPasswordReset(email: string) {
+export async function requestPasswordReset(email: string, locale: Locale) {
   await connectToDatabase();
 
   const user = await UserModel.findOne({ email });
@@ -138,7 +139,7 @@ export async function requestPasswordReset(email: string) {
 
   const resetUrl = `${appUrl()}/reset-password?token=${raw}`;
   try {
-    await sendPasswordResetEmail(email, resetUrl);
+    await sendPasswordResetEmail(email, resetUrl, locale);
   } catch (error) {
     // Never let a delivery failure leak account existence via a thrown
     // error — log it and resolve the same way as the "no such user" path.
@@ -149,7 +150,7 @@ export async function requestPasswordReset(email: string) {
 // A reset is what someone does after noticing their account is compromised,
 // so it shuts everyone else out completely: every session, every other
 // outstanding link, and a GitHub identity an intruder may have attached.
-export async function resetPassword(input: ResetPasswordInput) {
+export async function resetPassword(input: ResetPasswordInput, locale: Locale) {
   await connectToDatabase();
 
   // The account as it was before the claim.
@@ -207,7 +208,7 @@ export async function resetPassword(input: ResetPasswordInput) {
   }
 
   try {
-    await sendPasswordChangedEmail(user.email, now, `${appUrl()}/forgot-password`);
+    await sendPasswordChangedEmail(user.email, now, `${appUrl()}/forgot-password`, locale);
   } catch {
     // Without the error itself: Resend's messages can quote an address.
     console.error("Failed to send the password changed email", userId);
@@ -234,7 +235,7 @@ export async function updateProfile(userId: string, input: UpdateUserInput) {
 // for an email with no account yet creates one — deliberate passwordless
 // signup, not just passwordless login — so this never signals whether the
 // email was already registered.
-export async function requestLoginLink(email: string) {
+export async function requestLoginLink(email: string, locale: Locale) {
   await connectToDatabase();
 
   let user = await UserModel.findOne({ email });
@@ -262,7 +263,7 @@ export async function requestLoginLink(email: string) {
   // sign the visitor in on GET — see components/auth/login-link-form.tsx.
   const loginUrl = `${appUrl()}/login-link?token=${raw}`;
   try {
-    await sendLoginLinkEmail(email, loginUrl);
+    await sendLoginLinkEmail(email, loginUrl, locale);
   } catch (error) {
     // Same non-throwing pattern as requestPasswordReset — never let a
     // delivery failure leak anything beyond the generic client message.
@@ -282,7 +283,7 @@ export async function requestLoginLink(email: string) {
 // onboarding-claim sign-in. It's bound to the account this call just
 // created and expires in minutes, so the publicly reachable provider
 // callback can't be driven with an attacker-supplied email alone.
-export async function claimEmail(email: string, name: string) {
+export async function claimEmail(email: string, name: string, locale: Locale) {
   await connectToDatabase();
 
   const existing = await UserModel.findOne({ email });
@@ -290,7 +291,7 @@ export async function claimEmail(email: string, name: string) {
     // Reported back so the caller can charge its email budget for a
     // message that actually went out. This branch mails a stranger's
     // address on demand, so it has to be metered like every other send.
-    const { sent } = await requestLoginLink(email);
+    const { sent } = await requestLoginLink(email, locale);
     return { claimed: false as const, sent };
   }
 
@@ -324,7 +325,7 @@ export async function consumeOnboardingClaimToken(token: string) {
   return { success: true as const, user };
 }
 
-export async function verifyLoginLinkToken(token: string) {
+export async function verifyLoginLinkToken(token: string, locale: Locale) {
   await connectToDatabase();
 
   const user = await claimTokenField("loginLinkToken", token);
@@ -391,7 +392,7 @@ export async function verifyLoginLinkToken(token: string) {
   // update, and with its outcome ignored, even an error: the token is already
   // spent, so failing here would cost the visitor a sign-in they proved.
   try {
-    await completePendingGithubLink(user, "magic_link");
+    await completePendingGithubLink(user, "magic_link", locale);
   } catch (error) {
     // The name only: a database error can quote the values it was given.
     console.error(
@@ -463,7 +464,7 @@ const LINK_EXPIRED = {
 // sign-in from a form that cannot sign them in.
 //
 // The caller has already spent the per-address budget.
-export async function linkGithubAccount(input: LinkGithubAccountInput) {
+export async function linkGithubAccount(input: LinkGithubAccountInput, locale: Locale) {
   await connectToDatabase();
 
   const user = await UserModel.findOne(pendingGithubLinkFilter(input.email));
@@ -488,7 +489,7 @@ export async function linkGithubAccount(input: LinkGithubAccountInput) {
   // Before the link, which can still fail: only wrong passwords count.
   await refundAccountAttempt(input.email);
 
-  if (!(await completePendingGithubLink(user, "password"))) {
+  if (!(await completePendingGithubLink(user, "password", locale))) {
     return LINK_EXPIRED;
   }
 

@@ -227,7 +227,7 @@ export async function uploadCvAction(
 
   let claimResult: Awaited<ReturnType<typeof claimEmail>>;
   try {
-    claimResult = await claimEmail(email, email.split("@")[0]);
+    claimResult = await claimEmail(email, email.split("@")[0], await getUiLocale());
   } catch (error) {
     await refundEmailRateLimit(email);
     throw error;

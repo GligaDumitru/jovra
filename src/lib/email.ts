@@ -1,11 +1,13 @@
+import { getTranslations } from "next-intl/server";
 import { Resend } from "resend";
 import "server-only";
 
+import type { Locale } from "@/i18n/locales";
 import { env } from "@/lib/env";
 
 const resend = new Resend(env.RESEND_API_KEY);
 
-type Message = { to: string; subject: string; html: string };
+type Message = { to: string; subject: string; html: string; text: string };
 
 // Every send goes through here so the e2e transport is one branch rather
 // than three. Under EMAIL_TRANSPORT=noop nothing reaches Resend: the e2e
@@ -29,65 +31,112 @@ async function deliver(message: Message, failureDescription: string) {
   }
 }
 
-export async function sendVerificationEmail(to: string, verifyUrl: string) {
+// One paragraph of text, or a paragraph holding one link that shows its URL.
+type Block = string | { link: string };
+
+const HTML_ESCAPES: Record<string, string> = {
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+  '"': "&quot;",
+  "'": "&#39;",
+};
+
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (char) => HTML_ESCAPES[char]);
+}
+
+// The markup lives here, the words in the `Email` catalog namespace (spec
+// 0013, AC-10). Every value is escaped, translated text included.
+function compose(to: string, subject: string, blocks: Block[]): Message {
+  const html = blocks
+    .map((block) => {
+      if (typeof block === "string") {
+        return `<p>${escapeHtml(block)}</p>`;
+      }
+      const url = escapeHtml(block.link);
+      return `<p><a href="${url}">${url}</a></p>`;
+    })
+    .join("");
+  const text = blocks.map((block) => (typeof block === "string" ? block : block.link)).join("\n\n");
+  return { to, subject, html, text };
+}
+
+// The caller passes the locale: the password reset sends from `after()`,
+// where there is no request cookie to read.
+function emailText(locale: Locale) {
+  return getTranslations({ locale, namespace: "Email" });
+}
+
+// "12 décembre 2026 à 14:05 UTC". Always UTC: the server does not know the
+// reader's timezone, so the email has to name the one it used.
+function formatUtc(at: Date, locale: Locale): string {
+  const formatted = new Intl.DateTimeFormat(locale, {
+    dateStyle: "long",
+    timeStyle: "short",
+    timeZone: "UTC",
+  }).format(at);
+  return `${formatted} UTC`;
+}
+
+export async function sendVerificationEmail(to: string, verifyUrl: string, locale: Locale) {
+  const t = await emailText(locale);
   await deliver(
-    {
-      to,
-      subject: "Verify your Jovra account",
-      html: `<p>Confirm your email to activate your Jovra account.</p><p><a href="${verifyUrl}">${verifyUrl}</a></p>`,
-    },
+    compose(to, t("verifySubject"), [t("verifyBody"), { link: verifyUrl }]),
     "Failed to send verification email",
   );
 }
 
-export async function sendPasswordResetEmail(to: string, resetUrl: string) {
+export async function sendPasswordResetEmail(to: string, resetUrl: string, locale: Locale) {
+  const t = await emailText(locale);
   await deliver(
-    {
-      to,
-      subject: "Reset your Jovra password",
-      html: `<p>Reset your password. This link expires in 1 hour.</p><p><a href="${resetUrl}">${resetUrl}</a></p><p>If you didn't request this, you can ignore this email.</p>`,
-    },
+    compose(to, t("resetSubject"), [t("resetBody"), { link: resetUrl }, t("ignoreNote")]),
     "Failed to send password reset email",
   );
 }
 
-export async function sendLoginLinkEmail(to: string, loginUrl: string) {
+export async function sendLoginLinkEmail(to: string, loginUrl: string, locale: Locale) {
+  const t = await emailText(locale);
   await deliver(
-    {
-      to,
-      subject: "Sign in to Jovra",
-      html: `<p>Click the link below to sign in to Jovra.</p><p><a href="${loginUrl}">${loginUrl}</a></p><p>This link expires in 10 minutes. If you didn't request this, you can ignore this email.</p>`,
-    },
+    compose(to, t("loginSubject"), [
+      t("loginBody"),
+      { link: loginUrl },
+      `${t("loginExpiry")} ${t("ignoreNote")}`,
+    ]),
     "Failed to send login link email",
   );
 }
 
-// "12 December 2026, 14:05 UTC". Always UTC: the server does not know the
-// reader's timezone, so the email has to name the one it used.
-function formatUtc(at: Date): string {
-  const date = at.toLocaleDateString("en-GB", { dateStyle: "long", timeZone: "UTC" });
-  const time = at.toLocaleTimeString("en-GB", { timeStyle: "short", timeZone: "UTC" });
-  return `${date}, ${time} UTC`;
-}
-
-export async function sendGithubLinkedEmail(to: string, at: Date, recoveryUrl: string) {
+export async function sendGithubLinkedEmail(
+  to: string,
+  at: Date,
+  recoveryUrl: string,
+  locale: Locale,
+) {
+  const t = await emailText(locale);
   await deliver(
-    {
-      to,
-      subject: "GitHub was linked to your Jovra account",
-      html: `<p>A GitHub account was linked to your Jovra account on ${formatUtc(at)}. It can now be used to sign in.</p><p>If this wasn't you, reset your password to secure your account:</p><p><a href="${recoveryUrl}">${recoveryUrl}</a></p>`,
-    },
+    compose(to, t("githubLinkedSubject"), [
+      t("githubLinkedBody", { date: formatUtc(at, locale) }),
+      t("notYouNote"),
+      { link: recoveryUrl },
+    ]),
     "Failed to send GitHub linked email",
   );
 }
 
-export async function sendPasswordChangedEmail(to: string, at: Date, recoveryUrl: string) {
+export async function sendPasswordChangedEmail(
+  to: string,
+  at: Date,
+  recoveryUrl: string,
+  locale: Locale,
+) {
+  const t = await emailText(locale);
   await deliver(
-    {
-      to,
-      subject: "Your Jovra password was changed",
-      html: `<p>The password of your Jovra account was changed on ${formatUtc(at)}. Every device was signed out, and any linked GitHub account was removed.</p><p>If this wasn't you, reset your password to secure your account:</p><p><a href="${recoveryUrl}">${recoveryUrl}</a></p>`,
-    },
+    compose(to, t("passwordChangedSubject"), [
+      t("passwordChangedBody", { date: formatUtc(at, locale) }),
+      t("notYouNote"),
+      { link: recoveryUrl },
+    ]),
     "Failed to send password changed email",
   );
 }

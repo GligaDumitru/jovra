@@ -71,7 +71,10 @@
     "wrongPassword": "Mot de passe incorrect.",
     "linkedSignInFailed": "Compte lié, mais la connexion a échoué. Réessayez ci-dessous.",
     "nameInvalid": "Saisissez un nom valide.",
-    "signInRequired": "Connexion requise."
+    "signInRequired": "Connexion requise.",
+    "resetRequestedMessage": "Si cette adresse est enregistrée, un lien de réinitialisation est en route.",
+    "loginLinkSentMessage": "Consultez vos e-mails pour trouver le lien.",
+    "signedInMessage": "Connecté."
   },
   "LoginWizard": {
     "emailLabel": "E-mail",
@@ -653,5 +656,20 @@
   },
   "Share": {
     "madeWith": "Créé avec"
+  },
+  "Email": {
+    "verifySubject": "Vérifiez votre compte Jovra",
+    "verifyBody": "Confirmez votre adresse e-mail pour activer votre compte Jovra.",
+    "resetSubject": "Réinitialisez votre mot de passe Jovra",
+    "resetBody": "Réinitialisez votre mot de passe. Ce lien expire dans 1 heure.",
+    "loginSubject": "Connectez-vous à Jovra",
+    "loginBody": "Cliquez sur le lien ci-dessous pour vous connecter à Jovra.",
+    "loginExpiry": "Ce lien expire dans 10 minutes.",
+    "ignoreNote": "Si vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail.",
+    "githubLinkedSubject": "GitHub a été associé à votre compte Jovra",
+    "githubLinkedBody": "Un compte GitHub a été associé à votre compte Jovra le {date}. Il peut désormais servir à vous connecter.",
+    "passwordChangedSubject": "Le mot de passe de votre compte Jovra a été modifié",
+    "passwordChangedBody": "Le mot de passe de votre compte Jovra a été modifié le {date}. Tous les appareils ont été déconnectés et tout compte GitHub associé a été retiré.",
+    "notYouNote": "Si ce n'était pas vous, réinitialisez votre mot de passe pour sécuriser votre compte :"
   }
 }

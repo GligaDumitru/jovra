@@ -71,7 +71,10 @@
     "wrongPassword": "Contraseña incorrecta.",
     "linkedSignInFailed": "Cuenta vinculada, pero no se pudo iniciar sesión. Inténtalo abajo.",
     "nameInvalid": "Introduce un nombre válido.",
-    "signInRequired": "Tienes que iniciar sesión."
+    "signInRequired": "Tienes que iniciar sesión.",
+    "resetRequestedMessage": "Si ese correo está registrado, te enviaremos un enlace para restablecer la contraseña.",
+    "loginLinkSentMessage": "Revisa tu correo para encontrar el enlace.",
+    "signedInMessage": "Sesión iniciada."
   },
   "LoginWizard": {
     "emailLabel": "Correo electrónico",
@@ -653,5 +656,20 @@
   },
   "Share": {
     "madeWith": "Hecho con"
+  },
+  "Email": {
+    "verifySubject": "Verifica tu cuenta de Jovra",
+    "verifyBody": "Confirma tu correo para activar tu cuenta de Jovra.",
+    "resetSubject": "Restablece tu contraseña de Jovra",
+    "resetBody": "Restablece tu contraseña. Este enlace caduca en 1 hora.",
+    "loginSubject": "Inicia sesión en Jovra",
+    "loginBody": "Haz clic en el enlace de abajo para iniciar sesión en Jovra.",
+    "loginExpiry": "Este enlace caduca en 10 minutos.",
+    "ignoreNote": "Si no lo has solicitado, puedes ignorar este correo.",
+    "githubLinkedSubject": "Se vinculó GitHub a tu cuenta de Jovra",
+    "githubLinkedBody": "Se vinculó una cuenta de GitHub a tu cuenta de Jovra el {date}. Ahora puede usarse para iniciar sesión.",
+    "passwordChangedSubject": "Se cambió tu contraseña de Jovra",
+    "passwordChangedBody": "La contraseña de tu cuenta de Jovra se cambió el {date}. Se cerró la sesión en todos los dispositivos y se eliminó cualquier cuenta de GitHub vinculada.",
+    "notYouNote": "Si no has sido tú, restablece tu contraseña para proteger tu cuenta:"
   }
 }

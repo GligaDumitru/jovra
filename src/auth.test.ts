@@ -34,6 +34,8 @@ vi.mock("@/lib/rate-limit", () => ({
   refundRateLimitForIp: vi.fn(),
 }));
 vi.mock("@/lib/auth/security-log", () => ({ logSecurityEvent: vi.fn() }));
+// The reader's language, passed to the services that send an email.
+vi.mock("@/lib/i18n/ui-locale", () => ({ getUiLocale: vi.fn(async () => "fr") }));
 vi.mock("@/lib/env", () => ({ env: { AUTH_SECRET: "test-secret" } }));
 vi.mock("@/models/User", () => ({
   UserModel: { exists: vi.fn(), findOne: vi.fn() },
@@ -465,6 +467,8 @@ describe("login-link credentials provider", () => {
     const config = await loadConfig();
     const result = await config.providers[2].authorize?.({ token: "good-token" });
     expect(result).toEqual({ id: "u1", email: "a@b.com", name: "Ana" });
+    // In the reader's language: completing a pending GitHub link mails them.
+    expect(verifyLoginLinkToken).toHaveBeenCalledExactlyOnceWith("good-token", "fr");
   });
 });
 
@@ -535,13 +539,16 @@ describe("signIn callback", () => {
     });
 
     expect(result).toBe("/login?error=x");
-    expect(resolveGithubSignIn).toHaveBeenCalledExactlyOnceWith({
-      githubId: "gh1",
-      email: null,
-      name: "Ana",
-      image: null,
-      emailLookupFailed: failed,
-    });
+    expect(resolveGithubSignIn).toHaveBeenCalledExactlyOnceWith(
+      {
+        githubId: "gh1",
+        email: null,
+        name: "Ana",
+        image: null,
+        emailLookupFailed: failed,
+      },
+      "fr",
+    );
   });
 });
 

@@ -11,6 +11,7 @@ import { hashPassword, verifyPassword } from "@/lib/auth/password";
 import { logSecurityEvent, type SignInProvider } from "@/lib/auth/security-log";
 import { consumeOnboardingClaimToken, verifyLoginLinkToken } from "@/lib/auth/service";
 import { connectToDatabase, isDatabaseUnreachable } from "@/lib/db";
+import { getUiLocale } from "@/lib/i18n/ui-locale";
 import {
   consumeAccountAttempt,
   consumeRateLimitForIp,
@@ -130,7 +131,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           return null;
         }
 
-        const result = await verifyLoginLinkToken(token);
+        const result = await verifyLoginLinkToken(token, await getUiLocale());
         if ("error" in result) {
           logSecurityEvent({
             event: "sign_in_failed",
@@ -182,13 +183,16 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         return true;
       }
 
-      return resolveGithubSignIn({
-        githubId: account.providerAccountId,
-        email: user.email ?? null,
-        name: user.name ?? null,
-        image: user.image ?? null,
-        emailLookupFailed: profile?.emailLookupFailed === true,
-      });
+      return resolveGithubSignIn(
+        {
+          githubId: account.providerAccountId,
+          email: user.email ?? null,
+          name: user.name ?? null,
+          image: user.image ?? null,
+          emailLookupFailed: profile?.emailLookupFailed === true,
+        },
+        await getUiLocale(),
+      );
     },
     // Re-reads name/email/image from the DB on every check, not just at
     // sign-in — this app has no client-side SessionProvider/useSession(),

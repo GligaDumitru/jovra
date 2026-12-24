@@ -71,7 +71,10 @@
     "wrongPassword": "Parolă greșită.",
     "linkedSignInFailed": "Contul a fost asociat, dar autentificarea a eșuat. Încearcă mai jos.",
     "nameInvalid": "Introdu un nume valid.",
-    "signInRequired": "Trebuie să te autentifici."
+    "signInRequired": "Trebuie să te autentifici.",
+    "resetRequestedMessage": "Dacă adresa este înregistrată, un link de resetare este pe drum.",
+    "loginLinkSentMessage": "Verifică-ți emailul pentru link.",
+    "signedInMessage": "Te-ai conectat."
   },
   "LoginWizard": {
     "emailLabel": "E-mail",
@@ -653,5 +656,20 @@
   },
   "Share": {
     "madeWith": "Realizat cu"
+  },
+  "Email": {
+    "verifySubject": "Verifică-ți contul Jovra",
+    "verifyBody": "Confirmă adresa de email pentru a-ți activa contul Jovra.",
+    "resetSubject": "Resetează-ți parola Jovra",
+    "resetBody": "Resetează-ți parola. Acest link expiră într-o oră.",
+    "loginSubject": "Conectează-te la Jovra",
+    "loginBody": "Apasă pe linkul de mai jos pentru a te conecta la Jovra.",
+    "loginExpiry": "Acest link expiră în 10 minute.",
+    "ignoreNote": "Dacă nu ai cerut asta, poți ignora acest email.",
+    "githubLinkedSubject": "GitHub a fost asociat contului tău Jovra",
+    "githubLinkedBody": "Un cont GitHub a fost asociat contului tău Jovra pe {date}. De acum poate fi folosit pentru conectare.",
+    "passwordChangedSubject": "Parola contului tău Jovra a fost schimbată",
+    "passwordChangedBody": "Parola contului tău Jovra a fost schimbată pe {date}. Toate dispozitivele au fost deconectate, iar orice cont GitHub asociat a fost eliminat.",
+    "notYouNote": "Dacă nu ai fost tu, resetează-ți parola pentru a-ți securiza contul:"
   }
 }

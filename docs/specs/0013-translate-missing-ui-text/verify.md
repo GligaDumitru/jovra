@@ -27,3 +27,20 @@ _Steps derived from spec 0013 acceptance criteria. `/check verify` runs these; `
 
 - AC-1 guard steps · AC-2 parity step · AC-3 builder UI steps · AC-11 font steps · AC-12 e2e step · AC-14 spot check step
 - Not yet covered (later slices): AC-4 to AC-10, AC-12 for the other screens, AC-13
+
+## Slice 5: emails
+
+### UI / manual
+
+- [ ] Set the language to Français, open "Mot de passe oublié", ask for a reset for a real account → the email arrives in French (subject "Réinitialisez votre mot de passe Jovra", French body and link note), though it is sent from `after()` → AC-10
+- [ ] Still in Français, sign up, then sign in with a login link, then change the password → the verification, login link and "password changed" emails are all French; the change email shows the date French style plus `UTC` (for example "24 décembre 2026 à 14:05 UTC") → AC-10
+- [ ] Locally with `EMAIL_TRANSPORT=noop`, repeat the reset in Română → the server log line `[email:noop] Resetează-ți parola Jovra -> …` shows the Romanian subject → AC-10
+
+### Commands
+
+- [ ] `pnpm vitest run src/lib/email.test.ts` → each email rendered in `fr` holds no `en` catalog value, values are HTML escaped, dates are in the locale plus `UTC` → AC-10
+- [ ] `pnpm vitest run src/app/actions/auth.test.ts -t "reader's language"` → the reset goes out in `fr` even when the locale can no longer be read inside `after()` → AC-10
+
+## Acceptance criteria coverage (slice 5)
+
+- AC-10 manual and command steps above

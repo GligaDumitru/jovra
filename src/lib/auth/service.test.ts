@@ -71,7 +71,10 @@ describe("registerUser", () => {
   it("rejects a duplicate email without creating a user", async () => {
     vi.mocked(UserModel.findOne).mockReturnValue(queryMock({ _id: "existing" }) as never);
 
-    const result = await registerUser({ email: "a@b.com", name: "Ada", password: "long-enough" });
+    const result = await registerUser(
+      { email: "a@b.com", name: "Ada", password: "long-enough" },
+      "fr",
+    );
 
     expect(result).toEqual({
       error: "An account with this email already exists.",
@@ -84,7 +87,10 @@ describe("registerUser", () => {
     vi.mocked(UserModel.findOne).mockReturnValue(queryMock(null) as never);
     vi.mocked(UserModel.create).mockResolvedValue({ _id: "new-id" } as never);
 
-    const result = await registerUser({ email: "a@b.com", name: "Ada", password: "long-enough" });
+    const result = await registerUser(
+      { email: "a@b.com", name: "Ada", password: "long-enough" },
+      "fr",
+    );
 
     expect(result).toEqual({ success: true });
     const createArg = vi.mocked(UserModel.create).mock.calls[0][0] as {
@@ -96,6 +102,7 @@ describe("registerUser", () => {
     expect(sendVerificationEmail).toHaveBeenCalledWith(
       "a@b.com",
       expect.stringContaining("https://jovra.test/verify-email?token="),
+      "fr",
     );
   });
 
@@ -104,7 +111,10 @@ describe("registerUser", () => {
     vi.mocked(UserModel.create).mockResolvedValue({ _id: "new-id" } as never);
     vi.mocked(sendVerificationEmail).mockRejectedValueOnce(new Error("delivery failed"));
 
-    const result = await registerUser({ email: "a@b.com", name: "Ada", password: "long-enough" });
+    const result = await registerUser(
+      { email: "a@b.com", name: "Ada", password: "long-enough" },
+      "fr",
+    );
 
     expect(result.error).toBe(
       "We couldn't send the verification email. Please try again in a moment.",
@@ -151,7 +161,7 @@ describe("verifyEmailToken", () => {
 describe("requestPasswordReset", () => {
   it("resolves silently (no error, no email) when the account doesn't exist", async () => {
     vi.mocked(UserModel.findOne).mockResolvedValue(null as never);
-    await expect(requestPasswordReset("nobody@x.com")).resolves.toBeUndefined();
+    await expect(requestPasswordReset("nobody@x.com", "fr")).resolves.toBeUndefined();
     expect(sendPasswordResetEmail).not.toHaveBeenCalled();
   });
 
@@ -159,12 +169,13 @@ describe("requestPasswordReset", () => {
     const user = { save: vi.fn().mockResolvedValue(undefined) };
     vi.mocked(UserModel.findOne).mockResolvedValue(user as never);
 
-    await requestPasswordReset("a@b.com");
+    await requestPasswordReset("a@b.com", "fr");
 
     expect(user.save).toHaveBeenCalled();
     expect(sendPasswordResetEmail).toHaveBeenCalledWith(
       "a@b.com",
       expect.stringContaining("https://jovra.test/reset-password?token="),
+      "fr",
     );
   });
 
@@ -173,7 +184,7 @@ describe("requestPasswordReset", () => {
     vi.mocked(UserModel.findOne).mockResolvedValue(user as never);
     vi.mocked(sendPasswordResetEmail).mockRejectedValueOnce(new Error("delivery failed"));
 
-    await expect(requestPasswordReset("a@b.com")).resolves.toBeUndefined();
+    await expect(requestPasswordReset("a@b.com", "fr")).resolves.toBeUndefined();
   });
 });
 
@@ -187,7 +198,7 @@ describe("resetPassword", () => {
       email: "a@b.com",
       ...account,
     } as never);
-    const result = await resetPassword({ token: "raw-token", password: "new-long-enough" });
+    const result = await resetPassword({ token: "raw-token", password: "new-long-enough" }, "fr");
     expect(result).toEqual({ success: true });
     const [filter, update] = vi.mocked(UserModel.updateOne).mock.calls[0] as unknown as [
       object,
@@ -199,7 +210,7 @@ describe("resetPassword", () => {
 
   it("changes nothing for an invalid or expired token", async () => {
     vi.mocked(UserModel.findOneAndUpdate).mockResolvedValue(null as never);
-    expect(await resetPassword({ token: "bad", password: "long-enough" })).toEqual({
+    expect(await resetPassword({ token: "bad", password: "long-enough" }, "fr")).toEqual({
       error: "Invalid or expired reset link.",
       code: "invalid_reset_link",
     });
@@ -276,6 +287,7 @@ describe("resetPassword", () => {
       "a@b.com",
       update.$set.sessionsValidFrom,
       "https://jovra.test/forgot-password",
+      "fr",
     );
   });
 
@@ -299,12 +311,13 @@ describe("requestLoginLink", () => {
     const created = { loginLinkLastSentAt: null, save: vi.fn().mockResolvedValue(undefined) };
     vi.mocked(UserModel.create).mockResolvedValue(created as never);
 
-    await requestLoginLink("new@x.com");
+    await requestLoginLink("new@x.com", "fr");
 
     expect(UserModel.create).toHaveBeenCalledWith({ email: "new@x.com", name: "new" });
     expect(sendLoginLinkEmail).toHaveBeenCalledWith(
       "new@x.com",
       expect.stringContaining("https://jovra.test/login-link?token="),
+      "fr",
     );
   });
 
@@ -315,7 +328,7 @@ describe("requestLoginLink", () => {
     };
     vi.mocked(UserModel.findOne).mockResolvedValue(user as never);
 
-    await requestLoginLink("a@b.com");
+    await requestLoginLink("a@b.com", "fr");
 
     expect(user.save).not.toHaveBeenCalled();
     expect(sendLoginLinkEmail).not.toHaveBeenCalled();
@@ -328,7 +341,7 @@ describe("requestLoginLink", () => {
     };
     vi.mocked(UserModel.findOne).mockResolvedValue(user as never);
 
-    await requestLoginLink("a@b.com");
+    await requestLoginLink("a@b.com", "fr");
 
     expect(user.save).toHaveBeenCalled();
     expect(sendLoginLinkEmail).toHaveBeenCalled();
@@ -345,7 +358,7 @@ describe("verifyLoginLinkToken", () => {
 
   it("rejects when the token doesn't match any pending link (unknown or expired)", async () => {
     claims(null);
-    expect(await verifyLoginLinkToken("bad-token")).toEqual({
+    expect(await verifyLoginLinkToken("bad-token", "fr")).toEqual({
       error: "Invalid or expired link.",
       code: "invalid_login_link",
     });
@@ -355,7 +368,7 @@ describe("verifyLoginLinkToken", () => {
   it("claims the token in the query that matches it", async () => {
     const user = claims({ emailVerifiedAt: new Date() });
 
-    expect(await verifyLoginLinkToken("raw-token")).toEqual({ success: true, user });
+    expect(await verifyLoginLinkToken("raw-token", "fr")).toEqual({ success: true, user });
 
     expect(UserModel.findOneAndUpdate).toHaveBeenCalledExactlyOnceWith(
       {
@@ -374,7 +387,7 @@ describe("verifyLoginLinkToken", () => {
   it("verifies an unverified account, dropping its password and sessions", async () => {
     claims({ emailVerifiedAt: null, passwordHash: "never-chosen-by-the-owner" });
 
-    await verifyLoginLinkToken("good-token");
+    await verifyLoginLinkToken("good-token", "fr");
 
     // Filtered, so an account its own link verified meanwhile is left alone.
     expect(UserModel.updateOne).toHaveBeenCalledExactlyOnceWith(
@@ -399,7 +412,7 @@ describe("verifyLoginLinkToken", () => {
   it("logs no verification when the account was verified in the meantime", async () => {
     claims({ emailVerifiedAt: null });
     vi.mocked(UserModel.updateOne).mockResolvedValue({ modifiedCount: 0 } as never);
-    expect(await verifyLoginLinkToken("good-token")).toMatchObject({ success: true });
+    expect(await verifyLoginLinkToken("good-token", "fr")).toMatchObject({ success: true });
     expect(logSecurityEvent).not.toHaveBeenCalled();
   });
 
@@ -407,7 +420,7 @@ describe("verifyLoginLinkToken", () => {
   // an ordinary sign-in must not end their other sessions.
   it("leaves the password and sessions of a verified account alone", async () => {
     claims({ emailVerifiedAt: new Date("2020-01-01T00:00:00.000Z"), passwordHash: "owners" });
-    await verifyLoginLinkToken("good-token");
+    await verifyLoginLinkToken("good-token", "fr");
     expect(UserModel.updateOne).not.toHaveBeenCalled();
     expect(logSecurityEvent).not.toHaveBeenCalled();
   });
@@ -423,9 +436,9 @@ describe("verifyLoginLinkToken", () => {
       const user = claims({ emailVerifiedAt: null, pendingGithubId: "gh-123" });
       vi.mocked(completePendingGithubLink).mockResolvedValue(linked);
 
-      expect(await verifyLoginLinkToken("good-token")).toEqual({ success: true, user });
+      expect(await verifyLoginLinkToken("good-token", "fr")).toEqual({ success: true, user });
 
-      expect(completePendingGithubLink).toHaveBeenCalledExactlyOnceWith(user, "magic_link");
+      expect(completePendingGithubLink).toHaveBeenCalledExactlyOnceWith(user, "magic_link", "fr");
       // It only links an account already saved as verified.
       expect(vi.mocked(UserModel.updateOne).mock.invocationCallOrder[0]).toBeLessThan(
         vi.mocked(completePendingGithubLink).mock.invocationCallOrder[0],
@@ -438,7 +451,7 @@ describe("verifyLoginLinkToken", () => {
     const user = claims({ emailVerifiedAt: new Date(), pendingGithubId: "gh-123" });
     vi.mocked(completePendingGithubLink).mockRejectedValue(new Error("failed for a@b.com"));
 
-    expect(await verifyLoginLinkToken("good-token")).toEqual({ success: true, user });
+    expect(await verifyLoginLinkToken("good-token", "fr")).toEqual({ success: true, user });
 
     expect(consoleError).toHaveBeenCalledExactlyOnceWith(
       "Failed to complete a pending GitHub link",
@@ -489,7 +502,7 @@ describe("claimEmail", () => {
     vi.mocked(UserModel.findOne).mockResolvedValue(null as never);
     vi.mocked(UserModel.create).mockResolvedValue({ _id: "new-id" } as never);
 
-    const result = await claimEmail("new@x.com", "Ada");
+    const result = await claimEmail("new@x.com", "Ada", "fr");
 
     expect(result.claimed).toBe(true);
     expect(UserModel.create).toHaveBeenCalledWith(
@@ -502,7 +515,7 @@ describe("claimEmail", () => {
     vi.mocked(UserModel.findOne).mockResolvedValue(null as never);
     vi.mocked(UserModel.create).mockResolvedValue({ _id: "new-id" } as never);
 
-    const result = await claimEmail("new@x.com", "Ada");
+    const result = await claimEmail("new@x.com", "Ada", "fr");
 
     expect(result.claimed && result.claimToken).toMatch(/^[0-9a-f]{64}$/);
     const created = vi.mocked(UserModel.create).mock.calls[0][0] as {
@@ -521,13 +534,14 @@ describe("claimEmail", () => {
     const existing = { loginLinkLastSentAt: null, save: vi.fn().mockResolvedValue(undefined) };
     vi.mocked(UserModel.findOne).mockResolvedValue(existing as never);
 
-    const result = await claimEmail("taken@x.com", "Ada");
+    const result = await claimEmail("taken@x.com", "Ada", "fr");
 
     expect(result.claimed).toBe(false);
     expect(UserModel.create).not.toHaveBeenCalled();
     expect(sendLoginLinkEmail).toHaveBeenCalledWith(
       "taken@x.com",
       expect.stringContaining("https://jovra.test/login-link?token="),
+      "fr",
     );
   });
 });
@@ -595,9 +609,9 @@ describe("linkGithubAccount", () => {
   it("answers every address with no pending link the same, without spending its budget", async () => {
     vi.mocked(UserModel.findOne).mockResolvedValue(null as never);
 
-    expect(await linkGithubAccount({ email: "a@b.com", password: "correct-password" })).toEqual(
-      EXPIRED,
-    );
+    expect(
+      await linkGithubAccount({ email: "a@b.com", password: "correct-password" }, "fr"),
+    ).toEqual(EXPIRED);
 
     expect(UserModel.findOne).toHaveBeenCalledExactlyOnceWith({
       email: "a@b.com",
@@ -614,7 +628,10 @@ describe("linkGithubAccount", () => {
     const user = await pendingUser("correct-password");
     vi.mocked(UserModel.findOne).mockResolvedValue(user as never);
 
-    const result = await linkGithubAccount({ email: "a@b.com", password: "correct-password" });
+    const result = await linkGithubAccount(
+      { email: "a@b.com", password: "correct-password" },
+      "fr",
+    );
 
     expect(result).toMatchObject({ code: "rate_limited" });
     expect(completePendingGithubLink).not.toHaveBeenCalled();
@@ -628,7 +645,7 @@ describe("linkGithubAccount", () => {
     const user = await pendingUser(stored);
     vi.mocked(UserModel.findOne).mockResolvedValue(user as never);
 
-    expect(await linkGithubAccount({ email: "a@b.com", password: "wrong" })).toMatchObject({
+    expect(await linkGithubAccount({ email: "a@b.com", password: "wrong" }, "fr")).toMatchObject({
       error: "Incorrect password.",
     });
 
@@ -647,10 +664,13 @@ describe("linkGithubAccount", () => {
     vi.mocked(UserModel.findOne).mockResolvedValue(user as never);
     vi.mocked(completePendingGithubLink).mockResolvedValue(true);
 
-    const result = await linkGithubAccount({ email: "a@b.com", password: "correct-password" });
+    const result = await linkGithubAccount(
+      { email: "a@b.com", password: "correct-password" },
+      "fr",
+    );
 
     expect(result).toEqual({ success: true });
-    expect(completePendingGithubLink).toHaveBeenCalledExactlyOnceWith(user, "password");
+    expect(completePendingGithubLink).toHaveBeenCalledExactlyOnceWith(user, "password", "fr");
     expect(refundAccountAttempt).toHaveBeenCalledWith("a@b.com");
   });
 
@@ -660,9 +680,9 @@ describe("linkGithubAccount", () => {
     );
     vi.mocked(completePendingGithubLink).mockResolvedValue(false);
 
-    expect(await linkGithubAccount({ email: "a@b.com", password: "correct-password" })).toEqual(
-      EXPIRED,
-    );
+    expect(
+      await linkGithubAccount({ email: "a@b.com", password: "correct-password" }, "fr"),
+    ).toEqual(EXPIRED);
     expect(refundAccountAttempt).toHaveBeenCalledWith("a@b.com");
   });
 });
@@ -685,7 +705,7 @@ describe("email failure logs", () => {
     vi.mocked(UserModel.create).mockResolvedValue({ _id: "new-id" } as never);
     vi.mocked(sendVerificationEmail).mockRejectedValueOnce(leaky());
 
-    await registerUser({ email: "a@b.com", name: "Ada", password: "long-enough" });
+    await registerUser({ email: "a@b.com", name: "Ada", password: "long-enough" }, "fr");
 
     expectNoAddressLogged(consoleError);
   });
@@ -696,7 +716,7 @@ describe("email failure logs", () => {
     vi.mocked(UserModel.findOne).mockResolvedValue(user as never);
     vi.mocked(sendPasswordResetEmail).mockRejectedValueOnce(leaky());
 
-    await requestPasswordReset("a@b.com");
+    await requestPasswordReset("a@b.com", "fr");
 
     expectNoAddressLogged(consoleError);
   });
@@ -707,7 +727,7 @@ describe("email failure logs", () => {
     vi.mocked(UserModel.findOne).mockResolvedValue(user as never);
     vi.mocked(sendLoginLinkEmail).mockRejectedValueOnce(leaky());
 
-    await requestLoginLink("a@b.com");
+    await requestLoginLink("a@b.com", "fr");
 
     expectNoAddressLogged(consoleError);
   });
@@ -718,7 +738,7 @@ describe("email failure logs", () => {
     vi.mocked(UserModel.findOne).mockResolvedValue(user as never);
     vi.mocked(sendPasswordResetEmail).mockRejectedValueOnce("a@b.com bounced");
 
-    await requestPasswordReset("a@b.com");
+    await requestPasswordReset("a@b.com", "fr");
 
     expect(consoleError.mock.calls[0][1]).toBe("unknown");
     expect(JSON.stringify(consoleError.mock.calls)).not.toContain("a@b.com");
@@ -731,9 +751,12 @@ describe("email failure logs", () => {
 describe("token claims", () => {
   const claims = [
     ["emailVerificationToken", () => verifyEmailToken("raw-token")],
-    ["passwordResetToken", () => resetPassword({ token: "raw-token", password: "long-enough" })],
+    [
+      "passwordResetToken",
+      () => resetPassword({ token: "raw-token", password: "long-enough" }, "fr"),
+    ],
     ["onboardingClaimToken", () => consumeOnboardingClaimToken("raw-token")],
-    ["loginLinkToken", () => verifyLoginLinkToken("raw-token")],
+    ["loginLinkToken", () => verifyLoginLinkToken("raw-token", "fr")],
   ] as const;
 
   it.each(claims)("%s: claims in one write and reads nothing first", async (field, run) => {
@@ -794,7 +817,7 @@ describe("token claims", () => {
 describe("invalid token codes", () => {
   it.each([
     [
-      () => resetPassword({ token: "t", password: "long-enough" }),
+      () => resetPassword({ token: "t", password: "long-enough" }, "fr"),
       "Invalid or expired reset link.",
       "invalid_reset_link",
     ],
@@ -803,7 +826,7 @@ describe("invalid token codes", () => {
       "Invalid or expired onboarding claim.",
       "invalid_claim",
     ],
-    [() => verifyLoginLinkToken("t"), "Invalid or expired link.", "invalid_login_link"],
+    [() => verifyLoginLinkToken("t", "fr"), "Invalid or expired link.", "invalid_login_link"],
   ] as const)("%#: returns the code beside the unchanged error", async (run, error, code) => {
     vi.mocked(UserModel.findOneAndUpdate).mockResolvedValue(null as never);
     expect(await run()).toEqual({ error, code });

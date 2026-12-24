@@ -309,7 +309,7 @@ Every user facing string in the app shows in the user's language. In French the 
   - [x] Guard, copy check, builder UI, `latin-ext` fonts, `<html lang>`, first French e2e (AC-1, AC-2, AC-3, AC-11, AC-12, AC-14)
   - [x] Resume language: `documentLanguage`, `createResumeRow`, select, document text in preview, PDF, DOCX, share, AI output (AC-4 to AC-8, AC-12)
   - [x] Remaining screens and tab titles: cover letter, dashboard, onboarding, auth, account, marketing, errors, UI primitives (AC-3, AC-9, AC-12) (2026-12-24: slices 3 and 4; `PENDING_FILES` now empty)
-  - [ ] Emails in the request's language, including the reset sent from `after()` (AC-10)
+  - [x] Emails in the request's language, including the reset sent from `after()` (AC-10) (2026-12-24: slice 5; `Email` namespace, `locale` through `src/lib/email.ts` and the auth services)
   - [ ] Close out: `PENDING_FILES` empty, full suites, coverage (AC-13, AC-14)
 - [ ] Verify it: `/check verify quality missing translations`
 - [ ] Test it: `/test quality missing translations`

@@ -128,7 +128,7 @@ describe("resolveGithubSignIn", () => {
     const linked = { email: "ana@b.com", image: "old.png", save };
     stubAccounts({ byGithubId: linked });
 
-    expect(await resolveGithubSignIn({ ...identity, ...change })).toBe(true);
+    expect(await resolveGithubSignIn({ ...identity, ...change }, "fr")).toBe(true);
 
     expect(linked).toEqual({ email: "ana@b.com", image: "new.png", save });
     expect(save).toHaveBeenCalledOnce();
@@ -144,7 +144,7 @@ describe("resolveGithubSignIn", () => {
     async (emailLookupFailed, reason) => {
       stubAccounts({});
 
-      expect(await resolveGithubSignIn({ ...identity, email: null, emailLookupFailed })).toBe(
+      expect(await resolveGithubSignIn({ ...identity, email: null, emailLookupFailed }, "fr")).toBe(
         `/login?error=${reason}`,
       );
 
@@ -162,7 +162,7 @@ describe("resolveGithubSignIn", () => {
   it("creates a verified account for a new email", async () => {
     stubAccounts({});
 
-    expect(await resolveGithubSignIn(identity)).toBe(true);
+    expect(await resolveGithubSignIn(identity, "fr")).toBe(true);
 
     expect(UserModel.create).toHaveBeenCalledExactlyOnceWith({
       email: "ana@b.com",
@@ -182,18 +182,18 @@ describe("resolveGithubSignIn", () => {
       .mockResolvedValueOnce({ image: null, save: vi.fn() } as never);
     vi.mocked(UserModel.create).mockRejectedValueOnce(duplicateKey());
 
-    expect(await resolveGithubSignIn(identity)).toBe(true);
+    expect(await resolveGithubSignIn(identity, "fr")).toBe(true);
     expect(UserModel.create).toHaveBeenCalledOnce();
   });
 
   it("tries only once more, and not at all for another error", async () => {
     stubAccounts({});
     vi.mocked(UserModel.create).mockRejectedValue(duplicateKey());
-    await expect(resolveGithubSignIn(identity)).rejects.toThrow("E11000");
+    await expect(resolveGithubSignIn(identity, "fr")).rejects.toThrow("E11000");
     expect(UserModel.create).toHaveBeenCalledTimes(2);
 
     vi.mocked(UserModel.create).mockReset().mockRejectedValue(new Error("down"));
-    await expect(resolveGithubSignIn(identity)).rejects.toThrow("down");
+    await expect(resolveGithubSignIn(identity, "fr")).rejects.toThrow("down");
     expect(UserModel.create).toHaveBeenCalledOnce();
   });
 
@@ -208,7 +208,7 @@ describe("resolveGithubSignIn", () => {
     vi.mocked(UserModel.findOneAndUpdate).mockResolvedValue(null);
     vi.mocked(UserModel.updateOne).mockResolvedValue({ matchedCount: 0 } as never);
 
-    expect(await resolveGithubSignIn(identity)).toBe(true);
+    expect(await resolveGithubSignIn(identity, "fr")).toBe(true);
   });
 
   describe("on an account whose email was never verified", () => {
@@ -218,7 +218,7 @@ describe("resolveGithubSignIn", () => {
       stubAccounts({ byEmail: account });
       vi.mocked(UserModel.findOneAndUpdate).mockResolvedValue(account as never);
 
-      expect(await resolveGithubSignIn(identity)).toBe(true);
+      expect(await resolveGithubSignIn(identity, "fr")).toBe(true);
 
       expect(UserModel.findOneAndUpdate).toHaveBeenCalledExactlyOnceWith(
         { _id: "u1", emailVerifiedAt: null },
@@ -251,6 +251,7 @@ describe("resolveGithubSignIn", () => {
         "ana@b.com",
         expect.any(Date),
         "https://jovra.test/forgot-password",
+        "fr",
       );
     });
 
@@ -259,7 +260,7 @@ describe("resolveGithubSignIn", () => {
       vi.mocked(UserModel.findOneAndUpdate).mockResolvedValue(null);
       vi.mocked(UserModel.updateOne).mockResolvedValue({ matchedCount: 1 } as never);
 
-      expect(await resolveGithubSignIn(identity)).toBe("/link-account?email=ana%40b.com");
+      expect(await resolveGithubSignIn(identity, "fr")).toBe("/link-account?email=ana%40b.com");
       expect(sendGithubLinkedEmail).not.toHaveBeenCalled();
     });
   });
@@ -269,7 +270,7 @@ describe("resolveGithubSignIn", () => {
     vi.mocked(UserModel.updateOne).mockResolvedValue({ matchedCount: 1 } as never);
     const before = Date.now();
 
-    expect(await resolveGithubSignIn(identity)).toBe("/link-account?email=ana%40b.com");
+    expect(await resolveGithubSignIn(identity, "fr")).toBe("/link-account?email=ana%40b.com");
 
     expect(UserModel.findOneAndUpdate).not.toHaveBeenCalled();
     expect(UserModel.updateOne).toHaveBeenCalledExactlyOnceWith(
@@ -302,7 +303,7 @@ describe("completePendingGithubLink", () => {
   it("links a verified account with an unexpired link, in one step", async () => {
     vi.mocked(UserModel.findOneAndUpdate).mockResolvedValue(user as never);
 
-    expect(await completePendingGithubLink(user, "password")).toBe(true);
+    expect(await completePendingGithubLink(user, "password", "fr")).toBe(true);
 
     expect(UserModel.findOneAndUpdate).toHaveBeenCalledExactlyOnceWith(
       {
@@ -332,24 +333,24 @@ describe("completePendingGithubLink", () => {
   it("keeps the current picture when GitHub gave none", async () => {
     vi.mocked(UserModel.findOneAndUpdate).mockResolvedValue(user as never);
 
-    await completePendingGithubLink({ ...user, pendingGithubImage: null }, "magic_link");
+    await completePendingGithubLink({ ...user, pendingGithubImage: null }, "magic_link", "fr");
 
     expect(vi.mocked(UserModel.findOneAndUpdate).mock.calls[0][1]).not.toHaveProperty("$set.image");
   });
 
   it("does nothing with no link pending", async () => {
-    expect(await completePendingGithubLink({ ...user, pendingGithubId: null }, "magic_link")).toBe(
-      false,
-    );
+    expect(
+      await completePendingGithubLink({ ...user, pendingGithubId: null }, "magic_link", "fr"),
+    ).toBe(false);
     expect(UserModel.findOneAndUpdate).not.toHaveBeenCalled();
   });
 
   it("reports a link that expired, or that another account took", async () => {
     vi.mocked(UserModel.findOneAndUpdate).mockResolvedValueOnce(null);
-    expect(await completePendingGithubLink(user, "password")).toBe(false);
+    expect(await completePendingGithubLink(user, "password", "fr")).toBe(false);
 
     vi.mocked(UserModel.findOneAndUpdate).mockRejectedValueOnce(duplicateKey());
-    expect(await completePendingGithubLink(user, "password")).toBe(false);
+    expect(await completePendingGithubLink(user, "password", "fr")).toBe(false);
 
     expect(sendGithubLinkedEmail).not.toHaveBeenCalled();
     expect(logSecurityEvent).not.toHaveBeenCalled();
@@ -357,14 +358,14 @@ describe("completePendingGithubLink", () => {
 
   it("lets any other database error through", async () => {
     vi.mocked(UserModel.findOneAndUpdate).mockRejectedValueOnce(new Error("down"));
-    await expect(completePendingGithubLink(user, "password")).rejects.toThrow("down");
+    await expect(completePendingGithubLink(user, "password", "fr")).rejects.toThrow("down");
   });
 
   it("stays linked when the email fails, and logs no address", async () => {
     vi.mocked(UserModel.findOneAndUpdate).mockResolvedValue(user as never);
     vi.mocked(sendGithubLinkedEmail).mockRejectedValue(new Error("ana@b.com bounced"));
 
-    expect(await completePendingGithubLink(user, "password")).toBe(true);
+    expect(await completePendingGithubLink(user, "password", "fr")).toBe(true);
 
     expect(consoleError).toHaveBeenCalledOnce();
     expect(String(consoleError.mock.calls[0])).not.toContain("ana@b.com");
