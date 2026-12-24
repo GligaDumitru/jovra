@@ -9,26 +9,27 @@ _These are recommendations to keep the audit orderly, not requirements. Skip any
 
 ## At a glance
 
-| #   | Feature                                         | Phase       | Status   |
-| --- | ----------------------------------------------- | ----------- | -------- |
-| A   | Accounts and sign in                            | Existing    | existing |
-| B   | Resume and cover letter builder                 | Existing    | existing |
-| C   | Export (PDF, DOCX) and sharing                  | Existing    | existing |
-| D   | Import, photo upload, AI tools                  | Existing    | existing |
-| E   | Dashboard, onboarding, marketing, i18n          | Existing    | existing |
-| 1   | Audit baseline and safety net                   | Foundation  | done     |
-| 2   | Security: auth and sessions                     | Security    | done     |
-| 3   | Security: resume data access and server actions | Security    | done     |
-| 4   | Security: user HTML, rich text, validation      | Security    | done     |
-| 5   | Security: uploads, import, photo                | Security    | done     |
-| 6   | Security: export pipeline                       | Security    | done     |
-| 7   | Security: AI features                           | Security    | done     |
-| 8   | Security: HTTP surface, config, dependencies    | Security    | done     |
-| 9   | Performance: server and data                    | Performance | done     |
-| 10  | Performance: client and bundle                  | Performance | done     |
-| 11  | Quality: server logic                           | Quality     | done     |
-| 12  | Quality: builder UI and preview                 | Quality     | done     |
-| 13  | Quality: remaining UI                           | Quality     | planned  |
+| #   | Feature                                         | Phase       | Status      |
+| --- | ----------------------------------------------- | ----------- | ----------- |
+| A   | Accounts and sign in                            | Existing    | existing    |
+| B   | Resume and cover letter builder                 | Existing    | existing    |
+| C   | Export (PDF, DOCX) and sharing                  | Existing    | existing    |
+| D   | Import, photo upload, AI tools                  | Existing    | existing    |
+| E   | Dashboard, onboarding, marketing, i18n          | Existing    | existing    |
+| 1   | Audit baseline and safety net                   | Foundation  | done        |
+| 2   | Security: auth and sessions                     | Security    | done        |
+| 3   | Security: resume data access and server actions | Security    | done        |
+| 4   | Security: user HTML, rich text, validation      | Security    | done        |
+| 5   | Security: uploads, import, photo                | Security    | done        |
+| 6   | Security: export pipeline                       | Security    | done        |
+| 7   | Security: AI features                           | Security    | done        |
+| 8   | Security: HTTP surface, config, dependencies    | Security    | done        |
+| 9   | Performance: server and data                    | Performance | done        |
+| 10  | Performance: client and bundle                  | Performance | done        |
+| 11  | Quality: server logic                           | Quality     | done        |
+| 12  | Quality: builder UI and preview                 | Quality     | done        |
+| 14  | Quality: missing translations                   | Quality     | in-progress |
+| 13  | Quality: remaining UI                           | Quality     | planned     |
 
 ## Already built (context)
 
@@ -295,6 +296,25 @@ Also fixes typing before startup, English only form messages, the mobile builder
 - [x] Test it: `/test quality builder ui` (2026-12-23: gap audit over slices 1 to 8; added server HTML tests for employment, education and the custom section editor (AC-6), suite 2865 pass)
 - [x] Review it (fresh model): `/check review quality builder ui` (2026-12-23, Sonnet, Approve with nits; both majors are owner decisions in AC-6 and AC-7, see `docs/reviews/2026-12-23-spec-0012-builder-ui.md`)
 - [x] Document it: `/document quality builder ui`
+
+### 14. Quality: missing translations · in-progress
+
+Every user facing string in the app shows in the user's language. In French the builder still shows English ("Full name", "Photo", "Upload photo", the save toast titles such as "SAVING…" and "COULDN'T SAVE", found 2026-12-23); the rest of the app (cover letter, dashboard, onboarding, account, marketing, emails, toasts, `aria-label`s, page metadata) likely has more. Runs before section 13 so both don't edit the same components.
+**Done when:** no hardcoded user facing English is left in components; every key exists and is really translated in es, fr and ro (not an English copy); a guard test fails on a new hardcoded string; e2e in fr shows no English on the main screens.
+
+**Spec:** [0013](../specs/0013-translate-missing-ui-text/index.md) · code in `src/components/`, `src/app/`, `src/lib/resume/`, `src/lib/docx/`, `src/lib/email.ts`, `src/lib/auth/`, `src/lib/ai/`, `src/models/Resume.ts`, `src/lib/i18n/`, `messages/`, `e2e/`
+
+- [x] Design it (spec): `/architect quality missing translations`
+- [ ] Build it: `/develop quality missing translations`
+  - [x] Guard, copy check, builder UI, `latin-ext` fonts, `<html lang>`, first French e2e (AC-1, AC-2, AC-3, AC-11, AC-12, AC-14)
+  - [ ] Resume language: `documentLanguage`, `createResumeRow`, select, document text in preview, PDF, DOCX, share, AI output (AC-4 to AC-8, AC-12)
+  - [ ] Remaining screens and tab titles: cover letter, dashboard, onboarding, auth, account, marketing, errors, UI primitives (AC-3, AC-9, AC-12)
+  - [ ] Emails in the request's language, including the reset sent from `after()` (AC-10)
+  - [ ] Close out: `PENDING_FILES` empty, full suites, coverage (AC-13, AC-14)
+- [ ] Verify it: `/check verify quality missing translations`
+- [ ] Test it: `/test quality missing translations`
+- [ ] Review it (fresh model): `/check review quality missing translations`
+- [ ] Document it: `/document quality missing translations`
 
 ### 13. Quality: remaining UI · needs a decision
 
