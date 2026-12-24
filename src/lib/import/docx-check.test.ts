@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 
 import { renderResumeDocx } from "@/lib/docx/render-docx";
 import { DOCX_INFLATE_BUDGET, DOCX_MAX_ENTRIES, inspectDocx } from "@/lib/import/docx-check";
+import { documentText } from "@/lib/test/translations";
 import { defaultPersonalDetails } from "@/lib/validations/resume";
 
 // Builds a zip in memory, with knobs to make each part of it lie.
@@ -385,6 +386,7 @@ describe("inspectDocx on real DOCX files", () => {
       customSections: [],
       sectionOrder: [],
       dateFormat: "iso",
+      document: documentText("en"),
     });
 
     expect(inspectDocx(buffer)).toEqual({ ok: true });

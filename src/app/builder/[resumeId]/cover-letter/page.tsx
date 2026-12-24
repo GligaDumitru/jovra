@@ -8,6 +8,7 @@ import { CoverLetterShell } from "@/components/builder/cover-letter-shell";
 import { getExportMessages } from "@/lib/i18n/export-messages";
 import { getUiText } from "@/lib/i18n/ui-text";
 import { UiTextProvider } from "@/lib/i18n/ui-text-context";
+import { getDocumentText } from "@/lib/resume/document-messages";
 import { getBuilderResume, resolveLinks, resolvePersonalDetails } from "@/lib/resume/service";
 import { defaultCoverLetter } from "@/lib/validations/resume";
 
@@ -38,6 +39,7 @@ async function CoverLetterData({ params }: { params: Promise<{ resumeId: string 
   if (!resume) {
     notFound();
   }
+  const documentText = await getDocumentText(resume.documentLanguage);
 
   return (
     <>
@@ -49,6 +51,7 @@ async function CoverLetterData({ params }: { params: Promise<{ resumeId: string 
           personalDetails={resolvePersonalDetails(resume.personalDetails)}
           links={resolveLinks(resume)}
           exportMessages={exportMessages}
+          documentText={documentText}
           initialUpdatedAt={resume.updatedAt ? resume.updatedAt.toISOString() : null}
         />
       </UiTextProvider>

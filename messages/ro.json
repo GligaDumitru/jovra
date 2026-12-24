@@ -131,6 +131,11 @@
     "edit": "Editează",
     "preview": "Previzualizare",
     "customize": "Personalizează",
+    "customizeTabs": {
+      "template": "Șablon și culori",
+      "text": "Text",
+      "layout": "Aranjare"
+    },
     "expandAll": "Extinde tot",
     "collapseAll": "Restrânge tot",
     "coverLetter": "Scrisoare de intenție",
@@ -162,6 +167,7 @@
     "resumeNameInvalid": "Nume invalid.",
     "accentColorInvalid": "Folosește o culoare hex, de exemplu #2563eb.",
     "textSettingsInvalid": "Verifică setările textului.",
+    "documentLanguageInvalid": "Alege una dintre limbile din listă.",
     "layoutSettingsInvalid": "Verifică setările de aranjare.",
     "templateInvalid": "Șablon invalid.",
     "coverLetterInvalid": "Verifică scrisoarea de intenție, are erori.",
@@ -175,6 +181,7 @@
     "resumeDeleteFailed": "Nu am putut șterge acel CV.",
     "resumeRestoreFailed": "Nu am putut restaura acel CV.",
     "form": {
+      "present": "Prezent",
       "characters": "{count} / {max} caractere",
       "undo": "Anulează",
       "dragToReorder": "Trage pentru a reordona",
@@ -355,6 +362,8 @@
       "noMatch": "Niciun șablon nu se potrivește încă acestui filtru."
     },
     "text": {
+      "documentLanguage": "Limba CV-ului",
+      "documentLanguageHint": "Titlurile, datele și textul scris de AI din CV-ul tău folosesc această limbă.",
       "font": "Font principal",
       "templateDefault": "Implicit din șablon",
       "sansSerif": "Fără serife",
@@ -506,5 +515,35 @@
       "atelier": "Atelier",
       "milan": "Milano"
     }
+  },
+  "ResumeDocument": {
+    "defaultName": "CV",
+    "importedName": "CV importat",
+    "copyName": "{name} (copie)",
+    "yourName": "Numele tău",
+    "experience": "Experiență",
+    "education": "Educație",
+    "skills": "Aptitudini",
+    "languages": "Limbi străine",
+    "details": "Date personale",
+    "links": "Linkuri",
+    "untitledRole": "Post fără titlu",
+    "untitledProgram": "Program fără titlu",
+    "untitled": "Fără titlu",
+    "section": "Secțiune",
+    "address": "Adresă",
+    "phone": "Telefon",
+    "email": "E-mail",
+    "dateOfBirth": "Data nașterii",
+    "maritalStatus": "Stare civilă",
+    "nationality": "Naționalitate",
+    "linkTypes": {
+      "linkedin": "LinkedIn",
+      "portfolio": "Portofoliu",
+      "other": "Site web"
+    },
+    "present": "Prezent",
+    "proficiency": "Nivel: {level} din 5",
+    "coverLetterEmpty": "Scrisoarea ta de intenție va apărea aici."
   }
 }

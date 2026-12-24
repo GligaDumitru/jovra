@@ -10,6 +10,10 @@ vi.mock("@/lib/auth/dal", () => ({ getSession: vi.fn(), requireUser: vi.fn() }))
 vi.mock("next/headers", () => ({ cookies: vi.fn() }));
 // The share page's cached read calls cacheLife; outside Next it is a no op.
 vi.mock("next/cache", () => ({ cacheLife: vi.fn() }));
+vi.mock("@/lib/resume/document-messages", async () => {
+  const { documentText } = await import("@/lib/test/translations");
+  return { getDocumentText: vi.fn(async (language: "en") => documentText(language)) };
+});
 vi.mock("@/models/Resume", () => ({
   ResumeModel: { findOne: vi.fn(), findOneAndUpdate: vi.fn(), find: vi.fn(), create: vi.fn() },
 }));
@@ -97,6 +101,8 @@ function securityLines() {
 function expectCleaned(resume: ReturnType<typeof dirtyResume>, result: unknown) {
   expect(result).toEqual({
     ...resume,
+    // A row with no language reads as English (spec 0013, AC-4).
+    documentLanguage: "en",
     employment: [{ ...resume.employment[0], description: CLEAN }],
     customSections: [
       {
@@ -229,7 +235,7 @@ describe("listUserResumes read side cleaning", () => {
     const [first, second] = await service.listUserResumes();
 
     expectCleaned(dirty, first);
-    expect(second).toEqual(clean);
+    expect(second).toEqual({ ...clean, documentLanguage: "en" });
     expect(securityLines()).toEqual([
       expect.objectContaining({ resumeId: dirty._id, loader: "listUserResumes" }),
     ]);

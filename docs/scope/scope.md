@@ -307,7 +307,7 @@ Every user facing string in the app shows in the user's language. In French the 
 - [x] Design it (spec): `/architect quality missing translations`
 - [ ] Build it: `/develop quality missing translations`
   - [x] Guard, copy check, builder UI, `latin-ext` fonts, `<html lang>`, first French e2e (AC-1, AC-2, AC-3, AC-11, AC-12, AC-14)
-  - [ ] Resume language: `documentLanguage`, `createResumeRow`, select, document text in preview, PDF, DOCX, share, AI output (AC-4 to AC-8, AC-12)
+  - [x] Resume language: `documentLanguage`, `createResumeRow`, select, document text in preview, PDF, DOCX, share, AI output (AC-4 to AC-8, AC-12)
   - [ ] Remaining screens and tab titles: cover letter, dashboard, onboarding, auth, account, marketing, errors, UI primitives (AC-3, AC-9, AC-12)
   - [ ] Emails in the request's language, including the reset sent from `after()` (AC-10)
   - [ ] Close out: `PENDING_FILES` empty, full suites, coverage (AC-13, AC-14)

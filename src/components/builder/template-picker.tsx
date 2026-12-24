@@ -5,7 +5,7 @@ import { useState } from "react";
 import { saveAccentColorAction, saveTemplateAction } from "@/app/actions/resume";
 import { ResumePreview } from "@/components/builder/resume-preview";
 import { Button } from "@/components/ui/button";
-import { useUiText } from "@/lib/i18n/ui-text-context";
+import { useSampleDocumentText, useUiText } from "@/lib/i18n/ui-text-context";
 import { useResumeId } from "@/lib/resume/resume-id-context";
 import { applyUpdatedAt, useResumeUpdatedAtRef } from "@/lib/resume/resume-updated-at-context";
 import {
@@ -74,6 +74,7 @@ export function TemplatePicker({
 }) {
   const t = useUiText("Builder.template");
   const tt = useUiText("Templates");
+  const sample = useSampleDocumentText();
   const [filter, setFilter] = useState<TemplateFilter>("all");
   const visibleTemplates = TEMPLATE_IDS.filter((id) => matchesFilter(id, filter));
   const resumeId = useResumeId();
@@ -178,7 +179,13 @@ export function TemplatePicker({
                     className="h-28 w-full overflow-hidden rounded-md border border-border bg-background"
                   >
                     <div className="w-[310%] origin-top-left scale-[0.32]">
-                      <ResumePreview {...SAMPLE_DATA} templateId={id} accentColor={accentColor} />
+                      <ResumePreview
+                        {...SAMPLE_DATA}
+                        documentLanguage={sample.language}
+                        documentMessages={sample.messages}
+                        templateId={id}
+                        accentColor={accentColor}
+                      />
                     </div>
                   </div>
                   <div className="flex items-center justify-between gap-1">

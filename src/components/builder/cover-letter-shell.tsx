@@ -17,6 +17,7 @@ import { Textarea } from "@/components/ui/textarea";
 import type { ExportMessages } from "@/lib/i18n/export-message-keys";
 import { PAGE_FORMAT_WIDTH_PX } from "@/lib/pdf/page-dimensions";
 import { useContainerScale } from "@/lib/pdf/use-container-scale";
+import type { DocumentText } from "@/lib/resume/document-text";
 import { ResumeIdProvider } from "@/lib/resume/resume-id-context";
 import { ResumeUpdatedAtProvider } from "@/lib/resume/resume-updated-at-context";
 import { useAutosave } from "@/lib/resume/use-autosave";
@@ -47,6 +48,7 @@ export function CoverLetterShell({
   links,
   initialUpdatedAt,
   exportMessages,
+  documentText,
 }: {
   // Same reasoning as BuilderShell's identical prop — a separate route
   // needs its own ResumeIdProvider rather than inheriting BuilderShell's.
@@ -57,6 +59,8 @@ export function CoverLetterShell({
   initialUpdatedAt: string | null;
   // The raw `Export` catalog, from getExportMessages() (spec 0006, AC-9).
   exportMessages: ExportMessages;
+  // The resume's language and its ResumeDocument text (spec 0013, AC-7).
+  documentText: DocumentText;
 }) {
   const [coverLetter, setCoverLetter] = useState(initialCoverLetter);
   useAutosave(coverLetter, (value, expectedUpdatedAt) =>
@@ -268,6 +272,8 @@ export function CoverLetterShell({
                   }}
                 >
                   <CoverLetterPreview
+                    documentLanguage={documentText.language}
+                    documentMessages={documentText.messages}
                     personalDetails={personalDetails}
                     links={links}
                     body={coverLetter.body}

@@ -2,6 +2,12 @@
 
 import { useContext, useMemo, type ReactNode } from "react";
 
+import {
+  normalizeDocumentLanguage,
+  type DocumentMessages,
+  type DocumentText,
+} from "@/lib/resume/document-text";
+
 import { formatMessage, formatPlural } from "./format";
 import { UiTextContext, type Catalog, type UiTextValue } from "./ui-text-store";
 
@@ -52,4 +58,26 @@ export function useUiText(namespace: string): UiText {
     throw new Error("useUiText needs a <UiTextProvider> above it");
   }
   return useMemo(() => makeUiText(value, namespace), [value, namespace]);
+}
+
+// A sample preview with no resume row (template picker, onboarding) prints
+// in the reader's UI language (spec 0013, AC-7). Its page loads the
+// "ResumeDocument" namespace with getUiText.
+function sampleDocumentText({ locale, messages }: UiTextValue): DocumentText {
+  const document = messages.ResumeDocument;
+  if (typeof document !== "object") {
+    throw new Error('Missing UI text "ResumeDocument": load its namespace with getUiText()');
+  }
+  return {
+    language: normalizeDocumentLanguage(locale),
+    messages: document as unknown as DocumentMessages,
+  };
+}
+
+export function useSampleDocumentText(): DocumentText {
+  const value = useContext(UiTextContext);
+  if (!value) {
+    throw new Error("useSampleDocumentText needs a <UiTextProvider> above it");
+  }
+  return useMemo(() => sampleDocumentText(value), [value]);
 }

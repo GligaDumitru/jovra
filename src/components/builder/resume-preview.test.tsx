@@ -10,6 +10,7 @@ vi.mock("next/font/google", () => ({
 
 import { ResumePreview } from "@/components/builder/resume-preview";
 import { PAGE_FORMAT_HEIGHT_PX } from "@/lib/pdf/page-dimensions";
+import { allDocumentMessages } from "@/lib/test/translations";
 import { defaultLayoutSettings, defaultPersonalDetails } from "@/lib/validations/resume";
 
 const basePersonalDetails = { ...defaultPersonalDetails, fullName: "Ada Lovelace" };
@@ -17,6 +18,8 @@ const basePersonalDetails = { ...defaultPersonalDetails, fullName: "Ada Lovelace
 function renderPreview(overrides: Partial<React.ComponentProps<typeof ResumePreview>> = {}) {
   return render(
     <ResumePreview
+      documentLanguage="en"
+      documentMessages={allDocumentMessages.en}
       personalDetails={basePersonalDetails}
       links={[]}
       employment={[]}
@@ -47,6 +50,8 @@ describe("ResumePreview — identity block", () => {
     expect(screen.queryByText("Senior Engineer")).not.toBeInTheDocument();
     rerender(
       <ResumePreview
+        documentLanguage="en"
+        documentMessages={allDocumentMessages.en}
         personalDetails={{ ...basePersonalDetails, headline: "Senior Engineer" }}
         links={[]}
         employment={[]}
@@ -142,6 +147,8 @@ describe("ResumePreview — summary", () => {
     expect(container.querySelector(".summary")).toBeNull();
     rerender(
       <ResumePreview
+        documentLanguage="en"
+        documentMessages={allDocumentMessages.en}
         personalDetails={{ ...basePersonalDetails, summary: "Builds things." }}
         links={[]}
         employment={[]}
@@ -231,6 +238,8 @@ describe("ResumePreview — employment section", () => {
     expect(container.querySelector(".entry-location")).toBeNull();
     rerender(
       <ResumePreview
+        documentLanguage="en"
+        documentMessages={allDocumentMessages.en}
         personalDetails={basePersonalDetails}
         links={[]}
         employment={[{ ...entry, location: "Remote" }]}
@@ -628,11 +637,21 @@ describe("ResumePreview — per frame measure (spec 0010, AC-7)", () => {
       batchMeasure: true,
     };
     rerender(
-      <ResumePreview {...props} personalDetails={{ ...basePersonalDetails, fullName: "A" }} />,
+      <ResumePreview
+        documentLanguage="en"
+        documentMessages={allDocumentMessages.en}
+        {...props}
+        personalDetails={{ ...basePersonalDetails, fullName: "A" }}
+      />,
     );
     const firstPending = [...frames.keys()];
     rerender(
-      <ResumePreview {...props} personalDetails={{ ...basePersonalDetails, fullName: "Ab" }} />,
+      <ResumePreview
+        documentLanguage="en"
+        documentMessages={allDocumentMessages.en}
+        {...props}
+        personalDetails={{ ...basePersonalDetails, fullName: "Ab" }}
+      />,
     );
 
     expect(frames.size).toBe(1);
@@ -649,6 +668,8 @@ describe("ResumePreview — per frame measure (spec 0010, AC-7)", () => {
 
     rerender(
       <ResumePreview
+        documentLanguage="en"
+        documentMessages={allDocumentMessages.en}
         personalDetails={basePersonalDetails}
         links={[]}
         employment={[]}
@@ -678,5 +699,55 @@ describe("ResumePreview — per frame measure (spec 0010, AC-7)", () => {
 
     expect(frames.size).toBe(0);
     expect(sheet.getAttribute("data-fit-ready")).toBe("true");
+  });
+});
+
+// covers: spec 0013 AC-7
+describe("ResumePreview — document language", () => {
+  it("prints headings, labels, fallbacks, months and Present in the document's language", () => {
+    const { container } = renderPreview({
+      documentLanguage: "fr",
+      documentMessages: allDocumentMessages.fr,
+      personalDetails: { ...defaultPersonalDetails, fullName: "", nationality: "Française" },
+      employment: [
+        {
+          id: "e1",
+          title: "",
+          company: "Acme",
+          location: "",
+          startDate: "2020-01",
+          endDate: "",
+          current: true,
+          description: "",
+        },
+      ],
+      skills: [{ id: "s1", name: "Rust", level: 4 }],
+      sectionOrder: ["employment", "skills"],
+      layoutSettings: { ...defaultLayoutSettings, dateFormat: "short-month-year" },
+    });
+    expect(container.querySelector(".resume-sheet")).toHaveAttribute("lang", "fr");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Votre nom");
+    for (const text of ["Expérience", "Poste sans titre", "Compétences", "Nationalité"]) {
+      expect(container).toHaveTextContent(text);
+    }
+    expect(container).toHaveTextContent("janv. 2020 – Aujourd'hui");
+    expect(screen.getByLabelText("Niveau : 4 sur 5")).toBeInTheDocument();
+    expect(container).not.toHaveTextContent("Experience");
+  });
+
+  it("shows a section title the user typed as typed", () => {
+    renderPreview({
+      documentLanguage: "ro",
+      documentMessages: allDocumentMessages.ro,
+      customSections: [
+        {
+          id: "c1",
+          title: "Projects",
+          items: [{ id: "i1", heading: "X", subheading: "", dateRange: "", description: "" }],
+        },
+      ],
+      sectionOrder: ["custom:c1"],
+    });
+    expect(screen.getByText("Projects")).toBeInTheDocument();
   });
 });

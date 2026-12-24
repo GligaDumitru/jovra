@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { SUPPORTED_LOCALES } from "@/i18n/locales";
 import { validationMessage } from "@/lib/i18n/field-error";
 import { isTrustedPhotoPathname, isTrustedPhotoUrl } from "@/lib/photo/photo-url";
 import { entryIdSchema } from "@/lib/validations/ids";
@@ -441,6 +442,9 @@ export const textSettingsSchema = z.object({
   fontSize: fontSizeStepSchema,
 });
 export type TextSettingsInput = z.infer<typeof textSettingsSchema>;
+
+// The language the resume document prints in (spec 0013, AC-6).
+export const documentLanguageSchema = z.enum(SUPPORTED_LOCALES);
 export const defaultTextSettings: TextSettingsInput = {
   fontFamily: null,
   lineHeight: null,

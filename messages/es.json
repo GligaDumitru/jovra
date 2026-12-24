@@ -131,6 +131,11 @@
     "edit": "Editar",
     "preview": "Vista previa",
     "customize": "Personalizar",
+    "customizeTabs": {
+      "template": "Plantilla y colores",
+      "text": "Texto",
+      "layout": "Diseño"
+    },
     "expandAll": "Expandir todo",
     "collapseAll": "Contraer todo",
     "coverLetter": "Carta de presentación",
@@ -162,6 +167,7 @@
     "resumeNameInvalid": "Nombre no válido.",
     "accentColorInvalid": "Usa un color hexadecimal como #2563eb.",
     "textSettingsInvalid": "Revisa los ajustes de texto.",
+    "documentLanguageInvalid": "Elige uno de los idiomas de la lista.",
     "layoutSettingsInvalid": "Revisa los ajustes de diseño.",
     "templateInvalid": "Plantilla no válida.",
     "coverLetterInvalid": "Revisa la carta de presentación: hay errores.",
@@ -175,6 +181,7 @@
     "resumeDeleteFailed": "No se pudo eliminar ese currículum.",
     "resumeRestoreFailed": "No se pudo restaurar ese currículum.",
     "form": {
+      "present": "Actualidad",
       "characters": "{count} / {max} caracteres",
       "undo": "Deshacer",
       "dragToReorder": "Arrastra para reordenar",
@@ -355,6 +362,8 @@
       "noMatch": "Aún no hay plantillas con este filtro."
     },
     "text": {
+      "documentLanguage": "Idioma del currículum",
+      "documentLanguageHint": "Los títulos, las fechas y el texto de la IA de tu currículum usan este idioma.",
       "font": "Fuente principal",
       "templateDefault": "Predeterminado de la plantilla",
       "sansSerif": "Sin serifa",
@@ -506,5 +515,35 @@
       "atelier": "Taller",
       "milan": "Milán"
     }
+  },
+  "ResumeDocument": {
+    "defaultName": "Currículum",
+    "importedName": "Currículum importado",
+    "copyName": "{name} (copia)",
+    "yourName": "Tu nombre",
+    "experience": "Experiencia",
+    "education": "Educación",
+    "skills": "Habilidades",
+    "languages": "Idiomas",
+    "details": "Datos",
+    "links": "Enlaces",
+    "untitledRole": "Puesto sin título",
+    "untitledProgram": "Programa sin título",
+    "untitled": "Sin título",
+    "section": "Sección",
+    "address": "Dirección",
+    "phone": "Teléfono",
+    "email": "Correo electrónico",
+    "dateOfBirth": "Fecha de nacimiento",
+    "maritalStatus": "Estado civil",
+    "nationality": "Nacionalidad",
+    "linkTypes": {
+      "linkedin": "LinkedIn",
+      "portfolio": "Portafolio",
+      "other": "Sitio web"
+    },
+    "present": "Actualidad",
+    "proficiency": "Nivel: {level} de 5",
+    "coverLetterEmpty": "Tu carta de presentación aparecerá aquí."
   }
 }

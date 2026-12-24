@@ -14,7 +14,9 @@ import { FIELD_MAX, HTML_FIELD_MAX, safeLinkUrl, SECTION_CAPS } from "@/lib/vali
 const EMAIL_MAX = 254;
 const emailSchema = z.email();
 
-export type ClampResult = { data: ImportedResume; changed: string[] };
+// The content fields only: the detected `documentLanguage` is an enum, not
+// text, so the caller reads it from the input (spec 0013, AC-5).
+export type ClampResult = { data: Omit<ImportedResume, "documentLanguage">; changed: string[] };
 
 function trimAll<T>(value: T): T {
   if (typeof value === "string") {

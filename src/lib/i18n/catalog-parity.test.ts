@@ -41,6 +41,7 @@ const SAME_AS_ENGLISH = new Set<string>([
   // Brand and format names, the same everywhere.
   ...[
     "Builder.links.types.linkedin",
+    "ResumeDocument.linkTypes.linkedin",
     "Builder.links.url",
     "Templates.filters.ats",
     "Templates.filters.docx",
@@ -52,6 +53,7 @@ const SAME_AS_ENGLISH = new Set<string>([
     "Builder.level.1",
     "Builder.level.5",
     "Builder.links.types.portfolio",
+    "ResumeDocument.linkTypes.portfolio",
     "Builder.photo.label",
     "Builder.ai.impact",
     "Builder.ai.suggestions",
@@ -68,6 +70,7 @@ const SAME_AS_ENGLISH = new Set<string>([
     "Builder.ai.impact",
     "Builder.recentlyDeleted.kinds.links",
     "Builder.layout.format",
+    "Builder.customizeTabs.text",
     "Templates.names.modern",
     "Templates.names.numeral",
     "Templates.names.banner",

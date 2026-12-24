@@ -23,6 +23,7 @@ import { generateCoverLetterAction } from "@/app/actions/ai";
 import { saveCoverLetterAction } from "@/app/actions/resume";
 import { CoverLetterShell } from "@/components/builder/cover-letter-shell";
 import { downloadFile } from "@/lib/download-file";
+import { documentText } from "@/lib/test/translations";
 import { defaultPersonalDetails } from "@/lib/validations/resume";
 
 beforeEach(() => {
@@ -33,6 +34,7 @@ beforeEach(() => {
 function renderShell() {
   return render(
     <CoverLetterShell
+      documentText={documentText("en")}
       resumeId="r1"
       initialCoverLetter={{ templateId: "formal", body: "" }}
       personalDetails={defaultPersonalDetails}
@@ -55,6 +57,7 @@ describe("CoverLetterShell", () => {
   it("falls back to the plain builder route when there's no resumeId", () => {
     render(
       <CoverLetterShell
+        documentText={documentText("en")}
         initialCoverLetter={{ templateId: "formal", body: "" }}
         personalDetails={defaultPersonalDetails}
         links={[]}
@@ -141,6 +144,7 @@ describe("CoverLetterShell", () => {
   it("defaults to the Edit tab, with the preview column hidden below lg", () => {
     const { container } = render(
       <CoverLetterShell
+        documentText={documentText("en")}
         resumeId="r1"
         initialCoverLetter={{ templateId: "formal", body: "" }}
         personalDetails={defaultPersonalDetails}

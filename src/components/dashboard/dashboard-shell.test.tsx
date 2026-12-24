@@ -46,6 +46,7 @@ import {
   type DashboardLabels,
   type DashboardResumeItem,
 } from "@/components/dashboard/dashboard-shell";
+import { documentText } from "@/lib/test/translations";
 import { TEST_UPLOAD_LABELS } from "@/lib/test/upload-labels";
 import {
   defaultLayoutSettings,
@@ -93,6 +94,7 @@ function makeResume(overrides: Partial<DashboardResumeItem> = {}): DashboardResu
     sectionOrder: [],
     textSettings: defaultTextSettings,
     layoutSettings: defaultLayoutSettings,
+    documentText: documentText("en"),
     ...overrides,
   };
 }

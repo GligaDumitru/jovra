@@ -20,6 +20,10 @@ vi.mock("@/lib/resume/service", () => ({
   resolveLinks: vi.fn(() => []),
 }));
 vi.mock("@/lib/docx/render-docx", () => ({ renderResumeDocx: vi.fn() }));
+vi.mock("@/lib/resume/document-messages", async () => {
+  const { documentText } = await import("@/lib/test/translations");
+  return { getDocumentText: vi.fn(async (language: "en" | "fr") => documentText(language)) };
+});
 
 import { GET } from "@/app/api/resumes/export-docx/route";
 import { getSession } from "@/lib/auth/dal";
@@ -61,6 +65,26 @@ describe("GET /api/resumes/export-docx", () => {
     expect(response.status).toBe(200);
     expect(getActiveResume).toHaveBeenCalledWith(undefined);
     expect(markResumeExported).toHaveBeenCalledWith(EXPORTED_ID);
+  });
+
+  // covers: spec 0013 AC-7
+  it("renders the DOCX in the resume's own language", async () => {
+    vi.mocked(getActiveResume).mockResolvedValue({
+      _id: EXPORTED_ID,
+      templateId: "minimal",
+      documentLanguage: "fr",
+      personalDetails: { fullName: "Ada" },
+      employment: [],
+      education: [],
+      skills: [],
+      customSections: [],
+    } as never);
+
+    await GET(new Request("http://localhost/api/resumes/export-docx"));
+
+    const input = vi.mocked(renderResumeDocx).mock.calls[0][0];
+    expect(input.document.language).toBe("fr");
+    expect(input.document.messages.experience).toBe("Expérience");
   });
 
   // covers: spec 0006 AC-14

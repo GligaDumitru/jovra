@@ -3,12 +3,15 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { CoverLetterPreview } from "@/components/builder/cover-letter-preview";
+import { allDocumentMessages } from "@/lib/test/translations";
 import { defaultPersonalDetails } from "@/lib/validations/resume";
 
 describe("CoverLetterPreview", () => {
   it("shows a fallback name and no contact line when nothing is filled in", () => {
     render(
       <CoverLetterPreview
+        documentLanguage="en"
+        documentMessages={allDocumentMessages.en}
         personalDetails={defaultPersonalDetails}
         links={[]}
         body=""
@@ -22,6 +25,8 @@ describe("CoverLetterPreview", () => {
   it("joins contact details and link URLs into one contact line", () => {
     render(
       <CoverLetterPreview
+        documentLanguage="en"
+        documentMessages={allDocumentMessages.en}
         personalDetails={{
           ...defaultPersonalDetails,
           fullName: "Ana Pop",
@@ -43,6 +48,8 @@ describe("CoverLetterPreview", () => {
   it("renders the sanitized body HTML", () => {
     const { container } = render(
       <CoverLetterPreview
+        documentLanguage="en"
+        documentMessages={allDocumentMessages.en}
         personalDetails={defaultPersonalDetails}
         links={[]}
         body="<p>Hello <strong>there</strong></p>"
@@ -55,6 +62,8 @@ describe("CoverLetterPreview", () => {
   it("cleans a raw AI draft in the browser before rendering it (spec 0007, AC-8)", () => {
     const { container } = render(
       <CoverLetterPreview
+        documentLanguage="en"
+        documentMessages={allDocumentMessages.en}
         personalDetails={defaultPersonalDetails}
         links={[]}
         body="<p>Hi</p><img src=x onerror=alert(1)><script>x</script>"

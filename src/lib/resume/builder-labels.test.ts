@@ -44,7 +44,11 @@ describe("getBuilderLabels", () => {
     // Spec 0013: the raw namespaces the builder's client components read.
     expect(uiText).toEqual({
       locale: "en",
-      messages: { Builder: "undefined.Builder", Templates: "undefined.Templates" },
+      messages: {
+        Builder: "undefined.Builder",
+        Templates: "undefined.Templates",
+        ResumeDocument: "undefined.ResumeDocument",
+      },
     });
   });
 });

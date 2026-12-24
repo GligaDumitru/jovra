@@ -6,8 +6,10 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { z } from "zod";
 
+import type { Locale } from "@/i18n/locales";
 import { requireUser } from "@/lib/auth/dal";
 import { parseValidationMessage } from "@/lib/i18n/field-error";
+import { getUiLocale } from "@/lib/i18n/ui-locale";
 import { RateLimitedError } from "@/lib/rate-limit";
 import { ANON_DRAFT_COOKIE } from "@/lib/resume/anon-cookie";
 import {
@@ -42,6 +44,7 @@ import {
   customSectionsSchema,
   type DeletedEntrySection,
   deletedEntrySectionSchema,
+  documentLanguageSchema,
   type EducationEntryInput,
   educationEntrySchema,
   educationSchema,
@@ -97,6 +100,7 @@ type BuilderErrorKey =
   | "resumeNameInvalid"
   | "accentColorInvalid"
   | "textSettingsInvalid"
+  | "documentLanguageInvalid"
   | "layoutSettingsInvalid"
   | "templateInvalid"
   | "coverLetterInvalid"
@@ -128,11 +132,18 @@ async function tooManyRequests(): Promise<{ error: string }> {
 // no resume the caller may write to, and an anon caller whose new draft the
 // anon draft limit refused (a throw in the service, since its return value
 // is the document). Any other throw is a real failure and stays one.
+// The UI locale is passed down for the one case it matters: a save that
+// creates an anon draft gives it that language (spec 0013, AC-5).
 async function saveSection(
-  ...args: Parameters<typeof saveResumeSection>
+  input: ResumeSectionUpdate,
+  resumeId: string | undefined,
+  expectedUpdatedAt?: string,
 ): Promise<{ error: string } | NonNullable<Awaited<ReturnType<typeof saveResumeSection>>>> {
   try {
-    return (await saveResumeSection(...args)) ?? (await builderError("resumeNotFound"));
+    return (
+      (await saveResumeSection(input, resumeId, expectedUpdatedAt, await getUiLocale())) ??
+      (await builderError("resumeNotFound"))
+    );
   } catch (error) {
     if (error instanceof RateLimitedError) {
       return tooManyRequests();
@@ -448,6 +459,20 @@ export async function saveTextSettingsAction(
   });
 }
 
+// The language the resume document prints in (spec 0013, AC-6). Only this
+// field: the target country, the name and the user's text stay as they are.
+export async function saveDocumentLanguageAction(
+  input: Locale,
+  resumeId?: string,
+  expectedUpdatedAt?: string,
+): Promise<SaveResult> {
+  return saveParsed(input, resumeId, expectedUpdatedAt, {
+    schema: documentLanguageSchema,
+    invalid: "documentLanguageInvalid",
+    toUpdate: (documentLanguage) => ({ documentLanguage }),
+  });
+}
+
 export async function saveLayoutSettingsAction(
   input: LayoutSettingsInput,
   resumeId?: string,
@@ -637,7 +662,7 @@ export async function listArchivedResumesAction(): Promise<ResumeSummary[]> {
 
 export async function createResumeAction(): Promise<{ id: string } | { error: string }> {
   try {
-    const id = await createResume();
+    const id = await createResume(await getUiLocale());
     revalidatePath("/dashboard");
     return { id };
   } catch (error) {
@@ -660,7 +685,7 @@ export async function finishOnboardingAction(input: {
   }
 
   try {
-    const id = await createResumeFromOnboarding(parsed.data);
+    const id = await createResumeFromOnboarding(parsed.data, await getUiLocale());
     revalidatePath("/dashboard");
     return { id };
   } catch (error) {

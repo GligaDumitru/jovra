@@ -1,5 +1,7 @@
 import { AlignmentType, Document, HeadingLevel, Packer, Paragraph, TextRun } from "docx";
 
+import type { DocumentText } from "@/lib/resume/document-text";
+import { dateRange } from "@/lib/resume/format";
 import type {
   CustomSectionInput,
   DateFormat,
@@ -16,50 +18,6 @@ import type {
 // necessarily a second, independent renderer, not a reuse of the shared
 // ResumePreview/getTemplateCss path — the `docx` package builds from its
 // own Paragraph/TextRun object model, not HTML/CSS.
-
-export function formatMonthYear(value: string, format: DateFormat): string {
-  const match = /^(\d{4})-(\d{2})$/.exec(value);
-  if (!match) {
-    return value;
-  }
-  const [, year, month] = match;
-  if (format === "numeric-slash") {
-    return `${month}/${year}`;
-  }
-  if (format === "short-month-year") {
-    const monthNames = [
-      "Jan",
-      "Feb",
-      "Mar",
-      "Apr",
-      "May",
-      "Jun",
-      "Jul",
-      "Aug",
-      "Sep",
-      "Oct",
-      "Nov",
-      "Dec",
-    ];
-    const index = Number(month) - 1;
-    return index >= 0 && index < 12 ? `${monthNames[index]} ${year}` : value;
-  }
-  return value;
-}
-
-export function dateRange(
-  start: string,
-  end: string,
-  current: boolean,
-  format: DateFormat,
-): string {
-  if (!start && !end && !current) {
-    return "";
-  }
-  const formattedStart = start ? formatMonthYear(start, format) : "?";
-  const formattedEnd = current ? "Present" : end ? formatMonthYear(end, format) : "?";
-  return `${formattedStart} – ${formattedEnd}`;
-}
 
 type DescriptionBlock = { text: string; bullet: boolean };
 
@@ -139,6 +97,8 @@ export type RenderDocxInput = {
   customSections: CustomSectionInput[];
   sectionOrder: string[];
   dateFormat: DateFormat;
+  // The row's documentLanguage and its ResumeDocument text (spec 0013, AC-7).
+  document: DocumentText;
 };
 
 export async function renderResumeDocx(data: RenderDocxInput): Promise<Buffer> {
@@ -152,7 +112,9 @@ export async function renderResumeDocx(data: RenderDocxInput): Promise<Buffer> {
     customSections,
     sectionOrder,
     dateFormat,
+    document,
   } = data;
+  const text = document.messages;
 
   const contactLine = [
     personalDetails.email,
@@ -168,7 +130,7 @@ export async function renderResumeDocx(data: RenderDocxInput): Promise<Buffer> {
 
   const children: Paragraph[] = [
     new Paragraph({
-      text: personalDetails.fullName || "Your name",
+      text: personalDetails.fullName || text.yourName,
       heading: HeadingLevel.TITLE,
       alignment: AlignmentType.LEFT,
     }),
@@ -204,12 +166,12 @@ export async function renderResumeDocx(data: RenderDocxInput): Promise<Buffer> {
 
   for (const key of orderedKeys) {
     if (key === "employment" && employment.length > 0) {
-      children.push(sectionHeading("Experience"));
+      children.push(sectionHeading(text.experience));
       for (const item of employment) {
         children.push(
           entryHeading(
-            `${item.title || "Untitled role"}${item.company ? ` · ${item.company}` : ""}`,
-            dateRange(item.startDate, item.endDate, item.current, dateFormat),
+            `${item.title || text.untitledRole}${item.company ? ` · ${item.company}` : ""}`,
+            dateRange(item.startDate, item.endDate, item.current, dateFormat, document),
           ),
         );
         if (item.description) {
@@ -217,12 +179,12 @@ export async function renderResumeDocx(data: RenderDocxInput): Promise<Buffer> {
         }
       }
     } else if (key === "education" && education.length > 0) {
-      children.push(sectionHeading("Education"));
+      children.push(sectionHeading(text.education));
       for (const item of education) {
         children.push(
           entryHeading(
-            `${item.degree || "Untitled program"}${item.school ? ` · ${item.school}` : ""}`,
-            dateRange(item.startDate, item.endDate, item.current, dateFormat),
+            `${item.degree || text.untitledProgram}${item.school ? ` · ${item.school}` : ""}`,
+            dateRange(item.startDate, item.endDate, item.current, dateFormat, document),
           ),
         );
         if (item.description) {
@@ -230,10 +192,10 @@ export async function renderResumeDocx(data: RenderDocxInput): Promise<Buffer> {
         }
       }
     } else if (key === "skills" && skills.length > 0) {
-      children.push(sectionHeading("Skills"));
+      children.push(sectionHeading(text.skills));
       children.push(new Paragraph({ text: skills.map((skill) => skill.name).join("  ·  ") }));
     } else if (key === "languages" && languages.length > 0) {
-      children.push(sectionHeading("Languages"));
+      children.push(sectionHeading(text.languages));
       children.push(
         new Paragraph({ text: languages.map((language) => language.name).join("  ·  ") }),
       );
@@ -246,11 +208,11 @@ export async function renderResumeDocx(data: RenderDocxInput): Promise<Buffer> {
       if (!section || section.items.length === 0) {
         continue;
       }
-      children.push(sectionHeading(section.title || "Section"));
+      children.push(sectionHeading(section.title || text.section));
       for (const item of section.items) {
         children.push(
           entryHeading(
-            `${item.heading || "Untitled"}${item.subheading ? ` · ${item.subheading}` : ""}`,
+            `${item.heading || text.untitled}${item.subheading ? ` · ${item.subheading}` : ""}`,
             item.dateRange,
           ),
         );

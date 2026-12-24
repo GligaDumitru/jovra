@@ -38,6 +38,11 @@ vi.mock("@/models/DeletedResumeEntry", () => ({
   },
   MAX_DELETED_ENTRIES_PER_RESUME: 100,
 }));
+// The real ResumeDocument catalogs, loaded the way getTranslations would.
+vi.mock("@/lib/resume/document-messages", async () => {
+  const { documentText } = await import("@/lib/test/translations");
+  return { getDocumentText: vi.fn(async (language: "en") => documentText(language)) };
+});
 
 import mongoose from "mongoose";
 import { cookies } from "next/headers";
@@ -75,6 +80,24 @@ function queryMock(resolvedValue: unknown) {
 function upsertResult(value: unknown, updatedExisting = false) {
   return queryMock({ value, lastErrorObject: { updatedExisting } });
 }
+
+// The UI locale the calling action would pass (spec 0013, AC-5); these
+// tests cover the service, so they pass English unless a test is about it.
+const saveResumeSection = (
+  input: service.ResumeSectionUpdate,
+  resumeId?: string,
+  expectedUpdatedAt?: string,
+) => service.saveResumeSection(input, resumeId, expectedUpdatedAt, "en");
+const setPhoto = (photo: Parameters<typeof service.setPhoto>[0], resumeId?: string) =>
+  service.setPhoto(photo, "en", resumeId);
+type ImportInput = Parameters<typeof service.createResumeFromImport>[0];
+const createResumeFromImport = (
+  input: Omit<ImportInput, "documentLanguage"> & Partial<Pick<ImportInput, "documentLanguage">>,
+  ownerId?: string,
+) => service.createResumeFromImport({ documentLanguage: null, ...input }, "en", ownerId);
+const createResumeFromOnboarding = (
+  input: Parameters<typeof service.createResumeFromOnboarding>[0],
+) => service.createResumeFromOnboarding(input, "en");
 
 const ALLOWED = { allowed: true, limit: 20, remaining: 19, retryAfterSeconds: 1 };
 const REFUSED = { allowed: false, limit: 20, remaining: 0, retryAfterSeconds: 1 };
@@ -156,7 +179,7 @@ describe("getActiveResume", () => {
     const result = await service.getActiveResume();
 
     expect(ResumeModel.findOne).toHaveBeenCalledWith({ anonId: "anon-1" });
-    expect(result).toEqual({ _id: "6740000000000000000000a1" });
+    expect(result).toEqual({ _id: "6740000000000000000000a1", documentLanguage: "en" });
   });
 
   it("looks up the specific resumeId, scoped to the signed-in user, when given one", async () => {
@@ -184,7 +207,7 @@ describe("getActiveResume", () => {
     expect(ResumeModel.findOne).toHaveBeenCalledWith({ userId: "u1", archivedAt: null });
     expect(q.sort).toHaveBeenCalledWith({ updatedAt: -1 });
     expect(q.select).not.toHaveBeenCalled();
-    expect(result).toEqual({ _id: "latest" });
+    expect(result).toEqual({ _id: "latest", documentLanguage: "en" });
   });
 
   it("claims a pending anon draft on sign-in before reading the user's resume", async () => {
@@ -211,7 +234,7 @@ describe("getActiveResume", () => {
     vi.mocked(ResumeModel.findOne).mockReturnValue(queryMock({ _id: "r1" }) as never);
 
     expect(await service.getBuilderResume("6740000000000000000000a1")).toEqual({
-      resume: { _id: "r1" },
+      resume: { _id: "r1", documentLanguage: "en" },
       anonDraftClaimed: true,
     });
   });
@@ -256,7 +279,7 @@ describe("getActiveResume", () => {
 describe("resolveDefaultResumeId", () => {
   it("returns null for a signed-out visitor", async () => {
     vi.mocked(getSession).mockResolvedValue(null);
-    expect(await service.resolveDefaultResumeId()).toBeNull();
+    expect(await service.resolveDefaultResumeId("en")).toBeNull();
   });
 
   it("returns the existing most-recent resume's id when one exists", async () => {
@@ -264,7 +287,7 @@ describe("resolveDefaultResumeId", () => {
     vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
     vi.mocked(ResumeModel.findOne).mockReturnValue(queryMock({ _id: "existing-id" }) as never);
 
-    expect(await service.resolveDefaultResumeId()).toBe("existing-id");
+    expect(await service.resolveDefaultResumeId("en")).toBe("existing-id");
     expect(ResumeModel.create).not.toHaveBeenCalled();
   });
 
@@ -274,8 +297,12 @@ describe("resolveDefaultResumeId", () => {
     vi.mocked(ResumeModel.findOne).mockReturnValue(queryMock(null) as never);
     vi.mocked(ResumeModel.create).mockResolvedValue({ _id: "new-id" } as never);
 
-    expect(await service.resolveDefaultResumeId()).toBe("new-id");
-    expect(ResumeModel.create).toHaveBeenCalledWith({ userId: "u1" });
+    expect(await service.resolveDefaultResumeId("en")).toBe("new-id");
+    expect(ResumeModel.create).toHaveBeenCalledWith({
+      userId: "u1",
+      documentLanguage: "en",
+      name: "Resume",
+    });
   });
 });
 
@@ -284,7 +311,7 @@ describe("saveResumeSection", () => {
     vi.mocked(getSession).mockResolvedValue(null);
     vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
 
-    await expect(service.saveResumeSection({ name: "x" })).rejects.toThrow(
+    await expect(saveResumeSection({ name: "x" })).rejects.toThrow(
       "No resume identity available to save against",
     );
   });
@@ -300,11 +327,12 @@ describe("saveResumeSection", () => {
       ) as never,
     );
 
-    const saved = await service.saveResumeSection({ name: "New name" });
+    const saved = await saveResumeSection({ name: "New name" });
 
     expect(ResumeModel.findOneAndUpdate).toHaveBeenCalledWith(
       { anonId: "anon-1" },
-      { $set: { name: "New name" } },
+      // The draft's own name was sent, so only the language is set on insert.
+      { $set: { name: "New name" }, $setOnInsert: { documentLanguage: "en" } },
       {
         upsert: true,
         new: true,
@@ -324,7 +352,7 @@ describe("saveResumeSection", () => {
     vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
     vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(queryMock(null) as never);
 
-    const result = await service.saveResumeSection({ name: "x" }, "6740000000000000000000a1");
+    const result = await saveResumeSection({ name: "x" }, "6740000000000000000000a1");
 
     expect(ResumeModel.findOneAndUpdate).toHaveBeenCalledWith(
       { _id: "6740000000000000000000a1", userId: "u1", archivedAt: null },
@@ -340,7 +368,7 @@ describe("saveResumeSection", () => {
     vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
     vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
 
-    expect(await service.saveResumeSection({ name: "x" })).toBeNull();
+    expect(await saveResumeSection({ name: "x" })).toBeNull();
     expect(ResumeModel.findOneAndUpdate).not.toHaveBeenCalled();
   });
 
@@ -354,11 +382,11 @@ describe("saveResumeSection", () => {
       upsertResult({ _id: "6740000000000000000000a1", updatedAt: new Date() }, true) as never,
     );
 
-    await service.saveResumeSection({ name: "x" }, "6740000000000000000000a1");
+    await saveResumeSection({ name: "x" }, "6740000000000000000000a1");
 
     expect(ResumeModel.findOneAndUpdate).toHaveBeenCalledWith(
       { anonId: "anon-1" },
-      { $set: { name: "x" } },
+      { $set: { name: "x" }, $setOnInsert: { documentLanguage: "en" } },
       expect.objectContaining({ upsert: true }),
     );
   });
@@ -370,7 +398,7 @@ describe("saveResumeSection", () => {
       queryMock({ _id: "6740000000000000000000a1", updatedAt: new Date() }) as never,
     );
 
-    await service.saveResumeSection({ skills: [] }, "6740000000000000000000a1");
+    await saveResumeSection({ skills: [] }, "6740000000000000000000a1");
 
     expect(ResumeModel.findOneAndUpdate).toHaveBeenCalledWith(
       expect.anything(),
@@ -389,7 +417,7 @@ describe("saveResumeSection", () => {
     vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(q as never);
     const before = Date.now();
 
-    const result = await service.saveResumeSection(
+    const result = await saveResumeSection(
       { name: "x" },
       "6740000000000000000000a1",
       "2024-01-01T00:00:00.000Z",
@@ -421,7 +449,7 @@ describe("saveResumeSection", () => {
       queryMock({ updatedAt: new Date("2024-01-01T00:00:00.000Z") }) as never,
     );
 
-    const result = await service.saveResumeSection({ name: "x" }, "6740000000000000000000a1");
+    const result = await saveResumeSection({ name: "x" }, "6740000000000000000000a1");
     expect(result?.conflict).toBe(false);
   });
 
@@ -432,7 +460,7 @@ describe("saveResumeSection", () => {
       queryMock({ updatedAt: new Date("2024-01-01T00:00:00.000Z") }) as never,
     );
 
-    const result = await service.saveResumeSection(
+    const result = await saveResumeSection(
       { name: "x" },
       "6740000000000000000000a1",
       "2024-01-01T00:00:00.001Z", // 1ms different from the old value
@@ -448,7 +476,7 @@ describe("saveResumeSection", () => {
       queryMock({ updatedAt: new Date("2024-01-01T00:00:00.123Z") }) as never,
     );
 
-    const result = await service.saveResumeSection(
+    const result = await saveResumeSection(
       { name: "x" },
       "6740000000000000000000a1",
       "2024-01-01T00:00:00.123Z",
@@ -466,7 +494,7 @@ describe("saveResumeSection", () => {
       queryMock({ updatedAt: new Date("2000-01-01T00:00:00.000Z") }) as never,
     );
 
-    const first = await service.saveResumeSection(
+    const first = await saveResumeSection(
       { name: "x" },
       "6740000000000000000000a1",
       "2024-01-01T00:00:00.000Z",
@@ -476,7 +504,7 @@ describe("saveResumeSection", () => {
     vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValueOnce(
       queryMock({ updatedAt: first!.updatedAt }) as never,
     );
-    const second = await service.saveResumeSection(
+    const second = await saveResumeSection(
       { name: "y" },
       "6740000000000000000000a1",
       first!.updatedAt.toISOString(),
@@ -495,11 +523,7 @@ describe("saveResumeSection", () => {
     const q = upsertResult({ updatedAt: new Date("2024-06-01T00:00:00.000Z") }, true);
     vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(q as never);
 
-    const result = await service.saveResumeSection(
-      { name: "x" },
-      undefined,
-      "2023-01-01T00:00:00.000Z",
-    );
+    const result = await saveResumeSection({ name: "x" }, undefined, "2023-01-01T00:00:00.000Z");
 
     expect(q.select).toHaveBeenCalledWith("updatedAt");
     expect(result).toEqual({ updatedAt: new Date("2024-06-01T00:00:00.000Z"), conflict: true });
@@ -513,7 +537,7 @@ describe("saveResumeSection", () => {
     vi.mocked(ResumeModel.exists).mockResolvedValue({ _id: "x" } as never);
     vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(upsertResult(null, true) as never);
 
-    expect(await service.saveResumeSection({ name: "x" })).toBeNull();
+    expect(await saveResumeSection({ name: "x" })).toBeNull();
   });
 
   // covers: spec 0009 AC-5: a missing resume returns null, signed in
@@ -523,7 +547,7 @@ describe("saveResumeSection", () => {
     vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(queryMock(null) as never);
 
     expect(
-      await service.saveResumeSection(
+      await saveResumeSection(
         { name: "x" },
         "6740000000000000000000a1",
         "2024-01-01T00:00:00.000Z",
@@ -546,7 +570,7 @@ describe("anon draft limit on saves", () => {
     vi.mocked(consumeRateLimitForIp).mockResolvedValue(ALLOWED);
     vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(upsertResult(draft) as never);
 
-    const saved = await service.saveResumeSection({ name: "x" });
+    const saved = await saveResumeSection({ name: "x" });
 
     expect(ResumeModel.exists).toHaveBeenCalledWith({ anonId: "anon-1" });
     expect(consumeRateLimitForIp).toHaveBeenCalledWith("anon-draft");
@@ -558,7 +582,7 @@ describe("anon draft limit on saves", () => {
     vi.mocked(ResumeModel.exists).mockResolvedValue({ _id: draft._id } as never);
     vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(upsertResult(draft, true) as never);
 
-    await service.saveResumeSection({ name: "x" });
+    await saveResumeSection({ name: "x" });
 
     expect(consumeRateLimitForIp).not.toHaveBeenCalled();
     expect(refundRateLimitForIp).not.toHaveBeenCalled();
@@ -568,7 +592,7 @@ describe("anon draft limit on saves", () => {
     vi.mocked(ResumeModel.exists).mockResolvedValue(null);
     vi.mocked(consumeRateLimitForIp).mockResolvedValue(REFUSED);
 
-    await expect(service.saveResumeSection({ name: "x" })).rejects.toBeInstanceOf(RateLimitedError);
+    await expect(saveResumeSection({ name: "x" })).rejects.toBeInstanceOf(RateLimitedError);
     expect(ResumeModel.findOneAndUpdate).not.toHaveBeenCalled();
   });
 
@@ -579,7 +603,7 @@ describe("anon draft limit on saves", () => {
     vi.mocked(consumeRateLimitForIp).mockResolvedValue(ALLOWED);
     vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(upsertResult(draft, true) as never);
 
-    await service.saveResumeSection({ name: "x" });
+    await saveResumeSection({ name: "x" });
 
     expect(refundRateLimitForIp).toHaveBeenCalledWith("anon-draft");
   });
@@ -593,7 +617,7 @@ describe("anon draft limit on saves", () => {
     };
     vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(failing as never);
 
-    await expect(service.saveResumeSection({ name: "x" })).rejects.toThrow("db down");
+    await expect(saveResumeSection({ name: "x" })).rejects.toThrow("db down");
     expect(refundRateLimitForIp).toHaveBeenCalledWith("anon-draft");
   });
 
@@ -602,7 +626,7 @@ describe("anon draft limit on saves", () => {
     vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
     vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(queryMock(draft) as never);
 
-    await service.saveResumeSection({ name: "x" }, "6740000000000000000000a1");
+    await saveResumeSection({ name: "x" }, "6740000000000000000000a1");
 
     expect(ResumeModel.exists).not.toHaveBeenCalled();
     expect(consumeRateLimitForIp).not.toHaveBeenCalled();
@@ -758,7 +782,7 @@ describe("setPhoto", () => {
     vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
 
     await expect(
-      service.setPhoto(
+      setPhoto(
         {
           url: "http://169.254.169.254/latest/meta-data/",
           pathname: "resume-photos/11111111-1111-4111-8111-111111111111.jpg",
@@ -774,7 +798,7 @@ describe("setPhoto", () => {
     vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
 
     await expect(
-      service.setPhoto(
+      setPhoto(
         {
           url: "https://store.public.blob.vercel-storage.com/resume-photos/11111111-1111-4111-8111-111111111111.jpg",
           pathname: "../../someone-elses-blob.jpg",
@@ -791,7 +815,7 @@ describe("setPhoto", () => {
     vi.mocked(ResumeModel.findOne).mockReturnValue(queryMock(null) as never);
 
     await expect(
-      service.setPhoto(
+      setPhoto(
         {
           url: "https://store.public.blob.vercel-storage.com/resume-photos/11111111-1111-4111-8111-111111111111.jpg",
           pathname: "resume-photos/11111111-1111-4111-8111-111111111111.jpg",
@@ -810,7 +834,7 @@ describe("setPhoto", () => {
       upsertResult({ updatedAt: new Date("2024-01-01T00:00:00.000Z") }) as never,
     );
 
-    const result = await service.setPhoto({
+    const result = await setPhoto({
       url: "https://store.public.blob.vercel-storage.com/resume-photos/11111111-1111-4111-8111-111111111111.jpg",
       pathname: "resume-photos/11111111-1111-4111-8111-111111111111.jpg",
     });
@@ -831,7 +855,7 @@ describe("setPhoto", () => {
       upsertResult({ updatedAt: new Date() }, true) as never,
     );
 
-    await service.setPhoto(null);
+    await setPhoto(null);
 
     expect(consumeRateLimitForIp).not.toHaveBeenCalled();
   });
@@ -842,7 +866,7 @@ describe("setPhoto", () => {
     vi.mocked(ResumeModel.findOne).mockReturnValue(queryMock(null) as never);
     vi.mocked(consumeRateLimitForIp).mockResolvedValue(REFUSED);
 
-    await expect(service.setPhoto(null)).rejects.toBeInstanceOf(RateLimitedError);
+    await expect(setPhoto(null)).rejects.toBeInstanceOf(RateLimitedError);
     expect(ResumeModel.findOneAndUpdate).not.toHaveBeenCalled();
   });
 
@@ -860,7 +884,7 @@ describe("setPhoto", () => {
       queryMock({ updatedAt: new Date() }) as never,
     );
 
-    const result = await service.setPhoto(
+    const result = await setPhoto(
       {
         url: "https://store.public.blob.vercel-storage.com/resume-photos/22222222-2222-4222-8222-222222222222.jpg",
         pathname: "resume-photos/22222222-2222-4222-8222-222222222222.jpg",
@@ -1529,7 +1553,7 @@ describe("dashboard functions (signed-in only)", () => {
 
     expect(ResumeModel.find).toHaveBeenCalledWith({ userId: "u1", archivedAt: null });
     expect(q.sort).toHaveBeenCalledWith({ updatedAt: -1 });
-    expect(result).toEqual([{ _id: "6740000000000000000000a1" }]);
+    expect(result).toEqual([{ _id: "6740000000000000000000a1", documentLanguage: "en" }]);
   });
 
   // Spec 0009, AC-6: the cards render a full thumbnail, so only the fields
@@ -1575,21 +1599,25 @@ describe("dashboard functions (signed-in only)", () => {
 
   it("createResume throws when signed out", async () => {
     vi.mocked(getSession).mockResolvedValue(null);
-    await expect(service.createResume()).rejects.toThrow("Sign in required");
+    await expect(service.createResume("en")).rejects.toThrow("Sign in required");
   });
 
   it("createResume creates a resume scoped to the signed-in user", async () => {
     vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
     vi.mocked(ResumeModel.create).mockResolvedValue({ _id: "new-id" } as never);
 
-    expect(await service.createResume()).toBe("new-id");
-    expect(ResumeModel.create).toHaveBeenCalledWith({ userId: "u1" });
+    expect(await service.createResume("en")).toBe("new-id");
+    expect(ResumeModel.create).toHaveBeenCalledWith({
+      userId: "u1",
+      documentLanguage: "en",
+      name: "Resume",
+    });
   });
 
   it("createResumeFromOnboarding throws when signed out", async () => {
     vi.mocked(getSession).mockResolvedValue(null);
     await expect(
-      service.createResumeFromOnboarding({
+      createResumeFromOnboarding({
         templateId: "minimal",
         fullName: "Ada",
         email: "ada@example.com",
@@ -1601,7 +1629,7 @@ describe("dashboard functions (signed-in only)", () => {
     vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
     vi.mocked(ResumeModel.create).mockResolvedValue({ _id: "new-id" } as never);
 
-    const id = await service.createResumeFromOnboarding({
+    const id = await createResumeFromOnboarding({
       templateId: "minimal",
       fullName: "Ada Lovelace",
       email: "ada@example.com",
@@ -1760,7 +1788,7 @@ describe("createResumeFromImport", () => {
   it("throws when signed out", async () => {
     vi.mocked(getSession).mockResolvedValue(null);
     await expect(
-      service.createResumeFromImport({
+      createResumeFromImport({
         personalDetails: {
           fullName: "",
           headline: "",
@@ -1786,7 +1814,7 @@ describe("createResumeFromImport", () => {
     vi.mocked(getSession).mockResolvedValue(null);
     vi.mocked(ResumeModel.create).mockResolvedValue({ _id: "new-id" } as never);
 
-    await service.createResumeFromImport(
+    await createResumeFromImport(
       {
         personalDetails: {
           fullName: "Ada Lovelace",
@@ -1814,7 +1842,7 @@ describe("createResumeFromImport", () => {
     vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
     vi.mocked(ResumeModel.create).mockResolvedValue({ _id: "new-id" } as never);
 
-    await service.createResumeFromImport({
+    await createResumeFromImport({
       personalDetails: {
         fullName: "Ada Lovelace",
         headline: "",
@@ -1863,7 +1891,7 @@ describe("createResumeFromImport", () => {
     vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
     vi.mocked(ResumeModel.create).mockResolvedValue({ _id: "new-id" } as never);
 
-    await service.createResumeFromImport({
+    await createResumeFromImport({
       personalDetails: {
         fullName: "Ada Lovelace",
         headline: "",
@@ -1899,7 +1927,7 @@ describe("createResumeFromImport", () => {
     vi.mocked(ResumeModel.create).mockResolvedValue({ _id: "new-id" } as never);
     const info = vi.spyOn(console, "info").mockImplementation(() => {});
 
-    await service.createResumeFromImport({
+    await createResumeFromImport({
       personalDetails: {
         fullName: "Ada",
         headline: "",
@@ -1935,7 +1963,7 @@ describe("createResumeFromImport", () => {
     vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
     vi.mocked(ResumeModel.create).mockResolvedValue({ _id: "new-id" } as never);
 
-    await service.createResumeFromImport({
+    await createResumeFromImport({
       personalDetails: {
         fullName: "",
         headline: "",
@@ -1973,5 +2001,140 @@ describe("isPhotoPathnameInUse", () => {
     vi.mocked(ResumeModel.exists).mockResolvedValue(null);
 
     expect(await service.isPhotoPathnameInUse(PATHNAME)).toBe(false);
+  });
+});
+
+// covers: spec 0013 AC-4, AC-5
+describe("documentLanguage (spec 0013)", () => {
+  const EMPTY_IMPORT = {
+    personalDetails: {
+      fullName: "",
+      headline: "",
+      email: "",
+      phone: "",
+      location: "",
+      summary: "",
+      nationality: "",
+    },
+    links: [],
+    employment: [],
+    education: [],
+    skills: [],
+    languages: [],
+    customSections: [],
+  };
+
+  function createArg() {
+    return vi.mocked(ResumeModel.create).mock.calls[0][0] as unknown as Record<string, unknown>;
+  }
+
+  beforeEach(() => {
+    vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
+    vi.mocked(ResumeModel.create).mockResolvedValue({ _id: "new-id" } as never);
+  });
+
+  it("reads an old row with no language, or an unknown one, as English", async () => {
+    vi.mocked(ResumeModel.findOne).mockReturnValue(queryMock({ _id: "a" }) as never);
+    expect((await service.getActiveResume())?.documentLanguage).toBe("en");
+
+    vi.mocked(ResumeModel.findOne).mockReturnValue(
+      queryMock({ _id: "a", documentLanguage: "de" }) as never,
+    );
+    expect((await service.getActiveResume())?.documentLanguage).toBe("en");
+
+    vi.mocked(ResumeModel.findOne).mockReturnValue(
+      queryMock({ _id: "a", documentLanguage: "ro" }) as never,
+    );
+    expect((await service.getActiveResume())?.documentLanguage).toBe("ro");
+  });
+
+  it("creates a plain resume in the caller's language with the name in it", async () => {
+    await service.createResume("fr");
+    expect(createArg()).toEqual({ userId: "u1", documentLanguage: "fr", name: "CV" });
+  });
+
+  it("creates the legacy /builder default resume in the caller's language", async () => {
+    vi.mocked(ResumeModel.findOne).mockReturnValue(queryMock(null) as never);
+    await service.resolveDefaultResumeId("es");
+    expect(createArg()).toMatchObject({ documentLanguage: "es", name: "Currículum" });
+  });
+
+  it("creates an onboarding resume in the caller's language", async () => {
+    await service.createResumeFromOnboarding(
+      { templateId: "minimal", fullName: "Ana", email: "a@example.com" },
+      "ro",
+    );
+    expect(createArg()).toMatchObject({
+      documentLanguage: "ro",
+      name: "CV",
+      templateId: "minimal",
+    });
+  });
+
+  it("copies the source's language on duplicate and names the copy in it", async () => {
+    vi.mocked(ResumeModel.findOne).mockReturnValue(
+      queryMock({ _id: "orig", userId: "u1", name: "Mon CV", documentLanguage: "fr" }) as never,
+    );
+    await service.duplicateResume("6740000000000000000000a1");
+    expect(createArg()).toMatchObject({ documentLanguage: "fr", name: "Mon CV (copie)" });
+  });
+
+  it("uses the language the import model detected", async () => {
+    await service.createResumeFromImport({ ...EMPTY_IMPORT, documentLanguage: "fr" }, "en");
+    expect(createArg()).toMatchObject({ documentLanguage: "fr", name: "CV importé" });
+  });
+
+  it("falls back to the UI locale when the model named no language", async () => {
+    await service.createResumeFromImport({ ...EMPTY_IMPORT, documentLanguage: null }, "ro");
+    expect(createArg()).toMatchObject({ documentLanguage: "ro", name: "CV importat" });
+  });
+
+  it("keeps an imported full name as the resume name", async () => {
+    await service.createResumeFromImport(
+      {
+        ...EMPTY_IMPORT,
+        personalDetails: { ...EMPTY_IMPORT.personalDetails, fullName: "Ana Pop" },
+        documentLanguage: "ro",
+      },
+      "en",
+    );
+    expect(createArg()).toMatchObject({ documentLanguage: "ro", name: "Ana Pop" });
+  });
+
+  it("gives a new anon draft the caller's language and the name in it", async () => {
+    vi.mocked(getSession).mockResolvedValue(null);
+    vi.mocked(cookies).mockResolvedValue(cookieJar({ jovra_anon_draft: "anon-1" }) as never);
+    vi.mocked(ResumeModel.findOne).mockReturnValue(queryMock(null) as never);
+    vi.mocked(consumeRateLimitForIp).mockResolvedValue(ALLOWED);
+    vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(
+      upsertResult({ updatedAt: new Date() }) as never,
+    );
+
+    await service.saveResumeSection({ skills: [] }, undefined, undefined, "fr");
+
+    expect(ResumeModel.findOneAndUpdate).toHaveBeenCalledWith(
+      { anonId: "anon-1" },
+      { $set: { skills: [] }, $setOnInsert: { documentLanguage: "fr", name: "CV" } },
+      expect.objectContaining({ upsert: true }),
+    );
+  });
+
+  it("lets a first anon save that sets the language win over the default", async () => {
+    vi.mocked(getSession).mockResolvedValue(null);
+    vi.mocked(cookies).mockResolvedValue(cookieJar({ jovra_anon_draft: "anon-1" }) as never);
+    vi.mocked(ResumeModel.findOne).mockReturnValue(queryMock(null) as never);
+    vi.mocked(consumeRateLimitForIp).mockResolvedValue(ALLOWED);
+    vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(
+      upsertResult({ updatedAt: new Date() }) as never,
+    );
+
+    await service.saveResumeSection({ documentLanguage: "ro" }, undefined, undefined, "fr");
+
+    expect(ResumeModel.findOneAndUpdate).toHaveBeenCalledWith(
+      { anonId: "anon-1" },
+      { $set: { documentLanguage: "ro" }, $setOnInsert: { name: "CV" } },
+      expect.objectContaining({ upsert: true }),
+    );
   });
 });

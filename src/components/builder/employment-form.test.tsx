@@ -61,6 +61,7 @@ describe("EmploymentForm", () => {
   it("puts every saved field into the server HTML before startup (spec 0012, AC-6)", () => {
     const html = renderToString(
       <EmploymentForm
+        documentLanguage="en"
         editorLoadFailedLabel="Load failed"
         validationLabels={TEST_VALIDATION_LABELS}
         defaultValues={[makeEntry({ location: "Berlin" })]}
@@ -75,6 +76,7 @@ describe("EmploymentForm", () => {
   it("summarizes an entry by title at company and date range", () => {
     render(
       <EmploymentForm
+        documentLanguage="en"
         editorLoadFailedLabel="Load failed"
         validationLabels={TEST_VALIDATION_LABELS}
         defaultValues={[makeEntry()]}
@@ -87,6 +89,7 @@ describe("EmploymentForm", () => {
   it("summarizes a blank entry as 'New position'", () => {
     render(
       <EmploymentForm
+        documentLanguage="en"
         editorLoadFailedLabel="Load failed"
         validationLabels={TEST_VALIDATION_LABELS}
         defaultValues={[makeEntry({ company: "", title: "", startDate: "", endDate: "" })]}
@@ -99,6 +102,7 @@ describe("EmploymentForm", () => {
   it("adding a position appends a blank one", async () => {
     render(
       <EmploymentForm
+        documentLanguage="en"
         editorLoadFailedLabel="Load failed"
         validationLabels={TEST_VALIDATION_LABELS}
         defaultValues={[]}
@@ -112,6 +116,7 @@ describe("EmploymentForm", () => {
   it("disables End and blocks it when 'Currently working here' is checked", async () => {
     render(
       <EmploymentForm
+        documentLanguage="en"
         editorLoadFailedLabel="Load failed"
         validationLabels={TEST_VALIDATION_LABELS}
         defaultValues={[makeEntry()]}
@@ -125,6 +130,7 @@ describe("EmploymentForm", () => {
   it("shows a validation error for an end date before the start date", async () => {
     render(
       <EmploymentForm
+        documentLanguage="en"
         editorLoadFailedLabel="Load failed"
         validationLabels={TEST_VALIDATION_LABELS}
         defaultValues={[makeEntry({ startDate: "2020-06", endDate: "" })]}
@@ -139,6 +145,7 @@ describe("EmploymentForm", () => {
   it("Insert example fills the description field", async () => {
     render(
       <EmploymentForm
+        documentLanguage="en"
         editorLoadFailedLabel="Load failed"
         validationLabels={TEST_VALIDATION_LABELS}
         defaultValues={[makeEntry({ title: "Software Engineer", description: "" })]}
@@ -155,6 +162,7 @@ describe("EmploymentForm", () => {
     vi.mocked(rewriteBulletAction).mockResolvedValue({ data: "Shipped a killer feature." });
     render(
       <EmploymentForm
+        documentLanguage="en"
         editorLoadFailedLabel="Load failed"
         validationLabels={TEST_VALIDATION_LABELS}
         defaultValues={[makeEntry({ description: "<p>did a thing</p>" })]}
@@ -175,6 +183,7 @@ describe("EmploymentForm", () => {
     vi.mocked(rewriteBulletAction).mockResolvedValue({ data: "Led R&D <5%" });
     render(
       <EmploymentForm
+        documentLanguage="en"
         editorLoadFailedLabel="Load failed"
         validationLabels={TEST_VALIDATION_LABELS}
         defaultValues={[makeEntry({ description: "<p>did a thing</p>" })]}
@@ -195,6 +204,7 @@ describe("EmploymentForm", () => {
     vi.mocked(rewriteBulletAction).mockResolvedValue({ error: "Sign in first.", signIn: true });
     render(
       <EmploymentForm
+        documentLanguage="en"
         editorLoadFailedLabel="Load failed"
         validationLabels={TEST_VALIDATION_LABELS}
         defaultValues={[makeEntry()]}
@@ -208,10 +218,27 @@ describe("EmploymentForm", () => {
     );
   });
 
+  // covers: spec 0013 AC-8
+  it("asks for the rewrite in the resume's language", async () => {
+    vi.mocked(rewriteBulletAction).mockResolvedValue({ data: "A făcut ceva." });
+    render(
+      <EmploymentForm
+        documentLanguage="ro"
+        editorLoadFailedLabel="Load failed"
+        validationLabels={TEST_VALIDATION_LABELS}
+        defaultValues={[makeEntry({ description: "<p>did a thing</p>" })]}
+        onValuesChange={vi.fn()}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Rewrite with AI" }));
+    expect(rewriteBulletAction).toHaveBeenCalledWith("did a thing", "ro");
+  });
+
   it("shows a rewrite error inline without crashing", async () => {
     vi.mocked(rewriteBulletAction).mockResolvedValue({ error: "Couldn't reach the AI provider." });
     render(
       <EmploymentForm
+        documentLanguage="en"
         editorLoadFailedLabel="Load failed"
         validationLabels={TEST_VALIDATION_LABELS}
         defaultValues={[makeEntry()]}
@@ -225,6 +252,7 @@ describe("EmploymentForm", () => {
   it("removing a position shows undo, restoring on click", async () => {
     render(
       <EmploymentForm
+        documentLanguage="en"
         editorLoadFailedLabel="Load failed"
         validationLabels={TEST_VALIDATION_LABELS}
         defaultValues={[makeEntry()]}
@@ -240,6 +268,7 @@ describe("EmploymentForm", () => {
   it("collapsing and expanding a position toggles its detail fields", async () => {
     render(
       <EmploymentForm
+        documentLanguage="en"
         editorLoadFailedLabel="Load failed"
         validationLabels={TEST_VALIDATION_LABELS}
         defaultValues={[makeEntry()]}
@@ -258,6 +287,7 @@ describe("EmploymentForm", () => {
     vi.mocked(rewriteBulletAction).mockResolvedValue({ data: "Suggested text." });
     render(
       <EmploymentForm
+        documentLanguage="en"
         editorLoadFailedLabel="Load failed"
         validationLabels={TEST_VALIDATION_LABELS}
         defaultValues={[makeEntry({ description: "<p>x</p>" })]}
@@ -276,6 +306,7 @@ describe("EmploymentForm", () => {
       .mockResolvedValueOnce({ data: "Second try." });
     render(
       <EmploymentForm
+        documentLanguage="en"
         editorLoadFailedLabel="Load failed"
         validationLabels={TEST_VALIDATION_LABELS}
         defaultValues={[makeEntry({ description: "<p>x</p>" })]}
@@ -291,6 +322,7 @@ describe("EmploymentForm", () => {
   it("autosaves edits after the debounce window", async () => {
     render(
       <EmploymentForm
+        documentLanguage="en"
         editorLoadFailedLabel="Load failed"
         validationLabels={TEST_VALIDATION_LABELS}
         defaultValues={[makeEntry()]}
@@ -308,6 +340,7 @@ describe("EmploymentForm", () => {
     vi.mocked(saveEmploymentAction).mockClear();
     render(
       <EmploymentForm
+        documentLanguage="en"
         editorLoadFailedLabel="Load failed"
         validationLabels={TEST_VALIDATION_LABELS}
         defaultValues={[makeEntry()]}
@@ -335,6 +368,7 @@ describe("EmploymentForm", () => {
     vi.useFakeTimers();
     render(
       <EmploymentForm
+        documentLanguage="en"
         editorLoadFailedLabel="Load failed"
         validationLabels={TEST_VALIDATION_LABELS}
         defaultValues={[makeEntry()]}
@@ -369,6 +403,7 @@ describe("EmploymentForm", () => {
     }) as unknown as typeof window.matchMedia;
     render(
       <EmploymentForm
+        documentLanguage="en"
         editorLoadFailedLabel="Load failed"
         validationLabels={TEST_VALIDATION_LABELS}
         defaultValues={[

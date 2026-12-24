@@ -1,5 +1,7 @@
+import type { Locale } from "@/i18n/locales";
 import { cleanHtml } from "@/lib/clean-html";
 import { getCoverLetterCss } from "@/lib/pdf/template-styles";
+import type { DocumentMessages } from "@/lib/resume/document-text";
 import type {
   CoverLetterTemplateId,
   LinkEntryInput,
@@ -15,7 +17,12 @@ export function CoverLetterPreview({
   links,
   body,
   templateId,
+  documentLanguage,
+  documentMessages,
 }: {
+  // Spec 0013, AC-7: the resume's language and its ResumeDocument text.
+  documentLanguage: Locale;
+  documentMessages: DocumentMessages;
   personalDetails: PersonalDetailsInput;
   links: LinkEntryInput[];
   body: string;
@@ -28,19 +35,18 @@ export function CoverLetterPreview({
     ...links.map((link) => link.url),
   ].filter(Boolean);
 
-  // No hardcoded locale — Intl.DateTimeFormat with an undefined locale uses
-  // the runtime's own default rather than forcing en-US.
-  const date = new Intl.DateTimeFormat(undefined, {
+  // The date reads in the letter's own language (spec 0013, AC-7).
+  const date = new Intl.DateTimeFormat(documentLanguage, {
     year: "numeric",
     month: "long",
     day: "numeric",
   }).format(new Date());
 
   return (
-    <div className="cover-letter-sheet">
+    <div className="cover-letter-sheet" lang={documentLanguage}>
       <style>{getCoverLetterCss(templateId)}</style>
       <p className="sender" dir="auto">
-        {personalDetails.fullName || "Your name"}
+        {personalDetails.fullName || documentMessages.yourName}
       </p>
       {contactLine.length > 0 && (
         <p className="contact" dir="auto">
@@ -63,7 +69,7 @@ export function CoverLetterPreview({
           dangerouslySetInnerHTML={{ __html: cleanHtml(body) }}
         />
       ) : (
-        <p className="t-body text-muted-foreground">Your cover letter will appear here.</p>
+        <p className="t-body text-muted-foreground">{documentMessages.coverLetterEmpty}</p>
       )}
     </div>
   );

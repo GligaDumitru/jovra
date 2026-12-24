@@ -20,6 +20,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { LoadingSkeleton } from "@/components/ui/loading";
 import { formatMessage } from "@/lib/i18n/format";
+import type { DocumentText } from "@/lib/resume/document-text";
 import type {
   CustomSectionInput,
   EducationEntryInput,
@@ -53,6 +54,8 @@ export type DashboardResumeItem = {
   sectionOrder: string[];
   textSettings: TextSettingsInput;
   layoutSettings: LayoutSettingsInput;
+  // The card prints in the resume's own language (spec 0013, AC-7).
+  documentText: DocumentText;
 };
 
 // A fixed locale, not `undefined` — `toLocaleDateString(undefined, ...)`
@@ -126,6 +129,8 @@ function ResumeThumbnail({ resume }: { resume: DashboardResumeItem }) {
       {nearScreen && (
         <div className="w-[310%] origin-top-left scale-[0.32]">
           <ResumePreview
+            documentLanguage={resume.documentText.language}
+            documentMessages={resume.documentText.messages}
             personalDetails={resume.personalDetails}
             links={resume.links}
             employment={resume.employment}

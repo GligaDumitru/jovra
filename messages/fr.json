@@ -131,6 +131,11 @@
     "edit": "Modifier",
     "preview": "Aperçu",
     "customize": "Personnaliser",
+    "customizeTabs": {
+      "template": "Modèle et couleurs",
+      "text": "Texte",
+      "layout": "Mise en page"
+    },
     "expandAll": "Tout développer",
     "collapseAll": "Tout réduire",
     "coverLetter": "Lettre de motivation",
@@ -162,6 +167,7 @@
     "resumeNameInvalid": "Nom invalide.",
     "accentColorInvalid": "Utilisez une couleur hexadécimale comme #2563eb.",
     "textSettingsInvalid": "Vérifiez les réglages du texte.",
+    "documentLanguageInvalid": "Choisissez une des langues proposées.",
     "layoutSettingsInvalid": "Vérifiez les réglages de mise en page.",
     "templateInvalid": "Modèle invalide.",
     "coverLetterInvalid": "Vérifiez la lettre de motivation, elle contient des erreurs.",
@@ -175,6 +181,7 @@
     "resumeDeleteFailed": "Impossible de supprimer ce CV.",
     "resumeRestoreFailed": "Impossible de restaurer ce CV.",
     "form": {
+      "present": "Aujourd'hui",
       "characters": "{count} / {max} caractères",
       "undo": "Annuler",
       "dragToReorder": "Faites glisser pour réorganiser",
@@ -355,6 +362,8 @@
       "noMatch": "Aucun modèle ne correspond encore à ce filtre."
     },
     "text": {
+      "documentLanguage": "Langue du CV",
+      "documentLanguageHint": "Les titres, les dates et le texte de l'IA de votre CV utilisent cette langue.",
       "font": "Police principale",
       "templateDefault": "Par défaut du modèle",
       "sansSerif": "Sans empattement",
@@ -506,5 +515,35 @@
       "atelier": "Atelier",
       "milan": "Milan"
     }
+  },
+  "ResumeDocument": {
+    "defaultName": "CV",
+    "importedName": "CV importé",
+    "copyName": "{name} (copie)",
+    "yourName": "Votre nom",
+    "experience": "Expérience",
+    "education": "Formation",
+    "skills": "Compétences",
+    "languages": "Langues",
+    "details": "Coordonnées",
+    "links": "Liens",
+    "untitledRole": "Poste sans titre",
+    "untitledProgram": "Formation sans titre",
+    "untitled": "Sans titre",
+    "section": "Rubrique",
+    "address": "Adresse",
+    "phone": "Téléphone",
+    "email": "E-mail",
+    "dateOfBirth": "Date de naissance",
+    "maritalStatus": "Situation familiale",
+    "nationality": "Nationalité",
+    "linkTypes": {
+      "linkedin": "LinkedIn",
+      "portfolio": "Portfolio",
+      "other": "Site web"
+    },
+    "present": "Aujourd'hui",
+    "proficiency": "Niveau : {level} sur 5",
+    "coverLetterEmpty": "Votre lettre de motivation apparaîtra ici."
   }
 }

@@ -8,7 +8,8 @@ import { getUploadLabels } from "@/lib/i18n/upload-messages";
 // Resolved once per request and prop-drilled down through BuilderShell —
 // this app prop-drills translated chrome strings rather than using a
 // context provider (see src/lib/i18n/format.ts).
-const BUILDER_UI_NAMESPACES = ["Builder", "Templates"] as const;
+// ResumeDocument: the template picker's sample previews (spec 0013, AC-7).
+const BUILDER_UI_NAMESPACES = ["Builder", "Templates", "ResumeDocument"] as const;
 
 export async function getBuilderLabels() {
   const [b, s, v, upload, exportMessages, uiText] = await Promise.all([

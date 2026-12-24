@@ -6,8 +6,10 @@ import { Suspense } from "react";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { Card, CardContent } from "@/components/ui/card";
 import { LoadingSkeleton } from "@/components/ui/loading";
+import type { Locale } from "@/i18n/locales";
 import { requireUser } from "@/lib/auth/dal";
 import { getUploadLabels } from "@/lib/i18n/upload-messages";
+import { getAllDocumentMessages } from "@/lib/resume/document-messages";
 import { listUserResumes, resolveLinks, resolvePersonalDetails } from "@/lib/resume/service";
 import {
   defaultLayoutSettings,
@@ -34,10 +36,11 @@ async function DashboardData() {
     redirect("/login?callbackUrl=/dashboard");
   }
 
-  const [resumes, t, upload] = await Promise.all([
+  const [resumes, t, upload, documentMessages] = await Promise.all([
     listUserResumes(),
     getTranslations("Dashboard"),
     getUploadLabels(),
+    getAllDocumentMessages(),
   ]);
   const items = resumes.map((resume) => ({
     id: String(resume._id),
@@ -58,6 +61,10 @@ async function DashboardData() {
     sectionOrder: resume.sectionOrder ?? defaultSectionOrder,
     textSettings: resume.textSettings ?? defaultTextSettings,
     layoutSettings: resume.layoutSettings ?? defaultLayoutSettings,
+    documentText: {
+      language: resume.documentLanguage as Locale,
+      messages: documentMessages[resume.documentLanguage as Locale],
+    },
   }));
 
   return (

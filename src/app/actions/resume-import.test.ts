@@ -437,7 +437,7 @@ describe("uploadCvAction", () => {
     });
     // The new session isn't readable until the next request, so the owner
     // has to be handed over rather than looked up.
-    expect(createResumeFromImport).toHaveBeenCalledWith(expect.anything(), "u1");
+    expect(createResumeFromImport).toHaveBeenCalledWith(expect.anything(), "en", "u1");
     expect(result).toEqual({ id: "new-id" });
   });
 

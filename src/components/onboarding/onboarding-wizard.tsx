@@ -9,7 +9,7 @@ import { ResumePreview } from "@/components/builder/resume-preview";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useUiText } from "@/lib/i18n/ui-text-context";
+import { useSampleDocumentText, useUiText } from "@/lib/i18n/ui-text-context";
 import {
   TEMPLATE_FILTERS,
   TEMPLATE_METADATA,
@@ -128,6 +128,7 @@ function TemplateStep({
   onSelect: (id: TemplateId) => void;
 }) {
   const tt = useUiText("Templates");
+  const sample = useSampleDocumentText();
   const [filter, setFilter] = useState<TemplateFilter>("all");
   const visibleTemplates = TEMPLATE_IDS.filter((id) => matchesFilter(id, filter));
 
@@ -175,7 +176,13 @@ function TemplateStep({
                 className="h-52 w-full overflow-hidden rounded-md border border-border bg-background"
               >
                 <div className="w-[310%] origin-top-left scale-[0.32]">
-                  <ResumePreview {...SAMPLE_DATA} templateId={id} accentColor={null} />
+                  <ResumePreview
+                    {...SAMPLE_DATA}
+                    documentLanguage={sample.language}
+                    documentMessages={sample.messages}
+                    templateId={id}
+                    accentColor={null}
+                  />
                 </div>
               </div>
               <div className="flex items-center justify-between gap-1">

@@ -1,5 +1,6 @@
 import { Schema, model, models } from "mongoose";
 
+import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from "@/i18n/locales";
 import { TEMPLATE_IDS } from "@/lib/validations/resume";
 
 const personalDetailsSchema = new Schema(
@@ -167,6 +168,11 @@ const resumeSchema = new Schema(
     anonId: { type: String, default: null },
     // User-facing label, not part of any section's content.
     name: { type: String, default: "Resume" },
+    // The language the document itself prints in (headings, dates, AI
+    // text), whatever the reader's UI language (spec 0013, AC-4). Not
+    // personalDetails.locale, which is the target country. A row from
+    // before this field reads as "en" (normalised on every load).
+    documentLanguage: { type: String, enum: SUPPORTED_LOCALES, default: DEFAULT_LOCALE },
     templateId: {
       type: String,
       // The shared list, not a copy: a copy here once missed 11 templates,

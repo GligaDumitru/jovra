@@ -29,7 +29,7 @@ async function OnboardingData({ searchParams }: { searchParams: OnboardingSearch
   const [session, params, uiText] = await Promise.all([
     getSession(),
     searchParams,
-    getUiText(["Builder", "Templates"]),
+    getUiText(["Builder", "Templates", "ResumeDocument"]),
   ]);
 
   const initialTemplate = TEMPLATE_IDS.includes(params.template as TemplateId)

@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
 import { logSecurityEvent } from "@/lib/auth/security-log";
+import { getUiLocale } from "@/lib/i18n/ui-locale";
 import { getUploadMessages } from "@/lib/i18n/upload-messages";
 import { isTrustedPhotoPathname } from "@/lib/photo/photo-url";
 import { processPhoto, UnsupportedPhotoFormatError } from "@/lib/photo/process-photo";
@@ -117,7 +118,7 @@ export async function uploadPhotoAction(
     });
 
     uploaded = { url: blob.url, pathname: blob.pathname };
-    const { previousPhoto, updatedAt } = await setPhoto(uploaded, target);
+    const { previousPhoto, updatedAt } = await setPhoto(uploaded, await getUiLocale(), target);
     await deletePhotoBlob(previousPhoto);
 
     return { photo: uploaded, updatedAt };
@@ -160,7 +161,7 @@ export async function removePhotoAction(
     return { error: t("removeFailed") };
   }
   try {
-    const { previousPhoto, updatedAt } = await setPhoto(null, parsedId.data);
+    const { previousPhoto, updatedAt } = await setPhoto(null, await getUiLocale(), parsedId.data);
     await deletePhotoBlob(previousPhoto);
     return { updatedAt };
   } catch (error) {

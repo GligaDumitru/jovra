@@ -2,6 +2,7 @@
 
 import { generateObject, generateText } from "ai";
 
+import type { Locale } from "@/i18n/locales";
 import { chargeAi } from "@/lib/ai/charge";
 import { AI_MODEL, isAiConfigured } from "@/lib/ai/client";
 import { classifyAiError } from "@/lib/ai/errors";
@@ -12,11 +13,12 @@ import {
   AI_NO_THINKING,
   AI_TIMEOUT_MS,
 } from "@/lib/ai/limits";
-import { UNTRUSTED_DATA_RULE, wrapUntrusted } from "@/lib/ai/prompt";
+import { languageInstruction, UNTRUSTED_DATA_RULE, wrapUntrusted } from "@/lib/ai/prompt";
 import { summarizeResumeForPrompt } from "@/lib/ai/summarize-resume";
 import { requireUser } from "@/lib/auth/dal";
 import { logSecurityEvent, type AiFeature } from "@/lib/auth/security-log";
 import { getAiMessages, type AiMessage } from "@/lib/i18n/ai-messages";
+import { getUiLocale } from "@/lib/i18n/ui-locale";
 import { getActiveResume } from "@/lib/resume/service";
 import { htmlToPlainText } from "@/lib/rich-text";
 import { sanitizeHtml } from "@/lib/sanitize-html";
@@ -32,6 +34,7 @@ import {
 import { optionalResumeIdSchema } from "@/lib/validations/ids";
 import {
   defaultSectionOrder,
+  documentLanguageSchema,
   HTML_FIELD_MAX,
   type CoverLetterTone,
 } from "@/lib/validations/resume";
@@ -65,8 +68,10 @@ function boundedCall() {
   };
 }
 
-function systemPrompt(task: string) {
-  return `${task}\n${UNTRUSTED_DATA_RULE}`;
+// Text that goes into the document is written in the resume's language;
+// feedback shown in the UI, in the reader's (spec 0013, AC-8).
+function systemPrompt(task: string, language: Locale) {
+  return `${task}\n${languageInstruction(language)}\n${UNTRUSTED_DATA_RULE}`;
 }
 
 // A signed out caller learns to sign in, and spends nothing (AC-1).
@@ -101,21 +106,29 @@ async function loadResumeData(resumeId?: string) {
   if (!resume) {
     return null;
   }
-  return summarizeResumeForPrompt({
-    personalDetails: resume.personalDetails,
-    employment: resume.employment,
-    education: resume.education,
-    skills: resume.skills,
-    customSections: resume.customSections,
-    sectionOrder: resume.sectionOrder ?? defaultSectionOrder,
-  });
+  return {
+    documentLanguage: resume.documentLanguage as Locale,
+    summary: summarizeResumeForPrompt({
+      personalDetails: resume.personalDetails,
+      employment: resume.employment,
+      education: resume.education,
+      skills: resume.skills,
+      customSections: resume.customSections,
+      sectionOrder: resume.sectionOrder ?? defaultSectionOrder,
+    }),
+  };
 }
 
 function resumeBlock(data: NonNullable<Awaited<ReturnType<typeof loadResumeData>>>) {
-  return wrapUntrusted("resume", JSON.stringify(data));
+  return wrapUntrusted("resume", JSON.stringify(data.summary));
 }
 
-export async function rewriteBulletAction(text: string): Promise<AiResult<string>> {
+// `documentLanguage` is the builder's current resume language, since the
+// bullet goes into the document; anything else falls back to the UI locale.
+export async function rewriteBulletAction(
+  text: string,
+  documentLanguage?: Locale,
+): Promise<AiResult<string>> {
   const t = await getAiMessages();
   // Parsed first, not just trimmed: `text` is typed `string` for the UI's
   // benefit, but a Server Action is a public endpoint that can be handed
@@ -145,6 +158,7 @@ export async function rewriteBulletAction(text: string): Promise<AiResult<string
       maxOutputTokens: AI_MAX_OUTPUT_TOKENS.rewrite,
       system: systemPrompt(
         "You rewrite weak resume bullet points into strong, quantified, action-verb-led bullets. Return only the rewritten bullet as one line of plain text — no preamble, no quotes, no markdown, no HTML.",
+        documentLanguageSchema.safeParse(documentLanguage).data ?? (await getUiLocale()),
       ),
       prompt: wrapUntrusted("bullet", parsed.data),
     });
@@ -190,6 +204,7 @@ export async function critiqueResumeAction(resumeId?: string): Promise<AiResult<
       schema: resumeCritiqueSchema,
       system: systemPrompt(
         "You are a career coach reviewing a resume. Score clarity, impact, and length from 1-10 each with one-sentence feedback, plus up to 5 concrete, specific improvement suggestions.",
+        await getUiLocale(),
       ),
       prompt: resumeBlock(data),
     });
@@ -236,7 +251,8 @@ export async function analyzeJobDescriptionAction(
       maxOutputTokens: AI_MAX_OUTPUT_TOKENS.keywordGap,
       schema: keywordGapSchema,
       system: systemPrompt(
-        "Compare the job description's key skills/requirements against the resume content. Return matchedKeywords (skills/terms present in both) and missingKeywords (skills/terms the job description emphasizes that the resume doesn't mention). Keep each list to specific, concrete terms — not generic filler words.",
+        "Compare the job description's key skills/requirements against the resume content. Return matchedKeywords (skills/terms present in both) and missingKeywords (skills/terms the job description emphasizes that the resume doesn't mention). Keep each list to specific, concrete terms — not generic filler words. Copy every keyword exactly as written in the job description or resume, in its original language: never translate a keyword, even when the output language below is different.",
+        await getUiLocale(),
       ),
       prompt: `${resumeBlock(data)}\n\n${wrapUntrusted("job_description", parsed.data)}`,
     });
@@ -293,6 +309,7 @@ export async function generateCoverLetterAction(
       maxOutputTokens: AI_MAX_OUTPUT_TOKENS.coverLetter,
       system: systemPrompt(
         validTone ? `${baseSystem}\n${TONE_INSTRUCTIONS[validTone]}` : baseSystem,
+        data.documentLanguage,
       ),
       prompt: `${resumeBlock(data)}\n\n${wrapUntrusted("job_description", parsed.data)}`,
     });

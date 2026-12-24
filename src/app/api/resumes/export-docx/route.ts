@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { renderResumeDocx } from "@/lib/docx/render-docx";
 import { runExport } from "@/lib/pdf/export-guard";
+import { getDocumentText } from "@/lib/resume/document-messages";
 import { getActiveResume, markResumeExported, resolveLinks } from "@/lib/resume/service";
 import { TEMPLATE_METADATA } from "@/lib/resume/template-metadata";
 import { defaultSectionOrder, type TemplateId } from "@/lib/validations/resume";
@@ -51,6 +52,8 @@ export async function GET(request: Request) {
         customSections: resume.customSections,
         sectionOrder: resume.sectionOrder ?? defaultSectionOrder,
         dateFormat: resume.layoutSettings?.dateFormat ?? "iso",
+        // The row's language, not the reader's (spec 0013, AC-7).
+        document: await getDocumentText(resume.documentLanguage),
       });
       await markResumeExported(String(resume._id)).catch((error: unknown) => console.error(error));
 

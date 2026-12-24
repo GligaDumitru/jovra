@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { ResumePreview } from "@/components/builder/resume-preview";
+import { getDocumentText } from "@/lib/resume/document-messages";
 import { getActiveResume, resolveLinks, resolvePersonalDetails } from "@/lib/resume/service";
 import {
   defaultLayoutSettings,
@@ -35,9 +36,13 @@ async function PrintResumeData({ searchParams }: { searchParams: Promise<{ resum
   if (!resume) {
     notFound();
   }
+  // The row's own language, whoever opens the page (spec 0013, AC-7).
+  const { language, messages } = await getDocumentText(resume.documentLanguage);
 
   return (
     <ResumePreview
+      documentLanguage={language}
+      documentMessages={messages}
       // resolvePersonalDetails backfills fields missing from older
       // documents — without it, an old resume would export differently
       // than its own live preview.

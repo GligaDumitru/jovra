@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { CoverLetterPreview } from "@/components/builder/cover-letter-preview";
+import { getDocumentText } from "@/lib/resume/document-messages";
 import { getActiveResume, resolveLinks, resolvePersonalDetails } from "@/lib/resume/service";
 
 // Only the export's headless browser opens this page; it is never meant to
@@ -32,9 +33,13 @@ async function PrintCoverLetterData({
   if (!resume) {
     notFound();
   }
+  // The row's own language, whoever opens the page (spec 0013, AC-7).
+  const { language, messages } = await getDocumentText(resume.documentLanguage);
 
   return (
     <CoverLetterPreview
+      documentLanguage={language}
+      documentMessages={messages}
       // resolvePersonalDetails backfills fields missing from older
       // documents, same as print/resume/page.tsx.
       personalDetails={resolvePersonalDetails(resume.personalDetails)}

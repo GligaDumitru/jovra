@@ -11,9 +11,12 @@ import {
 } from "react";
 
 import { CleanHtml } from "@/components/builder/clean-html";
+import type { Locale } from "@/i18n/locales";
+import { formatMessage } from "@/lib/i18n/format";
 import { getTemplateCss } from "@/lib/pdf/template-styles";
 import { useOnePageFit } from "@/lib/pdf/use-one-page-fit";
 import { usePagedPreview } from "@/lib/pdf/use-paged-preview";
+import type { DocumentMessages, DocumentText } from "@/lib/resume/document-text";
 import { FONT_FAMILY_CSS } from "@/lib/resume/fonts";
 import { dateRange, initials } from "@/lib/resume/format";
 import { TEMPLATE_METADATA } from "@/lib/resume/template-metadata";
@@ -126,6 +129,7 @@ function DatedEntrySection<T extends DatedEntry>({
   subtitleField,
   untitled,
   dateFormat,
+  documentText,
 }: {
   section: "employment" | "education";
   heading: string;
@@ -134,6 +138,7 @@ function DatedEntrySection<T extends DatedEntry>({
   subtitleField: keyof T & string;
   untitled: string;
   dateFormat: DateFormat;
+  documentText: DocumentText;
 }) {
   if (items.length === 0) {
     return null;
@@ -161,7 +166,7 @@ function DatedEntrySection<T extends DatedEntry>({
                 </span>
               )}
               <span className="entry-meta">
-                {dateRange(item.startDate, item.endDate, item.current, dateFormat)}
+                {dateRange(item.startDate, item.endDate, item.current, dateFormat, documentText)}
               </span>
             </div>
             {/* Cleaned on save and read on the server, and again here in the
@@ -181,7 +186,9 @@ function DatedEntrySection<T extends DatedEntry>({
 function ProficiencyList({
   items,
   showLevel,
+  text,
 }: {
+  text: DocumentMessages;
   items: { id: string; name: string; level?: number | null }[];
   // One section-wide toggle rather than per-item, so hiding levels doesn't
   // clear each entry's level — turning it back on restores them.
@@ -199,7 +206,7 @@ function ProficiencyList({
               className="level-bar"
               data-level={item.level}
               role="img"
-              aria-label={`Proficiency: ${item.level} of 5`}
+              aria-label={formatMessage(text.proficiency, { level: item.level })}
             />
           )}
         </li>
@@ -208,15 +215,23 @@ function ProficiencyList({
   );
 }
 
-function SkillsSection({ items, showLevel }: { items: SkillEntryInput[]; showLevel: boolean }) {
+function SkillsSection({
+  items,
+  showLevel,
+  text,
+}: {
+  items: SkillEntryInput[];
+  showLevel: boolean;
+  text: DocumentMessages;
+}) {
   if (items.length === 0) {
     return null;
   }
 
   return (
     <section data-section="skills">
-      <h3>Skills</h3>
-      <ProficiencyList items={items} showLevel={showLevel} />
+      <h3>{text.skills}</h3>
+      <ProficiencyList items={items} showLevel={showLevel} text={text} />
     </section>
   );
 }
@@ -224,9 +239,11 @@ function SkillsSection({ items, showLevel }: { items: SkillEntryInput[]; showLev
 function LanguagesSection({
   items,
   showLevel,
+  text,
 }: {
   items: LanguageEntryInput[];
   showLevel: boolean;
+  text: DocumentMessages;
 }) {
   if (items.length === 0) {
     return null;
@@ -234,8 +251,8 @@ function LanguagesSection({
 
   return (
     <section data-section="languages">
-      <h3>Languages</h3>
-      <ProficiencyList items={items} showLevel={showLevel} />
+      <h3>{text.languages}</h3>
+      <ProficiencyList items={items} showLevel={showLevel} text={text} />
     </section>
   );
 }
@@ -243,21 +260,27 @@ function LanguagesSection({
 // Individually labeled rows instead of the single joined `.contact` line,
 // for the professional template's sidebar layout. Hidden by default so
 // other templates keep rendering `.contact` unaffected.
-function DetailFieldsSection({ personalDetails }: { personalDetails: PersonalDetailsInput }) {
+function DetailFieldsSection({
+  personalDetails,
+  text,
+}: {
+  personalDetails: PersonalDetailsInput;
+  text: DocumentMessages;
+}) {
   const fields: { label: string; value: string }[] = [
-    { label: "Address", value: personalDetails.location },
-    { label: "Phone", value: personalDetails.phone },
-    { label: "Email", value: personalDetails.email },
+    { label: text.address, value: personalDetails.location },
+    { label: text.phone, value: personalDetails.phone },
+    { label: text.email, value: personalDetails.email },
     // Gated on the show* flags — never rendered just because a value exists.
     {
-      label: "Date of birth",
+      label: text.dateOfBirth,
       value: personalDetails.showDateOfBirth ? personalDetails.dateOfBirth : "",
     },
     {
-      label: "Marital status",
+      label: text.maritalStatus,
       value: personalDetails.showMaritalStatus ? personalDetails.maritalStatus : "",
     },
-    { label: "Nationality", value: personalDetails.nationality },
+    { label: text.nationality, value: personalDetails.nationality },
   ].filter((field) => field.value);
 
   if (fields.length === 0) {
@@ -266,7 +289,7 @@ function DetailFieldsSection({ personalDetails }: { personalDetails: PersonalDet
 
   return (
     <section className="detail-fields" data-section="detail-fields">
-      <h3>Details</h3>
+      <h3>{text.details}</h3>
       {fields.map((field) => (
         <div key={field.label} className="detail-field">
           <span className="detail-label">{field.label}</span>
@@ -279,45 +302,39 @@ function DetailFieldsSection({ personalDetails }: { personalDetails: PersonalDet
   );
 }
 
-// Fallback label for a link with no explicit label.
-const LINK_TYPE_LABELS: Record<LinkEntryInput["type"], string> = {
-  linkedin: "LinkedIn",
-  portfolio: "Portfolio",
-  other: "Website",
-};
-
 // Own clickable list — `.contact` only ever shows link URLs as plain text,
 // never a real <a>. Hidden by default, same as DetailFieldsSection above.
-function LinksListSection({ items }: { items: LinkEntryInput[] }) {
+function LinksListSection({ items, text }: { items: LinkEntryInput[]; text: DocumentMessages }) {
   if (items.length === 0) {
     return null;
   }
 
   return (
     <section className="links-list" data-section="links-list">
-      <h3>Links</h3>
+      <h3>{text.links}</h3>
       {items.map((link) => (
         <a key={link.id} href={link.url} className="links-list-item" dir="auto">
-          {link.label || LINK_TYPE_LABELS[link.type]}
+          {/* Fallback label for a link with no explicit label. */}
+          {link.label || text.linkTypes[link.type]}
         </a>
       ))}
     </section>
   );
 }
 
-function CustomSection({ section }: { section: CustomSectionInput }) {
+function CustomSection({ section, text }: { section: CustomSectionInput; text: DocumentMessages }) {
   if (section.items.length === 0) {
     return null;
   }
 
   return (
     <section data-section="custom">
-      <h3 dir="auto">{section.title || "Section"}</h3>
+      <h3 dir="auto">{section.title || text.section}</h3>
       {section.items.map((item) => (
         <div key={item.id} className="entry">
           <div className="entry-row">
             <span className="entry-title" dir="auto">
-              {item.heading || "Untitled"}
+              {item.heading || text.untitled}
               {item.subheading && ` · ${item.subheading}`}
             </span>
             {item.dateRange && <span className="entry-meta">{item.dateRange}</span>}
@@ -354,7 +371,14 @@ function ResumePreviewImpl({
   paginated,
   onPageChange,
   batchMeasure = false,
+  documentLanguage,
+  documentMessages,
 }: {
+  // Spec 0013, AC-7: the language the document prints in (the row's
+  // `documentLanguage`, or the UI locale for a sample with no row) and its
+  // ResumeDocument text. Required, so no caller can forget them.
+  documentLanguage: Locale;
+  documentMessages: DocumentMessages;
   personalDetails: PersonalDetailsInput;
   links: LinkEntryInput[];
   employment: EmploymentEntryInput[];
@@ -468,6 +492,11 @@ function ResumePreviewImpl({
     ],
   );
   const pageFormat: PageFormat = livePageFormat ?? layoutSettings?.pageFormat ?? "a4";
+  const text = documentMessages;
+  const documentText: DocumentText = useMemo(
+    () => ({ language: documentLanguage, messages: documentMessages }),
+    [documentLanguage, documentMessages],
+  );
   const dateFormat: DateFormat = layoutSettings?.dateFormat ?? "iso";
   const {
     level,
@@ -577,7 +606,7 @@ function ResumePreviewImpl({
         )}
       </div>
       <div className="name-block">
-        <h1 dir="auto">{personalDetails.fullName || "Your name"}</h1>
+        <h1 dir="auto">{personalDetails.fullName || text.yourName}</h1>
         {personalDetails.headline && (
           <p className="headline" dir="auto">
             {personalDetails.headline}
@@ -605,12 +634,13 @@ function ResumePreviewImpl({
         <DatedEntrySection
           key={key}
           section="employment"
-          heading="Experience"
+          heading={text.experience}
           items={employment}
           titleField="title"
           subtitleField="company"
-          untitled="Untitled role"
+          untitled={text.untitledRole}
           dateFormat={dateFormat}
+          documentText={documentText}
         />
       );
     }
@@ -619,20 +649,23 @@ function ResumePreviewImpl({
         <DatedEntrySection
           key={key}
           section="education"
-          heading="Education"
+          heading={text.education}
           items={education}
           titleField="degree"
           subtitleField="school"
-          untitled="Untitled program"
+          untitled={text.untitledProgram}
           dateFormat={dateFormat}
+          documentText={documentText}
         />
       );
     }
     if (key === "skills") {
-      return <SkillsSection key={key} items={skills} showLevel={skillsShowLevel} />;
+      return <SkillsSection key={key} items={skills} showLevel={skillsShowLevel} text={text} />;
     }
     if (key === "languages") {
-      return <LanguagesSection key={key} items={languages} showLevel={languagesShowLevel} />;
+      return (
+        <LanguagesSection key={key} items={languages} showLevel={languagesShowLevel} text={text} />
+      );
     }
     if (key.startsWith("custom:")) {
       const id = key.slice("custom:".length);
@@ -640,7 +673,7 @@ function ResumePreviewImpl({
         return null;
       }
       const section = customSections.find((candidate) => candidate.id === id);
-      return section ? <CustomSection key={key} section={section} /> : null;
+      return section ? <CustomSection key={key} section={section} text={text} /> : null;
     }
     return null;
   }
@@ -651,8 +684,8 @@ function ResumePreviewImpl({
   const blocks: Record<Exclude<Block, "sections">, ReactNode> = {
     name: nameBlock,
     contact: contactBlock,
-    details: <DetailFieldsSection personalDetails={personalDetails} />,
-    links: <LinksListSection items={links} />,
+    details: <DetailFieldsSection personalDetails={personalDetails} text={text} />,
+    links: <LinksListSection items={links} text={text} />,
     summary: summaryBlock,
   };
 
@@ -671,6 +704,9 @@ function ResumePreviewImpl({
   const sheet = (
     <div
       className="resume-sheet"
+      // The document's language, for screen readers, hyphenation and the
+      // browser's spell check (spec 0013, AC-7).
+      lang={documentLanguage}
       // Scopes getTemplateCss's injected <style> to this instance, needed
       // once more than one ResumePreview can mount at a time.
       data-template={templateId}
