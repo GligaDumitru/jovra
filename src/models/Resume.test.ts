@@ -59,6 +59,19 @@ describe("ResumeModel schema validation", () => {
     }
   });
 
+  // covers: spec 0013 AC-4
+  it("defaults documentLanguage to 'en' when not set", () => {
+    expect(new ResumeModel({}).documentLanguage).toBe("en");
+  });
+
+  it("accepts every supported documentLanguage and rejects any other", () => {
+    for (const language of ["en", "es", "fr", "ro"]) {
+      expect(new ResumeModel({ documentLanguage: language }).validateSync()).toBeUndefined();
+    }
+    const error = new ResumeModel({ documentLanguage: "de" }).validateSync();
+    expect(error?.errors.documentLanguage).toBeDefined();
+  });
+
   it("defaults name to 'Resume' when not set", () => {
     const doc = new ResumeModel({});
     expect(doc.name).toBe("Resume");
