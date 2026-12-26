@@ -29,6 +29,10 @@ _These are recommendations to keep the audit orderly, not requirements. Skip any
 | 11  | Quality: server logic                           | Quality     | done     |
 | 12  | Quality: builder UI and preview                 | Quality     | done     |
 | 14  | Quality: missing translations                   | Quality     | done     |
+| 15  | Quality: spec 0013 test gaps                    | Quality     | planned  |
+| 16  | Quality: stale tab overwrites newer edits       | Quality     | planned  |
+| 17  | Quality: template picker sample text            | Quality     | planned  |
+| 18  | Quality: AI rewrite invents numbers             | Quality     | planned  |
 | 13  | Quality: remaining UI                           | Quality     | planned  |
 
 ## Already built (context)
@@ -322,6 +326,34 @@ Dashboard, onboarding, marketing, account and shared UI. Coordinate with the pla
 **Done when:** simplified components pass their tests and e2e specs; no visual change.
 
 - [ ] Design it (spec): `/architect quality remaining ui`
+
+### 15. Quality: spec 0013 test gaps · planned
+
+The three minor gaps the spec 0013 review left open (`docs/reviews/2026-12-24-main-spec-0013-tests.md`): the create row guard does not see the signed out draft upsert (`findOneAndUpdate` with `upsert` in `src/lib/resume/service.ts`, which sets the language through `newRowFields`); the share page test stubs the viewer, so no unit test checks that the page passes the resume's language down; the Open Graph image has no test for a missing share.
+**Done when:** each gap has a test that fails if the behavior breaks, and the full suite passes.
+
+- [ ] Test it: `/test quality spec 0013 test gaps`
+
+### 16. Quality: stale tab overwrites newer edits · needs a decision
+
+A builder tab left open can overwrite newer edits made in another tab: after the "modified elsewhere" toast, its next autosave still wins. The conflict check is advisory by design (from #83), so fixing it means choosing how a save conflict should end (refuse, reload, or merge), not a quick patch. Found during the spec 0013 verify.
+**Done when:** a save from a stale tab can no longer silently replace newer content, an e2e with two tabs proves it, and the user sees what happened in their language.
+
+- [ ] Design it (spec): `/architect quality stale tab overwrites`
+
+### 17. Quality: template picker sample text · planned
+
+The template picker previews each template with a sample person whose text stays in English in every locale. Move that text into the catalogs (`messages/en.json` and the es, fr, ro catalogs), the way spec 0013 did for the rest of the UI. Found during the spec 0013 verify.
+**Done when:** in French, Spanish and Romanian the picker's sample resume shows no English text, and the hardcoded text guard and catalog parity tests pass.
+
+- [ ] Build it: `/develop quality template picker sample text`
+
+### 18. Quality: AI rewrite invents numbers · needs a decision
+
+"Rewrite with AI" can add facts that were not in the bullet: a bullet with no figures came back with "15 %" and "20+ bugs". Made up numbers on a resume hurt the user. The choice is whether a prompt rule is enough, or whether the server should also check the output for numbers the input did not have (spec 0007 owns the model call rules). Found during the spec 0013 verify.
+**Done when:** a rewrite never adds a number the original bullet did not contain, checked by tests on the prompt and on the output handling.
+
+- [ ] Design it (spec): `/architect quality ai invented numbers`
 
 ## Deferred
 
