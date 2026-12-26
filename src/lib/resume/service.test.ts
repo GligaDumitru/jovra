@@ -1011,6 +1011,19 @@ describe("getSharedResume", () => {
     }
   });
 
+  // covers: spec 0013 AC-7: the language is normalised inside the cached read
+  it.each([
+    ["kept when supported", "fr", "fr"],
+    ["read as English when missing (a row from before the field)", undefined, "en"],
+    ["read as English when unknown", "de", "en"],
+  ])("returns documentLanguage %s", async (_label, stored, expected) => {
+    mockShareReads({ _id: ID, documentLanguage: stored });
+
+    const result = await service.getSharedResume("share-1");
+
+    expect(result?.documentLanguage).toBe(expected);
+  });
+
   // covers: spec 0009 AC-7: a resume deleted between the gate and the full read
   it("returns null when the resume is gone by the time of the full read", async () => {
     const gate = queryMock({ _id: new mongoose.Types.ObjectId(ID), updatedAt: UPDATED_AT });

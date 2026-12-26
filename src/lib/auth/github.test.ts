@@ -327,7 +327,13 @@ describe("completePendingGithubLink", () => {
       method: "password",
       userId: "u1",
     });
-    expect(sendGithubLinkedEmail).toHaveBeenCalledOnce();
+    // covers: spec 0013 AC-10: the email goes out in the caller's locale
+    expect(sendGithubLinkedEmail).toHaveBeenCalledExactlyOnceWith(
+      "ana@b.com",
+      expect.any(Date),
+      "https://jovra.test/forgot-password",
+      "fr",
+    );
   });
 
   it("keeps the current picture when GitHub gave none", async () => {

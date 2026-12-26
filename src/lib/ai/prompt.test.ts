@@ -1,6 +1,30 @@
 import { describe, expect, it } from "vitest";
 
-import { stripUntrustedTags, UNTRUSTED_DATA_RULE, wrapUntrusted } from "@/lib/ai/prompt";
+import { SUPPORTED_LOCALES } from "@/i18n/locales";
+import {
+  languageInstruction,
+  stripUntrustedTags,
+  UNTRUSTED_DATA_RULE,
+  wrapUntrusted,
+} from "@/lib/ai/prompt";
+
+// covers: spec 0013 AC-8
+describe("languageInstruction", () => {
+  it.each([
+    ["en", "Write the output in English."],
+    ["es", "Write the output in Spanish."],
+    ["fr", "Write the output in French."],
+    ["ro", "Write the output in Romanian."],
+  ] as const)("names %s in English", (locale, line) => {
+    expect(languageInstruction(locale)).toBe(line);
+  });
+
+  it("has a language name for every supported locale", () => {
+    for (const locale of SUPPORTED_LOCALES) {
+      expect(languageInstruction(locale)).not.toContain("undefined");
+    }
+  });
+});
 
 // Spec 0007, AC-10.
 describe("wrapUntrusted", () => {

@@ -1,7 +1,7 @@
 # 0013. Translate the missing UI text and give each resume a language
 
 **Date**: 2026-12-24
-**Status**: In Progress
+**Status**: Accepted
 
 ## Summary
 
