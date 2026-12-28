@@ -34,6 +34,10 @@ vi.mock("@/app/actions/resume", () => ({
   saveCustomSectionsAction: vi.fn().mockResolvedValue(undefined),
   saveLayoutSettingsAction: vi.fn().mockResolvedValue(undefined),
   saveSectionOrderAction: vi.fn().mockResolvedValue(undefined),
+  saveTemplateAction: vi.fn().mockResolvedValue(undefined),
+  saveAccentColorAction: vi.fn().mockResolvedValue(undefined),
+  saveSkillsShowLevelAction: vi.fn().mockResolvedValue(undefined),
+  saveLanguagesShowLevelAction: vi.fn().mockResolvedValue(undefined),
   saveTextSettingsAction: vi.fn().mockResolvedValue(undefined),
   saveDocumentLanguageAction: vi.fn().mockResolvedValue(undefined),
   saveResumeNameAction: vi.fn().mockResolvedValue(undefined),
@@ -98,11 +102,21 @@ vi.mock("@/components/builder/custom-section-editor", () => ({
 vi.mock("@/components/builder/customize-panel", () => ({
   CustomizePanel: ({
     onDocumentLanguageChange,
+    onTemplateChange,
+    onAccentColorChange,
   }: {
     onDocumentLanguageChange: (value: "ro") => void;
+    onTemplateChange: (value: "classic") => void;
+    onAccentColorChange: (value: string) => void;
   }) => (
     <div>
       customize-panel
+      <button type="button" onClick={() => onTemplateChange("classic")}>
+        pick-template
+      </button>
+      <button type="button" onClick={() => onAccentColorChange("#2563eb")}>
+        pick-accent
+      </button>
       <button type="button" onClick={() => onDocumentLanguageChange("ro")}>
         to-romanian
       </button>
@@ -116,7 +130,14 @@ vi.mock("@/components/builder/employment-form", () => ({
   EmploymentForm: () => <div>employment-form</div>,
 }));
 vi.mock("@/components/builder/languages-form", () => ({
-  LanguagesForm: () => <div>languages-form</div>,
+  LanguagesForm: ({ onShowLevelChange }: { onShowLevelChange: (value: boolean) => void }) => (
+    <div>
+      languages-form
+      <button type="button" onClick={() => onShowLevelChange(false)}>
+        hide-languages-level
+      </button>
+    </div>
+  ),
 }));
 vi.mock("@/components/builder/links-form", () => ({ LinksForm: () => <div>links-form</div> }));
 vi.mock("@/components/builder/personal-details-form", () => ({
@@ -147,7 +168,16 @@ vi.mock("@/components/builder/resume-preview", () => ({
 vi.mock("@/components/builder/share-dialog", () => ({
   ShareDialog: () => <div>share-dialog</div>,
 }));
-vi.mock("@/components/builder/skills-form", () => ({ SkillsForm: () => <div>skills-form</div> }));
+vi.mock("@/components/builder/skills-form", () => ({
+  SkillsForm: ({ onShowLevelChange }: { onShowLevelChange: (value: boolean) => void }) => (
+    <div>
+      skills-form
+      <button type="button" onClick={() => onShowLevelChange(false)}>
+        hide-skills-level
+      </button>
+    </div>
+  ),
+}));
 vi.mock("@/components/builder/sortable-block", () => ({
   SortableBlock: ({
     id,
@@ -192,9 +222,13 @@ vi.mock("@/components/builder/ai-tools-fab", () => ({ AiToolsFab: () => <div>ai-
 import { useSearchParams } from "next/navigation";
 
 import {
+  saveAccentColorAction,
   saveCustomSectionsAction,
   saveDocumentLanguageAction,
+  saveLanguagesShowLevelAction,
   saveSectionOrderAction,
+  saveSkillsShowLevelAction,
+  saveTemplateAction,
 } from "@/app/actions/resume";
 import {
   BuilderShell,
@@ -561,6 +595,43 @@ describe("BuilderShell", () => {
       expect(downloadFile).not.toHaveBeenCalled();
     });
   });
+
+  // covers: spec 0014 AC-9
+  it.each([
+    ["the template", "customize", "pick-template", saveTemplateAction, "classic"],
+    ["the accent color", "customize", "pick-accent", saveAccentColorAction, "#2563eb"],
+    ["the skill level switch", "edit", "hide-skills-level", saveSkillsShowLevelAction, false],
+    [
+      "the language level switch",
+      "edit",
+      "hide-languages-level",
+      saveLanguagesShowLevelAction,
+      false,
+    ],
+  ])(
+    "saves %s before an export, and does not export while that fails",
+    async (_name, tab, control, action, value) => {
+      vi.mocked(useSearchParams).mockReturnValue(new URLSearchParams({ tab }) as never);
+      const save = vi.mocked(action as (value: unknown, resumeId?: string) => Promise<object>);
+      save.mockRejectedValue(new Error("offline"));
+      render(<BuilderShell {...baseProps()} />);
+      expect(save).not.toHaveBeenCalled();
+
+      await userEvent.click(screen.getByRole("button", { name: control }));
+      await userEvent.click(screen.getByRole("button", { name: "Export PDF" }));
+      await waitFor(() =>
+        expect(toast.add).toHaveBeenCalledWith(
+          expect.objectContaining({ title: "SAVE YOUR CHANGES FIRST" }),
+        ),
+      );
+      expect(downloadFile).not.toHaveBeenCalled();
+
+      save.mockResolvedValue({});
+      await userEvent.click(screen.getByRole("button", { name: "Export PDF" }));
+      await waitFor(() => expect(downloadFile).toHaveBeenCalledTimes(1));
+      expect(save).toHaveBeenLastCalledWith(value, "r1");
+    },
+  );
 
   it("does not export while an edit could not be saved", async () => {
     vi.mocked(saveCustomSectionsAction).mockResolvedValue({ error: "too many" });

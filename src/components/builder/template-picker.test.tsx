@@ -1,24 +1,13 @@
 // @vitest-environment jsdom
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@/app/actions/resume", () => ({
-  saveAccentColorAction: vi.fn().mockResolvedValue({}),
-  saveTemplateAction: vi.fn().mockResolvedValue({}),
-}));
 vi.mock("@/components/builder/resume-preview", () => ({
   ResumePreview: ({ templateId }: { templateId: string }) => <div>preview-{templateId}</div>,
 }));
 
-import { saveAccentColorAction, saveTemplateAction } from "@/app/actions/resume";
 import { TemplatePicker } from "@/components/builder/template-picker";
-
-beforeEach(() => {
-  vi.resetAllMocks();
-  vi.mocked(saveAccentColorAction).mockResolvedValue({});
-  vi.mocked(saveTemplateAction).mockResolvedValue({});
-});
 
 function renderPicker(overrides: Partial<React.ComponentProps<typeof TemplatePicker>> = {}) {
   return render(
@@ -66,20 +55,18 @@ describe("TemplatePicker", () => {
     expect(screen.queryByText("preview-modern")).not.toBeInTheDocument();
   });
 
-  it("selecting a template calls onValueChange and saves it", async () => {
+  it("selecting a template calls onValueChange", async () => {
     const onValueChange = vi.fn();
     renderPicker({ onValueChange });
     await userEvent.click(screen.getByText("preview-modern"));
     expect(onValueChange).toHaveBeenCalledWith("modern");
-    expect(saveTemplateAction).toHaveBeenCalledWith("modern", undefined);
   });
 
-  it("clicking a preset accent color swatch calls onAccentColorChange and saves it", async () => {
+  it("clicking a preset accent color swatch calls onAccentColorChange", async () => {
     const onAccentColorChange = vi.fn();
     renderPicker({ onAccentColorChange });
     await userEvent.click(screen.getByRole("button", { name: "Accent color #2563eb" }));
     expect(onAccentColorChange).toHaveBeenCalledWith("#2563eb");
-    expect(saveAccentColorAction).toHaveBeenCalledWith("#2563eb", undefined);
   });
 
   it("marks the currently selected accent color as pressed", () => {

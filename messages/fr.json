@@ -482,7 +482,7 @@
       "blockedTitle": "CHOISISSEZ D'ABORD UNE VERSION",
       "blockedDescription": "{section} : choisissez la version à garder, puis réessayez.",
       "unsavedTitle": "ENREGISTREZ D'ABORD VOS MODIFICATIONS",
-      "unsavedDescription": "Vos dernières modifications n'ont pas pu être enregistrées. Vérifiez votre connexion ou raccourcissez le texte, puis réessayez.",
+      "unsavedDescription": "Vos dernières modifications n'ont pas pu être enregistrées. Vérifiez votre connexion ou votre dernière modification, puis réessayez.",
       "leaveTitle": "Quitter sans choisir de version ?",
       "leaveDescription": "Certaines de vos dernières modifications ne sont pas enregistrées. Si vous quittez maintenant, vous pourriez les perdre.",
       "stay": "Rester",

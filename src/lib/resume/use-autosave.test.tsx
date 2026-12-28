@@ -381,19 +381,30 @@ describe("useAutosave on a checked section", () => {
       act(() => void t.result.current.keepMine());
       await t.drop();
       act(() => t.result.current.loadNewer());
-      expect(t.onLoad).toHaveBeenCalledWith(skills("theirs"));
-      expect(t.result.current.conflict).toBeNull();
+      expectWaiting(t);
       expect(t.sent().at(-1)).toEqual(["theirs", 7]);
       return t;
+    }
+
+    // The banner stays, both buttons off, and the form keeps its own text.
+    function expectWaiting(t: ReturnType<typeof setup>) {
+      expect(t.onLoad).not.toHaveBeenCalled();
+      expect(t.result.current).toMatchObject({ conflict: { version: 7 }, resolving: true });
+    }
+
+    function expectLoaded(t: ReturnType<typeof setup>) {
+      expect(t.onLoad).toHaveBeenCalledExactlyOnceWith(skills("theirs"));
+      expect(t.result.current).toMatchObject({ conflict: null, resolving: false });
+      expect(toastFor("autosave")).toMatchObject({ type: "success" });
     }
 
     it("replaces the lost save when it had landed, and saves the next edit over that", async () => {
       const t = await setupLost();
       await t.answer(refused(8, "mine"));
-      expect(t.result.current.conflict).toBeNull();
-      await wait();
+      expectWaiting(t);
       expect(t.sent().at(-1)).toEqual(["theirs", 8]);
       await t.answer({ version: 9 });
+      expectLoaded(t);
       t.type("theirs", "next");
       await wait();
       expect(t.sent().at(-1)).toEqual(["theirs,next", 9]);
@@ -402,18 +413,67 @@ describe("useAutosave on a checked section", () => {
     it("carries on when it had not landed", async () => {
       const t = await setupLost();
       await t.answer({ version: 8 });
+      expectLoaded(t);
       await wait();
       expect(t.sent()).toHaveLength(3);
-      expect(toastFor("autosave")).toMatchObject({ type: "success" });
     });
 
     it("asks again when someone else saved in between", async () => {
       const t = await setupLost();
       await t.answer(refused(9, "third"));
+      expect(t.onLoad).not.toHaveBeenCalled();
       expect(t.result.current).toMatchObject({
         conflict: { version: 9, value: skills("third") },
-        changedAgain: false,
+        changedAgain: true,
+        resolving: false,
       });
+      // The refusal settled the lost save, so this one only loads.
+      act(() => t.result.current.loadNewer());
+      expect(t.onLoad).toHaveBeenCalledExactlyOnceWith(skills("third"));
+      expect(t.sent()).toHaveLength(3);
+    });
+
+    it.each([
+      ["an error", (t: ReturnType<typeof setup>) => t.answer({ error: "too many" })],
+      ["no network", (t: ReturnType<typeof setup>) => t.drop()],
+    ])("keeps the banner and the form when its save fails with %s", async (_name, fail) => {
+      const t = await setupLost();
+      await fail(t);
+      expect(t.onLoad).not.toHaveBeenCalled();
+      expect(t.result.current).toMatchObject({ conflict: { version: 7 }, resolving: false });
+      expect(toastFor("autosave")).toMatchObject({ type: "error" });
+
+      act(() => t.result.current.loadNewer());
+      expect(t.sent().at(-1)).toEqual(["theirs", 7]);
+      await t.answer({ version: 8 });
+      expectLoaded(t);
+    });
+
+    // The lost save landed, was recognized, and then the second send failed.
+    it("still replaces the lost save when only the second send fails", async () => {
+      const t = await setupLost();
+      await t.answer(refused(8, "mine"));
+      await t.answer({ error: "too many" });
+      expect(t.onLoad).not.toHaveBeenCalled();
+
+      t.type("mine", "typed since");
+      act(() => t.result.current.loadNewer());
+      await t.answer(refused(8, "mine"));
+      expect(t.sent().at(-1)).toEqual(["theirs", 8]);
+      await t.answer({ version: 9 });
+      expectLoaded(t);
+    });
+
+    it("keep mine works after a load newer whose response was lost too", async () => {
+      const t = await setupLost();
+      await t.drop();
+      act(() => void t.result.current.keepMine());
+      expect(t.sent().at(-1)).toEqual(["mine", 7]);
+      await t.answer(refused(8, "theirs"));
+      expect(t.sent().at(-1)).toEqual(["mine", 8]);
+      await t.answer({ version: 9 });
+      expect(t.result.current.conflict).toBeNull();
+      expect(t.onLoad).not.toHaveBeenCalled();
     });
   });
 

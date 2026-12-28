@@ -482,7 +482,7 @@
       "blockedTitle": "ELIGE PRIMERO UNA VERSIÓN",
       "blockedDescription": "{section}: elige qué versión conservar y vuelve a intentarlo.",
       "unsavedTitle": "GUARDA PRIMERO TUS CAMBIOS",
-      "unsavedDescription": "No se pudieron guardar tus últimos cambios. Comprueba tu conexión o acorta el texto y vuelve a intentarlo.",
+      "unsavedDescription": "No se pudieron guardar tus últimos cambios. Comprueba tu conexión o tu último cambio y vuelve a intentarlo.",
       "leaveTitle": "¿Salir sin elegir una versión?",
       "leaveDescription": "Algunos de tus últimos cambios no están guardados. Si sales ahora, podrías perderlos.",
       "stay": "Quedarme",

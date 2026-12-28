@@ -123,6 +123,69 @@ test("a stale tab cannot overwrite a job; it loads the newer one, or keeps its o
   }
 });
 
+// covers: spec 0014 AC-4, AC-9
+test("load newer waits for its save after a lost keep mine, and an export waits for the template", async ({
+  context,
+}) => {
+  const id = await anonDraft(context);
+  try {
+    const oldTab = await openTab(context, "/builder");
+    const newTab = await openTab(context, "/builder");
+    await company(newTab).fill("From B");
+    await expect.poll(() => storedCompany(id)).toBe("From B");
+    await company(oldTab).fill("From A");
+    await expect(banner(oldTab)).toBeVisible();
+
+    // Keep mine reaches the server, but its answer never comes back.
+    await oldTab.route("**/builder", async (route) => {
+      if (route.request().method() === "POST") {
+        await route.fetch();
+        await route.abort();
+      } else {
+        await route.fallback();
+      }
+    });
+    await button(oldTab, KEEP).click();
+    await expect.poll(() => storedCompany(id)).toBe("From A");
+    await expect(button(oldTab, LOAD)).toBeEnabled();
+    await oldTab.unroute("**/builder");
+
+    // Still offline: the banner and the person's own text stay.
+    await context.setOffline(true);
+    await button(oldTab, LOAD).click();
+    await expect(oldTab.getByText("COULDN'T SAVE")).toBeVisible();
+    await expect(button(oldTab, LOAD)).toBeEnabled();
+    await expect(company(oldTab)).toHaveValue("From A");
+
+    await context.setOffline(false);
+    await button(oldTab, LOAD).click();
+    await expect(banner(oldTab)).toBeHidden();
+    await expect(company(oldTab)).toHaveValue("From B");
+    expect(await storedCompany(id)).toBe("From B");
+
+    // A template picked offline stops the export, and nothing is requested.
+    let exports = 0;
+    oldTab.on("request", (request) => {
+      exports += request.url().includes("/api/resumes/export") ? 1 : 0;
+    });
+    await oldTab.getByRole("link", { name: "Customize" }).click();
+    await expect(oldTab.getByRole("button", { name: "Classic" })).toBeVisible();
+    await context.setOffline(true);
+    await oldTab.getByRole("button", { name: "Classic" }).click();
+    await oldTab.getByRole("button", { name: "Export PDF" }).click();
+    await expect(oldTab.getByText("SAVE YOUR CHANGES FIRST")).toBeVisible();
+    expect(exports).toBe(0);
+
+    await context.setOffline(false);
+    const download = oldTab.waitForEvent("download");
+    await oldTab.getByRole("button", { name: "Export PDF" }).click();
+    await download;
+    expect((await stored(id))?.templateId).toBe("classic");
+  } finally {
+    await ResumeModel.deleteOne({ _id: id });
+  }
+});
+
 test("a stale cover letter tab asks the same, and does not export until answered", async ({
   context,
 }) => {

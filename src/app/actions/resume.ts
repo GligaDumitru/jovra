@@ -470,8 +470,6 @@ export async function saveAccentColorAction(
   });
 }
 
-// Same direct per-click save as accentColor/templateId, not the debounced
-// autosave the arrays themselves use — this is a single boolean flip.
 export async function saveSkillsShowLevelAction(
   input: boolean,
   resumeId?: string,

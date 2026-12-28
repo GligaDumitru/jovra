@@ -152,7 +152,7 @@ Tracer Bullet: slice 1 takes one section through every layer, then the rest foll
 2. [x] **The other sections**: personal details, links, education, skills, languages, custom sections (with the section order rule) and the cover letter (its pages too), the matching restores, the counter guard test, and the cover letter e2e, satisfies **AC-1**, **AC-2**, **AC-3**, **AC-4**, **AC-11**
 3. [x] **Autosave clean up**: the dropped edit cases, each with a test written to fail first, the settings and name saves on the new hook, and the removal of `expectedUpdatedAt`, its context and the old toast, satisfies **AC-2**, **AC-6**, **AC-7**
 4. [x] **Leaving, exporting, restoring**: the leave guard with its dialog, and the flush and block before export and restore, satisfies **AC-8**, **AC-9**, **AC-10**
-5. [ ] **Close the last two gaps**: load newer keeps the banner open until its save is confirmed, the resume template, accent color and both show level switches save through `useAutosave` in the builder shell, and the "save your changes first" text in four languages. Each starts with a test that fails first, satisfies **AC-4**, **AC-9**, **AC-10**
+5. [x] **Close the last two gaps**: load newer keeps the banner open until its save is confirmed, the resume template, accent color and both show level switches save through `useAutosave` in the builder shell, and the "save your changes first" text in four languages. Each starts with a test that fails first, satisfies **AC-4**, **AC-9**, **AC-10**
 
 ## Migration plan
 

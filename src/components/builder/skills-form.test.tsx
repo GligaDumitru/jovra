@@ -4,7 +4,6 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/app/actions/resume", () => ({
-  saveSkillsShowLevelAction: vi.fn().mockResolvedValue({ updatedAt: "2024-01-01T00:00:00.000Z" }),
   recordDeletedEntryAction: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("@/components/builder/proficiency-level-select", () => ({

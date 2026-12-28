@@ -482,7 +482,7 @@
       "blockedTitle": "CHOOSE A VERSION FIRST",
       "blockedDescription": "{section}: choose which version to keep, then try again.",
       "unsavedTitle": "SAVE YOUR CHANGES FIRST",
-      "unsavedDescription": "Your last changes couldn't be saved. Check your connection or shorten the text, then try again.",
+      "unsavedDescription": "Your last changes couldn't be saved. Check your connection or your last change, then try again.",
       "leaveTitle": "Leave without choosing a version?",
       "leaveDescription": "Some of your latest edits are not saved. If you leave now, you could lose them.",
       "stay": "Stay",

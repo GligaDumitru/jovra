@@ -5,7 +5,6 @@ import { memo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
-import { saveLanguagesShowLevelAction } from "@/app/actions/resume";
 import { ProficiencyLevelSelect } from "@/components/builder/proficiency-level-select";
 import { RemovedEntryRow } from "@/components/builder/removed-entry-row";
 import { Button } from "@/components/ui/button";
@@ -13,7 +12,6 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useUiText } from "@/lib/i18n/ui-text-context";
-import { useResumeId } from "@/lib/resume/resume-id-context";
 import { useEntryList } from "@/lib/resume/use-entry-list";
 import { type LanguageEntryInput, languagesSchema } from "@/lib/validations/resume";
 
@@ -51,12 +49,6 @@ export const LanguagesForm = memo(function LanguagesForm({
     section: "languages",
     onValuesChange,
   });
-  const resumeId = useResumeId();
-
-  async function handleShowLevelChange(value: boolean) {
-    onShowLevelChange(value);
-    await saveLanguagesShowLevelAction(value, resumeId);
-  }
 
   function addLanguage() {
     const name = draft.trim();
@@ -73,7 +65,7 @@ export const LanguagesForm = memo(function LanguagesForm({
   return (
     <div className="flex flex-col gap-4">
       <Label className="t-body gap-2 font-normal">
-        <Checkbox checked={showLevel} onCheckedChange={handleShowLevelChange} />
+        <Checkbox checked={showLevel} onCheckedChange={(value) => onShowLevelChange(value)} />
         {t("showLevel")}
       </Label>
       <div className="flex flex-col gap-2">

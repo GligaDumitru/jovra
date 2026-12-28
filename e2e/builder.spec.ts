@@ -81,6 +81,23 @@ async function performKeyboardMove(page: Page, dragHandle: Locator): Promise<boo
   return actuallyMoved;
 }
 
+// Picks a template and waits until it is stored. The save is debounced, so a
+// test that ends or navigates sooner would drop it; a template that is already
+// selected, from an earlier test or run, sends no save at all.
+async function pickTemplate(page: Page, name: string) {
+  const card = page.getByRole("button", { name });
+  await expect(card).toHaveClass(/border-(primary|transparent)/);
+  if (/border-primary/.test((await card.getAttribute("class")) ?? "")) {
+    return;
+  }
+  const saved = page.waitForResponse(
+    (response) => response.request().method() === "POST" && response.status() === 200,
+  );
+  await card.click();
+  await saved;
+  await expect(card).toHaveClass(/border-primary/);
+}
+
 test.beforeEach(async ({ page }) => {
   await page.goto("/login");
   await page.getByLabel("Email").fill(E2E_BUILDER_USER.email);
@@ -301,11 +318,7 @@ test("picking an accent color and a template both persist across reload", async 
     "true",
   );
 
-  const templateSaved = page.waitForResponse(
-    (response) => response.request().method() === "POST" && response.status() === 200,
-  );
-  await page.getByRole("button", { name: "Classic" }).click();
-  await templateSaved;
+  await pickTemplate(page, "Classic");
 
   await page.reload();
   await page.getByRole("link", { name: "Customize" }).click();
@@ -354,11 +367,7 @@ test("selecting Essential applies its two-column layout, and a language's profic
   page,
 }) => {
   await page.getByRole("link", { name: "Customize" }).click();
-  const templateSaved = page.waitForResponse(
-    (response) => response.request().method() === "POST" && response.status() === 200,
-  );
-  await page.getByRole("button", { name: "Essential" }).click();
-  await templateSaved;
+  await pickTemplate(page, "Essential");
 
   const preview = page.locator('.resume-sheet[data-template="essential"]').last();
   await expect(preview).toBeVisible();
@@ -402,11 +411,7 @@ test("selecting Professional applies its bordered-name layout, labeled detail fi
   page,
 }) => {
   await page.getByRole("link", { name: "Customize" }).click();
-  const templateSaved = page.waitForResponse(
-    (response) => response.request().method() === "POST" && response.status() === 200,
-  );
-  await page.getByRole("button", { name: "Professional" }).click();
-  await templateSaved;
+  await pickTemplate(page, "Professional");
 
   const preview = page.locator('.resume-sheet[data-template="professional"]').last();
   await expect(preview).toBeVisible();
@@ -873,11 +878,7 @@ test("the show-skill-level toggle hides/shows the level bar without losing the s
   // (template-styles.ts's HIDDEN_BY_DEFAULT_CSS hides it for every other
   // template) — same setup the language-level test above uses.
   await page.getByRole("link", { name: "Customize" }).click();
-  const templateSaved = page.waitForResponse(
-    (response) => response.request().method() === "POST" && response.status() === 200,
-  );
-  await page.getByRole("button", { name: "Essential" }).click();
-  await templateSaved;
+  await pickTemplate(page, "Essential");
   await page.getByRole("link", { name: "Edit" }).click();
 
   const skillName = `Skill-${crypto.randomUUID().slice(0, 8)}`;
@@ -892,10 +893,8 @@ test("the show-skill-level toggle hides/shows the level bar without losing the s
   const preview = page.locator('.resume-sheet[data-template="essential"]').last();
   await expect(preview.locator('[data-section="skills"] .level-bar[data-level="5"]')).toBeVisible();
 
-  // The toggle's UI effect is synchronous local state — the save itself
-  // is fire-and-forget (same "direct per-click save, not the debounced
-  // autosave" pattern as accentColor/templateId), so there's no network
-  // round-trip to wait on before asserting the immediate UI change.
+  // The toggle's UI effect is synchronous local state, and its save is
+  // debounced, so there is no network round trip to wait on here.
   await page.getByRole("checkbox", { name: "Show skill level on resume" }).uncheck();
 
   // The dropdown itself disappears while levels are hidden — nothing to
@@ -1007,7 +1006,7 @@ test("content that overflows even at max compression shows a page pager, not a s
   // combine with multi-column pagination, see template-styles.ts), so
   // this test would flake against it specifically if left implicit.
   await page.getByRole("link", { name: "Customize" }).click();
-  await page.getByRole("button", { name: "Minimal" }).click();
+  await pickTemplate(page, "Minimal");
   await page.getByRole("link", { name: "Edit" }).click();
 
   // Deliberately huge — enough to overflow one page regardless of whatever
@@ -1346,11 +1345,7 @@ test("DOCX export 404s for a template that doesn't support it", async ({ page })
   await page.goto("/builder");
 
   await page.getByRole("link", { name: "Customize" }).click();
-  const templateSaved = page.waitForResponse(
-    (response) => response.request().method() === "POST" && response.status() === 200,
-  );
-  await page.getByRole("button", { name: "Classic" }).click();
-  await templateSaved;
+  await pickTemplate(page, "Classic");
 
   const response = await page.request.get("/api/resumes/export-docx");
   expect(response.status()).toBe(404);

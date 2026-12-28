@@ -16,9 +16,9 @@ export type AutosaveResult<T> =
 export type AutosaveState<T> = {
   // The stored content a refused save came back with, until answered.
   conflict: SectionConflict<T> | null;
-  // "Keep mine" was refused too: the section changed once more.
+  // The answer was refused too: the section changed once more.
   changedAgain: boolean;
-  // "Keep mine" is on its way.
+  // The answer is on its way.
   resolving: boolean;
 };
 
@@ -54,6 +54,8 @@ export function createAutosaver<T>(
   // Sent, but the answer never came. One of these coming back in a refusal
   // is this tab's own save, not someone else's.
   let unconfirmed: T[] = [];
+  // The newer content while "load newer" is storing it.
+  let loading: { value: T } | null = null;
   let failed = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let running: Promise<void> | null = null;
@@ -130,6 +132,11 @@ export function createAutosaver<T>(
   function confirm(nextVersion: number, stored: T) {
     version = nextVersion;
     saved = { value: stored };
+    // The lost "keep mine" had landed. The newer content still has to go
+    // over it, so the conflict stays open and the lost save stays known.
+    if (loading && !same(stored, loading.value)) {
+      return;
+    }
     unconfirmed = [];
     if (state.conflict) {
       closeConflict();
@@ -183,11 +190,31 @@ export function createAutosaver<T>(
     }
   }
 
-  function start(): Promise<void> {
-    running ??= sendUntilSaved().finally(() => {
+  function start(run = sendUntilSaved): Promise<void> {
+    running ??= run().finally(() => {
       running = null;
     });
     return running;
+  }
+
+  // Stores the newer content over a "keep mine" that may have landed. The
+  // form keeps the person's own text until that is confirmed.
+  async function storeNewer(newer: T) {
+    loading = { value: newer };
+    await start(async () => {
+      while (state.conflict && (await send(newer))) {
+        // Only the lost save was confirmed: the newer content goes again.
+      }
+    });
+    loading = null;
+    if (state.conflict) {
+      setState({ ...state, resolving: false });
+      return;
+    }
+    // After the run has ended, so the form's new value is not a new edit.
+    value = newer;
+    onLoad?.(newer);
+    showSaved();
   }
 
   // Sends a waiting value now, and resolves when nothing is in flight.
@@ -278,12 +305,11 @@ export function createAutosaver<T>(
         onLoad?.(conflict.value);
         return;
       }
-      // A "keep mine" whose answer was lost may be what is stored now. Send
-      // the chosen content, so the database ends up with what is on screen.
-      closeConflict();
-      value = conflict.value;
-      onLoad?.(conflict.value);
-      void start();
+      // A "keep mine" whose answer was lost may be what is stored now, so
+      // the newer content is sent before the form shows it.
+      version = conflict.version;
+      setState({ ...state, resolving: true });
+      void storeNewer(conflict.value);
     },
 
     async keepMine() {

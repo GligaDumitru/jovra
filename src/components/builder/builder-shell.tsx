@@ -27,16 +27,20 @@ import {
 } from "react";
 
 import {
+  saveAccentColorAction,
   saveCustomSectionsAction,
   saveDocumentLanguageAction,
   saveEducationAction,
   saveEmploymentAction,
   saveLanguagesAction,
+  saveLanguagesShowLevelAction,
   saveLayoutSettingsAction,
   saveLinksAction,
   savePersonalDetailsAction,
   saveSectionOrderAction,
   saveSkillsAction,
+  saveSkillsShowLevelAction,
+  saveTemplateAction,
   saveTextSettingsAction,
 } from "@/app/actions/resume";
 import { AiToolsFab } from "@/components/builder/ai-tools-fab";
@@ -373,9 +377,12 @@ function BuilderShellBody({
   // person moves, adds or removes a section, so loading another tab's
   // custom sections never saves an order over the one stored with them.
   useAutosave(baseOrder, (value) => saveSectionOrderAction(value, resumeId));
-  // Debounced, unlike accentColor/templateId's direct per-click save —
-  // textSettings has a continuous line-height slider that would otherwise
-  // fire a save per pixel of drag.
+  // The settings go through the same hook, unchecked, so an export waits for
+  // them too (spec 0014, AC-9).
+  useAutosave(templateId, (value) => saveTemplateAction(value, resumeId));
+  useAutosave(accentColor, (value) => saveAccentColorAction(value, resumeId));
+  useAutosave(skillsShowLevel, (value) => saveSkillsShowLevelAction(value, resumeId));
+  useAutosave(languagesShowLevel, (value) => saveLanguagesShowLevelAction(value, resumeId));
   useAutosave(textSettings, (value) => saveTextSettingsAction(value, resumeId));
   useAutosave(layoutSettings, (value) => saveLayoutSettingsAction(value, resumeId));
   useAutosave(documentLanguage, (value) => saveDocumentLanguageAction(value, resumeId));
