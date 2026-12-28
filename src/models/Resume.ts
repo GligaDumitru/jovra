@@ -1,6 +1,7 @@
 import { Schema, model, models } from "mongoose";
 
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from "@/i18n/locales";
+import { CHECKED_SECTIONS } from "@/lib/resume/section-versions";
 import { TEMPLATE_IDS } from "@/lib/validations/resume";
 
 const personalDetailsSchema = new Schema(
@@ -159,6 +160,13 @@ const coverLetterSchema = new Schema(
   { _id: false },
 );
 
+// One optional counter per checked section (spec 0014). Declared, because
+// strict mode would drop the `$inc` on an unknown path.
+const sectionVersionsSchema = new Schema(
+  Object.fromEntries(CHECKED_SECTIONS.map((section) => [section, { type: Number }])),
+  { _id: false },
+);
+
 const resumeSchema = new Schema(
   {
     // Exactly one of userId/anonId is set. anonId is cleared once claimed by a
@@ -228,6 +236,9 @@ const resumeSchema = new Schema(
     // Same document as the resume rather than a separate model — a cover
     // letter belongs to the same identity, nothing to duplicate.
     coverLetter: { type: coverLetterSchema, default: () => ({}) },
+    // No default: a missing object or counter reads as 0, so existing rows
+    // need no backfill (see resolveSectionVersions).
+    sectionVersions: { type: sectionVersionsSchema },
     // Generated once and kept stable so re-enabling sharing doesn't break
     // an old link; disabling sharing 404s it via sharingEnabled instead of
     // invalidating shareId.

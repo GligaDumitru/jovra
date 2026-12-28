@@ -11,9 +11,10 @@ export const objectIdSchema = z.string().regex(/^[a-f0-9]{24}$/i);
 // draft (or, for a signed in caller, a refusal: writes must name a resume).
 export const optionalResumeIdSchema = objectIdSchema.optional();
 
-// Stale write detection compares this to the stored updatedAt, so it must
-// be the ISO string the server handed out earlier.
-export const expectedUpdatedAtSchema = z.iso.datetime().optional();
+// The section counter a checked save started from (spec 0014). Required: a
+// missing or malformed one (a tab opened before the counters shipped sends
+// a date here) is refused, never read as 0.
+export const expectedVersionSchema = z.number().int().min(0);
 
 // Client generated ids for entries inside a resume (employment, skills,
 // custom sections). Bounded so one entry cannot carry a huge key.

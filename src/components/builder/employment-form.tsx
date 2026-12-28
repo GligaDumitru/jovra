@@ -20,7 +20,6 @@ import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
 
 import { rewriteBulletAction } from "@/app/actions/ai";
-import { saveEmploymentAction } from "@/app/actions/resume";
 import { AiErrorMessage, toAiError, type AiError } from "@/components/builder/ai-error";
 import { CharacterCounter } from "@/components/builder/character-counter";
 import { DescriptionField } from "@/components/builder/description-field";
@@ -94,7 +93,6 @@ export const EmploymentForm = memo(function EmploymentForm({
   const { fields, append, move, items, pendingIds, requestRemove, undo } = useEntryList({
     control,
     section: "employment",
-    save: saveEmploymentAction,
     onValuesChange,
   });
 

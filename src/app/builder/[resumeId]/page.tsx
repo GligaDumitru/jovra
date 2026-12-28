@@ -8,6 +8,7 @@ import { BuilderShell } from "@/components/builder/builder-shell";
 import { ClearAnonDraftCookie } from "@/components/builder/clear-anon-draft-cookie";
 import { getBuilderLabels } from "@/lib/resume/builder-labels";
 import { getAllDocumentMessages } from "@/lib/resume/document-messages";
+import { resolveSectionVersions } from "@/lib/resume/section-versions";
 import { getBuilderResume, resolveLinks, resolvePersonalDetails } from "@/lib/resume/service";
 import {
   DEFAULT_RESUME_NAME,
@@ -72,7 +73,7 @@ async function BuilderData({ params }: { params: Promise<{ resumeId: string }> }
           resume.shareExpiresAt ? new Date(resume.shareExpiresAt).toISOString() : null
         }
         initialSharingEnabled={resume.sharingEnabled ?? false}
-        initialUpdatedAt={resume.updatedAt ? resume.updatedAt.toISOString() : null}
+        initialSectionVersions={resolveSectionVersions(resume.sectionVersions)}
       />
     </>
   );

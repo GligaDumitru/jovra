@@ -3,13 +3,11 @@ import { act, render, screen } from "@testing-library/react";
 import { useForm } from "react-hook-form";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
 vi.mock("@/app/actions/resume", () => ({
   recordDeletedEntryAction: vi.fn().mockResolvedValue(undefined),
 }));
 
 import { recordDeletedEntryAction } from "@/app/actions/resume";
-import { toast } from "@/components/ui/toast";
 import { ResumeIdProvider } from "@/lib/resume/resume-id-context";
 import { useEntryList } from "@/lib/resume/use-entry-list";
 
@@ -22,11 +20,9 @@ const seed: Entry[] = [
 ];
 
 function Harness({
-  save,
   onValuesChange,
   customSectionId,
 }: {
-  save?: (value: Entry[], resumeId?: string, expectedUpdatedAt?: string) => Promise<undefined>;
   onValuesChange?: (value: Entry[]) => void;
   customSectionId?: string;
 }) {
@@ -35,7 +31,6 @@ function Harness({
     control,
     section: customSectionId ? "custom" : "skills",
     customSectionId,
-    save,
     onValuesChange,
   });
   return (
@@ -94,30 +89,6 @@ describe("useEntryList", () => {
     expect(onValuesChange).toHaveBeenLastCalledWith([...seed, { id: "c", name: "Third" }]);
   });
 
-  it("autosaves the items with the resume id after the debounce", async () => {
-    const save = vi.fn().mockResolvedValue(undefined);
-    renderHarness({ save });
-    expect(save).not.toHaveBeenCalled();
-
-    click("add");
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(800);
-    });
-
-    expect(save).toHaveBeenCalledTimes(1);
-    expect(save.mock.calls[0][0]).toEqual([...seed, { id: "c", name: "Third" }]);
-    expect(save.mock.calls[0][1]).toBe("r1");
-  });
-
-  it("never autosaves or shows the saving toast without a save function", async () => {
-    renderHarness({});
-    click("add");
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(2000);
-    });
-    expect(toast.add).not.toHaveBeenCalled();
-  });
-
   it("records a tombstone with the section once the undo window ends", () => {
     renderHarness({});
     click("remove 0");
@@ -160,5 +131,17 @@ describe("useEntryList", () => {
     });
     expect(recordDeletedEntryAction).not.toHaveBeenCalled();
     expect(screen.getByLabelText("name 0")).toHaveValue("First");
+  });
+
+  // Spec 0014, AC-4: collapsing the section, or loading newer content,
+  // unmounts the form inside the undo window.
+  it("records nothing when the form goes away before the undo window ends", () => {
+    const { unmount } = renderHarness({});
+    click("remove 0");
+    unmount();
+    act(() => {
+      vi.advanceTimersByTime(5000);
+    });
+    expect(recordDeletedEntryAction).not.toHaveBeenCalled();
   });
 });

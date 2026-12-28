@@ -4,7 +4,8 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("next/navigation", () => ({ useSearchParams: vi.fn() }));
+const router = { push: vi.fn() };
+vi.mock("next/navigation", () => ({ useSearchParams: vi.fn(), useRouter: () => router }));
 vi.mock("@/components/builder/load-description-editor", () => ({
   loadDescriptionEditor: vi.fn(() => Promise.resolve()),
 }));
@@ -33,6 +34,10 @@ vi.mock("@/app/actions/resume", () => ({
   saveCustomSectionsAction: vi.fn().mockResolvedValue(undefined),
   saveLayoutSettingsAction: vi.fn().mockResolvedValue(undefined),
   saveSectionOrderAction: vi.fn().mockResolvedValue(undefined),
+  saveTemplateAction: vi.fn().mockResolvedValue(undefined),
+  saveAccentColorAction: vi.fn().mockResolvedValue(undefined),
+  saveSkillsShowLevelAction: vi.fn().mockResolvedValue(undefined),
+  saveLanguagesShowLevelAction: vi.fn().mockResolvedValue(undefined),
   saveTextSettingsAction: vi.fn().mockResolvedValue(undefined),
   saveDocumentLanguageAction: vi.fn().mockResolvedValue(undefined),
   saveResumeNameAction: vi.fn().mockResolvedValue(undefined),
@@ -97,11 +102,24 @@ vi.mock("@/components/builder/custom-section-editor", () => ({
 vi.mock("@/components/builder/customize-panel", () => ({
   CustomizePanel: ({
     onDocumentLanguageChange,
+    onTemplateChange,
+    onAccentColorChange,
   }: {
     onDocumentLanguageChange: (value: "ro") => void;
+    onTemplateChange: (value: "classic") => void;
+    onAccentColorChange: (value: string) => void;
   }) => (
     <div>
       customize-panel
+      <button type="button" onClick={() => onTemplateChange("classic")}>
+        pick-template
+      </button>
+      <button type="button" onClick={() => onAccentColorChange("#2563eb")}>
+        pick-accent
+      </button>
+      <button type="button" onClick={() => onAccentColorChange("#123456")}>
+        drag-custom-accent
+      </button>
       <button type="button" onClick={() => onDocumentLanguageChange("ro")}>
         to-romanian
       </button>
@@ -115,7 +133,14 @@ vi.mock("@/components/builder/employment-form", () => ({
   EmploymentForm: () => <div>employment-form</div>,
 }));
 vi.mock("@/components/builder/languages-form", () => ({
-  LanguagesForm: () => <div>languages-form</div>,
+  LanguagesForm: ({ onShowLevelChange }: { onShowLevelChange: (value: boolean) => void }) => (
+    <div>
+      languages-form
+      <button type="button" onClick={() => onShowLevelChange(false)}>
+        hide-languages-level
+      </button>
+    </div>
+  ),
 }));
 vi.mock("@/components/builder/links-form", () => ({ LinksForm: () => <div>links-form</div> }));
 vi.mock("@/components/builder/personal-details-form", () => ({
@@ -146,7 +171,16 @@ vi.mock("@/components/builder/resume-preview", () => ({
 vi.mock("@/components/builder/share-dialog", () => ({
   ShareDialog: () => <div>share-dialog</div>,
 }));
-vi.mock("@/components/builder/skills-form", () => ({ SkillsForm: () => <div>skills-form</div> }));
+vi.mock("@/components/builder/skills-form", () => ({
+  SkillsForm: ({ onShowLevelChange }: { onShowLevelChange: (value: boolean) => void }) => (
+    <div>
+      skills-form
+      <button type="button" onClick={() => onShowLevelChange(false)}>
+        hide-skills-level
+      </button>
+    </div>
+  ),
+}));
 vi.mock("@/components/builder/sortable-block", () => ({
   SortableBlock: ({
     id,
@@ -157,6 +191,7 @@ vi.mock("@/components/builder/sortable-block", () => ({
     onMoveDown,
     canMoveUp,
     canMoveDown,
+    banner,
     children,
   }: {
     id: string;
@@ -167,9 +202,11 @@ vi.mock("@/components/builder/sortable-block", () => ({
     onMoveDown?: () => void;
     canMoveUp?: boolean;
     canMoveDown?: boolean;
+    banner?: React.ReactNode;
     children: React.ReactNode;
   }) => (
     <div>
+      {banner}
       sortable:{id}:{title}:{String(collapsed)}
       <button onClick={onToggleCollapsed}>toggle-sortable-{id}</button>
       <button disabled={!canMoveUp} onClick={onMoveUp}>
@@ -182,19 +219,30 @@ vi.mock("@/components/builder/sortable-block", () => ({
     </div>
   ),
 }));
+vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn(), close: vi.fn() } }));
 vi.mock("@/components/builder/ai-tools-fab", () => ({ AiToolsFab: () => <div>ai-tools-fab</div> }));
 
 import { useSearchParams } from "next/navigation";
 
 import {
+  saveAccentColorAction,
   saveCustomSectionsAction,
   saveDocumentLanguageAction,
+  saveLanguagesShowLevelAction,
   saveSectionOrderAction,
+  saveSkillsShowLevelAction,
+  saveTemplateAction,
 } from "@/app/actions/resume";
-import { BuilderShell, deriveSectionOrder } from "@/components/builder/builder-shell";
+import {
+  BuilderShell,
+  deriveSectionOrder,
+  pageSectionOrder,
+} from "@/components/builder/builder-shell";
 import { loadDescriptionEditor } from "@/components/builder/load-description-editor";
+import { toast } from "@/components/ui/toast";
 import { downloadFile } from "@/lib/download-file";
 import type { BuilderLabels } from "@/lib/resume/builder-labels";
+import { resolveSectionVersions } from "@/lib/resume/section-versions";
 import { allDocumentMessages, enUiText } from "@/lib/test/translations";
 import { TEST_UPLOAD_LABELS } from "@/lib/test/upload-labels";
 import { TEST_VALIDATION_LABELS } from "@/lib/test/validation-labels";
@@ -277,14 +325,14 @@ function baseProps() {
     documentMessages: allDocumentMessages,
     initialShareId: null,
     initialSharingEnabled: false,
-    initialUpdatedAt: null,
+    initialSectionVersions: resolveSectionVersions(null),
   };
 }
 
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(useSearchParams).mockReturnValue(new URLSearchParams() as never);
-  vi.mocked(saveCustomSectionsAction).mockResolvedValue(undefined);
+  vi.mocked(saveCustomSectionsAction).mockResolvedValue({ version: 1 });
   vi.mocked(saveSectionOrderAction).mockResolvedValue(undefined);
 });
 
@@ -369,7 +417,7 @@ describe("BuilderShell", () => {
       await act(async () => {
         await vi.advanceTimersByTimeAsync(1000);
       });
-      expect(saveDocumentLanguageAction).toHaveBeenCalledWith("ro", "r1", undefined);
+      expect(saveDocumentLanguageAction).toHaveBeenCalledWith("ro", "r1");
     } finally {
       vi.useRealTimers();
     }
@@ -501,6 +549,149 @@ describe("BuilderShell", () => {
     expect(screen.getByText("custom-section:c1:Renamed")).toBeInTheDocument();
   });
 
+  // Spec 0014, AC-3, AC-4, AC-9: the shell's side of a refused save.
+  describe("with a custom sections save refused", () => {
+    const theirs = [
+      { id: "c1", title: "Theirs", items: [] },
+      { id: "c2", title: "Added elsewhere", items: [] },
+    ];
+
+    async function renderConflict() {
+      vi.mocked(saveCustomSectionsAction).mockResolvedValue({
+        error: "refused",
+        conflict: { version: 5, value: theirs },
+      });
+      render(
+        <BuilderShell
+          {...baseProps()}
+          initialCustomSections={[{ id: "c1", title: "Old", items: [] }]}
+          initialSectionOrder={[...defaultSectionOrder, "custom:c1"]}
+        />,
+      );
+      await userEvent.click(screen.getByRole("button", { name: "rename-custom-c1" }));
+      await screen.findByText(/Custom sections: not saved/, undefined, { timeout: 2000 });
+    }
+
+    it("loads the newer list and saves neither it nor a new order", async () => {
+      await renderConflict();
+      await userEvent.click(screen.getByRole("button", { name: "Load newer version" }));
+
+      expect(screen.getByText("custom-section:c1:Theirs")).toBeInTheDocument();
+      expect(screen.getByText("custom-section:c2:Added elsewhere")).toBeInTheDocument();
+      expect(screen.queryByText(/Custom sections: not saved/)).not.toBeInTheDocument();
+      await act(() => new Promise((resolve) => setTimeout(resolve, 900)));
+      expect(saveCustomSectionsAction).toHaveBeenCalledTimes(1);
+      expect(saveSectionOrderAction).not.toHaveBeenCalled();
+    });
+
+    it("does not export until a version is chosen", async () => {
+      await renderConflict();
+      await userEvent.click(screen.getByRole("button", { name: "Export PDF" }));
+      await waitFor(() =>
+        expect(toast.add).toHaveBeenCalledWith(
+          expect.objectContaining({
+            id: "saves-blocked",
+            description: "Custom sections: choose which version to keep, then try again.",
+          }),
+        ),
+      );
+      expect(downloadFile).not.toHaveBeenCalled();
+    });
+  });
+
+  // covers: spec 0014 AC-9
+  it.each([
+    ["the template", "customize", "pick-template", saveTemplateAction, "classic"],
+    ["the accent color", "customize", "pick-accent", saveAccentColorAction, "#2563eb"],
+    ["the skill level switch", "edit", "hide-skills-level", saveSkillsShowLevelAction, false],
+    [
+      "the language level switch",
+      "edit",
+      "hide-languages-level",
+      saveLanguagesShowLevelAction,
+      false,
+    ],
+  ])(
+    "saves %s before an export, and does not export while that fails",
+    async (_name, tab, control, action, value) => {
+      vi.mocked(useSearchParams).mockReturnValue(new URLSearchParams({ tab }) as never);
+      const save = vi.mocked(action as (value: unknown, resumeId?: string) => Promise<object>);
+      save.mockRejectedValue(new Error("offline"));
+      render(<BuilderShell {...baseProps()} />);
+      expect(save).not.toHaveBeenCalled();
+
+      await userEvent.click(screen.getByRole("button", { name: control }));
+      await userEvent.click(screen.getByRole("button", { name: "Export PDF" }));
+      await waitFor(() =>
+        expect(toast.add).toHaveBeenCalledWith(
+          expect.objectContaining({ title: "SAVE YOUR CHANGES FIRST" }),
+        ),
+      );
+      expect(downloadFile).not.toHaveBeenCalled();
+
+      save.mockResolvedValue({});
+      await userEvent.click(screen.getByRole("button", { name: "Export PDF" }));
+      await waitFor(() => expect(downloadFile).toHaveBeenCalledTimes(1));
+      expect(save).toHaveBeenLastCalledWith(value, "r1");
+    },
+  );
+
+  it.each([
+    ["the template", "customize", "pick-template", saveTemplateAction, "classic"],
+    ["a preset accent color", "customize", "pick-accent", saveAccentColorAction, "#2563eb"],
+    ["the skill level switch", "edit", "hide-skills-level", saveSkillsShowLevelAction, false],
+    [
+      "the language level switch",
+      "edit",
+      "hide-languages-level",
+      saveLanguagesShowLevelAction,
+      false,
+    ],
+  ])("sends %s at once, so a quick reload keeps it", (_name, tab, control, action, value) => {
+    vi.mocked(useSearchParams).mockReturnValue(new URLSearchParams({ tab }) as never);
+    vi.mocked(action).mockClear();
+    render(<BuilderShell {...baseProps()} />);
+    fireEvent.click(screen.getByRole("button", { name: control }));
+    expect(action).toHaveBeenCalledExactlyOnceWith(value, "r1");
+  });
+
+  it("waits for a custom accent color to settle, since dragging sends many", () => {
+    vi.mocked(useSearchParams).mockReturnValue(new URLSearchParams({ tab: "customize" }) as never);
+    vi.mocked(saveAccentColorAction).mockClear();
+    render(<BuilderShell {...baseProps()} />);
+    fireEvent.click(screen.getByRole("button", { name: "drag-custom-accent" }));
+    expect(saveAccentColorAction).not.toHaveBeenCalled();
+  });
+
+  it("does not export while an edit could not be saved", async () => {
+    vi.mocked(saveCustomSectionsAction).mockResolvedValue({ error: "too many" });
+    render(
+      <BuilderShell
+        {...baseProps()}
+        initialCustomSections={[{ id: "c1", title: "Old", items: [] }]}
+        initialSectionOrder={[...defaultSectionOrder, "custom:c1"]}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "rename-custom-c1" }));
+    await userEvent.click(screen.getByRole("button", { name: "Export PDF" }));
+    await waitFor(() =>
+      expect(toast.add).toHaveBeenCalledWith(
+        expect.objectContaining({ id: "saves-blocked", title: "SAVE YOUR CHANGES FIRST" }),
+      ),
+    );
+    expect(downloadFile).not.toHaveBeenCalled();
+  });
+
+  it("names conflicts in page order, custom sections at the first one", () => {
+    expect(pageSectionOrder(["skills", "custom:a", "employment", "custom:b"])).toEqual([
+      "personalDetails",
+      "links",
+      "skills",
+      "customSections",
+      "employment",
+    ]);
+  });
+
   it("dragging a section reorders it and autosaves the new order", async () => {
     render(<BuilderShell {...baseProps()} />);
     expect(capturedOnDragEnd).toBeTruthy();
@@ -513,7 +704,6 @@ describe("BuilderShell", () => {
       expect(saveSectionOrderAction).toHaveBeenCalledWith(
         expect.arrayContaining(["skills", "employment"]),
         "r1",
-        undefined,
       ),
     );
   });

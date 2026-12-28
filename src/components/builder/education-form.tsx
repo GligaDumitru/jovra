@@ -19,7 +19,6 @@ import { memo, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
 
-import { saveEducationAction } from "@/app/actions/resume";
 import { CharacterCounter } from "@/components/builder/character-counter";
 import { DescriptionField } from "@/components/builder/description-field";
 import { FieldLabel } from "@/components/builder/field-label";
@@ -82,7 +81,6 @@ export const EducationForm = memo(function EducationForm({
   const { fields, append, move, items, pendingIds, requestRemove, undo } = useEntryList({
     control,
     section: "education",
-    save: saveEducationAction,
     onValuesChange,
   });
 

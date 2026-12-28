@@ -228,7 +228,11 @@ export function sanitizeStoredResume<T extends StoredHtmlFields>(
 }
 
 export type StoredHtmlLoader =
-  "getActiveResume" | "getSharedResume" | "listUserResumes" | "duplicateResume";
+  | "getActiveResume"
+  | "getSharedResume"
+  | "listUserResumes"
+  | "duplicateResume"
+  | "saveResumeSection";
 
 const MAX_LOGGED_PATHS = 20;
 

@@ -342,15 +342,17 @@ A builder tab left open can overwrite newer edits made in another tab: after the
 **Spec:** [0014](../specs/0014-stop-stale-tab-overwrites/index.md) · code in `src/models/Resume.ts`, `src/lib/resume/`, `src/lib/leave-guard.ts`, `src/app/actions/resume.ts`, `src/app/builder/`, `src/components/builder/`, `messages/`, `e2e/`
 
 - [x] Design it (spec): `/architect quality stale tab overwrites`
-- [ ] Build it: `/develop quality stale tab overwrites` (one feature branch, merged to `main` together)
-  - [ ] Jobs, end to end: section counters, checked write, extended `useAutosave`, banner, two tab e2e (AC-1, AC-3, AC-4, AC-5, AC-6, AC-10, AC-11)
-  - [ ] The other seven sections, restores, the counter guard test, cover letter e2e (AC-1, AC-2, AC-3, AC-4, AC-11)
-  - [ ] Autosave clean up: dropped edits fixed, settings on the new hook, `expectedUpdatedAt` removed (AC-2, AC-6, AC-7)
-  - [ ] Leave guard, and the block before export and restore (AC-8, AC-9, AC-10)
-- [ ] Verify it: `/check verify quality stale tab overwrites`
-- [ ] Test it: `/test quality stale tab overwrites`
-- [ ] Review it (fresh model): `/check review quality stale tab overwrites`
-- [ ] Document it: `/document quality stale tab overwrites`
+- [x] Build it: `/develop quality stale tab overwrites` (one feature branch, merged to `main` together)
+  - [x] Jobs, end to end: section counters, checked write, extended `useAutosave`, banner, two tab e2e (AC-1, AC-3, AC-4, AC-5, AC-6, AC-10, AC-11)
+  - [x] The other seven sections, restores, the counter guard test, cover letter e2e (AC-1, AC-2, AC-3, AC-4, AC-11)
+  - [x] Autosave clean up: dropped edits fixed, settings on the new hook, `expectedUpdatedAt` removed (AC-2, AC-6, AC-7)
+  - [x] Leave guard, and the block before export and restore (AC-8, AC-9, AC-10)
+  - [x] Close the last two gaps: load newer waits for its save, template, accent color and show level switches on the autosave hook, with unit tests and an e2e (AC-4, AC-9, AC-10)
+- [x] Verify it: `/check verify quality stale tab overwrites`
+  - [x] Verify the last build step too, it was built after that run (AC-4, AC-9, AC-10)
+- [x] Test it: `/test quality stale tab overwrites`
+- [x] Review it (fresh model): `/check review quality stale tab overwrites`
+- [x] Document it: `/document quality stale tab overwrites`
 
 ### 17. Quality: template picker sample text · planned
 

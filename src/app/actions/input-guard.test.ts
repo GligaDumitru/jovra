@@ -116,7 +116,6 @@ const dependencies = [
 
 const ID = "64b000000000000000000001";
 const OTHER_ID = "64b000000000000000000002";
-const WHEN = "2026-12-15T10:00:00.000Z";
 const EMAIL = "ada@example.com";
 
 // What a hostile caller sends in place of a real argument: a query operator
@@ -142,23 +141,23 @@ type Row = {
 
 const ACTIONS: Record<string, Row | "no arguments"> = {
   // resume.ts
-  savePersonalDetailsAction: { args: [defaultPersonalDetails, ID, WHEN] },
-  saveLinksAction: { args: [[], ID, WHEN] },
-  saveEmploymentAction: { args: [[], ID, WHEN] },
-  saveEducationAction: { args: [[], ID, WHEN] },
-  saveSkillsAction: { args: [[], ID, WHEN] },
-  saveLanguagesAction: { args: [[], ID, WHEN] },
-  saveCustomSectionsAction: { args: [[], ID, WHEN] },
-  saveSectionOrderAction: { args: [[], ID, WHEN] },
+  savePersonalDetailsAction: { args: [defaultPersonalDetails, ID, 3] },
+  saveLinksAction: { args: [[], ID, 3] },
+  saveEmploymentAction: { args: [[], ID, 3] },
+  saveEducationAction: { args: [[], ID, 3] },
+  saveSkillsAction: { args: [[], ID, 3] },
+  saveLanguagesAction: { args: [[], ID, 3] },
+  saveCustomSectionsAction: { args: [[], ID, 3] },
+  saveSectionOrderAction: { args: [[], ID] },
   saveResumeNameAction: { args: ["Resume", ID] },
   saveAccentColorAction: { args: ["#2563eb", ID] },
   saveSkillsShowLevelAction: { args: [true, ID] },
   saveLanguagesShowLevelAction: { args: [true, ID] },
-  saveTextSettingsAction: { args: [defaultTextSettings, ID, WHEN] },
-  saveLayoutSettingsAction: { args: [defaultLayoutSettings, ID, WHEN] },
-  saveDocumentLanguageAction: { args: ["fr", ID, WHEN] },
+  saveTextSettingsAction: { args: [defaultTextSettings, ID] },
+  saveLayoutSettingsAction: { args: [defaultLayoutSettings, ID] },
+  saveDocumentLanguageAction: { args: ["fr", ID] },
   saveTemplateAction: { args: ["modern", ID] },
-  saveCoverLetterAction: { args: [defaultCoverLetter, ID, WHEN] },
+  saveCoverLetterAction: { args: [defaultCoverLetter, ID, 3] },
   setSharingAction: { args: [true, ID] },
   rotateShareLinkAction: { args: [ID] },
   recordDeletedEntryAction: { args: ["skills", { id: "s1", name: "TypeScript" }, "c1", ID] },
@@ -215,7 +214,10 @@ const rows = Object.entries(ACTIONS).flatMap(([name, row]) =>
 
 const hostileCalls = rows.flatMap(({ name, args, fallback = [] }) =>
   args.flatMap((_, position) =>
-    HOSTILE.map(([label, value]) => ({
+    HOSTILE.filter(
+      // A checked save's version is a number, so any whole one is valid.
+      ([, value]) => !(typeof args[position] === "number" && typeof value === "number"),
+    ).map(([label, value]) => ({
       name,
       position,
       label,

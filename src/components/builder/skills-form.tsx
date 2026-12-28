@@ -5,7 +5,6 @@ import { memo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
-import { saveSkillsAction, saveSkillsShowLevelAction } from "@/app/actions/resume";
 import { ProficiencyLevelSelect } from "@/components/builder/proficiency-level-select";
 import { RemovedEntryRow } from "@/components/builder/removed-entry-row";
 import { Button } from "@/components/ui/button";
@@ -13,8 +12,6 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useUiText } from "@/lib/i18n/ui-text-context";
-import { useResumeId } from "@/lib/resume/resume-id-context";
-import { useResumeUpdatedAtRef } from "@/lib/resume/resume-updated-at-context";
 import { useEntryList } from "@/lib/resume/use-entry-list";
 import { type SkillEntryInput, skillsSchema } from "@/lib/validations/resume";
 
@@ -47,21 +44,8 @@ export const SkillsForm = memo(function SkillsForm({
   const { fields, append, update, items, pendingIds, requestRemove, undo } = useEntryList({
     control,
     section: "skills",
-    save: saveSkillsAction,
     onValuesChange,
   });
-  const resumeId = useResumeId();
-  const updatedAtRef = useResumeUpdatedAtRef();
-
-  // Calls the direct-save action itself; parent just gets the new value
-  // for the live preview.
-  async function handleShowLevelChange(value: boolean) {
-    onShowLevelChange(value);
-    const result = await saveSkillsShowLevelAction(value, resumeId);
-    if (updatedAtRef && result?.updatedAt) {
-      updatedAtRef.current = result.updatedAt;
-    }
-  }
 
   function addSkill() {
     const name = draft.trim();
@@ -80,7 +64,7 @@ export const SkillsForm = memo(function SkillsForm({
   return (
     <div className="flex flex-col gap-4">
       <Label className="t-body gap-2 font-normal">
-        <Checkbox checked={showLevel} onCheckedChange={handleShowLevelChange} />
+        <Checkbox checked={showLevel} onCheckedChange={(value) => onShowLevelChange(value)} />
         {t("showLevel")}
       </Label>
       <div className="flex flex-col gap-2">

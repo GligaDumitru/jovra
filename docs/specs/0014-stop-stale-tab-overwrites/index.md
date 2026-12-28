@@ -1,7 +1,7 @@
 # 0014. Stop a stale tab from overwriting newer edits
 
 **Date**: 2026-12-28
-**Status**: Proposed
+**Status**: In Progress
 
 ## Summary
 
@@ -21,12 +21,12 @@ When a resume is open in two tabs, the older tab can silently replace what was w
 - **AC-1** (refuse): a save of a checked section that started from an older version than the stored one changes nothing in the database. The check and the write are one atomic operation, so of two saves that start from the same version exactly one lands. This holds for signed in users and anonymous drafts.
 - **AC-2** (section scope): a change to one section never causes a conflict in another. The photo, sharing, name, resume template, accent color, show level switches, section order, text settings, layout settings and document language are not checked: the last change wins, and none of them moves a counter. The "show photo" switch and the cover letter's own template are part of their checked section, so they do count.
 - **AC-3** (banner): a refused save shows a banner on that section with two buttons, load newer and keep mine. It stays until answered, shows even when the section is collapsed, and does not block typing. Two sections in conflict show two banners. One announcement area that is always on the page tells screen readers, without taking focus, also from Customize and the mobile Preview, where the banner itself is out of view. Each conflicted section has its own toast, which names it, says it was not saved, and is not replaced by another section's "saved".
-- **AC-4** (load newer): replaces only that section, in the form and the live preview, with the stored content (for personal details that includes the stored photo). Unsaved typing in other sections stays. Loading saves nothing, neither the section nor the section order, and the next edit in that section saves normally. An entry removal still in its undo window is cancelled and leaves nothing under recently deleted.
+- **AC-4** (load newer): replaces only that section, in the form and the live preview, with the stored content (for personal details that includes the stored photo). Unsaved typing in other sections stays. Loading saves nothing, neither the section nor the section order, and the next edit in that section saves normally. One exception: when a "keep mine" was sent and its response was lost, that save may be what is stored now, so load newer first saves the newer content over it. Until that save is confirmed the banner stays with both buttons disabled, and the form keeps the person's own text. Then the newer content loads and the banner closes. If the save fails, the usual failure toast shows, the banner stays and either button can be pressed again. If someone else saved in between, the banner stays with their version behind it. An entry removal still in its undo window is cancelled and leaves nothing under recently deleted.
 - **AC-5** (keep mine): saves what the section holds now over the version the banner was about. If the section changed again since, that save is refused too, and the banner stays with the newer version behind it. If the save fails for another reason (invalid, too long, rate limited, offline), the banner stays and the usual failure toast shows. Both buttons are disabled while it runs.
 - **AC-6** (one tab never conflicts with itself): saves of one section run one at a time, and the latest value is sent when the previous save ends. After a lost response, with or without more typing since, the tab recognizes its own save in the refusal and carries on without a banner. A refusal whose content equals what the tab holds counts as saved. While a conflict is open, autosave for that section pauses and the other sections keep saving.
 - **AC-7** (nothing dropped by autosave): (a) switching to Customize, collapsing the section, or leaving through a link right after typing still saves that edit; (b) putting a section back to the text it loaded with, after a different text was saved, saves it; (c) a save that throws (no network) shows the failed toast, and the next edit tries again; (d) opening the page, or opening a section again, saves nothing.
 - **AC-8** (leaving): while a conflict is open, closing or reloading the tab shows the browser's own warning, and leaving the page from a control inside the app (a link to another path, create resume, sign out) opens a dialog to stay or leave. Clicks that open a new tab, downloads, hash links and `?tab=` links do not count as leaving. With no open conflict there is no warning.
-- **AC-9** (export and restore): PDF and DOCX export (and the cover letter PDF) first send any waiting save on the page and wait for the saves in flight. If a conflict is then open, the export does not start and a toast names the section to settle first. Restoring a recently deleted entry does the same before it reloads the page.
+- **AC-9** (export and restore): PDF and DOCX export (and the cover letter PDF) first send any waiting save on the page, wait for the saves in flight, and try a save that failed earlier once more. If a conflict is then open, the export does not start and a toast names the section to settle first. If a save still fails, the export does not start and a toast says to save the changes first. This covers every autosave on the page, checked or not: the eight checked sections, the resume name, section order, text settings, layout settings, document language, resume template, accent color and both show level switches. The photo and sharing save on their own and are not part of it. Restoring a recently deleted entry does the same before it reloads the page.
 - **AC-10** (language): every new text comes from the `en`, `es`, `fr` and `ro` catalogs.
 - **AC-11** (proof): an e2e with two tabs on one resume proves AC-1, AC-3, AC-4 and AC-5, for a section inside the builder and for the cover letter.
 
@@ -55,9 +55,10 @@ No new collection, no index, no backfill. A new, imported or duplicated resume s
 
 **State transitions** (one checked section in one tab):
 
-- `idle` → `waiting` (edit, 800 ms delay as today) → `saving` → `idle`
+- `idle` → `waiting` (edit, 800 ms delay as today; no delay for a single click setting) → `saving` → `idle`
 - `saving` → `conflict` (refused) → `idle` (load newer, or the refusal turns out to be the tab's own save) or `saving` (keep mine)
-- `saving` → `failed` → `waiting` (next edit)
+- `conflict` → `saving` (load newer after a "keep mine" whose response was lost) → `idle` (confirmed) or `conflict` (failed, or refused again)
+- `saving` → `failed` → `waiting` (next edit) or `saving` (an export or a restore tries once more) or `idle` (the value is back to the stored one)
 - An edit during `saving` is kept and sent next. An edit during `conflict` is kept, not sent.
 
 **API surface**:
@@ -86,11 +87,11 @@ An anonymous caller with no draft yet first gets an empty one through `upsertAno
 **The client**:
 
 - **Where saves run.** All eight autosaves run in the two shell bodies, which already hold every section's value and stay mounted when a form does not. The calls inside the forms (`useEntryList`, `personal-details-form.tsx`) go away. There is no separate store.
-- **`useAutosave`** gains the version, one save in flight, the last saved value, the value sent but not confirmed, and the open conflict. It returns the conflict with `loadNewer` and `keepMine`, plus a `flush` that sends a waiting value and resolves when nothing is in flight. When the page is hidden or unmounted it flushes instead of cancelling its timer. Settings use the same hook without a version.
+- **`useAutosave`** gains the version, one save in flight, the last saved value, the value sent but not confirmed, and the open conflict. It returns the conflict with `loadNewer` and `keepMine`. The saver behind it (`autosaver.ts`) also has `flush`, which sends a waiting value and resolves when nothing is in flight, and `settle`, which also tries a failed save once more and says whether a conflict or a failure is left. An export or a restore reaches `settle` through `page-saves.ts`. When the page is hidden or unmounted it flushes instead of cancelling its timer. Settings use the same hook without a version. That includes the resume template, the accent color and both show level switches: the builder shell saves them, and the picker and the forms only report the new value.
 - **Versions are read once**, when the shell mounts. A later `router.refresh()` (the app language switch) brings new props beside old form text, so the hook must ignore them.
 - **Comparing values.** "Same as saved", "same as sent" and "same as stored" compare both sides after the section's Zod schema and `cleanHtml`, without the photo. The first saved value is the one the page loaded with. A value that does not parse counts as different, which at worst shows a banner. A save that throws clears "last saved", so any next value is sent.
 - **Its own save.** On a refusal, if `conflict.value` equals the value sent but not confirmed, or the current one, the hook takes `conflict.version` and sends the current value if it differs. No banner shows.
-- **Load newer** sets the shell state, the version and the last saved value, and raises a number used in that form's `key`, so React Hook Form and the editor start again from the new values. For custom sections every editor remounts. The show level switches keep their current value.
+- **Load newer** sets the shell state, the version and the last saved value, and raises a number used in that form's `key`, so React Hook Form and the editor start again from the new values. For custom sections every editor remounts. If a "keep mine" is still not confirmed, it first sends `conflict.value` over `conflict.version`, with the conflict still open and `resolving` set, and touches the form only when that is confirmed. When the lost save did land, the refusal is recognized as the tab's own and the newer content goes out again over the version it returned. A refusal clears the values sent before it, because none of them can still land. The show level switches keep their current value.
 - **Section order** saves only after the person moves, adds or removes a section, never because `deriveSectionOrder` changed after load newer.
 - **Undo timers** in `use-undoable-remove.ts` are cleared when the form unmounts.
 - **Banner place.** At the top of the section block, outside the part that collapses. For custom sections: above the first one, or above the add button when the tab has none. For the cover letter: above the editor.
@@ -98,17 +99,20 @@ An anonymous caller with no draft yet first gets an empty one through `upsertAno
 
 **Value sourcing**:
 
-| Action                   | Value produced / displayed       | Source                                                                                                                                        |
-| ------------------------ | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| Page load                | starting version of each section | `Resume.sectionVersions`, missing reads as 0                                                                                                  |
-| Checked save             | `expectedVersion`                | the hook: page load, last accepted save, or a refusal it resolved                                                                             |
-| Keep mine                | `expectedVersion`                | `conflict.version` from the refusal the banner shows                                                                                          |
-| Keep mine                | content sent                     | the section's current value in the shell state                                                                                                |
-| Load newer               | content shown                    | `conflict.value` from the refusal                                                                                                             |
-| Banner, toasts           | section name                     | new keys under `Builder.conflict`, one per checked section (custom sections in the plural), since the cover letter page has no builder labels |
-| Banner, toasts, dialog   | text                             | new keys under `Builder.conflict`, UI locale                                                                                                  |
-| Export and restore block | which section to name            | the first open conflict in page order: personal details, links, then the current section order, with custom sections counted at the first one |
-| Conflict result          | `error` text                     | `Builder.conflict`, UI locale, so a client that ignores `conflict` still shows a failure                                                      |
+| Action                   | Value produced / displayed                              | Source                                                                                                                                                               |
+| ------------------------ | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Page load                | starting version of each section                        | `Resume.sectionVersions`, missing reads as 0                                                                                                                         |
+| Checked save             | `expectedVersion`                                       | the hook: page load, last accepted save, or a refusal it resolved                                                                                                    |
+| Keep mine                | `expectedVersion`                                       | `conflict.version` from the refusal the banner shows                                                                                                                 |
+| Keep mine                | content sent                                            | the section's current value in the shell state                                                                                                                       |
+| Load newer               | content shown                                           | `conflict.value` from the refusal                                                                                                                                    |
+| Load newer               | content sent, only while a "keep mine" is not confirmed | `conflict.value` from the refusal the banner shows                                                                                                                   |
+| Load newer               | `expectedVersion` for that save                         | `conflict.version`, then the version of a refusal recognized as the tab's own                                                                                        |
+| Banner, toasts           | section name                                            | new keys under `Builder.conflict`, one per checked section (custom sections in the plural), since the cover letter page has no builder labels                        |
+| Banner, toasts, dialog   | text                                                    | new keys under `Builder.conflict`, UI locale                                                                                                                         |
+| Export and restore block | which section to name                                   | the first open conflict in page order: personal details, links, then the current section order, with custom sections counted at the first one                        |
+| Export and restore block | "save your changes first" text                          | new keys under `Builder.conflict`, UI locale; it names no section, because a setting can be the one that failed, and says to check the connection or the last change |
+| Conflict result          | `error` text                                            | `Builder.conflict`, UI locale, so a client that ignores `conflict` still shows a failure                                                                             |
 
 **Key invariants**:
 
@@ -129,6 +133,10 @@ An anonymous caller with no draft yet first gets an empty one through `upsertAno
 - Type, then switch to Customize or collapse within 800 ms; restore the loaded text; drop the network for one save; open the page and touch nothing, verifies **AC-7**
 - Leave by reload, header link, mobile create button and sign out, with and without an open conflict; open a link in a new tab, verifies **AC-8**
 - Export with an open conflict sends no export request; export right after typing in a stale tab shows the banner and no PDF, verifies **AC-9**
+- Export or restore after a save that failed: it is sent once more, and if it fails again nothing starts and the toast shows, verifies **AC-9**
+- Keep mine with a lost response, then load newer, when the lost save had landed, when it had not, and when someone else saved in between: the first two store the loaded content, the third asks again, verifies **AC-4**
+- The same while still offline: the banner and the form text stay, leaving still asks, and both buttons work once the network is back, verifies **AC-4**, **AC-8**
+- Pick a template, an accent color or a show level while offline, then export: nothing starts and the toast shows; back online, the export uses the new value, verifies **AC-9**
 - Another user's `resumeId` with any version gets the not found error and no content, verifies **AC-1**
 - Restoring a deleted job in one tab makes an old tab's job save a conflict, verifies **AC-1**
 - Load newer on custom sections when the other tab added one: no order save is sent and the newer order stays, verifies **AC-4**
@@ -140,10 +148,11 @@ An anonymous caller with no draft yet first gets an empty one through `upsertAno
 
 Tracer Bullet: slice 1 takes one section through every layer, then the rest follow. Build the slices in order on one feature branch and merge them to `main` together, because a merge to `main` deploys and slices 1 to 3 have conflicts without the leave and export guards.
 
-1. **Jobs, end to end**: `sectionVersions` on the model, the checked write in `saveResumeSection` for signed in and anonymous callers, `restoreDeletedEntry` for jobs, `saveEmploymentAction`, `initialSectionVersions` from the resume builder pages, the extended `useAutosave` called from the shell, the banner with both choices, the announcement area, catalog text, and the two tab e2e for jobs, satisfies **AC-1**, **AC-3**, **AC-4**, **AC-5**, **AC-6**, **AC-10**, **AC-11**
-2. **The other sections**: personal details, links, education, skills, languages, custom sections (with the section order rule) and the cover letter (its pages too), the matching restores, the counter guard test, and the cover letter e2e, satisfies **AC-1**, **AC-2**, **AC-3**, **AC-4**, **AC-11**
-3. **Autosave clean up**: the dropped edit cases, each with a test written to fail first, the settings and name saves on the new hook, and the removal of `expectedUpdatedAt`, its context and the old toast, satisfies **AC-2**, **AC-6**, **AC-7**
-4. **Leaving, exporting, restoring**: the leave guard with its dialog, and the flush and block before export and restore, satisfies **AC-8**, **AC-9**, **AC-10**
+1. [x] **Jobs, end to end**: `sectionVersions` on the model, the checked write in `saveResumeSection` for signed in and anonymous callers, `restoreDeletedEntry` for jobs, `saveEmploymentAction`, `initialSectionVersions` from the resume builder pages, the extended `useAutosave` called from the shell, the banner with both choices, the announcement area, catalog text, and the two tab e2e for jobs, satisfies **AC-1**, **AC-3**, **AC-4**, **AC-5**, **AC-6**, **AC-10**, **AC-11**
+2. [x] **The other sections**: personal details, links, education, skills, languages, custom sections (with the section order rule) and the cover letter (its pages too), the matching restores, the counter guard test, and the cover letter e2e, satisfies **AC-1**, **AC-2**, **AC-3**, **AC-4**, **AC-11**
+3. [x] **Autosave clean up**: the dropped edit cases, each with a test written to fail first, the settings and name saves on the new hook, and the removal of `expectedUpdatedAt`, its context and the old toast, satisfies **AC-2**, **AC-6**, **AC-7**
+4. [x] **Leaving, exporting, restoring**: the leave guard with its dialog, and the flush and block before export and restore, satisfies **AC-8**, **AC-9**, **AC-10**
+5. [x] **Close the last two gaps**: load newer keeps the banner open until its save is confirmed, the resume template, accent color and both show level switches save through `useAutosave` in the builder shell, and the "save your changes first" text in four languages. Each starts with a test that fails first, satisfies **AC-4**, **AC-9**, **AC-10**
 
 ## Migration plan
 
@@ -169,6 +178,9 @@ Tracer Bullet: slice 1 takes one section through every layer, then the rest foll
 **Neutral**:
 
 - A refused save costs one extra read.
+- Load newer after a lost "keep mine" writes to the database and moves the counter, so another tab can see one extra banner even though the text did not change.
+- An edit the server keeps refusing (too long, for example) blocks export and restore until it is fixed.
+- The resume template, accent color and show level switches now show the saving toast, like the other settings. A template, a preset color, a color reset and a switch are sent at once, so a quick reload keeps them. A custom color waits for the usual 800 ms delay, because dragging sends many.
 - The browser's Back button inside the app does not trigger the leave dialog. Next.js has no supported way to block it.
 - Deleting an entry in an old tab records it under recently deleted once its undo window ends, even if that save is then refused, so restoring it after load newer adds a second copy.
 - Uploading a photo turns "show photo" on, which is a checked save of personal details, so it can cause a conflict there in another tab.

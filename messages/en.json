@@ -457,9 +457,38 @@
     "autosave": {
       "saving": "SAVING…",
       "failed": "COULDN'T SAVE",
-      "saved": "SAVED",
-      "conflictTitle": "UPDATED ELSEWHERE",
-      "conflictDescription": "This resume changed in another tab or device. Refresh to see the latest."
+      "saved": "SAVED"
+    },
+    "conflict": {
+      "sections": {
+        "personalDetails": "Personal details",
+        "links": "Links",
+        "employment": "Experience",
+        "education": "Education",
+        "skills": "Skills",
+        "languages": "Languages",
+        "customSections": "Custom sections",
+        "coverLetter": "Cover letter"
+      },
+      "bannerTitle": "Changed in another tab or device",
+      "bannerDescription": "Your latest edits here are not saved. Load the newer version, or keep yours and replace it.",
+      "bannerChangedAgain": "This changed once more before your version could be saved. Load the newer version, or keep yours and replace it.",
+      "loadNewer": "Load newer version",
+      "keepMine": "Keep my version",
+      "toastTitle": "NOT SAVED: {section}",
+      "toastDescription": "This section changed in another tab or device. Choose which version to keep.",
+      "announcement": "{section}: not saved, because it changed in another tab or device. Choose which version to keep in that section.",
+      "announcementAgain": "{section}: still not saved, because it changed again. Choose which version to keep in that section.",
+      "blockedTitle": "CHOOSE A VERSION FIRST",
+      "blockedDescription": "{section}: choose which version to keep, then try again.",
+      "unsavedTitle": "SAVE YOUR CHANGES FIRST",
+      "unsavedDescription": "Your last changes couldn't be saved. Check your connection or your last change, then try again.",
+      "leaveTitle": "Leave without choosing a version?",
+      "leaveDescription": "Some of your latest edits are not saved. If you leave now, you could lose them.",
+      "stay": "Stay",
+      "leave": "Leave",
+      "refused": "This section changed in another tab or device, so it was not saved.",
+      "outdatedTab": "This tab is out of date. Copy any text you need, then reload the page."
     }
   },
   "ShareDialog": {

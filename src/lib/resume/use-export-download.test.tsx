@@ -15,6 +15,8 @@ import { downloadFile, ExportDownloadError } from "@/lib/download-file";
 import { useExportDownload } from "@/lib/resume/use-export-download";
 import { EN_EXPORT_MESSAGES } from "@/lib/test/export-messages";
 
+const ready = async () => true;
+
 beforeEach(() => {
   vi.resetAllMocks();
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -22,7 +24,7 @@ beforeEach(() => {
 
 async function failWith(error: unknown, kind: "resume" | "coverLetter" | "docx" = "resume") {
   vi.mocked(downloadFile).mockRejectedValue(error);
-  const { result } = renderHook(() => useExportDownload(EN_EXPORT_MESSAGES));
+  const { result } = renderHook(() => useExportDownload(EN_EXPORT_MESSAGES, ready));
   await act(() => result.current.exportFile("pdf", "/api/export", kind));
   return vi.mocked(toast.add).mock.calls[0][0];
 }
@@ -35,7 +37,7 @@ describe("useExportDownload", () => {
         resolveDownload = () => resolve(undefined);
       }),
     );
-    const { result } = renderHook(() => useExportDownload(EN_EXPORT_MESSAGES));
+    const { result } = renderHook(() => useExportDownload(EN_EXPORT_MESSAGES, ready));
 
     let promise!: Promise<void>;
     act(() => {
@@ -50,7 +52,7 @@ describe("useExportDownload", () => {
 
   it("calls downloadFile with the given url", async () => {
     vi.mocked(downloadFile).mockResolvedValue(undefined);
-    const { result } = renderHook(() => useExportDownload(EN_EXPORT_MESSAGES));
+    const { result } = renderHook(() => useExportDownload(EN_EXPORT_MESSAGES, ready));
     await act(() => result.current.exportFile("docx", "/api/export-docx", "docx"));
     expect(downloadFile).toHaveBeenCalledWith("/api/export-docx");
   });
@@ -58,7 +60,7 @@ describe("useExportDownload", () => {
   // covers: spec 0006 AC-9
   it("shows the translated title and the kind's message for a plain failure, then clears pending", async () => {
     vi.mocked(downloadFile).mockRejectedValue(new Error("network down"));
-    const { result } = renderHook(() => useExportDownload(EN_EXPORT_MESSAGES));
+    const { result } = renderHook(() => useExportDownload(EN_EXPORT_MESSAGES, ready));
     await act(() => result.current.exportFile("pdf", "/api/export", "coverLetter"));
 
     expect(toast.add).toHaveBeenCalledWith(
@@ -127,12 +129,21 @@ describe("useExportDownload", () => {
   it("uses the locale's plural forms", async () => {
     const messages = { locale: "ro", messages: ro.Export };
     vi.mocked(downloadFile).mockRejectedValue(new ExportDownloadError(429, 20 * 60));
-    const { result } = renderHook(() => useExportDownload(messages));
+    const { result } = renderHook(() => useExportDownload(messages, ready));
     await act(() => result.current.exportFile("pdf", "/api/export", "resume"));
 
     expect(vi.mocked(toast.add).mock.calls[0][0]).toMatchObject({
       title: "EXPORT EȘUAT",
       description: expect.stringContaining("peste 20 de minute."),
     });
+  });
+
+  // Spec 0014, AC-9.
+  it("downloads nothing when the step before the export says no", async () => {
+    const { result } = renderHook(() => useExportDownload(EN_EXPORT_MESSAGES, async () => false));
+    await act(() => result.current.exportFile("pdf", "/api/export", "resume"));
+    expect(downloadFile).not.toHaveBeenCalled();
+    expect(toast.add).not.toHaveBeenCalled();
+    expect(result.current.pending).toBeNull();
   });
 });

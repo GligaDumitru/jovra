@@ -457,9 +457,38 @@
     "autosave": {
       "saving": "ENREGISTREMENT…",
       "failed": "ÉCHEC DE L'ENREGISTREMENT",
-      "saved": "ENREGISTRÉ",
-      "conflictTitle": "MODIFIÉ AILLEURS",
-      "conflictDescription": "Ce CV a été modifié dans un autre onglet ou sur un autre appareil. Actualisez la page pour voir la dernière version."
+      "saved": "ENREGISTRÉ"
+    },
+    "conflict": {
+      "sections": {
+        "personalDetails": "Informations personnelles",
+        "links": "Liens",
+        "employment": "Expérience",
+        "education": "Formation",
+        "skills": "Compétences",
+        "languages": "Langues",
+        "customSections": "Sections personnalisées",
+        "coverLetter": "Lettre de motivation"
+      },
+      "bannerTitle": "Modifié dans un autre onglet ou sur un autre appareil",
+      "bannerDescription": "Vos dernières modifications ici ne sont pas enregistrées. Chargez la version plus récente, ou gardez la vôtre pour la remplacer.",
+      "bannerChangedAgain": "Une nouvelle modification a eu lieu avant l'enregistrement de votre version. Chargez la version plus récente, ou gardez la vôtre pour la remplacer.",
+      "loadNewer": "Charger la version plus récente",
+      "keepMine": "Garder ma version",
+      "toastTitle": "NON ENREGISTRÉ : {section}",
+      "toastDescription": "Cette section a été modifiée dans un autre onglet ou sur un autre appareil. Choisissez la version à garder.",
+      "announcement": "{section} : non enregistré, car modifié dans un autre onglet ou sur un autre appareil. Choisissez dans cette section la version à garder.",
+      "announcementAgain": "{section} : toujours non enregistré, car modifié à nouveau. Choisissez dans cette section la version à garder.",
+      "blockedTitle": "CHOISISSEZ D'ABORD UNE VERSION",
+      "blockedDescription": "{section} : choisissez la version à garder, puis réessayez.",
+      "unsavedTitle": "ENREGISTREZ D'ABORD VOS MODIFICATIONS",
+      "unsavedDescription": "Vos dernières modifications n'ont pas pu être enregistrées. Vérifiez votre connexion ou votre dernière modification, puis réessayez.",
+      "leaveTitle": "Quitter sans choisir de version ?",
+      "leaveDescription": "Certaines de vos dernières modifications ne sont pas enregistrées. Si vous quittez maintenant, vous pourriez les perdre.",
+      "stay": "Rester",
+      "leave": "Quitter",
+      "refused": "Cette section a été modifiée dans un autre onglet ou sur un autre appareil, elle n'a donc pas été enregistrée.",
+      "outdatedTab": "Cet onglet n'est plus à jour. Copiez le texte dont vous avez besoin, puis rechargez la page."
     }
   },
   "ShareDialog": {

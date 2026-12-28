@@ -2,12 +2,9 @@
 
 import { useState } from "react";
 
-import { saveAccentColorAction, saveTemplateAction } from "@/app/actions/resume";
 import { ResumePreview } from "@/components/builder/resume-preview";
 import { Button } from "@/components/ui/button";
 import { useSampleDocumentText, useUiText } from "@/lib/i18n/ui-text-context";
-import { useResumeId } from "@/lib/resume/resume-id-context";
-import { applyUpdatedAt, useResumeUpdatedAtRef } from "@/lib/resume/resume-updated-at-context";
 import {
   TEMPLATE_FILTERS,
   TEMPLATE_METADATA,
@@ -58,9 +55,7 @@ const SAMPLE_DATA = {
 // Epic 8a's "Template & Colors" panel: template gallery (with filter chips
 // over each template's real capability flags, template-metadata.ts) plus
 // an accent-color picker that applies across whichever template is
-// selected. Both controls autosave directly, same one-line-per-field
-// pattern the rest of the builder uses (see saveTemplateAction's own
-// existing call below) — no separate form/submit step.
+// selected. Both only report the new value: BuilderShell saves them.
 export function TemplatePicker({
   value,
   onValueChange,
@@ -77,17 +72,6 @@ export function TemplatePicker({
   const sample = useSampleDocumentText();
   const [filter, setFilter] = useState<TemplateFilter>("all");
   const visibleTemplates = TEMPLATE_IDS.filter((id) => matchesFilter(id, filter));
-  const resumeId = useResumeId();
-  // Direct per-click saves (this component's own top comment) bypass
-  // useAutosave entirely, so they update the shared stale-write ref
-  // themselves — see resume-updated-at-context.tsx.
-  const updatedAtRef = useResumeUpdatedAtRef();
-
-  async function selectAccentColor(color: string | null) {
-    onAccentColorChange(color);
-    const result = await saveAccentColorAction(color, resumeId);
-    applyUpdatedAt(updatedAtRef, result?.updatedAt);
-  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -100,7 +84,7 @@ export function TemplatePicker({
               type="button"
               aria-label={t("accentColorNamed", { color })}
               aria-pressed={accentColor === color}
-              onClick={() => selectAccentColor(color)}
+              onClick={() => onAccentColorChange(color)}
               className={cn(
                 "size-7 cursor-pointer rounded-full border-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
                 accentColor === color ? "border-foreground" : "border-transparent",
@@ -117,11 +101,16 @@ export function TemplatePicker({
               type="color"
               className="size-0 opacity-0"
               value={accentColor ?? "#18181b"}
-              onChange={(event) => selectAccentColor(event.target.value)}
+              onChange={(event) => onAccentColorChange(event.target.value)}
             />
           </label>
           {accentColor && (
-            <Button type="button" variant="ghost" size="sm" onClick={() => selectAccentColor(null)}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => onAccentColorChange(null)}
+            >
               {t("reset")}
             </Button>
           )}
@@ -164,11 +153,7 @@ export function TemplatePicker({
                 <button
                   key={id}
                   type="button"
-                  onClick={async () => {
-                    onValueChange(id);
-                    const result = await saveTemplateAction(id, resumeId);
-                    applyUpdatedAt(updatedAtRef, result?.updatedAt);
-                  }}
+                  onClick={() => onValueChange(id)}
                   className={cn(
                     "flex cursor-pointer flex-col gap-2 rounded-lg border-2 p-2 text-left transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
                     value === id ? "border-primary" : "border-transparent hover:border-border",

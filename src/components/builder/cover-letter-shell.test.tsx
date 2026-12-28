@@ -5,6 +5,8 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/app/actions/ai", () => ({ generateCoverLetterAction: vi.fn() }));
+const router = { push: vi.fn() };
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("@/app/actions/resume", () => ({ saveCoverLetterAction: vi.fn() }));
 vi.mock("@/lib/download-file", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/download-file")>()),
@@ -23,12 +25,13 @@ import { generateCoverLetterAction } from "@/app/actions/ai";
 import { saveCoverLetterAction } from "@/app/actions/resume";
 import { CoverLetterShell } from "@/components/builder/cover-letter-shell";
 import { downloadFile } from "@/lib/download-file";
+import { resolveSectionVersions } from "@/lib/resume/section-versions";
 import { documentText } from "@/lib/test/translations";
 import { defaultPersonalDetails } from "@/lib/validations/resume";
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(saveCoverLetterAction).mockResolvedValue({ updatedAt: "2024-01-01T00:00:00.000Z" });
+  vi.mocked(saveCoverLetterAction).mockResolvedValue({ version: 1 });
 });
 
 function renderShell() {
@@ -39,7 +42,7 @@ function renderShell() {
       initialCoverLetter={{ templateId: "formal", body: "" }}
       personalDetails={defaultPersonalDetails}
       links={[]}
-      initialUpdatedAt={null}
+      initialSectionVersions={resolveSectionVersions(null)}
       exportMessages={EN_EXPORT_MESSAGES}
     />,
   );
@@ -61,7 +64,7 @@ describe("CoverLetterShell", () => {
         initialCoverLetter={{ templateId: "formal", body: "" }}
         personalDetails={defaultPersonalDetails}
         links={[]}
-        initialUpdatedAt={null}
+        initialSectionVersions={resolveSectionVersions(null)}
         exportMessages={EN_EXPORT_MESSAGES}
       />,
     );
@@ -149,7 +152,7 @@ describe("CoverLetterShell", () => {
         initialCoverLetter={{ templateId: "formal", body: "" }}
         personalDetails={defaultPersonalDetails}
         links={[]}
-        initialUpdatedAt={null}
+        initialSectionVersions={resolveSectionVersions(null)}
         exportMessages={EN_EXPORT_MESSAGES}
       />,
     );
@@ -198,5 +201,46 @@ describe("CoverLetterShell", () => {
     await userEvent.click(screen.getByRole("button", { name: "Generate draft" }));
     await screen.findByText("editor-body:<p>New body</p>");
     await waitFor(() => expect(saveCoverLetterAction).toHaveBeenCalled(), { timeout: 2000 });
+  });
+
+  // Spec 0014, AC-3, AC-4, AC-9.
+  it("holds the export on a refused save, then loads the newer letter and saves nothing", async () => {
+    vi.mocked(generateCoverLetterAction).mockResolvedValue({ data: "<p>Mine</p>" });
+    vi.mocked(saveCoverLetterAction).mockResolvedValue({
+      error: "refused",
+      conflict: { version: 6, value: { templateId: "modern", body: "<p>Newer</p>" } },
+    });
+    render(
+      <CoverLetterShell
+        documentText={documentText("en")}
+        resumeId="r1"
+        initialCoverLetter={{ templateId: "formal", body: "" }}
+        personalDetails={defaultPersonalDetails}
+        links={[]}
+        initialSectionVersions={{ ...resolveSectionVersions(null), coverLetter: 5 }}
+        exportMessages={EN_EXPORT_MESSAGES}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Generate draft" }));
+    await screen.findByText("editor-body:<p>Mine</p>");
+
+    // The export sends the waiting save first, and that one is refused.
+    await userEvent.click(screen.getByRole("button", { name: "Export PDF" }));
+    expect(await screen.findByText(/^Cover letter: not saved/)).toBeInTheDocument();
+    expect(saveCoverLetterAction).toHaveBeenCalledExactlyOnceWith(
+      { templateId: "formal", body: "<p>Mine</p>" },
+      "r1",
+      5,
+    );
+    expect(downloadFile).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole("button", { name: "Load newer version" }));
+    expect(screen.getByText("editor-body:<p>Newer</p>")).toBeInTheDocument();
+    expect(screen.getByText("preview-body:<p>Newer</p>")).toBeInTheDocument();
+
+    // Settled now, so the export goes, with nothing left to save.
+    await userEvent.click(screen.getByRole("button", { name: "Export PDF" }));
+    await waitFor(() => expect(downloadFile).toHaveBeenCalledOnce());
+    expect(saveCoverLetterAction).toHaveBeenCalledOnce();
   });
 });

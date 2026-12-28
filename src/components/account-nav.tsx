@@ -10,6 +10,7 @@ import { useEffect, useState } from "react";
 import { logoutAction } from "@/app/actions/auth";
 import { LanguageSwitcherMenu } from "@/components/language-switcher-menu";
 import { Button } from "@/components/ui/button";
+import { confirmLeave } from "@/lib/leave-guard";
 import { cn } from "@/lib/utils";
 
 export type AccountNavLabels = {
@@ -122,7 +123,7 @@ export function AccountNav({
               {labels.accountSettings}
             </Menu.LinkItem>
             <Menu.Item
-              onClick={() => void logoutAction()}
+              onClick={() => confirmLeave(() => void logoutAction())}
               className="t-body flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 outline-none select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground"
             >
               <LogOutIcon aria-hidden="true" className="size-4" />

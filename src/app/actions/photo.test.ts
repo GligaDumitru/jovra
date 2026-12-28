@@ -94,7 +94,7 @@ describe("uploadPhotoAction", () => {
       url: "https://x.public.blob.vercel-storage.com/resume-photos/a.jpg",
       pathname: "resume-photos/a.jpg",
     } as never);
-    vi.mocked(setPhoto).mockResolvedValue({ previousPhoto: null, updatedAt: null });
+    vi.mocked(setPhoto).mockResolvedValue({ previousPhoto: null });
 
     const result = await uploadPhotoAction(
       formDataWith("photo", fakeFile({ size: UPLOAD_MAX_BYTES })),
@@ -109,7 +109,7 @@ describe("uploadPhotoAction", () => {
       url: "https://store.public.blob.vercel-storage.com/resume-photos/11111111-1111-4111-8111-111111111111.jpg",
       pathname: "resume-photos/11111111-1111-4111-8111-111111111111.jpg",
     } as never);
-    vi.mocked(setPhoto).mockResolvedValue({ previousPhoto: null, updatedAt: null });
+    vi.mocked(setPhoto).mockResolvedValue({ previousPhoto: null });
 
     for (const type of ["image/jpeg", "image/png", "image/webp"]) {
       const result = await uploadPhotoAction(formDataWith("photo", fakeFile({ type })));
@@ -128,7 +128,6 @@ describe("uploadPhotoAction", () => {
         url: "https://store.public.blob.vercel-storage.com/resume-photos/33333333-3333-4333-8333-333333333333.jpg",
         pathname: "resume-photos/33333333-3333-4333-8333-333333333333.jpg",
       },
-      updatedAt: "2024-01-01T00:00:00.000Z",
     });
 
     const result = await uploadPhotoAction(formDataWith("photo", fakeFile()));
@@ -139,7 +138,6 @@ describe("uploadPhotoAction", () => {
         url: "https://store.public.blob.vercel-storage.com/resume-photos/22222222-2222-4222-8222-222222222222.jpg",
         pathname: "resume-photos/22222222-2222-4222-8222-222222222222.jpg",
       },
-      updatedAt: "2024-01-01T00:00:00.000Z",
     });
   });
 
@@ -149,7 +147,7 @@ describe("uploadPhotoAction", () => {
       url: "https://store.public.blob.vercel-storage.com/resume-photos/11111111-1111-4111-8111-111111111111.jpg",
       pathname: "resume-photos/11111111-1111-4111-8111-111111111111.jpg",
     } as never);
-    vi.mocked(setPhoto).mockResolvedValue({ previousPhoto: null, updatedAt: null });
+    vi.mocked(setPhoto).mockResolvedValue({ previousPhoto: null });
 
     await uploadPhotoAction(formDataWith("photo", fakeFile()));
 
@@ -175,7 +173,6 @@ describe("uploadPhotoAction", () => {
         url: "https://store.public.blob.vercel-storage.com/resume-photos/33333333-3333-4333-8333-333333333333.jpg",
         pathname: "resume-photos/33333333-3333-4333-8333-333333333333.jpg",
       },
-      updatedAt: "2024-01-01T00:00:00.000Z",
     });
     vi.mocked(del).mockRejectedValue(new Error("blob delete failed"));
 
@@ -213,14 +210,13 @@ describe("removePhotoAction", () => {
         url: "https://store.public.blob.vercel-storage.com/resume-photos/33333333-3333-4333-8333-333333333333.jpg",
         pathname: "../../someone-elses-blob.jpg",
       },
-      updatedAt: "2024-01-01T00:00:00.000Z",
     });
 
     const result = await removePhotoAction("6740000000000000000000a1");
 
     expect(del).not.toHaveBeenCalled();
     // The user's own removal still succeeds — only the stray delete is skipped.
-    expect(result).toEqual({ updatedAt: "2024-01-01T00:00:00.000Z" });
+    expect(result).toEqual({});
   });
 
   it("clears the photo and deletes the old blob", async () => {
@@ -229,14 +225,13 @@ describe("removePhotoAction", () => {
         url: "https://store.public.blob.vercel-storage.com/resume-photos/33333333-3333-4333-8333-333333333333.jpg",
         pathname: "resume-photos/33333333-3333-4333-8333-333333333333.jpg",
       },
-      updatedAt: "2024-01-01T00:00:00.000Z",
     });
 
     const result = await removePhotoAction("6740000000000000000000a1");
 
     expect(setPhoto).toHaveBeenCalledWith(null, "en", "6740000000000000000000a1");
     expect(del).toHaveBeenCalledWith("resume-photos/33333333-3333-4333-8333-333333333333.jpg");
-    expect(result).toEqual({ updatedAt: "2024-01-01T00:00:00.000Z" });
+    expect(result).toEqual({});
   });
 
   it("returns a friendly error if the service throws", async () => {
@@ -413,18 +408,18 @@ describe("photo blob ownership", () => {
   };
 
   it("keeps the old blob when another row still uses it", async () => {
-    vi.mocked(setPhoto).mockResolvedValue({ previousPhoto: OLD, updatedAt: null });
+    vi.mocked(setPhoto).mockResolvedValue({ previousPhoto: OLD });
     vi.mocked(isPhotoPathnameInUse).mockResolvedValue(true);
 
     const result = await removePhotoAction("6740000000000000000000a1");
 
-    expect(result).toEqual({ updatedAt: null });
+    expect(result).toEqual({});
     expect(isPhotoPathnameInUse).toHaveBeenCalledWith(OLD.pathname);
     expect(del).not.toHaveBeenCalled();
   });
 
   it("checks after setPhoto has written", async () => {
-    vi.mocked(setPhoto).mockResolvedValue({ previousPhoto: OLD, updatedAt: null });
+    vi.mocked(setPhoto).mockResolvedValue({ previousPhoto: OLD });
 
     await removePhotoAction("6740000000000000000000a1");
 
@@ -435,13 +430,13 @@ describe("photo blob ownership", () => {
   });
 
   it("keeps the blob, and still succeeds, when the check itself fails", async () => {
-    vi.mocked(setPhoto).mockResolvedValue({ previousPhoto: OLD, updatedAt: null });
+    vi.mocked(setPhoto).mockResolvedValue({ previousPhoto: OLD });
     vi.mocked(isPhotoPathnameInUse).mockRejectedValue(new Error("db down"));
     vi.spyOn(console, "error").mockImplementation(() => {});
 
     const result = await removePhotoAction("6740000000000000000000a1");
 
-    expect(result).toEqual({ updatedAt: null });
+    expect(result).toEqual({});
     expect(del).not.toHaveBeenCalled();
   });
 });

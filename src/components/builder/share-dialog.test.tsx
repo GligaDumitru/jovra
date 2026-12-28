@@ -137,7 +137,6 @@ describe("ShareDialog", () => {
     vi.mocked(setSharingAction).mockResolvedValue({
       shareId: "new-share-id",
       sharingEnabled: true,
-      updatedAt: "2024-01-01T00:00:00.000Z",
     });
     render(
       <ShareDialog

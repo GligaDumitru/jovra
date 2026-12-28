@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { useUiText } from "@/lib/i18n/ui-text-context";
 import { useResumeId } from "@/lib/resume/resume-id-context";
-import { useResumeUpdatedAtRef } from "@/lib/resume/resume-updated-at-context";
 import type { PhotoInput } from "@/lib/validations/resume";
 import { UPLOAD_MAX_BYTES, type UploadLabels } from "@/lib/validations/upload";
 
@@ -27,8 +26,6 @@ export function PhotoField({
 }) {
   const t = useUiText("Builder.photo");
   const resumeId = useResumeId();
-  // Bypasses useAutosave, so it updates the shared stale-write ref itself.
-  const updatedAtRef = useResumeUpdatedAtRef();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [selectedImageSrc, setSelectedImageSrc] = useState<string | null>(null);
   const [removing, setRemoving] = useState(false);
@@ -66,9 +63,6 @@ export function PhotoField({
     if ("error" in result) {
       return result.error;
     }
-    if (updatedAtRef && result.updatedAt) {
-      updatedAtRef.current = result.updatedAt;
-    }
     onChange(result.photo);
   }
 
@@ -84,12 +78,9 @@ export function PhotoField({
       return;
     }
     setRemoving(false);
-    if ("error" in result) {
+    if (result.error) {
       setError(result.error);
       return;
-    }
-    if (updatedAtRef && result.updatedAt) {
-      updatedAtRef.current = result.updatedAt;
     }
     onChange(null);
   }

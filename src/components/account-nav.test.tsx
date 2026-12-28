@@ -20,6 +20,7 @@ vi.mock("@/app/actions/locale", () => ({ setLocaleAction: vi.fn() }));
 
 import { logoutAction } from "@/app/actions/auth";
 import { AccountNav } from "@/components/account-nav";
+import { registerLeaveGuard } from "@/lib/leave-guard";
 
 const labels = {
   account: "Account",
@@ -182,5 +183,21 @@ describe("AccountNav menu", () => {
   it("logs out from the menu", async () => {
     await userEvent.click(screen.getByRole("menuitem", { name: "Log out" }));
     expect(logoutAction).toHaveBeenCalledOnce();
+  });
+
+  // Spec 0014, AC-8.
+  it("waits for the leave guard before it logs out", async () => {
+    const ask = vi.fn<(proceed: () => void) => void>();
+    const unregister = registerLeaveGuard(ask);
+    try {
+      await userEvent.click(screen.getByRole("menuitem", { name: "Log out" }));
+      expect(ask).toHaveBeenCalledOnce();
+      expect(logoutAction).not.toHaveBeenCalled();
+
+      ask.mock.calls[0][0]();
+      expect(logoutAction).toHaveBeenCalledOnce();
+    } finally {
+      unregister();
+    }
   });
 });

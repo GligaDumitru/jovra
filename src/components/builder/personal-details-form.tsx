@@ -4,7 +4,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { memo, useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 
-import { savePersonalDetailsAction } from "@/app/actions/resume";
 import { CharacterCounter } from "@/components/builder/character-counter";
 import { FieldLabel } from "@/components/builder/field-label";
 import { PhoneInput } from "@/components/builder/phone-input";
@@ -25,8 +24,6 @@ import { type ValidationLabels, fieldError } from "@/lib/i18n/field-error";
 import { useUiText } from "@/lib/i18n/ui-text-context";
 import { getLocaleVisibilityDefaults } from "@/lib/resume/locale-visibility";
 import { getSummaryExamples } from "@/lib/resume/phrase-library";
-import { useResumeId } from "@/lib/resume/resume-id-context";
-import { useAutosave } from "@/lib/resume/use-autosave";
 import {
   type PersonalDetailsInput,
   SOFT_TEXT_LIMIT,
@@ -71,10 +68,6 @@ export const PersonalDetailsForm = memo(function PersonalDetailsForm({
   });
 
   const values = watch();
-  const resumeId = useResumeId();
-  useAutosave(values, (value, expectedUpdatedAt) =>
-    savePersonalDetailsAction(value, resumeId, expectedUpdatedAt),
-  );
 
   useEffect(() => {
     onValuesChange(values);

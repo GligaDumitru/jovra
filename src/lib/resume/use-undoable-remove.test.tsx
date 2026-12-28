@@ -143,4 +143,22 @@ describe("useUndoableRemove", () => {
 
     expect(remove).not.toHaveBeenCalled();
   });
+
+  // Spec 0014, AC-4: "load newer" remounts the form inside the undo window.
+  it("removes and records nothing when the form goes away inside the undo window", () => {
+    const remove = vi.fn();
+    const onExpire = vi.fn();
+    const { result, unmount } = renderHook(() =>
+      useUndoableRemove(fields, remove, fields, onExpire),
+    );
+    act(() => {
+      result.current.requestRemove("a");
+    });
+
+    unmount();
+    vi.advanceTimersByTime(5000);
+
+    expect(remove).not.toHaveBeenCalled();
+    expect(onExpire).not.toHaveBeenCalled();
+  });
 });

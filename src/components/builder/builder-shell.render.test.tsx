@@ -2,7 +2,8 @@
 // Spec 0010, AC-11 and AC-12: a keystroke re-renders only the section it
 // was typed in. Unlike builder-shell.test.tsx, the section forms here are
 // the real ones; only the panels around them, the server actions and the
-// editor chunk are stubbed.
+// editor chunk are stubbed. That also makes it the place to check that "load
+// newer" reaches each real form (spec 0014, at the end).
 import { EN_EXPORT_MESSAGES } from "@/lib/test/export-messages";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -99,10 +100,14 @@ vi.mock("@/components/builder/load-description-editor", async () => {
   return { loadDescriptionEditor: () => loaded };
 });
 
-vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams() }));
+const router = { push: vi.fn() };
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams(),
+  useRouter: () => router,
+}));
 // One stable mock per action, so a test can read what was saved.
 vi.mock("@/app/actions/resume", () => {
-  const ok = () => Promise.resolve({ updatedAt: null, conflict: false });
+  const ok = () => Promise.resolve({ version: 1 });
   const actions = new Map<string | symbol, ReturnType<typeof vi.fn>>();
   return new Proxy(
     {},
@@ -128,9 +133,18 @@ vi.mock("@/components/builder/resume-preview", () => ({ ResumePreview: () => nul
 vi.mock("@/components/builder/share-dialog", () => ({ ShareDialog: () => null }));
 vi.mock("@/components/builder/ai-tools-fab", () => ({ AiToolsFab: () => null }));
 
-import { saveEmploymentAction } from "@/app/actions/resume";
+import {
+  saveCustomSectionsAction,
+  saveEducationAction,
+  saveEmploymentAction,
+  saveLanguagesAction,
+  saveLinksAction,
+  savePersonalDetailsAction,
+  saveSkillsAction,
+} from "@/app/actions/resume";
 import { BuilderShell } from "@/components/builder/builder-shell";
 import type { BuilderLabels } from "@/lib/resume/builder-labels";
+import { resolveSectionVersions } from "@/lib/resume/section-versions";
 import { allDocumentMessages, enUiText } from "@/lib/test/translations";
 import { TEST_UPLOAD_LABELS } from "@/lib/test/upload-labels";
 import { TEST_VALIDATION_LABELS } from "@/lib/test/validation-labels";
@@ -191,7 +205,7 @@ function renderShell(employment = [job("e1", "Acme"), job("e2", "Globex")]) {
       documentMessages={allDocumentMessages}
       initialShareId={null}
       initialSharingEnabled={false}
-      initialUpdatedAt={null}
+      initialSectionVersions={resolveSectionVersions(null)}
     />,
   );
 }
@@ -213,6 +227,7 @@ const rendered = (key: string) => renders.get(key) ?? 0;
 const editorKeys = () => [...renders.keys()].filter((key) => key.startsWith("editor:"));
 
 beforeEach(() => {
+  vi.clearAllMocks();
   renders.clear();
 });
 
@@ -334,5 +349,145 @@ describe("BuilderShell render isolation (spec 0010, AC-11, AC-12)", () => {
       },
       { timeout: 3000 },
     );
+  });
+});
+
+describe("BuilderShell after a refused save (spec 0014)", () => {
+  const school = {
+    id: "s1",
+    school: "Newer school",
+    degree: "",
+    field: "",
+    startDate: "2015-01",
+    endDate: "",
+    current: true,
+    description: "",
+  };
+  const photo = { url: "https://blob.test/newer.jpg", pathname: "resume-photos/newer.jpg" };
+  const typeInto = (find: () => HTMLElement) => () => userEvent.type(find(), "x");
+  const byId = (id: string) => () => document.getElementById(id)!;
+  const addNamed = (label: string) => () =>
+    userEvent.type(screen.getByRole("textbox", { name: label }), "Mine{Enter}");
+
+  type Case = {
+    section: string;
+    action: unknown;
+    newer: unknown;
+    edit: () => Promise<unknown>;
+    shows: () => void;
+  };
+  const cases: Case[] = [
+    {
+      section: "Personal details",
+      action: savePersonalDetailsAction,
+      newer: { ...defaultPersonalDetails, fullName: "Newer name", photo },
+      edit: typeInto(byId("fullName")),
+      // The stored photo comes with it, though autosave never sends one.
+      shows: () => {
+        expect(byId("fullName")()).toHaveValue("Newer name");
+        expect(document.querySelector(`img[src="${photo.url}"]`)).not.toBeNull();
+      },
+    },
+    {
+      section: "Links",
+      action: saveLinksAction,
+      newer: [{ id: "l1", type: "other", label: "Newer link", url: "https://newer.dev" }],
+      edit: () => userEvent.click(screen.getByRole("button", { name: "Add link" })),
+      shows: () => expect(byId("link-0-label")()).toHaveValue("Newer link"),
+    },
+    {
+      section: "Experience",
+      action: saveEmploymentAction,
+      newer: [job("e9", "Newer company")],
+      edit: typeInto(byId("employment-0-company")),
+      shows: () => {
+        expect(byId("employment-0-company")()).toHaveValue("Newer company");
+        expect(byId("employment-1-company")()).toBeNull();
+      },
+    },
+    {
+      section: "Education",
+      action: saveEducationAction,
+      newer: [school],
+      edit: () => userEvent.click(screen.getByRole("button", { name: "Add education" })),
+      shows: () => expect(byId("education-0-school")()).toHaveValue("Newer school"),
+    },
+    {
+      section: "Skills",
+      action: saveSkillsAction,
+      newer: [{ id: "k1", name: "Newer skill", level: null }],
+      edit: addNamed("Skill"),
+      shows: () => {
+        expect(screen.getByText("Newer skill")).toBeInTheDocument();
+        expect(screen.queryByText("Mine")).not.toBeInTheDocument();
+      },
+    },
+    {
+      section: "Languages",
+      action: saveLanguagesAction,
+      newer: [{ id: "g1", name: "Newer language", level: null }],
+      edit: addNamed("Language"),
+      shows: () => {
+        expect(screen.getByText("Newer language")).toBeInTheDocument();
+        expect(screen.queryByText("Mine")).not.toBeInTheDocument();
+      },
+    },
+    {
+      section: "Custom sections",
+      action: saveCustomSectionsAction,
+      newer: [section("c1", "Newer awards")],
+      edit: typeInto(() => screen.getAllByLabelText("Section title")[0]),
+      shows: () => {
+        const titles = screen.getAllByLabelText("Section title");
+        expect(titles.map((title) => (title as HTMLInputElement).value)).toEqual(["Newer awards"]);
+      },
+    },
+  ];
+
+  const refuse = (action: unknown, value: unknown) =>
+    vi
+      .mocked(action as typeof saveEmploymentAction)
+      .mockResolvedValueOnce({ error: "refused", conflict: { version: 4, value } } as never);
+
+  it.each(cases)(
+    "AC-3, AC-4: $section names itself, and its form shows the newer content",
+    async ({ section, action, newer, edit, shows }) => {
+      refuse(action, newer);
+      renderShell();
+      await settle();
+      await edit();
+
+      await screen.findByText(new RegExp(`^${section}: not saved`), undefined, { timeout: 3000 });
+      await userEvent.click(screen.getByRole("button", { name: "Load newer version" }));
+
+      shows();
+      expect(screen.queryByRole("button", { name: "Load newer version" })).toBeNull();
+      expect(action).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("AC-2, AC-4: another section keeps saving and keeps its text", async () => {
+    refuse(saveEmploymentAction, [job("e9", "Newer company")]);
+    renderShell();
+    await settle();
+    await userEvent.type(byId("employment-0-company")(), "x");
+    await screen.findByText(/^Experience: not saved/, undefined, { timeout: 3000 });
+
+    await userEvent.type(byId("fullName")(), " Lovelace");
+    await waitFor(
+      () =>
+        expect(savePersonalDetailsAction).toHaveBeenLastCalledWith(
+          expect.objectContaining({ fullName: "Ada Lovelace" }),
+          "r1",
+          0,
+        ),
+      { timeout: 3000 },
+    );
+    expect(screen.getByText(/^Experience: not saved/)).toBeInTheDocument();
+
+    await userEvent.type(byId("fullName")(), " King");
+    await userEvent.click(screen.getByRole("button", { name: "Load newer version" }));
+    expect(byId("employment-0-company")()).toHaveValue("Newer company");
+    expect(byId("fullName")()).toHaveValue("Ada Lovelace King");
   });
 });

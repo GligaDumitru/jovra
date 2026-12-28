@@ -5,7 +5,6 @@ import { memo } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
-import { saveLinksAction } from "@/app/actions/resume";
 import { FieldLabel } from "@/components/builder/field-label";
 import { RemovedEntryRow } from "@/components/builder/removed-entry-row";
 import { Button } from "@/components/ui/button";
@@ -42,7 +41,6 @@ export const LinksForm = memo(function LinksForm({
   const { fields, append, move, pendingIds, requestRemove, undo } = useEntryList({
     control,
     section: "links",
-    save: saveLinksAction,
     onValuesChange,
   });
 
