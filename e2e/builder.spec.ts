@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import { expect, test, type Locator, type Page } from "./fixtures/test";
 
 import { E2E_BUILDER_USER, E2E_REORDER_USER, E2E_SHARE_USER, HAS_BLOB_TOKEN } from "./env";
@@ -27,28 +29,23 @@ import { expectLiveEditor } from "./fixtures/editor";
 // rather than assuming one press is enough. The first transition is the
 // immediately-adjacent item by construction of a top-to-bottom sweep, so
 // this still reliably lands one position down, regardless of exact height.
+//
+// Picking an item up already announces it as moved over *itself*, so the
+// locator below only matches two different ids. Matching any "was moved
+// over" text let the wait pass at once on that first announcement: on a
+// slow runner all six presses fired within about 100ms, before dnd-kit had
+// handled the first, and the item was dropped back where it started.
 async function pressArrowDownUntilMoved(page: Page, maxPresses = 6): Promise<boolean> {
-  const statusRegion = page
+  const movedAnnouncement = page
     .getByRole("status")
-    .filter({ hasText: "was moved over droppable area" });
+    .filter({ hasText: /Draggable item (\S+) was moved over droppable area (?!\1\.)/ });
   for (let i = 0; i < maxPresses; i++) {
     await page.keyboard.press("ArrowDown");
     try {
-      await expect(statusRegion).toBeVisible({ timeout: 1_500 });
-    } catch {
-      continue;
-    }
-    const text = await statusRegion.textContent();
-    // The announcement ends with a literal period right after the id
-    // ("...droppable area employment.") — matching group 2 up to that
-    // period (not \S+, which swallows it into the capture) is what makes
-    // this comparison actually correct; \S+ produced a real bug here
-    // during development: "employment" (group 1, no trailing punctuation)
-    // never equalled "employment." (group 2, with it), so this looked like
-    // a move every single time even on a genuine no-op.
-    const match = text?.match(/Draggable item (\S+) was moved over droppable area (\S+)\./);
-    if (match && match[1] !== match[2]) {
+      await expect(movedAnnouncement).toBeVisible({ timeout: 1_500 });
       return true;
+    } catch {
+      // This press was a no-op; try the next one.
     }
   }
   return false;
@@ -626,19 +623,25 @@ test("employment entries can be reordered with the keyboard, independent of sect
   // actual pass/fail result.
   test.setTimeout(90_000);
 
-  await page.getByRole("button", { name: "Add position" }).click();
-  await page.getByLabel("Title").last().fill("Second Role");
-  await page.getByRole("button", { name: "Add position" }).click();
-  await page.getByLabel("Title").last().fill("Third Role");
+  // Unique per attempt: entries autosave to an account this file shares, so
+  // a retry finds the failed attempt's entries still there.
+  const attemptId = randomUUID().slice(0, 8);
+  const secondRole = `Second ${attemptId} Role`;
+  const thirdRole = `Third ${attemptId} Role`;
 
-  await page.getByRole("button", { name: "Second Role" }).click();
-  await page.getByRole("button", { name: "Third Role" }).click();
+  await page.getByRole("button", { name: "Add position" }).click();
+  await page.getByLabel("Title").last().fill(secondRole);
+  await page.getByRole("button", { name: "Add position" }).click();
+  await page.getByLabel("Title").last().fill(thirdRole);
+
+  await page.getByRole("button", { name: secondRole }).click();
+  await page.getByRole("button", { name: thirdRole }).click();
 
   // Header row = the collapsed entry's title button's own parent div (see
   // collapsible-section.tsx); the drag handle is a sibling inside that same
   // row, and SortableBlock's own root (where isDragging's opacity-50 class
   // actually lands) is one level up from there.
-  const headerRow = page.getByRole("button", { name: "Second Role" }).locator("..");
+  const headerRow = page.getByRole("button", { name: secondRole }).locator("..");
   const dragHandle = headerRow.getByRole("button", { name: "Drag to reorder" });
   const entryTitles = page.getByRole("button", { name: /Role$/ });
 
@@ -648,8 +651,8 @@ test("employment entries can be reordered with the keyboard, independent of sect
   // being tested is that the keyboard moved Second Role past Third Role.
   async function secondIsBelowThird() {
     const order = await entryTitles.allTextContents();
-    const second = order.indexOf("Second Role");
-    const third = order.indexOf("Third Role");
+    const second = order.indexOf(secondRole);
+    const third = order.indexOf(thirdRole);
     return second !== -1 && third !== -1 && third < second;
   }
 
