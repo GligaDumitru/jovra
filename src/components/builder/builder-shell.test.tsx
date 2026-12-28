@@ -553,13 +553,32 @@ describe("BuilderShell", () => {
       await waitFor(() =>
         expect(toast.add).toHaveBeenCalledWith(
           expect.objectContaining({
-            id: "conflict-blocked",
+            id: "saves-blocked",
             description: "Custom sections: choose which version to keep, then try again.",
           }),
         ),
       );
       expect(downloadFile).not.toHaveBeenCalled();
     });
+  });
+
+  it("does not export while an edit could not be saved", async () => {
+    vi.mocked(saveCustomSectionsAction).mockResolvedValue({ error: "too many" });
+    render(
+      <BuilderShell
+        {...baseProps()}
+        initialCustomSections={[{ id: "c1", title: "Old", items: [] }]}
+        initialSectionOrder={[...defaultSectionOrder, "custom:c1"]}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "rename-custom-c1" }));
+    await userEvent.click(screen.getByRole("button", { name: "Export PDF" }));
+    await waitFor(() =>
+      expect(toast.add).toHaveBeenCalledWith(
+        expect.objectContaining({ id: "saves-blocked", title: "SAVE YOUR CHANGES FIRST" }),
+      ),
+    );
+    expect(downloadFile).not.toHaveBeenCalled();
   });
 
   it("names conflicts in page order, custom sections at the first one", () => {

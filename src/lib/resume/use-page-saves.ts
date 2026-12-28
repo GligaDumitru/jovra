@@ -9,8 +9,8 @@ type SectionState = { conflict: unknown; changedAgain: boolean };
 
 // What a builder page needs across its checked sections (spec 0014): the
 // open conflicts in page order, and the step an export or a restore takes
-// first. `settleSaves` resolves to false, with a toast naming the section,
-// when a conflict has to be answered before it can go on.
+// first. `settleSaves` resolves to false, with a toast saying why, when a
+// conflict has to be answered or an edit could not be saved.
 export function usePageSaves(
   saves: Partial<Record<CheckedSection, SectionState>>,
   order: readonly CheckedSection[],
@@ -28,10 +28,14 @@ export function usePageSaves(
       return true;
     }
     toast.add({
-      id: "conflict-blocked",
+      id: "saves-blocked",
       type: "error",
-      title: t("blockedTitle"),
-      description: t("blockedDescription", { section: t(`sections.${blocked}`) }),
+      ...(blocked.reason === "conflict"
+        ? {
+            title: t("blockedTitle"),
+            description: t("blockedDescription", { section: t(`sections.${blocked.section}`) }),
+          }
+        : { title: t("unsavedTitle"), description: t("unsavedDescription") }),
       timeout: 4000,
     });
     return false;

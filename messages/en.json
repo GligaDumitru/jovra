@@ -481,6 +481,8 @@
       "announcementAgain": "{section}: still not saved, because it changed again. Choose which version to keep in that section.",
       "blockedTitle": "CHOOSE A VERSION FIRST",
       "blockedDescription": "{section}: choose which version to keep, then try again.",
+      "unsavedTitle": "SAVE YOUR CHANGES FIRST",
+      "unsavedDescription": "Your last changes couldn't be saved. Check your connection or shorten the text, then try again.",
       "leaveTitle": "Leave without choosing a version?",
       "leaveDescription": "Some of your latest edits are not saved. If you leave now, you could lose them.",
       "stay": "Stay",

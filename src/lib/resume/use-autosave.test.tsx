@@ -369,6 +369,68 @@ describe("useAutosave on a checked section", () => {
     expect(t.result.current.conflict).toBeNull();
   });
 
+  // A keep mine whose answer was lost may have landed, so what is stored is
+  // not known when load newer is pressed.
+  describe("load newer after a keep mine with a lost response", () => {
+    async function setupLost() {
+      const t = setup();
+      t.onLoad.mockImplementation((value: SkillEntryInput[]) => t.rerender({ value, version: 3 }));
+      t.type("mine");
+      await wait();
+      await t.answer(refused(7, "theirs"));
+      act(() => void t.result.current.keepMine());
+      await t.drop();
+      act(() => t.result.current.loadNewer());
+      expect(t.onLoad).toHaveBeenCalledWith(skills("theirs"));
+      expect(t.result.current.conflict).toBeNull();
+      expect(t.sent().at(-1)).toEqual(["theirs", 7]);
+      return t;
+    }
+
+    it("replaces the lost save when it had landed, and saves the next edit over that", async () => {
+      const t = await setupLost();
+      await t.answer(refused(8, "mine"));
+      expect(t.result.current.conflict).toBeNull();
+      await wait();
+      expect(t.sent().at(-1)).toEqual(["theirs", 8]);
+      await t.answer({ version: 9 });
+      t.type("theirs", "next");
+      await wait();
+      expect(t.sent().at(-1)).toEqual(["theirs,next", 9]);
+    });
+
+    it("carries on when it had not landed", async () => {
+      const t = await setupLost();
+      await t.answer({ version: 8 });
+      await wait();
+      expect(t.sent()).toHaveLength(3);
+      expect(toastFor("autosave")).toMatchObject({ type: "success" });
+    });
+
+    it("asks again when someone else saved in between", async () => {
+      const t = await setupLost();
+      await t.answer(refused(9, "third"));
+      expect(t.result.current).toMatchObject({
+        conflict: { version: 9, value: skills("third") },
+        changedAgain: false,
+      });
+    });
+  });
+
+  it("load newer sends nothing when the lost save came before the refusal", async () => {
+    const t = setup();
+    t.type("b");
+    await wait();
+    await t.drop();
+    t.type("c");
+    await wait();
+    await t.answer(refused(7, "theirs"));
+    act(() => t.result.current.loadNewer());
+    t.type("theirs");
+    await wait();
+    expect(t.save).toHaveBeenCalledTimes(2);
+  });
+
   // AC-6
   it("recognizes its own save after a lost response, with more typing since", async () => {
     const t = setup();
@@ -415,16 +477,43 @@ describe("useAutosave on a checked section", () => {
   it("settlePageSaves sends a waiting edit, waits, and names the open conflict", async () => {
     const t = setup();
     t.type("mine");
-    let settled: string | null | undefined;
+    let settled: Awaited<ReturnType<typeof settlePageSaves>> | undefined;
     await act(async () => {
-      void settlePageSaves(["links", "skills"]).then((section) => (settled = section));
+      void settlePageSaves(["links", "skills"]).then((blocked) => (settled = blocked));
     });
     expect(t.save).toHaveBeenCalledTimes(1);
     expect(settled).toBeUndefined();
     await t.answer(refused(7, "theirs"));
-    expect(settled).toBe("skills");
+    expect(settled).toEqual({ reason: "conflict", section: "skills" });
 
     t.unmount();
     expect(await settlePageSaves(["links", "skills"])).toBeNull();
+  });
+
+  it("settlePageSaves tries a failed save once more, and says when it is still unsaved", async () => {
+    const t = setup();
+    t.type("mine");
+    await wait();
+    await t.drop();
+
+    let first: unknown;
+    await act(async () => {
+      void settlePageSaves(["skills"]).then((blocked) => (first = blocked));
+    });
+    await t.answer({ error: "too many" });
+    expect(first).toEqual({ reason: "failed" });
+    expect(t.save).toHaveBeenCalledTimes(2);
+
+    let second: unknown;
+    await act(async () => {
+      void settlePageSaves(["skills"]).then((blocked) => (second = blocked));
+    });
+    await t.answer({ version: 4 });
+    expect(second).toBeNull();
+    expect(t.sent()).toEqual([
+      ["mine", 3],
+      ["mine", 3],
+      ["mine", 3],
+    ]);
   });
 });

@@ -113,6 +113,9 @@ export function createAutosaver<T>(
 
   function openConflict(conflict: SectionConflict<T>, changedAgain: boolean) {
     failed = false;
+    // Earlier sends started from an older version than the one that refused
+    // this, so none of them is stored or can still land.
+    unconfirmed = [];
     clearTimer();
     toast.close(AUTOSAVE_TOAST_ID);
     showConflict();
@@ -195,6 +198,19 @@ export function createAutosaver<T>(
     }
   }
 
+  // Before something reads the database or reloads the page: also tries a
+  // failed save once more, and says why the value is still not stored.
+  async function settle(): Promise<"conflict" | "failed" | null> {
+    if (failed && !timer && !running && !state.conflict) {
+      void start();
+    }
+    await flush();
+    if (state.conflict) {
+      return "conflict";
+    }
+    return failed ? "failed" : null;
+  }
+
   return {
     section,
     getState: () => state,
@@ -234,7 +250,7 @@ export function createAutosaver<T>(
       }, AUTOSAVE_DELAY_MS);
     },
 
-    flush,
+    settle,
 
     // The page came on screen, maybe again: a conflict left open is still
     // open, so its toast is back too.
@@ -257,8 +273,17 @@ export function createAutosaver<T>(
       if (!conflict || state.resolving) {
         return;
       }
-      confirm(conflict.version, conflict.value);
+      if (unconfirmed.length === 0) {
+        confirm(conflict.version, conflict.value);
+        onLoad?.(conflict.value);
+        return;
+      }
+      // A "keep mine" whose answer was lost may be what is stored now. Send
+      // the chosen content, so the database ends up with what is on screen.
+      closeConflict();
+      value = conflict.value;
       onLoad?.(conflict.value);
+      void start();
     },
 
     async keepMine() {

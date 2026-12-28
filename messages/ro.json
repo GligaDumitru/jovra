@@ -481,6 +481,8 @@
       "announcementAgain": "{section}: tot nu s-a salvat, pentru că a fost modificat din nou. Alege în acea secțiune ce versiune păstrezi.",
       "blockedTitle": "ALEGE MAI ÎNTÂI O VERSIUNE",
       "blockedDescription": "{section}: alege ce versiune păstrezi, apoi încearcă din nou.",
+      "unsavedTitle": "SALVEAZĂ MAI ÎNTÂI MODIFICĂRILE",
+      "unsavedDescription": "Ultimele modificări nu au putut fi salvate. Verifică conexiunea sau scurtează textul, apoi încearcă din nou.",
       "leaveTitle": "Pleci fără să alegi o versiune?",
       "leaveDescription": "Unele dintre ultimele tale modificări nu sunt salvate. Dacă pleci acum, le-ai putea pierde.",
       "stay": "Rămân",
