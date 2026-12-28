@@ -6,7 +6,6 @@ import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/app/actions/resume", () => ({
-  saveEmploymentAction: vi.fn().mockResolvedValue(undefined),
   recordDeletedEntryAction: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("@/app/actions/ai", () => ({ rewriteBulletAction: vi.fn() }));
@@ -39,7 +38,7 @@ vi.mock("@/components/builder/description-field", async () => {
 });
 
 import { rewriteBulletAction } from "@/app/actions/ai";
-import { recordDeletedEntryAction, saveEmploymentAction } from "@/app/actions/resume";
+import { recordDeletedEntryAction } from "@/app/actions/resume";
 import { EmploymentForm } from "@/components/builder/employment-form";
 import type { EmploymentEntryInput } from "@/lib/validations/resume";
 
@@ -319,32 +318,18 @@ describe("EmploymentForm", () => {
     expect(await screen.findByText("Second try.")).toBeInTheDocument();
   });
 
-  it("autosaves edits after the debounce window", async () => {
-    render(
-      <EmploymentForm
-        documentLanguage="en"
-        editorLoadFailedLabel="Load failed"
-        validationLabels={TEST_VALIDATION_LABELS}
-        defaultValues={[makeEntry()]}
-        onValuesChange={vi.fn()}
-      />,
-    );
-    await userEvent.type(screen.getByLabelText("Company"), "!");
-    await waitFor(() => expect(saveEmploymentAction).toHaveBeenCalled(), { timeout: 2000 });
-  });
-
   // The 20,000 character HTML cap is enforced on the server only (spec
   // 0004, AC-4): the form neither blocks the field nor shows an inline
-  // error, and still hands the long text to the save action.
+  // error, and still hands the long text up to be saved.
   it("does not block or flag a description over 20,000 characters", async () => {
-    vi.mocked(saveEmploymentAction).mockClear();
+    const onValuesChange = vi.fn();
     render(
       <EmploymentForm
         documentLanguage="en"
         editorLoadFailedLabel="Load failed"
         validationLabels={TEST_VALIDATION_LABELS}
         defaultValues={[makeEntry()]}
-        onValuesChange={vi.fn()}
+        onValuesChange={onValuesChange}
       />,
     );
     const long = `<p>${"a".repeat(20_001)}</p>`;
@@ -354,11 +339,9 @@ describe("EmploymentForm", () => {
 
     await waitFor(
       () =>
-        expect(saveEmploymentAction).toHaveBeenCalledWith(
-          [expect.objectContaining({ description: long })],
-          undefined,
-          undefined,
-        ),
+        expect(onValuesChange).toHaveBeenLastCalledWith([
+          expect.objectContaining({ description: long }),
+        ]),
       { timeout: 2000 },
     );
     expect(screen.queryByText(/Keep it under|too long/i)).not.toBeInTheDocument();

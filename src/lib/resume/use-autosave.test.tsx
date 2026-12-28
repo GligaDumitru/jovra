@@ -1,163 +1,380 @@
 // @vitest-environment jsdom
 import { act, renderHook } from "@testing-library/react";
+import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
+vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn(), close: vi.fn() } }));
 
 import { toast } from "@/components/ui/toast";
+import type { AutosaveResult } from "@/lib/resume/autosaver";
+import { settlePageSaves } from "@/lib/resume/page-saves";
 import { useAutosave } from "@/lib/resume/use-autosave";
+import type { SkillEntryInput } from "@/lib/validations/resume";
 
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.clearAllMocks();
+  vi.resetAllMocks();
 });
 
 afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("useAutosave", () => {
-  it("does not save on the initial render (that's hydration, not an edit)", () => {
-    const save = vi.fn();
-    renderHook(({ value }) => useAutosave(value, save), { initialProps: { value: "initial" } });
+const wait = (ms = 800) => act(() => vi.advanceTimersByTimeAsync(ms));
 
-    act(() => {
-      vi.advanceTimersByTime(2000);
+// The last toast shown under an id.
+function toastFor(id: string) {
+  return vi
+    .mocked(toast.add)
+    .mock.calls.map(([options]) => options)
+    .findLast((options) => options.id === id);
+}
+
+describe("useAutosave on a setting", () => {
+  function setup(save = vi.fn().mockResolvedValue({}), initial = "initial") {
+    const hook = renderHook(({ value }) => useAutosave(value, save), {
+      initialProps: { value: initial },
     });
+    return { save, ...hook, type: (value: string) => hook.rerender({ value }) };
+  }
 
+  it("does not save on the initial render (that's hydration, not an edit)", async () => {
+    const { save } = setup();
+    await wait(2000);
     expect(save).not.toHaveBeenCalled();
+    expect(toast.add).not.toHaveBeenCalled();
   });
 
   it("debounces rapid edits into a single save call", async () => {
-    const save = vi.fn().mockResolvedValue({ updatedAt: "2024-01-01T00:00:00.000Z" });
-    const { rerender } = renderHook(({ value }) => useAutosave(value, save), {
-      initialProps: { value: "initial" },
-    });
+    const { save, type } = setup();
+    type("edit 1");
+    await wait(400);
+    type("edit 2");
+    await wait(400);
+    type("edit 3");
+    await wait();
+    expect(save).toHaveBeenCalledExactlyOnceWith("edit 3", 0);
+  });
 
-    rerender({ value: "edit 1" });
-    act(() => {
-      vi.advanceTimersByTime(400);
-    });
-    rerender({ value: "edit 2" });
-    act(() => {
-      vi.advanceTimersByTime(400);
-    });
-    rerender({ value: "edit 3" });
+  it("shows saving at once, then a success toast that dismisses itself", async () => {
+    const { type } = setup();
+    type("edited");
+    expect(toastFor("autosave")).toMatchObject({ type: "loading", title: "SAVING…" });
+    await wait();
+    expect(toastFor("autosave")).toMatchObject({ type: "success", title: "SAVED", timeout: 1500 });
+  });
 
-    await act(async () => {
-      vi.advanceTimersByTime(800);
+  it("shows the action's own message in an error toast that stays", async () => {
+    const error = "This text is too long. Keep it under 20,000 characters.";
+    const { type } = setup(vi.fn().mockResolvedValue({ error }));
+    type("edited");
+    await wait();
+    expect(toastFor("autosave")).toMatchObject({
+      type: "error",
+      title: "COULDN'T SAVE",
+      description: error,
+      timeout: 0,
     });
+  });
 
+  // AC-7 (a)
+  it("sends a waiting edit when the page is left", async () => {
+    const { save, type, unmount } = setup();
+    type("edited");
+    unmount();
+    await wait(0);
+    expect(save).toHaveBeenCalledExactlyOnceWith("edited", 0);
+  });
+
+  // AC-7 (b)
+  it("saves the text the page loaded with after a different one was saved", async () => {
+    const { save, type } = setup();
+    type("edited");
+    await wait();
+    type("initial");
+    await wait();
+    expect(save.mock.calls.map(([value]) => value)).toEqual(["edited", "initial"]);
+  });
+
+  // AC-7 (c)
+  it("shows a failure when the save throws, and the next edit tries again", async () => {
+    const save = vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValue({});
+    const { type } = setup(save);
+    type("edited");
+    await wait();
+    expect(toastFor("autosave")).toMatchObject({ type: "error", title: "COULDN'T SAVE" });
+
+    // Even the loaded text: what is stored is not known after a throw.
+    type("initial");
+    await wait();
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(toastFor("autosave")).toMatchObject({ type: "success" });
+  });
+
+  it("clears the failure when the text goes back to what is stored", async () => {
+    const { save, type } = setup(vi.fn().mockResolvedValue({ error: "no" }));
+    type("edited");
+    await wait();
+    type("initial");
+    await wait();
     expect(save).toHaveBeenCalledTimes(1);
-    expect(save).toHaveBeenCalledWith("edit 3", undefined);
+    expect(toastFor("autosave")).toMatchObject({ type: "success" });
   });
 
-  it("shows a loading toast immediately, before the debounce settles", () => {
-    const save = vi.fn().mockResolvedValue(undefined);
-    const { rerender } = renderHook(({ value }) => useAutosave(value, save), {
-      initialProps: { value: "initial" },
-    });
+  it("saves nothing under StrictMode's double effects", async () => {
+    const save = vi.fn().mockResolvedValue({});
+    renderHook(() => useAutosave("initial", save), { wrapper: StrictMode });
+    await wait(2000);
+    expect(save).not.toHaveBeenCalled();
+  });
+});
 
-    rerender({ value: "edited" });
+describe("useAutosave on a checked section", () => {
+  const skills = (...names: string[]): SkillEntryInput[] =>
+    names.map((name) => ({ id: name.trim(), name, level: null }));
+  type Result = AutosaveResult<SkillEntryInput[]>;
+  const refused = (version: number, ...names: string[]): Result => ({
+    error: "refused",
+    conflict: { version, value: skills(...names) },
+  });
 
-    expect(toast.add).toHaveBeenCalledWith(
-      expect.objectContaining({ id: "autosave", type: "loading", title: "SAVING…" }),
+  // Saves answer only when the test says so.
+  function setup(version = 3) {
+    const answers: { resolve: (result: Result) => void; reject: (error: Error) => void }[] = [];
+    const save = vi.fn<(value: SkillEntryInput[], version: number) => Promise<Result>>(
+      () => new Promise((resolve, reject) => answers.push({ resolve, reject })),
     );
+    const onLoad = vi.fn();
+    const hook = renderHook(
+      ({ value, version }) => useAutosave(value, save, { section: "skills", version, onLoad }),
+      { initialProps: { value: skills("a"), version } },
+    );
+    return {
+      save,
+      onLoad,
+      ...hook,
+      type: (...names: string[]) => hook.rerender({ value: skills(...names), version }),
+      // What each call sent, as [names, version].
+      sent: () =>
+        save.mock.calls.map(([value, sentVersion]) => [
+          value.map(({ name }) => name).join(),
+          sentVersion,
+        ]),
+      answer: (result: Result) => act(async () => answers.shift()!.resolve(result)),
+      drop: () => act(async () => answers.shift()!.reject(new Error("offline"))),
+    };
+  }
+
+  it("sends the loaded version, then the one each save returns", async () => {
+    const t = setup();
+    t.type("a", "b");
+    await wait();
+    await t.answer({ version: 4 });
+    t.type("a", "b", "c");
+    await wait();
+    expect(t.sent()).toEqual([
+      ["a,b", 3],
+      ["a,b,c", 4],
+    ]);
   });
 
-  it("shows a persistent error toast and returns 'error' status on failure", async () => {
-    const save = vi.fn().mockResolvedValue({ error: "Network error" });
-    const { rerender, result } = renderHook(({ value }) => useAutosave(value, save), {
-      initialProps: { value: "initial" },
-    });
+  it("ignores a newer version in later props, so an old tab is still refused", async () => {
+    const t = setup();
+    t.rerender({ value: skills("a", "b"), version: 9 });
+    await wait();
+    expect(t.sent()).toEqual([["a,b", 3]]);
+  });
 
-    rerender({ value: "edited" });
+  // AC-6
+  it("runs one save at a time and sends the latest value when it ends", async () => {
+    const t = setup();
+    t.type("b");
+    await wait();
+    t.type("c");
+    await wait();
+    t.type("d");
+    await wait();
+    expect(t.sent()).toEqual([["b", 3]]);
+    await t.answer({ version: 4 });
+    expect(t.sent()).toEqual([
+      ["b", 3],
+      ["d", 4],
+    ]);
+    await t.answer({ version: 5 });
+    expect(t.save).toHaveBeenCalledTimes(2);
+  });
+
+  // AC-7 (d): the server trims, so opening a form on stored text is no edit.
+  it("saves nothing when only the form of the value changed", async () => {
+    const t = setup();
+    t.rerender({ value: [{ id: "a", name: " a ", level: null }], version: 3 });
+    await wait(2000);
+    expect(t.save).not.toHaveBeenCalled();
+  });
+
+  // AC-3
+  it("opens a conflict, with a toast of its own that names the section", async () => {
+    const t = setup();
+    t.type("mine");
+    await wait();
+    await t.answer(refused(7, "theirs"));
+
+    expect(t.result.current.conflict).toEqual({ version: 7, value: skills("theirs") });
+    expect(toast.close).toHaveBeenCalledWith("autosave");
+    expect(toastFor("conflict-skills")).toMatchObject({
+      type: "warning",
+      title: "NOT SAVED: Skills",
+      timeout: 0,
+    });
+  });
+
+  it("keeps typing during a conflict and sends none of it", async () => {
+    const t = setup();
+    t.type("mine");
+    await wait();
+    await t.answer(refused(7, "theirs"));
+    t.type("mine", "more");
+    await wait(2000);
+    expect(t.save).toHaveBeenCalledTimes(1);
+  });
+
+  // AC-4
+  it("loads the newer content, saves nothing, and saves the next edit over it", async () => {
+    const t = setup();
+    t.type("mine");
+    await wait();
+    await t.answer(refused(7, "theirs"));
+    act(() => t.result.current.loadNewer());
+
+    expect(t.onLoad).toHaveBeenCalledExactlyOnceWith(skills("theirs"));
+    expect(t.result.current.conflict).toBeNull();
+    expect(toast.close).toHaveBeenCalledWith("conflict-skills");
+    t.type("theirs");
+    await wait(2000);
+    expect(t.save).toHaveBeenCalledTimes(1);
+
+    t.type("theirs", "b");
+    await wait();
+    expect(t.sent().at(-1)).toEqual(["theirs,b", 7]);
+  });
+
+  // AC-8: with cacheComponents a page left through a link is hidden, not gone.
+  it("takes the conflict toast off when the page is left", async () => {
+    const t = setup();
+    t.type("mine");
+    await wait();
+    await t.answer(refused(7, "theirs"));
+    t.unmount();
+    expect(toast.close).toHaveBeenLastCalledWith("conflict-skills");
+  });
+
+  // AC-5
+  it("keeps mine: sends what the section holds now over the banner's version", async () => {
+    const t = setup();
+    t.type("mine");
+    await wait();
+    await t.answer(refused(7, "theirs"));
+    t.type("mine", "more");
+    act(() => void t.result.current.keepMine());
+
+    expect(t.sent().at(-1)).toEqual(["mine,more", 7]);
+    expect(t.result.current).toMatchObject({ resolving: true });
+    await t.answer({ version: 8 });
+    expect(t.result.current).toMatchObject({ conflict: null, resolving: false });
+    expect(toastFor("autosave")).toMatchObject({ type: "success" });
+  });
+
+  it("asks again when the section changed once more before keep mine", async () => {
+    const t = setup();
+    t.type("mine");
+    await wait();
+    await t.answer(refused(7, "theirs"));
+    act(() => void t.result.current.keepMine());
+    await t.answer(refused(8, "theirs", "again"));
+
+    expect(t.result.current).toMatchObject({
+      conflict: { version: 8 },
+      changedAgain: true,
+      resolving: false,
+    });
+    act(() => void t.result.current.keepMine());
+    expect(t.sent().at(-1)).toEqual(["mine", 8]);
+  });
+
+  it.each([
+    ["an error", (t: ReturnType<typeof setup>) => t.answer({ error: "too many" })],
+    ["no network", (t: ReturnType<typeof setup>) => t.drop()],
+  ])("keeps the banner when keep mine fails with %s", async (_name, fail) => {
+    const t = setup();
+    t.type("mine");
+    await wait();
+    await t.answer(refused(7, "theirs"));
+    act(() => void t.result.current.keepMine());
+    await fail(t);
+
+    expect(t.result.current).toMatchObject({ conflict: { version: 7 }, resolving: false });
+    expect(toastFor("autosave")).toMatchObject({ type: "error" });
+    act(() => void t.result.current.keepMine());
+    await t.answer({ version: 8 });
+    expect(t.result.current.conflict).toBeNull();
+  });
+
+  // AC-6
+  it("recognizes its own save after a lost response, with more typing since", async () => {
+    const t = setup();
+    t.type("b");
+    await wait();
+    await t.drop();
+    t.type("c");
+    await wait();
+    // The lost save had landed as version 4.
+    await t.answer(refused(4, "b"));
+
+    expect(t.result.current.conflict).toBeNull();
+    expect(t.sent()).toEqual([
+      ["b", 3],
+      ["c", 3],
+      ["c", 4],
+    ]);
+  });
+
+  it("counts a refusal that holds the same content as saved", async () => {
+    const t = setup();
+    t.type("same");
+    await wait();
+    await t.answer(refused(4, "same"));
+    expect(t.result.current.conflict).toBeNull();
+    expect(t.save).toHaveBeenCalledTimes(1);
+    expect(toastFor("autosave")).toMatchObject({ type: "success" });
+  });
+
+  it("still sends an edit made while the failing save was in flight", async () => {
+    const t = setup();
+    t.type("b");
+    await wait();
+    t.type("c");
+    await wait();
+    await t.drop();
+    expect(t.sent()).toEqual([
+      ["b", 3],
+      ["c", 3],
+    ]);
+  });
+
+  // AC-9
+  it("settlePageSaves sends a waiting edit, waits, and names the open conflict", async () => {
+    const t = setup();
+    t.type("mine");
+    let settled: string | null | undefined;
     await act(async () => {
-      vi.advanceTimersByTime(800);
+      void settlePageSaves(["links", "skills"]).then((section) => (settled = section));
     });
+    expect(t.save).toHaveBeenCalledTimes(1);
+    expect(settled).toBeUndefined();
+    await t.answer(refused(7, "theirs"));
+    expect(settled).toBe("skills");
 
-    expect(result.current).toBe("error");
-    expect(toast.add).toHaveBeenCalledWith(
-      expect.objectContaining({
-        id: "autosave",
-        type: "error",
-        title: "COULDN'T SAVE",
-        timeout: 0,
-      }),
-    );
-  });
-
-  it("shows the action's own error message in the error toast", async () => {
-    const message = "This text is too long. Keep it under 20,000 characters.";
-    const save = vi.fn().mockResolvedValue({ error: message });
-    const { rerender } = renderHook(({ value }) => useAutosave(value, save), {
-      initialProps: { value: "initial" },
-    });
-
-    rerender({ value: "edited" });
-    await act(async () => {
-      vi.advanceTimersByTime(800);
-    });
-
-    expect(toast.add).toHaveBeenLastCalledWith(
-      expect.objectContaining({ type: "error", description: message }),
-    );
-  });
-
-  it("shows an auto-dismissing success toast and returns 'saved' status", async () => {
-    const save = vi.fn().mockResolvedValue({ updatedAt: "2024-01-01T00:00:00.000Z" });
-    const { rerender, result } = renderHook(({ value }) => useAutosave(value, save), {
-      initialProps: { value: "initial" },
-    });
-
-    rerender({ value: "edited" });
-    await act(async () => {
-      vi.advanceTimersByTime(800);
-    });
-
-    expect(result.current).toBe("saved");
-    expect(toast.add).toHaveBeenCalledWith(
-      expect.objectContaining({ id: "autosave", type: "success", title: "SAVED", timeout: 1500 }),
-    );
-  });
-
-  it("shows a distinct stale-write warning toast on conflict, alongside the saved toast", async () => {
-    const save = vi
-      .fn()
-      .mockResolvedValue({ updatedAt: "2024-01-01T00:00:00.000Z", conflict: true });
-    const { rerender } = renderHook(({ value }) => useAutosave(value, save), {
-      initialProps: { value: "initial" },
-    });
-
-    rerender({ value: "edited" });
-    await act(async () => {
-      vi.advanceTimersByTime(800);
-    });
-
-    expect(toast.add).toHaveBeenCalledWith(
-      expect.objectContaining({
-        id: "resume-stale-write",
-        type: "warning",
-        title: "UPDATED ELSEWHERE",
-      }),
-    );
-  });
-
-  it("does not show a conflict toast when there was none", async () => {
-    const save = vi
-      .fn()
-      .mockResolvedValue({ updatedAt: "2024-01-01T00:00:00.000Z", conflict: false });
-    const { rerender } = renderHook(({ value }) => useAutosave(value, save), {
-      initialProps: { value: "initial" },
-    });
-
-    rerender({ value: "edited" });
-    await act(async () => {
-      vi.advanceTimersByTime(800);
-    });
-
-    expect(toast.add).not.toHaveBeenCalledWith(
-      expect.objectContaining({ id: "resume-stale-write" }),
-    );
+    t.unmount();
+    expect(await settlePageSaves(["links", "skills"])).toBeNull();
   });
 });

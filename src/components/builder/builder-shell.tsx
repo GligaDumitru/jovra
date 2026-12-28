@@ -29,18 +29,26 @@ import {
 import {
   saveCustomSectionsAction,
   saveDocumentLanguageAction,
+  saveEducationAction,
+  saveEmploymentAction,
+  saveLanguagesAction,
   saveLayoutSettingsAction,
+  saveLinksAction,
+  savePersonalDetailsAction,
   saveSectionOrderAction,
+  saveSkillsAction,
   saveTextSettingsAction,
 } from "@/app/actions/resume";
 import { AiToolsFab } from "@/components/builder/ai-tools-fab";
 import { BuilderHeaderBar } from "@/components/builder/builder-header-bar";
 import { CollapsibleSection } from "@/components/builder/collapsible-section";
+import { ConflictAnnouncer } from "@/components/builder/conflict-announcer";
 import { CustomSectionEditor } from "@/components/builder/custom-section-editor";
 import { CustomizePanel } from "@/components/builder/customize-panel";
 import { EducationForm } from "@/components/builder/education-form";
 import { EmploymentForm } from "@/components/builder/employment-form";
 import { LanguagesForm } from "@/components/builder/languages-form";
+import { LeaveGuardDialog } from "@/components/builder/leave-guard-dialog";
 import { LinksForm } from "@/components/builder/links-form";
 import { loadDescriptionEditor } from "@/components/builder/load-description-editor";
 import { MobileSectionNav } from "@/components/builder/mobile-section-nav";
@@ -49,6 +57,7 @@ import { ReadyFieldset } from "@/components/builder/ready-fieldset";
 import { RecentlyDeletedPanel } from "@/components/builder/recently-deleted-panel";
 import { ResumePager } from "@/components/builder/resume-pager";
 import { ResumePreview } from "@/components/builder/resume-preview";
+import { SectionConflictBanner } from "@/components/builder/section-conflict-banner";
 import { ShareDialog } from "@/components/builder/share-dialog";
 import { SkillsForm } from "@/components/builder/skills-form";
 import { SortableBlock } from "@/components/builder/sortable-block";
@@ -60,10 +69,15 @@ import { useContainerScale } from "@/lib/pdf/use-container-scale";
 import type { BuilderLabels } from "@/lib/resume/builder-labels";
 import type { DocumentMessages } from "@/lib/resume/document-text";
 import { ResumeIdProvider } from "@/lib/resume/resume-id-context";
-import { ResumeUpdatedAtProvider } from "@/lib/resume/resume-updated-at-context";
+import {
+  CHECKED_SECTIONS,
+  type CheckedSection,
+  type SectionVersions,
+} from "@/lib/resume/section-versions";
 import { TEMPLATE_METADATA } from "@/lib/resume/template-metadata";
 import { useAutosave } from "@/lib/resume/use-autosave";
 import { useExportDownload } from "@/lib/resume/use-export-download";
+import { usePageSaves } from "@/lib/resume/use-page-saves";
 import { useSectionCollapse } from "@/lib/resume/use-section-collapse";
 import { cn } from "@/lib/utils";
 import type {
@@ -94,6 +108,16 @@ export function deriveSectionOrder(baseOrder: string[], customSections: CustomSe
   return [...withLanguages, ...missing];
 }
 
+// The checked sections in the order the page shows them, custom sections at
+// the first one (spec 0014): the first with an open conflict is the one a
+// blocked export names.
+export function pageSectionOrder(sectionOrder: string[]): CheckedSection[] {
+  const keys = sectionOrder.map((key) => (key.startsWith("custom:") ? "customSections" : key));
+  return [...new Set(["personalDetails", "links", ...keys, "customSections"])].filter(
+    (key): key is CheckedSection => (CHECKED_SECTIONS as readonly string[]).includes(key),
+  );
+}
+
 // One reorderable section: `title` heads its block, `name` labels it in
 // the move buttons and the mobile nav (a custom section's own title).
 type OrderedSection = {
@@ -101,6 +125,7 @@ type OrderedSection = {
   description?: string;
   name: string;
   form: ReactNode;
+  banner?: ReactNode;
 };
 
 type BuilderShellProps = {
@@ -130,9 +155,8 @@ type BuilderShellProps = {
   initialShareId: string | null;
   initialShareExpiresAt?: string | null;
   initialSharingEnabled: boolean;
-  // Stale-write detection — the resume's updatedAt at load time, compared
-  // server-side on every save. Null on a brand-new, never-saved draft.
-  initialUpdatedAt: string | null;
+  // The counters each section's first save starts from (spec 0014).
+  initialSectionVersions: SectionVersions;
   labels: BuilderLabels;
 };
 
@@ -171,7 +195,7 @@ function BuilderShellBody({
   // none, and the dialog renders accordingly.
   initialShareExpiresAt = null,
   initialSharingEnabled,
-  initialUpdatedAt,
+  initialSectionVersions,
 }: BuilderShellProps) {
   const [personalDetails, setPersonalDetails] = useState(initialPersonalDetails);
   const [links, setLinks] = useState(initialLinks);
@@ -281,24 +305,80 @@ function BuilderShellBody({
       ?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
-  useAutosave(sectionOrder, (value, expectedUpdatedAt) =>
-    saveSectionOrderAction(value, resumeId, expectedUpdatedAt),
+  // Every save of the page runs here, not in the forms (spec 0014): this
+  // body holds every section's value and stays mounted when a form does not.
+  //
+  // `loads` counts "load newer" per section and is part of its form's key,
+  // so React Hook Form and the editor start again from the new values.
+  const [loads, setLoads] = useState<Partial<Record<CheckedSection, number>>>({});
+  function checked<T>(section: CheckedSection, setValue: (value: T) => void) {
+    return {
+      section,
+      version: initialSectionVersions[section],
+      onLoad: (value: T) => {
+        setValue(value);
+        setLoads((current) => ({ ...current, [section]: (current[section] ?? 0) + 1 }));
+      },
+    };
+  }
+  const personalDetailsSave = useAutosave(
+    personalDetails,
+    (value, version) => savePersonalDetailsAction(value, resumeId, version),
+    checked("personalDetails", setPersonalDetails),
   );
-  useAutosave(customSections, (value, expectedUpdatedAt) =>
-    saveCustomSectionsAction(value, resumeId, expectedUpdatedAt),
+  const linksSave = useAutosave(
+    links,
+    (value, version) => saveLinksAction(value, resumeId, version),
+    checked("links", setLinks),
   );
+  const employmentSave = useAutosave(
+    employment,
+    (value, version) => saveEmploymentAction(value, resumeId, version),
+    checked("employment", setEmployment),
+  );
+  const educationSave = useAutosave(
+    education,
+    (value, version) => saveEducationAction(value, resumeId, version),
+    checked("education", setEducation),
+  );
+  const skillsSave = useAutosave(
+    skills,
+    (value, version) => saveSkillsAction(value, resumeId, version),
+    checked("skills", setSkills),
+  );
+  const languagesSave = useAutosave(
+    languages,
+    (value, version) => saveLanguagesAction(value, resumeId, version),
+    checked("languages", setLanguages),
+  );
+  const customSectionsSave = useAutosave(
+    customSections,
+    (value, version) => saveCustomSectionsAction(value, resumeId, version),
+    checked("customSections", setCustomSections),
+  );
+  const { conflicts, settleSaves } = usePageSaves(
+    {
+      personalDetails: personalDetailsSave,
+      links: linksSave,
+      employment: employmentSave,
+      education: educationSave,
+      skills: skillsSave,
+      languages: languagesSave,
+      customSections: customSectionsSave,
+    },
+    pageSectionOrder(sectionOrder),
+  );
+
+  // `baseOrder`, not the derived `sectionOrder`: it changes only when the
+  // person moves, adds or removes a section, so loading another tab's
+  // custom sections never saves an order over the one stored with them.
+  useAutosave(baseOrder, (value) => saveSectionOrderAction(value, resumeId));
   // Debounced, unlike accentColor/templateId's direct per-click save —
   // textSettings has a continuous line-height slider that would otherwise
   // fire a save per pixel of drag.
-  useAutosave(textSettings, (value, expectedUpdatedAt) =>
-    saveTextSettingsAction(value, resumeId, expectedUpdatedAt),
-  );
-  useAutosave(layoutSettings, (value, expectedUpdatedAt) =>
-    saveLayoutSettingsAction(value, resumeId, expectedUpdatedAt),
-  );
-  useAutosave(documentLanguage, (value, expectedUpdatedAt) =>
-    saveDocumentLanguageAction(value, resumeId, expectedUpdatedAt),
-  );
+  useAutosave(textSettings, (value) => saveTextSettingsAction(value, resumeId));
+  useAutosave(layoutSettings, (value) => saveLayoutSettingsAction(value, resumeId));
+  useAutosave(documentLanguage, (value) => saveDocumentLanguageAction(value, resumeId));
 
   // KeyboardSensor gives section reordering a non-drag path — Tab to the
   // drag handle, Space to pick up, arrow keys to move, Space again to drop.
@@ -334,12 +414,19 @@ function BuilderShellBody({
     setCustomSections((current) => current.map((section) => (section.id === id ? value : section)));
   }, []);
 
+  const sectionOrderRef = useRef(sectionOrder);
+  useEffect(() => {
+    sectionOrderRef.current = sectionOrder;
+  }, [sectionOrder]);
   const removeCustomSection = useCallback((id: string) => {
     setCustomSections((current) => current.filter((section) => section.id !== id));
+    setBaseOrder(sectionOrderRef.current.filter((key) => key !== `custom:${id}`));
   }, []);
 
   function addCustomSection() {
-    setCustomSections((current) => [...current, { id: crypto.randomUUID(), title: "", items: [] }]);
+    const id = crypto.randomUUID();
+    setCustomSections((current) => [...current, { id, title: "", items: [] }]);
+    setBaseOrder([...sectionOrder, `custom:${id}`]);
   }
 
   // One table for every reorderable section, so they render through a
@@ -352,8 +439,10 @@ function BuilderShellBody({
       title: labels.experienceTitle,
       description: labels.experienceDescription,
       name: labels.experienceTitle,
+      banner: <SectionConflictBanner controls={employmentSave} className="mb-4" />,
       form: (
         <EmploymentForm
+          key={loads.employment}
           editorLoadFailedLabel={labels.editorLoadFailed}
           validationLabels={labels.validation}
           defaultValues={employment}
@@ -366,8 +455,10 @@ function BuilderShellBody({
       title: labels.educationTitle,
       description: labels.educationDescription,
       name: labels.educationTitle,
+      banner: <SectionConflictBanner controls={educationSave} className="mb-4" />,
       form: (
         <EducationForm
+          key={loads.education}
           editorLoadFailedLabel={labels.editorLoadFailed}
           validationLabels={labels.validation}
           defaultValues={education}
@@ -379,8 +470,10 @@ function BuilderShellBody({
       title: labels.skillsTitle,
       description: labels.skillsDescription,
       name: labels.skillsTitle,
+      banner: <SectionConflictBanner controls={skillsSave} className="mb-4" />,
       form: (
         <SkillsForm
+          key={loads.skills}
           defaultValues={skills}
           showLevel={skillsShowLevel}
           onShowLevelChange={setSkillsShowLevel}
@@ -392,8 +485,10 @@ function BuilderShellBody({
       title: labels.languagesTitle,
       description: labels.languagesDescription,
       name: labels.languagesTitle,
+      banner: <SectionConflictBanner controls={languagesSave} className="mb-4" />,
       form: (
         <LanguagesForm
+          key={loads.languages}
           defaultValues={languages}
           showLevel={languagesShowLevel}
           onShowLevelChange={setLanguagesShowLevel}
@@ -402,6 +497,8 @@ function BuilderShellBody({
       ),
     },
   };
+
+  const firstCustomKey = sectionOrder.find((key) => key.startsWith("custom:"));
 
   function orderedSection(key: string): OrderedSection | null {
     if (Object.hasOwn(builtInSections, key)) {
@@ -415,8 +512,13 @@ function BuilderShellBody({
     return {
       title: labels.customSectionTitle,
       name: section.title || labels.customSectionTitle,
+      // One check covers the whole list, so one banner, on the first.
+      banner: key === firstCustomKey && (
+        <SectionConflictBanner controls={customSectionsSave} className="mb-4" />
+      ),
       form: (
         <CustomSectionEditor
+          key={loads.customSections}
           editorLoadFailedLabel={labels.editorLoadFailed}
           value={section}
           onValuesChange={updateCustomSection}
@@ -439,7 +541,10 @@ function BuilderShellBody({
   const exportDocxHref = resumeId
     ? `/api/resumes/export-docx?resumeId=${resumeId}`
     : "/api/resumes/export-docx";
-  const { pending: exportPending, exportFile } = useExportDownload(labels.exportMessages);
+  const { pending: exportPending, exportFile } = useExportDownload(
+    labels.exportMessages,
+    settleSaves,
+  );
   // Real physical page width, not an arbitrary panel size — must match the
   // exported PDF exactly, or the paginated preview's page count drifts
   // from the real export's (text wrapping is width-dependent).
@@ -458,216 +563,225 @@ function BuilderShellBody({
 
   return (
     <ResumeIdProvider resumeId={resumeId}>
-      <ResumeUpdatedAtProvider initialUpdatedAt={initialUpdatedAt}>
-        {/* Locked until startup so a click or keystroke is never lost
+      <ConflictAnnouncer conflicts={conflicts} />
+      <LeaveGuardDialog active={conflicts.length > 0} />
+      {/* Locked until startup so a click or keystroke is never lost
         (spec 0012, AC-6); same for the left column below. */}
-        <ReadyFieldset>
-          <BuilderHeaderBar
-            labels={labels}
-            initialName={initialName}
-            allCollapsed={collapse.allCollapsed}
-            onToggleAllCollapsed={collapse.toggleAll}
-          />
-        </ReadyFieldset>
-        {/* Locks the row to the viewport space below SiteHeader +
+      <ReadyFieldset>
+        <BuilderHeaderBar
+          labels={labels}
+          initialName={initialName}
+          allCollapsed={collapse.allCollapsed}
+          onToggleAllCollapsed={collapse.toggleAll}
+        />
+      </ReadyFieldset>
+      {/* Locks the row to the viewport space below SiteHeader +
         BuilderHeaderBar (7.5rem) so the page itself never scrolls — each
         column scrolls independently instead. lg:flex-none is load-bearing:
         flex-1's flex-basis:0% would otherwise override the explicit
         height, letting the row grow to fit content again. */}
-        <main className="flex flex-1 flex-col gap-8 px-6 py-8 lg:h-[calc(100dvh_-_7.5rem)] lg:flex-none lg:flex-row lg:gap-12 lg:overflow-hidden">
-          {/* min-w-0 resets flex's default min-width:auto so unbroken-enough
+      <main className="flex flex-1 flex-col gap-8 px-6 py-8 lg:h-[calc(100dvh_-_7.5rem)] lg:flex-none lg:flex-row lg:gap-12 lg:overflow-hidden">
+        {/* min-w-0 resets flex's default min-width:auto so unbroken-enough
           content doesn't blow the row out instead of wrapping. lg:min-h-0
           is the same fix vertically — without it, lg:overflow-y-auto below
           never actually kicks in. */}
-          <div
-            className={cn(
-              "min-w-0 flex-1 flex-col gap-(--rhythm-lg) lg:flex lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pr-2",
-              activeTab === "preview" ? "hidden" : "flex",
+        <div
+          className={cn(
+            "min-w-0 flex-1 flex-col gap-(--rhythm-lg) lg:flex lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pr-2",
+            activeTab === "preview" ? "hidden" : "flex",
+          )}
+        >
+          <ReadyFieldset className="flex flex-col gap-(--rhythm-lg)">
+            {activeTab === "edit" && (
+              <MobileSectionNav
+                label={labels.jumpToSection}
+                sections={mobileNavSections}
+                onSelect={jumpToSection}
+              />
             )}
-          >
-            <ReadyFieldset className="flex flex-col gap-(--rhythm-lg)">
-              {activeTab === "edit" && (
-                <MobileSectionNav
-                  label={labels.jumpToSection}
-                  sections={mobileNavSections}
-                  onSelect={jumpToSection}
-                />
-              )}
-              {activeTab === "customize" && (
-                <CustomizePanel
-                  templateId={templateId}
-                  onTemplateChange={setTemplateId}
-                  accentColor={accentColor}
-                  onAccentColorChange={setAccentColor}
-                  textSettings={textSettings}
-                  onTextSettingsChange={setTextSettings}
-                  documentLanguage={documentLanguage}
-                  onDocumentLanguageChange={setDocumentLanguage}
-                  layoutSettings={layoutSettings}
-                  onLayoutSettingsChange={setLayoutSettings}
-                />
-              )}
-              {activeTab === "edit" && (
-                <>
-                  <div id="section-personal-details">
-                    <CollapsibleSection
-                      title={labels.personalDetailsTitle}
-                      description={labels.personalDetailsDescription}
-                      collapsed={collapse.isCollapsed("personal-details")}
-                      onToggleCollapsed={() => collapse.toggle("personal-details")}
-                    >
-                      <PersonalDetailsForm
-                        defaultValues={personalDetails}
-                        onValuesChange={setPersonalDetails}
-                        uploadLabels={labels.upload}
-                        validationLabels={labels.validation}
-                      />
-                    </CollapsibleSection>
-                  </div>
-                  <div id="section-links">
-                    <CollapsibleSection
-                      title={labels.linksTitle}
-                      description={labels.linksDescription}
-                      collapsed={collapse.isCollapsed("links")}
-                      onToggleCollapsed={() => collapse.toggle("links")}
-                    >
-                      <LinksForm defaultValues={links} onValuesChange={setLinks} />
-                    </CollapsibleSection>
-                  </div>
-
-                  <DndContext
-                    id="builder-section-order"
-                    sensors={sensors}
-                    collisionDetection={closestCenter}
-                    onDragEnd={handleDragEnd}
+            {activeTab === "customize" && (
+              <CustomizePanel
+                templateId={templateId}
+                onTemplateChange={setTemplateId}
+                accentColor={accentColor}
+                onAccentColorChange={setAccentColor}
+                textSettings={textSettings}
+                onTextSettingsChange={setTextSettings}
+                documentLanguage={documentLanguage}
+                onDocumentLanguageChange={setDocumentLanguage}
+                layoutSettings={layoutSettings}
+                onLayoutSettingsChange={setLayoutSettings}
+              />
+            )}
+            {activeTab === "edit" && (
+              <>
+                <div id="section-personal-details">
+                  <SectionConflictBanner controls={personalDetailsSave} className="mb-4" />
+                  <CollapsibleSection
+                    title={labels.personalDetailsTitle}
+                    description={labels.personalDetailsDescription}
+                    collapsed={collapse.isCollapsed("personal-details")}
+                    onToggleCollapsed={() => collapse.toggle("personal-details")}
                   >
-                    <SortableContext items={sectionOrder} strategy={verticalListSortingStrategy}>
-                      <div className="flex flex-col gap-(--rhythm-lg)">
-                        {sectionOrder.map((key, index) => {
-                          const section = orderedSection(key);
-                          if (!section) {
-                            return null;
-                          }
-                          return (
-                            <SortableBlock
-                              key={key}
-                              id={key}
-                              scrollAnchorId={`section-${key}`}
-                              title={section.title}
-                              description={section.description}
-                              collapsed={collapse.isCollapsed(key)}
-                              onToggleCollapsed={() => collapse.toggle(key)}
-                              onMoveUp={() => reorderSection(key, index - 1)}
-                              onMoveDown={() => reorderSection(key, index + 1)}
-                              canMoveUp={index > 0}
-                              canMoveDown={index < sectionOrder.length - 1}
-                              moveUpLabel={`Move ${section.name} section up`}
-                              moveDownLabel={`Move ${section.name} section down`}
-                            >
-                              {section.form}
-                            </SortableBlock>
-                          );
-                        })}
-                      </div>
-                    </SortableContext>
-                  </DndContext>
+                    <PersonalDetailsForm
+                      key={loads.personalDetails}
+                      defaultValues={personalDetails}
+                      onValuesChange={setPersonalDetails}
+                      uploadLabels={labels.upload}
+                      validationLabels={labels.validation}
+                    />
+                  </CollapsibleSection>
+                </div>
+                <div id="section-links">
+                  <SectionConflictBanner controls={linksSave} className="mb-4" />
+                  <CollapsibleSection
+                    title={labels.linksTitle}
+                    description={labels.linksDescription}
+                    collapsed={collapse.isCollapsed("links")}
+                    onToggleCollapsed={() => collapse.toggle("links")}
+                  >
+                    <LinksForm key={loads.links} defaultValues={links} onValuesChange={setLinks} />
+                  </CollapsibleSection>
+                </div>
 
+                <DndContext
+                  id="builder-section-order"
+                  sensors={sensors}
+                  collisionDetection={closestCenter}
+                  onDragEnd={handleDragEnd}
+                >
+                  <SortableContext items={sectionOrder} strategy={verticalListSortingStrategy}>
+                    <div className="flex flex-col gap-(--rhythm-lg)">
+                      {sectionOrder.map((key, index) => {
+                        const section = orderedSection(key);
+                        if (!section) {
+                          return null;
+                        }
+                        return (
+                          <SortableBlock
+                            key={key}
+                            id={key}
+                            scrollAnchorId={`section-${key}`}
+                            banner={section.banner}
+                            title={section.title}
+                            description={section.description}
+                            collapsed={collapse.isCollapsed(key)}
+                            onToggleCollapsed={() => collapse.toggle(key)}
+                            onMoveUp={() => reorderSection(key, index - 1)}
+                            onMoveDown={() => reorderSection(key, index + 1)}
+                            canMoveUp={index > 0}
+                            canMoveDown={index < sectionOrder.length - 1}
+                            moveUpLabel={`Move ${section.name} section up`}
+                            moveDownLabel={`Move ${section.name} section down`}
+                          >
+                            {section.form}
+                          </SortableBlock>
+                        );
+                      })}
+                    </div>
+                  </SortableContext>
+                </DndContext>
+
+                <div className="flex flex-col">
+                  {!firstCustomKey && (
+                    <SectionConflictBanner controls={customSectionsSave} className="mb-4" />
+                  )}
                   <Button type="button" variant="outline" onClick={addCustomSection}>
                     {labels.addCustomSection}
                   </Button>
-                  <RecentlyDeletedPanel />
-                </>
-              )}
-            </ReadyFieldset>
-          </div>
+                </div>
+                <RecentlyDeletedPanel beforeRestore={settleSaves} />
+              </>
+            )}
+          </ReadyFieldset>
+        </div>
 
-          {/* sticky positioning only holds until this column's shared-row
+        {/* sticky positioning only holds until this column's shared-row
           container scrolls past it — once the left column's content makes
           the row taller, sticky lets go. This overflow-y-auto region
           doesn't have that failure mode. */}
-          <div className="min-w-0 flex-1 lg:block lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pl-2">
-            {/* Not tab-gated, unlike the canvas below — Share/Export must
+        <div className="min-w-0 flex-1 lg:block lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pl-2">
+          {/* Not tab-gated, unlike the canvas below — Share/Export must
             stay reachable from Edit too, not just Preview. flex-col below
             lg since a three-button row crowds at phone widths. */}
-            <div className="mb-4 flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between lg:gap-4">
-              <ShareDialog
-                labels={labels}
-                initialShareId={initialShareId}
-                initialShareExpiresAt={initialShareExpiresAt}
-                initialSharingEnabled={initialSharingEnabled}
-              />
-              <div className="flex gap-2">
+          <div className="mb-4 flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between lg:gap-4">
+            <ShareDialog
+              labels={labels}
+              initialShareId={initialShareId}
+              initialShareExpiresAt={initialShareExpiresAt}
+              initialSharingEnabled={initialSharingEnabled}
+            />
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={exportPending === "pdf"}
+                onClick={() => exportFile("pdf", exportHref, "resume")}
+              >
+                {exportPending === "pdf" ? labels.exportingPdf : labels.exportPdf}
+              </Button>
+              {/* DOCX export is per-template — only shown once the
+                template has earned supportsDocxExport, rather than
+                linking to a route that would 404. */}
+              {TEMPLATE_METADATA[templateId].supportsDocxExport && (
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  disabled={exportPending === "pdf"}
-                  onClick={() => exportFile("pdf", exportHref, "resume")}
+                  disabled={exportPending === "docx"}
+                  onClick={() => exportFile("docx", exportDocxHref, "docx")}
                 >
-                  {exportPending === "pdf" ? labels.exportingPdf : labels.exportPdf}
+                  {exportPending === "docx" ? labels.exportingDocx : labels.exportDocx}
                 </Button>
-                {/* DOCX export is per-template — only shown once the
-                template has earned supportsDocxExport, rather than
-                linking to a route that would 404. */}
-                {TEMPLATE_METADATA[templateId].supportsDocxExport && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={exportPending === "docx"}
-                    onClick={() => exportFile("docx", exportDocxHref, "docx")}
-                  >
-                    {exportPending === "docx" ? labels.exportingDocx : labels.exportDocx}
-                  </Button>
-                )}
-              </div>
+              )}
             </div>
-            {/* The page itself gets .elev-paper's shadow rather than the
+          </div>
+          {/* The page itself gets .elev-paper's shadow rather than the
             generic elev-1/2 scale. Tab-gated below `lg` (hidden unless
             Preview is active). */}
+          <div
+            className={cn(
+              "rounded-canvas bg-canvas p-4 lg:block",
+              activeTab === "preview" ? "block" : "hidden",
+            )}
+          >
             <div
-              className={cn(
-                "rounded-canvas bg-canvas p-4 lg:block",
-                activeTab === "preview" ? "block" : "hidden",
-              )}
+              ref={previewContainerRef}
+              className="elev-paper relative mx-auto overflow-hidden rounded-md bg-card text-card-foreground"
+              style={{ maxWidth: previewMaxWidth, height: previewScaledHeight ?? undefined }}
             >
-              <div
-                ref={previewContainerRef}
-                className="elev-paper relative mx-auto overflow-hidden rounded-md bg-card text-card-foreground"
-                style={{ maxWidth: previewMaxWidth, height: previewScaledHeight ?? undefined }}
-              >
-                {/* Always rendered at the true physical width regardless of
+              {/* Always rendered at the true physical width regardless of
                 the container's own (possibly narrower) width — previewScale
                 shrinks it visually via a CSS transform, which doesn't touch
                 layout-box measurements, so pagination math still sees the
                 correct physical dimensions. */}
-                <div
-                  ref={previewContentRef}
-                  style={{
-                    width: previewMaxWidth,
-                    transform: previewScale !== 1 ? `scale(${previewScale})` : undefined,
-                    transformOrigin: "top left",
-                  }}
-                >
-                  <ResumePreview
-                    {...deferredPreviewContent}
-                    pageFormat={layoutSettings.pageFormat ?? "a4"}
-                    paginated
-                    onPageChange={setPagerInfo}
-                    batchMeasure
-                  />
-                  <ResumePager
-                    page={pagerInfo?.page ?? 0}
-                    totalPages={pagerInfo?.totalPages ?? 1}
-                    onNavigate={(page) => pagerInfo?.goToPage(page)}
-                  />
-                </div>
+              <div
+                ref={previewContentRef}
+                style={{
+                  width: previewMaxWidth,
+                  transform: previewScale !== 1 ? `scale(${previewScale})` : undefined,
+                  transformOrigin: "top left",
+                }}
+              >
+                <ResumePreview
+                  {...deferredPreviewContent}
+                  pageFormat={layoutSettings.pageFormat ?? "a4"}
+                  paginated
+                  onPageChange={setPagerInfo}
+                  batchMeasure
+                />
+                <ResumePager
+                  page={pagerInfo?.page ?? 0}
+                  totalPages={pagerInfo?.totalPages ?? 1}
+                  onNavigate={(page) => pagerInfo?.goToPage(page)}
+                />
               </div>
             </div>
           </div>
-          <AiToolsFab />
-        </main>
-      </ResumeUpdatedAtProvider>
+        </div>
+        <AiToolsFab />
+      </main>
     </ResumeIdProvider>
   );
 }

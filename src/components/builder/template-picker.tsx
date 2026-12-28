@@ -7,7 +7,6 @@ import { ResumePreview } from "@/components/builder/resume-preview";
 import { Button } from "@/components/ui/button";
 import { useSampleDocumentText, useUiText } from "@/lib/i18n/ui-text-context";
 import { useResumeId } from "@/lib/resume/resume-id-context";
-import { applyUpdatedAt, useResumeUpdatedAtRef } from "@/lib/resume/resume-updated-at-context";
 import {
   TEMPLATE_FILTERS,
   TEMPLATE_METADATA,
@@ -78,15 +77,10 @@ export function TemplatePicker({
   const [filter, setFilter] = useState<TemplateFilter>("all");
   const visibleTemplates = TEMPLATE_IDS.filter((id) => matchesFilter(id, filter));
   const resumeId = useResumeId();
-  // Direct per-click saves (this component's own top comment) bypass
-  // useAutosave entirely, so they update the shared stale-write ref
-  // themselves — see resume-updated-at-context.tsx.
-  const updatedAtRef = useResumeUpdatedAtRef();
 
   async function selectAccentColor(color: string | null) {
     onAccentColorChange(color);
-    const result = await saveAccentColorAction(color, resumeId);
-    applyUpdatedAt(updatedAtRef, result?.updatedAt);
+    await saveAccentColorAction(color, resumeId);
   }
 
   return (
@@ -166,8 +160,7 @@ export function TemplatePicker({
                   type="button"
                   onClick={async () => {
                     onValueChange(id);
-                    const result = await saveTemplateAction(id, resumeId);
-                    applyUpdatedAt(updatedAtRef, result?.updatedAt);
+                    await saveTemplateAction(id, resumeId);
                   }}
                   className={cn(
                     "flex cursor-pointer flex-col gap-2 rounded-lg border-2 p-2 text-left transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",

@@ -532,11 +532,15 @@ test("layout settings (date format, margins) persist and affect the live preview
   await page.getByLabel("Date format").click();
   await page.getByRole("option", { name: "Mar 2022" }).click();
 
+  // The layout save itself: the job typed above is saved on this page too
+  // (spec 0014, AC-7), and its response must not stand in for this one.
+  const saved = page.waitForResponse(
+    (response) =>
+      response.status() === 200 &&
+      /"marginTopBottom":1\b/.test(response.request().postData() ?? ""),
+  );
   await page.getByLabel("Top & bottom").fill("1");
 
-  const saved = page.waitForResponse(
-    (response) => response.request().method() === "POST" && response.status() === 200,
-  );
   await page.getByLabel("Top & bottom").blur();
   await saved;
 
@@ -599,8 +603,11 @@ test("collapsing an employment entry doesn't lose in-progress typing", async ({ 
   // not a stale mount-time snapshot) — this same button is both the
   // collapse toggle and, once collapsed, the proof the value landed.
   const entryToggle = page.getByRole("button", { name: /Collapse Entry Survives/ });
+  // Counted, not "none left": this account may hold other tests' entries.
+  const titles = page.getByLabel("Title");
+  const expanded = await titles.count();
   await entryToggle.click();
-  await expect(page.getByLabel("Title").last()).toBeHidden();
+  await expect(titles).toHaveCount(expanded - 1);
   await expect(entryToggle).toBeVisible();
 
   await entryToggle.click();

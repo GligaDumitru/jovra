@@ -10,6 +10,7 @@ import { getExportMessages } from "@/lib/i18n/export-messages";
 import { getUiText } from "@/lib/i18n/ui-text";
 import { UiTextProvider } from "@/lib/i18n/ui-text-context";
 import { getDocumentText } from "@/lib/resume/document-messages";
+import { resolveSectionVersions } from "@/lib/resume/section-versions";
 import { getBuilderResume, resolveLinks, resolvePersonalDetails } from "@/lib/resume/service";
 import { defaultCoverLetter } from "@/lib/validations/resume";
 
@@ -54,7 +55,7 @@ async function CoverLetterData({ params }: { params: Promise<{ resumeId: string 
           links={resolveLinks(resume)}
           exportMessages={exportMessages}
           documentText={documentText}
-          initialUpdatedAt={resume.updatedAt ? resume.updatedAt.toISOString() : null}
+          initialSectionVersions={resolveSectionVersions(resume.sectionVersions)}
         />
       </UiTextProvider>
     </>

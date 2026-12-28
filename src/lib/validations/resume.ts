@@ -25,6 +25,10 @@ export const HTML_FIELD_MAX = 20_000;
 
 const HTML_FIELD_KEYS = ["description", "body"] as const;
 
+export function isHtmlFieldKey(key: string): boolean {
+  return (HTML_FIELD_KEYS as readonly string[]).includes(key);
+}
+
 // The first stored HTML field in a parsed save payload (a section list, a
 // single entry, a custom section list or a cover letter) that is longer
 // than HTML_FIELD_MAX, as a path like `2.description` or

@@ -457,9 +457,36 @@
     "autosave": {
       "saving": "GUARDANDO…",
       "failed": "NO SE PUDO GUARDAR",
-      "saved": "GUARDADO",
-      "conflictTitle": "ACTUALIZADO EN OTRO LUGAR",
-      "conflictDescription": "Este currículum cambió en otra pestaña o dispositivo. Actualiza la página para ver la última versión."
+      "saved": "GUARDADO"
+    },
+    "conflict": {
+      "sections": {
+        "personalDetails": "Datos personales",
+        "links": "Enlaces",
+        "employment": "Experiencia",
+        "education": "Educación",
+        "skills": "Habilidades",
+        "languages": "Idiomas",
+        "customSections": "Secciones personalizadas",
+        "coverLetter": "Carta de presentación"
+      },
+      "bannerTitle": "Cambió en otra pestaña o dispositivo",
+      "bannerDescription": "Tus últimos cambios aquí no están guardados. Carga la versión más reciente o conserva la tuya y reemplázala.",
+      "bannerChangedAgain": "Volvió a cambiar antes de que se pudiera guardar tu versión. Carga la versión más reciente o conserva la tuya y reemplázala.",
+      "loadNewer": "Cargar la versión más reciente",
+      "keepMine": "Conservar mi versión",
+      "toastTitle": "NO GUARDADO: {section}",
+      "toastDescription": "Esta sección cambió en otra pestaña o dispositivo. Elige qué versión conservar.",
+      "announcement": "{section}: no se guardó porque cambió en otra pestaña o dispositivo. Elige en esa sección qué versión conservar.",
+      "announcementAgain": "{section}: sigue sin guardarse porque volvió a cambiar. Elige en esa sección qué versión conservar.",
+      "blockedTitle": "ELIGE PRIMERO UNA VERSIÓN",
+      "blockedDescription": "{section}: elige qué versión conservar y vuelve a intentarlo.",
+      "leaveTitle": "¿Salir sin elegir una versión?",
+      "leaveDescription": "Algunos de tus últimos cambios no están guardados. Si sales ahora, podrías perderlos.",
+      "stay": "Quedarme",
+      "leave": "Salir",
+      "refused": "Esta sección cambió en otra pestaña o dispositivo, así que no se guardó.",
+      "outdatedTab": "Esta pestaña está desactualizada. Copia el texto que necesites y vuelve a cargar la página."
     }
   },
   "ShareDialog": {

@@ -4,8 +4,8 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/app/actions/resume", () => ({
-  saveAccentColorAction: vi.fn().mockResolvedValue({ updatedAt: "2024-01-01T00:00:00.000Z" }),
-  saveTemplateAction: vi.fn().mockResolvedValue({ updatedAt: "2024-01-01T00:00:00.000Z" }),
+  saveAccentColorAction: vi.fn().mockResolvedValue({}),
+  saveTemplateAction: vi.fn().mockResolvedValue({}),
 }));
 vi.mock("@/components/builder/resume-preview", () => ({
   ResumePreview: ({ templateId }: { templateId: string }) => <div>preview-{templateId}</div>,
@@ -16,8 +16,8 @@ import { TemplatePicker } from "@/components/builder/template-picker";
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(saveAccentColorAction).mockResolvedValue({ updatedAt: "2024-01-01T00:00:00.000Z" });
-  vi.mocked(saveTemplateAction).mockResolvedValue({ updatedAt: "2024-01-01T00:00:00.000Z" });
+  vi.mocked(saveAccentColorAction).mockResolvedValue({});
+  vi.mocked(saveTemplateAction).mockResolvedValue({});
 });
 
 function renderPicker(overrides: Partial<React.ComponentProps<typeof TemplatePicker>> = {}) {

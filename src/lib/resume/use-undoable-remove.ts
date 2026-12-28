@@ -38,6 +38,18 @@ export function useUndoableRemove<T extends { id: string }>(
     onExpireRef.current = onExpire;
   });
 
+  // A form that goes away (collapsed, reloaded with newer content, page
+  // hidden) takes its open undo windows with it: the entry stays, and
+  // nothing is recorded as deleted (spec 0014, AC-4).
+  useEffect(() => {
+    const open = timers.current;
+    return () => {
+      open.forEach((timer) => clearTimeout(timer));
+      open.clear();
+      setPendingIds(new Set());
+    };
+  }, []);
+
   function requestRemove(id: string) {
     setPendingIds((current) => new Set(current).add(id));
     const timer = setTimeout(() => {

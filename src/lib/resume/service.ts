@@ -27,23 +27,18 @@ import {
 import type { ImportedResume } from "@/lib/validations/ai";
 import { objectIdSchema } from "@/lib/validations/ids";
 import {
+  defaultCoverLetter,
   defaultLayoutSettings,
   defaultPersonalDetails,
   defaultSectionOrder,
   defaultTextSettings,
   safeLinkUrl,
   SECTION_CAPS,
-  type CoverLetterInput,
-  type CustomSectionInput,
   type DeletedEntrySection,
-  type EducationEntryInput,
-  type EmploymentEntryInput,
-  type LanguageEntryInput,
   type LayoutSettingsInput,
   type LinkEntryInput,
   type PersonalDetailsInput,
   type PhotoInput,
-  type SkillEntryInput,
   type TemplateId,
   type TextSettingsInput,
 } from "@/lib/validations/resume";
@@ -57,6 +52,12 @@ import { normalizeDocumentLanguage, type DocumentMessages } from "./document-tex
 
 import { ANON_DRAFT_COOKIE } from "./anon-cookie";
 import { clampImportedResume } from "./import-caps";
+import {
+  resolveSectionVersions,
+  type CheckedSection,
+  type SectionConflict,
+  type SectionContent,
+} from "./section-versions";
 
 const IMPORT_CLAMP_LOGGED_PATHS = 20;
 
@@ -105,6 +106,9 @@ function findOwnedResumeId(filter: NonNullable<ReturnType<typeof resumeFilter>>)
 // sibling save had just created, or the write threw, the unit goes back.
 // Saves into an existing draft never touch the bucket.
 //
+// It never carries a checked section's content (spec 0014): that race could
+// write it into the sibling's draft without its version check.
+//
 // A draft this write creates gets its `documentLanguage` (the caller's UI
 // locale) and the default name in it (spec 0013, AC-5), unless the update
 // itself sets that field: Mongo refuses one path in both $set and
@@ -112,32 +116,21 @@ function findOwnedResumeId(filter: NonNullable<ReturnType<typeof resumeFilter>>)
 async function upsertAnonDraft(
   anonId: string,
   isNew: boolean,
-  update: { $set: Record<string, unknown> },
+  update: { $set: SettingsUpdate | { "personalDetails.photo": PhotoInput } },
   documentLanguage: Locale,
-  options: { runValidators?: boolean; context?: "query"; select?: string } = {},
 ) {
   if (isNew && !(await consumeRateLimitForIp("anon-draft")).allowed) {
     throw new RateLimitedError("anon-draft");
   }
   try {
-    const { select, ...writeOptions } = options;
     const onInsert = Object.fromEntries(
       Object.entries(await newRowFields(documentLanguage)).filter(([key]) => !(key in update.$set)),
     );
-    const query = ResumeModel.findOneAndUpdate(
+    const result = await ResumeModel.findOneAndUpdate(
       { anonId },
       { ...update, $setOnInsert: onInsert },
-      {
-        ...writeOptions,
-        upsert: true,
-        new: true,
-        includeResultMetadata: true,
-      },
-    );
-    if (select) {
-      query.select(select);
-    }
-    const result = await query.lean();
+      { upsert: true, new: true, includeResultMetadata: true },
+    ).lean();
     if (isNew && result.lastErrorObject?.updatedExisting) {
       await refundRateLimitForIp("anon-draft");
     }
@@ -369,15 +362,14 @@ type PersonalDetailsFieldUpdate = {
   "personalDetails.website"?: string;
 };
 
-export type ResumeSectionUpdate = PersonalDetailsFieldUpdate & {
+// The content of one checked section (spec 0014), saved only together with
+// the version it started from.
+export type SectionContentUpdate = PersonalDetailsFieldUpdate &
+  Partial<Omit<SectionContent, "personalDetails">>;
+
+// Everything else a save action writes: the last change wins.
+export type SettingsUpdate = {
   name?: string;
-  personalDetails?: PersonalDetailsInput;
-  links?: LinkEntryInput[];
-  employment?: EmploymentEntryInput[];
-  education?: EducationEntryInput[];
-  skills?: SkillEntryInput[];
-  languages?: LanguageEntryInput[];
-  customSections?: CustomSectionInput[];
   sectionOrder?: string[];
   templateId?: TemplateId;
   accentColor?: string | null;
@@ -386,28 +378,48 @@ export type ResumeSectionUpdate = PersonalDetailsFieldUpdate & {
   textSettings?: TextSettingsInput;
   documentLanguage?: Locale;
   layoutSettings?: LayoutSettingsInput;
-  coverLetter?: CoverLetterInput;
 };
 
+export type VersionCheck = { section: CheckedSection; expectedVersion: number };
+
+export type SettingsSaved = { status: "saved" };
+export type SectionSaved =
+  | { status: "saved"; version: number }
+  | ({ status: "conflict" } & SectionConflict<SectionContent[CheckedSection]>);
+
 // Returns null when there is no resume the caller may write to (see
-// resumeFilter). Upsert only for an anon caller, whose draft has no
-// document until something is saved into it; whether a resumeId was sent
+// resumeFilter). Only an anon caller can create one, since their draft has
+// no document until something is saved into it; whether a resumeId was sent
 // plays no part. Creating that draft can be refused by the anon draft
 // limit, which throws RateLimitedError (see upsertAnonDraft). A signed in
 // write never creates a document, so a stale or foreign id fails loudly
 // instead of creating one at a caller-supplied id.
-// `expectedUpdatedAt` backs stale-write detection across two tabs
-// editing the same document — advisory only: the write always proceeds
-// whatever the old updatedAt says, it just warns the caller their view was
-// stale.
-export async function saveResumeSection(
-  input: ResumeSectionUpdate,
+//
+// A checked save (spec 0014) carries `check`: the write matches only while
+// the section's counter still equals `expectedVersion`, and moves it by one
+// in the same operation, so of two saves from one version exactly one lands.
+// A refusal changes nothing and returns what is stored. The counter never
+// decides who may write: the owner filter does, on the write and on the
+// read after a refusal.
+export function saveResumeSection(
+  input: SettingsUpdate,
   resumeId: string | undefined,
-  expectedUpdatedAt: string | undefined,
+  documentLanguage: Locale,
+): Promise<SettingsSaved | null>;
+export function saveResumeSection(
+  input: SectionContentUpdate,
+  resumeId: string | undefined,
+  documentLanguage: Locale,
+  check: VersionCheck,
+): Promise<SectionSaved | null>;
+export async function saveResumeSection(
+  input: SettingsUpdate | SectionContentUpdate,
+  resumeId: string | undefined,
   // The caller's UI locale, used only when this save creates an anon
   // draft (spec 0013, AC-5). The service never reads the cookie itself.
   documentLanguage: Locale,
-): Promise<{ updatedAt: Date; conflict: boolean } | null> {
+  check?: VersionCheck,
+): Promise<SettingsSaved | SectionSaved | null> {
   const { userId, anonId } = await resolveIdentity();
   await connectToDatabase();
 
@@ -420,64 +432,107 @@ export async function saveResumeSection(
     return null;
   }
 
+  // One round trip (spec 0009, AC-5), and no upsert. Timestamps are off for
+  // this one call and updatedAt is set here instead. Setting it is not
+  // optional: the share page cache is keyed by it (see
+  // service.updated-at.guard.test.ts).
+  //
   // runValidators is off by default on findOneAndUpdate, which is what
   // lets Mongoose's `required: true` stay non-blocking mid-edit (e.g. a
   // blank startDate while title/company are still being typed) —
   // enabling it unconditionally broke every other section's save on
   // untouched fields, so it's scoped to only the skills path (needs its
   // dedup validator to actually fire).
-  const runValidators = "skills" in input;
-
-  if (userId) {
-    // One round trip (spec 0009, AC-5): the write hands back the document
-    // as it was before (`new: false`), so its old updatedAt answers the
-    // stale tab question without a read first. Timestamps are off for this
-    // one call and updatedAt is set here instead, so the new value is known
-    // without asking for the document again. Setting it is not optional:
-    // the share page cache is keyed by updatedAt (see
-    // service.updated-at.guard.test.ts).
-    const now = new Date();
-    const before = await ResumeModel.findOneAndUpdate(
-      filter,
-      { $set: { ...input, updatedAt: now } },
-      { upsert: false, new: false, timestamps: false, runValidators, context: "query" },
+  const write = (expectedVersion?: number) =>
+    ResumeModel.findOneAndUpdate(
+      check ? { ...filter, ...atVersion(check.section, expectedVersion ?? 0) } : filter,
+      {
+        $set: { ...input, updatedAt: new Date() },
+        ...(check && { $inc: { [`sectionVersions.${check.section}`]: 1 } }),
+      },
+      { timestamps: false, runValidators: "skills" in input, context: "query" },
     )
-      .select("updatedAt")
+      .select("_id")
       .lean();
-    if (!before) {
+
+  if (await write(check?.expectedVersion)) {
+    return check ? { status: "saved", version: check.expectedVersion + 1 } : { status: "saved" };
+  }
+
+  if (!check) {
+    if (userId) {
       return null;
     }
-    return { updatedAt: now, conflict: isStale(before.updatedAt, expectedUpdatedAt) };
+    const created = await upsertAnonDraft(
+      anonId!,
+      true,
+      { $set: input as SettingsUpdate },
+      documentLanguage,
+    );
+    return created ? { status: "saved" } : null;
   }
 
-  // An anon caller keeps the upsert flow: its draft may not exist yet.
-  const before = expectedUpdatedAt
-    ? await ResumeModel.findOne(filter).select("updatedAt").lean()
-    : null;
-  const saved = await upsertAnonDraft(
-    anonId!,
-    !(await ResumeModel.exists({ anonId })),
-    { $set: input },
-    documentLanguage,
-    { runValidators, context: "query", select: "updatedAt" },
-  );
-  if (!saved) {
-    return null;
+  const refused = await readConflict(filter, check.section);
+  if (refused || userId) {
+    return refused;
   }
-  return { updatedAt: saved.updatedAt, conflict: isStale(before?.updatedAt, expectedUpdatedAt) };
+  // No draft yet, or it expired while its tab was open: make an empty one,
+  // then save into it from version 0. Only a second save racing this one
+  // can still be refused.
+  await upsertAnonDraft(anonId!, true, { $set: {} }, documentLanguage);
+  if (await write(0)) {
+    return { status: "saved", version: 1 };
+  }
+  return readConflict(filter, check.section);
 }
 
-// Advisory only: the save has landed either way; this just tells the caller
-// their view was out of date. .getTime() on both sides, not string/Date
-// equality — expectedUpdatedAt must be a real ISO string, since
-// Date.prototype.toString() truncates to second precision and would
-// false-positive on nearly every compare.
-function isStale(previous: Date | undefined | null, expectedUpdatedAt: string | undefined) {
-  return Boolean(
-    expectedUpdatedAt &&
-    previous &&
-    new Date(previous).getTime() !== new Date(expectedUpdatedAt).getTime(),
+// Matches a resume whose counter is exactly `version`; a missing counter
+// is 0.
+function atVersion(section: CheckedSection, version: number) {
+  return {
+    [`sectionVersions.${section}`]: version === 0 ? mongoose.trusted({ $in: [0, null] }) : version,
+  };
+}
+
+// What a refused save hands back, or null when the owner filter finds no
+// resume. The content goes through the same cleaning and fallbacks as a
+// page load.
+async function readConflict(
+  filter: NonNullable<ReturnType<typeof resumeFilter>>,
+  section: CheckedSection,
+): Promise<SectionSaved | null> {
+  const stored = cleanOnRead(
+    await ResumeModel.findOne(filter)
+      .select(["sectionVersions", "personalDetails", section].join(" "))
+      .lean(),
+    "saveResumeSection",
   );
+  if (!stored) {
+    return null;
+  }
+  return {
+    status: "conflict",
+    version: resolveSectionVersions(stored.sectionVersions)[section],
+    value: sectionContent(stored, section),
+  };
+}
+
+function sectionContent(
+  resume: Partial<Omit<SectionContent, "personalDetails">> & {
+    personalDetails?: Partial<PersonalDetailsInput> & { website?: string };
+  },
+  section: CheckedSection,
+): SectionContent[CheckedSection] {
+  switch (section) {
+    case "personalDetails":
+      return resolvePersonalDetails(resume.personalDetails);
+    case "links":
+      return resolveLinks(resume);
+    case "coverLetter":
+      return resume.coverLetter ?? defaultCoverLetter;
+    default:
+      return resume[section] ?? [];
+  }
 }
 
 // Long enough not to interrupt an active job hunt, short enough that a
@@ -516,7 +571,6 @@ async function updateShareLink(
     shareId: resume.shareId,
     sharingEnabled: resume.sharingEnabled,
     shareExpiresAt: resume.shareExpiresAt?.toISOString() ?? null,
-    updatedAt: resume.updatedAt.toISOString(),
   };
 }
 
@@ -633,22 +687,20 @@ export async function setPhoto(photo: PhotoInput, documentLanguage: Locale, resu
   if (!filter) {
     throw new Error("No resume to attach a photo to yet");
   }
-  // {new: true} below (for stale-write detection) means the pre-update
-  // photo needs its own separate read first.
+  // Read before the write: the caller deletes the blob this one replaces.
   const previous = await ResumeModel.findOne(filter).select("personalDetails.photo").lean();
   if (!previous && userId) {
     throw new Error("No resume to attach a photo to yet");
   }
 
   const update = { $set: { "personalDetails.photo": photo } };
-  const saved = userId
-    ? await ResumeModel.findOneAndUpdate(filter, update, { upsert: false, new: true }).lean()
-    : await upsertAnonDraft(anonId!, !previous, update, documentLanguage);
+  if (userId) {
+    await ResumeModel.updateOne(filter, update);
+  } else {
+    await upsertAnonDraft(anonId!, !previous, update, documentLanguage);
+  }
 
-  return {
-    previousPhoto: previous?.personalDetails?.photo ?? null,
-    updatedAt: saved?.updatedAt?.toISOString() ?? null,
-  };
+  return { previousPhoto: previous?.personalDetails?.photo ?? null };
 }
 
 // Whether any resume row (active, archived or anon, anyone's) still holds
@@ -862,6 +914,8 @@ export async function restoreDeletedEntry(id: string, resumeId?: string) {
   // already-clean value. Called inline at each `$push` rather than hoisted
   // into a variable so the sanitizer sits in the same expression as the
   // write, which is what the guard in sanitize-html.guard.test.ts reads.
+  // Each push moves the section's counter too, so a tab that has not seen
+  // the entry gets a conflict instead of dropping it (spec 0014).
   const pushBack = async () => {
     if (tombstone.section === "custom") {
       // customSectionId missing: an item from before sections had ids, with
@@ -883,7 +937,10 @@ export async function restoreDeletedEntry(id: string, resumeId?: string) {
             },
           }),
         },
-        { $push: { "customSections.$.items": sanitizeHtmlFields(tombstone.data) } },
+        {
+          $push: { "customSections.$.items": sanitizeHtmlFields(tombstone.data) },
+          $inc: { "sectionVersions.customSections": 1 },
+        },
       );
       return pushed.matchedCount > 0;
     }
@@ -894,7 +951,10 @@ export async function restoreDeletedEntry(id: string, resumeId?: string) {
         ...resumeUpdateFilter,
         [`${section}.${SECTION_CAPS[section] - 1}`]: mongoose.trusted({ $exists: false }),
       },
-      { $push: { [section]: sanitizeHtmlFields(tombstone.data) } },
+      {
+        $push: { [section]: sanitizeHtmlFields(tombstone.data) },
+        $inc: { [`sectionVersions.${section}`]: 1 },
+      },
     );
     return pushed.matchedCount > 0;
   };
@@ -938,7 +998,7 @@ async function requireSignedInUserId(): Promise<string> {
 }
 
 const DASHBOARD_EXCLUDED_FIELDS =
-  "-coverLetter -shareId -sharingEnabled -shareExpiresAt -anonId -archivedAt";
+  "-coverLetter -shareId -sharingEnabled -shareExpiresAt -anonId -archivedAt -sectionVersions";
 
 export async function listUserResumes() {
   const session = await getSession();
@@ -1043,6 +1103,8 @@ export async function duplicateResume(resumeId: string) {
   const copy = await createResumeRow(
     {
       ...clean,
+      // A copy starts its own count (spec 0014).
+      sectionVersions: undefined,
       userId,
       name: formatMessage(messages.copyName, { name: original.name || messages.defaultName }),
     },

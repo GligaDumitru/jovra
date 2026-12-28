@@ -22,7 +22,13 @@ type Entry = {
 // threading the restored value back through five separate forms' local
 // state; a full reload of a resume builder page is cheap and this action is
 // rare by design.
-export function RecentlyDeletedPanel() {
+export function RecentlyDeletedPanel({
+  beforeRestore,
+}: {
+  // Settles the page's saves first, since the reload would drop them; false
+  // stops the restore (spec 0014, AC-9).
+  beforeRestore: () => Promise<boolean>;
+}) {
   const t = useUiText("Builder.recentlyDeleted");
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -43,6 +49,10 @@ export function RecentlyDeletedPanel() {
 
   async function handleRestore(id: string) {
     setRestoringId(id);
+    if (!(await beforeRestore())) {
+      setRestoringId(null);
+      return;
+    }
     await restoreDeletedEntryAction(id, resumeId);
     window.location.reload();
   }

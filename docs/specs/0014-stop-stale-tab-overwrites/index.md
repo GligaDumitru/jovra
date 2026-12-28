@@ -1,7 +1,7 @@
 # 0014. Stop a stale tab from overwriting newer edits
 
 **Date**: 2026-12-28
-**Status**: Proposed
+**Status**: In Progress
 
 ## Summary
 
@@ -140,10 +140,10 @@ An anonymous caller with no draft yet first gets an empty one through `upsertAno
 
 Tracer Bullet: slice 1 takes one section through every layer, then the rest follow. Build the slices in order on one feature branch and merge them to `main` together, because a merge to `main` deploys and slices 1 to 3 have conflicts without the leave and export guards.
 
-1. **Jobs, end to end**: `sectionVersions` on the model, the checked write in `saveResumeSection` for signed in and anonymous callers, `restoreDeletedEntry` for jobs, `saveEmploymentAction`, `initialSectionVersions` from the resume builder pages, the extended `useAutosave` called from the shell, the banner with both choices, the announcement area, catalog text, and the two tab e2e for jobs, satisfies **AC-1**, **AC-3**, **AC-4**, **AC-5**, **AC-6**, **AC-10**, **AC-11**
-2. **The other sections**: personal details, links, education, skills, languages, custom sections (with the section order rule) and the cover letter (its pages too), the matching restores, the counter guard test, and the cover letter e2e, satisfies **AC-1**, **AC-2**, **AC-3**, **AC-4**, **AC-11**
-3. **Autosave clean up**: the dropped edit cases, each with a test written to fail first, the settings and name saves on the new hook, and the removal of `expectedUpdatedAt`, its context and the old toast, satisfies **AC-2**, **AC-6**, **AC-7**
-4. **Leaving, exporting, restoring**: the leave guard with its dialog, and the flush and block before export and restore, satisfies **AC-8**, **AC-9**, **AC-10**
+1. [x] **Jobs, end to end**: `sectionVersions` on the model, the checked write in `saveResumeSection` for signed in and anonymous callers, `restoreDeletedEntry` for jobs, `saveEmploymentAction`, `initialSectionVersions` from the resume builder pages, the extended `useAutosave` called from the shell, the banner with both choices, the announcement area, catalog text, and the two tab e2e for jobs, satisfies **AC-1**, **AC-3**, **AC-4**, **AC-5**, **AC-6**, **AC-10**, **AC-11**
+2. [x] **The other sections**: personal details, links, education, skills, languages, custom sections (with the section order rule) and the cover letter (its pages too), the matching restores, the counter guard test, and the cover letter e2e, satisfies **AC-1**, **AC-2**, **AC-3**, **AC-4**, **AC-11**
+3. [x] **Autosave clean up**: the dropped edit cases, each with a test written to fail first, the settings and name saves on the new hook, and the removal of `expectedUpdatedAt`, its context and the old toast, satisfies **AC-2**, **AC-6**, **AC-7**
+4. [x] **Leaving, exporting, restoring**: the leave guard with its dialog, and the flush and block before export and restore, satisfies **AC-8**, **AC-9**, **AC-10**
 
 ## Migration plan
 

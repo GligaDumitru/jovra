@@ -10,6 +10,7 @@ import { getUiLocale } from "@/lib/i18n/ui-locale";
 import { getUiText } from "@/lib/i18n/ui-text";
 import { UiTextProvider } from "@/lib/i18n/ui-text-context";
 import { getDocumentText } from "@/lib/resume/document-messages";
+import { resolveSectionVersions } from "@/lib/resume/section-versions";
 import {
   getActiveResume,
   resolveDefaultResumeId,
@@ -55,7 +56,7 @@ async function CoverLetterData() {
         links={resume ? resolveLinks(resume) : []}
         exportMessages={exportMessages}
         documentText={documentText}
-        initialUpdatedAt={resume?.updatedAt ? resume.updatedAt.toISOString() : null}
+        initialSectionVersions={resolveSectionVersions(resume?.sectionVersions)}
       />
     </UiTextProvider>
   );

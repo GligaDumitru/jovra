@@ -68,8 +68,8 @@ export const CustomSectionEditor = memo(function CustomSectionEditor({
     mode: "onTouched",
   });
 
-  // No `save` or `onValuesChange`: the parent saves the whole custom sections
-  // list, and this editor pushes its whole value (title included) up below.
+  // No `onValuesChange`: this editor pushes its whole value (title included)
+  // up below.
   const { fields, append, move, pendingIds, requestRemove, undo } = useEntryList({
     control,
     section: "custom",

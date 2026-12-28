@@ -14,7 +14,6 @@ import {
 import { Toggle } from "@/components/ui/toggle";
 import type { BuilderLabels } from "@/lib/resume/builder-labels";
 import { useResumeId } from "@/lib/resume/resume-id-context";
-import { useResumeUpdatedAtRef } from "@/lib/resume/resume-updated-at-context";
 
 // window.location.origin doesn't exist during SSR; this just gives
 // useSyncExternalStore an SSR-safe null snapshot for the first render.
@@ -54,7 +53,6 @@ export function ShareDialog({
 
   const origin = useSyncExternalStore(subscribeToNothing, getOrigin, getServerOrigin);
   const resumeId = useResumeId();
-  const updatedAtRef = useResumeUpdatedAtRef();
 
   // One handler for both calls: they return the same shape, and the only
   // difference is which server action produced it.
@@ -69,9 +67,6 @@ export function ShareDialog({
       setSharingEnabled(result.sharingEnabled);
       setShareId(result.shareId);
       setShareExpiresAt(result.shareExpiresAt ?? null);
-      if (updatedAtRef && result.updatedAt) {
-        updatedAtRef.current = result.updatedAt;
-      }
     });
   }
 

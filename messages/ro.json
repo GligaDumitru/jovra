@@ -457,9 +457,36 @@
     "autosave": {
       "saving": "SE SALVEAZĂ…",
       "failed": "NU S-A PUTUT SALVA",
-      "saved": "SALVAT",
-      "conflictTitle": "ACTUALIZAT ÎN ALTĂ PARTE",
-      "conflictDescription": "Acest CV a fost modificat în altă filă sau pe alt dispozitiv. Reîncarcă pagina pentru a vedea ultima versiune."
+      "saved": "SALVAT"
+    },
+    "conflict": {
+      "sections": {
+        "personalDetails": "Date personale",
+        "links": "Linkuri",
+        "employment": "Experiență",
+        "education": "Educație",
+        "skills": "Aptitudini",
+        "languages": "Limbi străine",
+        "customSections": "Secțiuni personalizate",
+        "coverLetter": "Scrisoare de intenție"
+      },
+      "bannerTitle": "Modificat în altă filă sau pe alt dispozitiv",
+      "bannerDescription": "Ultimele tale modificări de aici nu sunt salvate. Încarcă versiunea mai nouă sau păstreaz-o pe a ta și înlocuiește-o.",
+      "bannerChangedAgain": "A apărut încă o modificare înainte ca versiunea ta să fie salvată. Încarcă versiunea mai nouă sau păstreaz-o pe a ta și înlocuiește-o.",
+      "loadNewer": "Încarcă versiunea mai nouă",
+      "keepMine": "Păstrează versiunea mea",
+      "toastTitle": "NESALVAT: {section}",
+      "toastDescription": "Această secțiune a fost modificată în altă filă sau pe alt dispozitiv. Alege ce versiune păstrezi.",
+      "announcement": "{section}: nu s-a salvat, pentru că a fost modificat în altă filă sau pe alt dispozitiv. Alege în acea secțiune ce versiune păstrezi.",
+      "announcementAgain": "{section}: tot nu s-a salvat, pentru că a fost modificat din nou. Alege în acea secțiune ce versiune păstrezi.",
+      "blockedTitle": "ALEGE MAI ÎNTÂI O VERSIUNE",
+      "blockedDescription": "{section}: alege ce versiune păstrezi, apoi încearcă din nou.",
+      "leaveTitle": "Pleci fără să alegi o versiune?",
+      "leaveDescription": "Unele dintre ultimele tale modificări nu sunt salvate. Dacă pleci acum, le-ai putea pierde.",
+      "stay": "Rămân",
+      "leave": "Plec",
+      "refused": "Această secțiune a fost modificată în altă filă sau pe alt dispozitiv, așa că nu s-a salvat.",
+      "outdatedTab": "Această filă nu mai este la zi. Copiază textul de care ai nevoie, apoi reîncarcă pagina."
     }
   },
   "ShareDialog": {

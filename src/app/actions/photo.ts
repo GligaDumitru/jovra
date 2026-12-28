@@ -52,7 +52,7 @@ async function deletePhotoBlob(photo: PhotoInput | null) {
 export async function uploadPhotoAction(
   formData: FormData,
   resumeId?: string,
-): Promise<{ photo: PhotoInput; updatedAt: string | null } | { error: string }> {
+): Promise<{ photo: PhotoInput } | { error: string }> {
   const t = await getUploadMessages();
   // Parsed before anything reads the database: an action argument is
   // whatever the caller sent, not what the signature says.
@@ -118,10 +118,10 @@ export async function uploadPhotoAction(
     });
 
     uploaded = { url: blob.url, pathname: blob.pathname };
-    const { previousPhoto, updatedAt } = await setPhoto(uploaded, await getUiLocale(), target);
+    const { previousPhoto } = await setPhoto(uploaded, await getUiLocale(), target);
     await deletePhotoBlob(previousPhoto);
 
-    return { photo: uploaded, updatedAt };
+    return { photo: uploaded };
   } catch (error) {
     console.error(error);
     // Whatever failed, it may have failed after the object was stored and
@@ -152,18 +152,16 @@ export async function uploadPhotoAction(
   }
 }
 
-export async function removePhotoAction(
-  resumeId?: string,
-): Promise<{ error: string } | { updatedAt: string | null }> {
+export async function removePhotoAction(resumeId?: string): Promise<{ error?: string }> {
   const t = await getUploadMessages();
   const parsedId = optionalResumeIdSchema.safeParse(resumeId);
   if (!parsedId.success) {
     return { error: t("removeFailed") };
   }
   try {
-    const { previousPhoto, updatedAt } = await setPhoto(null, await getUiLocale(), parsedId.data);
+    const { previousPhoto } = await setPhoto(null, await getUiLocale(), parsedId.data);
     await deletePhotoBlob(previousPhoto);
-    return { updatedAt };
+    return {};
   } catch (error) {
     console.error(error);
     return { error: t("removeFailed") };

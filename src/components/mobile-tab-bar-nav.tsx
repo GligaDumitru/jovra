@@ -7,6 +7,7 @@ import { useState } from "react";
 
 import { createResumeAction } from "@/app/actions/resume";
 import { useAppText } from "@/lib/i18n/app-text";
+import { confirmLeave } from "@/lib/leave-guard";
 import { cn } from "@/lib/utils";
 
 // The bar itself. mobile-tab-bar.tsx decides whether this renders at all;
@@ -48,7 +49,7 @@ export function MobileTabBarNav() {
       </Link>
       <button
         type="button"
-        onClick={handleCreate}
+        onClick={() => confirmLeave(() => void handleCreate())}
         disabled={creating}
         // Distinct from dashboard-shell.tsx's own "New resume" button (still
         // in the DOM below lg, just CSS-hidden) — same accessible name would

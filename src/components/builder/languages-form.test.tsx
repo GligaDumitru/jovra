@@ -4,7 +4,6 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/app/actions/resume", () => ({
-  saveLanguagesAction: vi.fn().mockResolvedValue(undefined),
   saveLanguagesShowLevelAction: vi
     .fn()
     .mockResolvedValue({ updatedAt: "2024-01-01T00:00:00.000Z" }),

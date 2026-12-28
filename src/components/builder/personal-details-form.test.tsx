@@ -1,12 +1,10 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@/app/actions/resume", () => ({
-  savePersonalDetailsAction: vi.fn().mockResolvedValue(undefined),
-}));
+vi.mock("@/app/actions/resume", () => ({}));
 vi.mock("@/components/builder/photo-field", () => ({
   PhotoField: ({
     onChange,
@@ -37,7 +35,6 @@ vi.mock("@/components/builder/phone-input", () => ({
   ),
 }));
 
-import { savePersonalDetailsAction } from "@/app/actions/resume";
 import { PersonalDetailsForm } from "@/components/builder/personal-details-form";
 import { TEST_UPLOAD_LABELS } from "@/lib/test/upload-labels";
 import { TEST_VALIDATION_LABELS } from "@/lib/test/validation-labels";
@@ -164,11 +161,5 @@ describe("PersonalDetailsForm", () => {
     expect(onValuesChange).toHaveBeenCalledWith(
       expect.objectContaining({ phone: "555", phoneCountry: "US" }),
     );
-  });
-
-  it("autosaves edits after the debounce window", async () => {
-    renderForm();
-    await userEvent.type(screen.getByLabelText("Full name"), "A");
-    await waitFor(() => expect(savePersonalDetailsAction).toHaveBeenCalled(), { timeout: 2000 });
   });
 });

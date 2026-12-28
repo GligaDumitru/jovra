@@ -27,7 +27,13 @@ const FAILED_KEY = {
 // to the message for the kind of file. The messages arrive as a prop
 // (the app has no NextIntlClientProvider); the one plural message is
 // formatted here with formatPlural.
-export function useExportDownload({ locale, messages }: ExportMessages) {
+//
+// `beforeExport` runs first, with the button already busy; the export does
+// not start when it resolves to false (spec 0014, AC-9).
+export function useExportDownload(
+  { locale, messages }: ExportMessages,
+  beforeExport: () => Promise<boolean>,
+) {
   const [pending, setPending] = useState<string | null>(null);
 
   function messageFor(error: unknown, kind: ExportKind): string {
@@ -58,6 +64,9 @@ export function useExportDownload({ locale, messages }: ExportMessages) {
   async function exportFile(id: string, url: string, kind: ExportKind) {
     setPending(id);
     try {
+      if (!(await beforeExport())) {
+        return;
+      }
       await downloadFile(url);
     } catch (error) {
       console.error(error);

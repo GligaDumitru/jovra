@@ -6,7 +6,6 @@ import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/app/actions/resume", () => ({
-  saveEducationAction: vi.fn().mockResolvedValue(undefined),
   recordDeletedEntryAction: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("@/components/builder/description-field", () => ({

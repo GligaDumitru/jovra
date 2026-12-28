@@ -11,6 +11,8 @@ vi.mock("@/app/actions/resume", () => ({
 import { getRecentlyDeletedEntriesAction } from "@/app/actions/resume";
 import { RecentlyDeletedPanel } from "@/components/builder/recently-deleted-panel";
 
+const beforeRestore = vi.fn(async () => true);
+
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(getRecentlyDeletedEntriesAction).mockResolvedValue([]);
@@ -24,7 +26,7 @@ beforeEach(() => {
 
 describe("RecentlyDeletedPanel", () => {
   it("starts collapsed, showing only the trigger button", () => {
-    render(<RecentlyDeletedPanel />);
+    render(<RecentlyDeletedPanel beforeRestore={beforeRestore} />);
     expect(screen.getByRole("button", { name: "Recently deleted" })).toBeInTheDocument();
     expect(screen.queryByText("Nothing removed in the last 24 hours.")).not.toBeInTheDocument();
   });
@@ -39,19 +41,19 @@ describe("RecentlyDeletedPanel", () => {
         deletedAt: new Date(),
       },
     ]);
-    render(<RecentlyDeletedPanel />);
+    render(<RecentlyDeletedPanel beforeRestore={beforeRestore} />);
     await userEvent.click(screen.getByRole("button", { name: "Recently deleted" }));
     expect(await screen.findByText("Go")).toBeInTheDocument();
   });
 
   it("shows an empty-state message when there's nothing to restore", async () => {
-    render(<RecentlyDeletedPanel />);
+    render(<RecentlyDeletedPanel beforeRestore={beforeRestore} />);
     await userEvent.click(screen.getByRole("button", { name: "Recently deleted" }));
     expect(await screen.findByText("Nothing removed in the last 24 hours.")).toBeInTheDocument();
   });
 
   it("does not refetch on a second open", async () => {
-    render(<RecentlyDeletedPanel />);
+    render(<RecentlyDeletedPanel beforeRestore={beforeRestore} />);
     const trigger = screen.getByRole("button", { name: "Recently deleted" });
     await userEvent.click(trigger);
     await screen.findByText("Nothing removed in the last 24 hours.");
@@ -71,7 +73,7 @@ describe("RecentlyDeletedPanel", () => {
         deletedAt: new Date(),
       },
     ]);
-    render(<RecentlyDeletedPanel />);
+    render(<RecentlyDeletedPanel beforeRestore={beforeRestore} />);
     await userEvent.click(screen.getByRole("button", { name: "Recently deleted" }));
     expect(await screen.findByText("Engineer · Acme")).toBeInTheDocument();
   });
@@ -80,7 +82,7 @@ describe("RecentlyDeletedPanel", () => {
     vi.mocked(getRecentlyDeletedEntriesAction).mockResolvedValue([
       { id: "1", section: "skills", customSectionId: null, data: {}, deletedAt: new Date() },
     ]);
-    render(<RecentlyDeletedPanel />);
+    render(<RecentlyDeletedPanel beforeRestore={beforeRestore} />);
     await userEvent.click(screen.getByRole("button", { name: "Recently deleted" }));
     expect(await screen.findByText("Skill")).toBeInTheDocument();
   });
@@ -96,7 +98,7 @@ describe("RecentlyDeletedPanel", () => {
       },
       { id: "2", section: "education", customSectionId: null, data: {}, deletedAt: new Date() },
     ]);
-    render(<RecentlyDeletedPanel />);
+    render(<RecentlyDeletedPanel beforeRestore={beforeRestore} />);
     await userEvent.click(screen.getByRole("button", { name: "Recently deleted" }));
     expect(await screen.findByText("BSc · MIT")).toBeInTheDocument();
     expect(screen.getByText("Education entry")).toBeInTheDocument();
@@ -113,7 +115,7 @@ describe("RecentlyDeletedPanel", () => {
       },
       { id: "2", section: "languages", customSectionId: null, data: {}, deletedAt: new Date() },
     ]);
-    render(<RecentlyDeletedPanel />);
+    render(<RecentlyDeletedPanel beforeRestore={beforeRestore} />);
     await userEvent.click(screen.getByRole("button", { name: "Recently deleted" }));
     expect(await screen.findByText("French")).toBeInTheDocument();
     expect(screen.getByText("Language")).toBeInTheDocument();
@@ -137,7 +139,7 @@ describe("RecentlyDeletedPanel", () => {
       },
       { id: "3", section: "links", customSectionId: null, data: {}, deletedAt: new Date() },
     ]);
-    render(<RecentlyDeletedPanel />);
+    render(<RecentlyDeletedPanel beforeRestore={beforeRestore} />);
     await userEvent.click(screen.getByRole("button", { name: "Recently deleted" }));
     expect(await screen.findByText("Portfolio")).toBeInTheDocument();
     expect(screen.getByText("https://y.dev")).toBeInTheDocument();
@@ -155,7 +157,7 @@ describe("RecentlyDeletedPanel", () => {
       },
       { id: "2", section: "custom", customSectionId: "cs1", data: {}, deletedAt: new Date() },
     ]);
-    render(<RecentlyDeletedPanel />);
+    render(<RecentlyDeletedPanel beforeRestore={beforeRestore} />);
     await userEvent.click(screen.getByRole("button", { name: "Recently deleted" }));
     expect(await screen.findByText("Volunteer Award")).toBeInTheDocument();
     expect(screen.getByText("Custom section item")).toBeInTheDocument();
@@ -171,7 +173,7 @@ describe("RecentlyDeletedPanel", () => {
         deletedAt: new Date(),
       },
     ]);
-    render(<RecentlyDeletedPanel />);
+    render(<RecentlyDeletedPanel beforeRestore={beforeRestore} />);
     await userEvent.click(screen.getByRole("button", { name: "Recently deleted" }));
     await screen.findByText("Go");
     await userEvent.click(screen.getByRole("button", { name: "Restore" }));

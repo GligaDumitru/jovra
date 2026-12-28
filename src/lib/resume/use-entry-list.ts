@@ -12,35 +12,27 @@ import {
 
 import { recordDeletedEntryAction } from "@/app/actions/resume";
 import { useResumeId } from "@/lib/resume/resume-id-context";
-import { useAutosave } from "@/lib/resume/use-autosave";
 import { useUndoableRemove } from "@/lib/resume/use-undoable-remove";
 import type { DeletedEntrySection } from "@/lib/validations/resume";
 
 type EntryForm = FieldValues & { items: { id: string }[] };
-type SaveResult = { error?: string; updatedAt?: string; conflict?: boolean } | undefined;
 
 // The list wiring every section form with an `items` field array shares
-// (spec 0012, AC-2): the field array, the live values, autosave, the undo
-// window with its tombstone, and pushing values up for the live preview.
+// (spec 0012, AC-2): the field array, the live values, the undo window with
+// its tombstone, and pushing values up to the shell, which previews and
+// saves them (spec 0014).
 //
-// `save` is left out by the custom section editor, whose parent saves the
-// whole custom sections list; it also pushes its own whole value up, so it
-// leaves out `onValuesChange` too.
+// The custom section editor pushes its own whole value up, title included,
+// so it leaves out `onValuesChange`.
 export function useEntryList<TForm extends EntryForm>({
   control,
   section,
   customSectionId,
-  save,
   onValuesChange,
 }: {
   control: Control<TForm>;
   section: DeletedEntrySection;
   customSectionId?: string;
-  save?: (
-    value: TForm["items"],
-    resumeId: string | undefined,
-    expectedUpdatedAt?: string,
-  ) => Promise<SaveResult>;
   onValuesChange?: (value: TForm["items"]) => void;
 }) {
   const { fields, append, remove, move, update } = useFieldArray<TForm, ArrayPath<TForm>>({
@@ -56,11 +48,6 @@ export function useEntryList<TForm extends EntryForm>({
   const items = useWatch({ control, name: "items" as FieldPath<TForm> }) as TForm["items"];
 
   const resumeId = useResumeId();
-  // Without `save`, autosave watches a constant, so it never fires (and never
-  // shows its saving toast); hooks can't be called conditionally.
-  useAutosave(save ? items : null, async (value, expectedUpdatedAt) =>
-    save && value ? save(value, resumeId, expectedUpdatedAt) : undefined,
-  );
 
   // `fields` only carries each entry's shape at append() time; `items`
   // is what the user actually typed, so the tombstone reads from it.

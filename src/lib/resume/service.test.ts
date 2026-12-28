@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Every DB/session touchpoint is mocked — this suite verifies this file's
 // own branching logic (identity resolution, ownership filters, upsert
-// rules, stale-write conflict detection), not Mongoose or a real database;
+// rules, section version checks), not Mongoose or a real database;
 // the E2E suite already exercises real reads/writes end to end.
 vi.mock("@/lib/db", () => ({ connectToDatabase: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("@/lib/auth/dal", () => ({ getSession: vi.fn(), requireUser: vi.fn() }));
@@ -83,11 +83,14 @@ function upsertResult(value: unknown, updatedExisting = false) {
 
 // The UI locale the calling action would pass (spec 0013, AC-5); these
 // tests cover the service, so they pass English unless a test is about it.
-const saveResumeSection = (
-  input: service.ResumeSectionUpdate,
+const saveResumeSection = (input: service.SettingsUpdate, resumeId?: string) =>
+  service.saveResumeSection(input, resumeId, "en");
+const saveChecked = (
+  input: service.SectionContentUpdate,
+  section: service.VersionCheck["section"],
+  expectedVersion: number,
   resumeId?: string,
-  expectedUpdatedAt?: string,
-) => service.saveResumeSection(input, resumeId, expectedUpdatedAt, "en");
+) => service.saveResumeSection(input, resumeId, "en", { section, expectedVersion });
 const setPhoto = (photo: Parameters<typeof service.setPhoto>[0], resumeId?: string) =>
   service.setPhoto(photo, "en", resumeId);
 type ImportInput = Parameters<typeof service.createResumeFromImport>[0];
@@ -316,35 +319,18 @@ describe("saveResumeSection", () => {
     );
   });
 
-  it("upserts when no resumeId is given (the legacy single-document path)", async () => {
+  it("saves an anon setting into its existing draft in one plain write", async () => {
     vi.mocked(getSession).mockResolvedValue(null);
     vi.mocked(cookies).mockResolvedValue(cookieJar({ jovra_anon_draft: "anon-1" }) as never);
-    vi.mocked(ResumeModel.exists).mockResolvedValue({ _id: "x" } as never);
-    vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(
-      upsertResult(
-        { _id: "6740000000000000000000a1", updatedAt: new Date("2024-01-01T00:00:00.000Z") },
-        true,
-      ) as never,
-    );
+    vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(queryMock({ _id: "x" }) as never);
 
-    const saved = await saveResumeSection({ name: "New name" });
+    expect(await saveResumeSection({ name: "New name" })).toEqual({ status: "saved" });
 
-    expect(ResumeModel.findOneAndUpdate).toHaveBeenCalledWith(
+    expect(ResumeModel.findOneAndUpdate).toHaveBeenCalledExactlyOnceWith(
       { anonId: "anon-1" },
-      // The draft's own name was sent, so only the language is set on insert.
-      { $set: { name: "New name" }, $setOnInsert: { documentLanguage: "en" } },
-      {
-        upsert: true,
-        new: true,
-        runValidators: false,
-        context: "query",
-        includeResultMetadata: true,
-      },
+      { $set: { name: "New name", updatedAt: expect.any(Date) } },
+      { timestamps: false, runValidators: false, context: "query" },
     );
-    expect(saved).toEqual({
-      updatedAt: new Date("2024-01-01T00:00:00.000Z"),
-      conflict: false,
-    });
   });
 
   it("does not upsert when a resumeId is given (a stale/foreign id fails loudly instead)", async () => {
@@ -354,10 +340,10 @@ describe("saveResumeSection", () => {
 
     const result = await saveResumeSection({ name: "x" }, "6740000000000000000000a1");
 
-    expect(ResumeModel.findOneAndUpdate).toHaveBeenCalledWith(
+    expect(ResumeModel.findOneAndUpdate).toHaveBeenCalledExactlyOnceWith(
       { _id: "6740000000000000000000a1", userId: "u1", archivedAt: null },
       { $set: { name: "x", updatedAt: expect.any(Date) } },
-      expect.objectContaining({ upsert: false }),
+      expect.not.objectContaining({ upsert: true }),
     );
     expect(result).toBeNull();
   });
@@ -374,31 +360,30 @@ describe("saveResumeSection", () => {
 
   // Whether a save may create the draft depends on the caller being anon,
   // never on whether an id was sent; the id itself is ignored.
-  it("ignores a resumeId from an anon caller and still upserts their draft", async () => {
+  it("ignores a resumeId from an anon caller and still creates their draft", async () => {
     vi.mocked(getSession).mockResolvedValue(null);
     vi.mocked(cookies).mockResolvedValue(cookieJar({ jovra_anon_draft: "anon-1" }) as never);
-    vi.mocked(ResumeModel.exists).mockResolvedValue({ _id: "x" } as never);
-    vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(
-      upsertResult({ _id: "6740000000000000000000a1", updatedAt: new Date() }, true) as never,
-    );
+    vi.mocked(consumeRateLimitForIp).mockResolvedValue(ALLOWED);
+    vi.mocked(ResumeModel.findOneAndUpdate)
+      .mockReturnValueOnce(queryMock(null) as never)
+      .mockReturnValueOnce(upsertResult({ _id: "x" }) as never);
 
     await saveResumeSection({ name: "x" }, "6740000000000000000000a1");
 
-    expect(ResumeModel.findOneAndUpdate).toHaveBeenCalledWith(
+    expect(ResumeModel.findOneAndUpdate).toHaveBeenLastCalledWith(
       { anonId: "anon-1" },
+      // The draft's own name was sent, so only the language is set on insert.
       { $set: { name: "x" }, $setOnInsert: { documentLanguage: "en" } },
-      expect.objectContaining({ upsert: true }),
+      { upsert: true, new: true, includeResultMetadata: true },
     );
   });
 
   it("turns on runValidators only when the write includes a skills update", async () => {
     vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
     vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
-    vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(
-      queryMock({ _id: "6740000000000000000000a1", updatedAt: new Date() }) as never,
-    );
+    vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(queryMock({ _id: "x" }) as never);
 
-    await saveResumeSection({ skills: [] }, "6740000000000000000000a1");
+    await saveChecked({ skills: [] }, "skills", 0, "6740000000000000000000a1");
 
     expect(ResumeModel.findOneAndUpdate).toHaveBeenCalledWith(
       expect.anything(),
@@ -406,153 +391,152 @@ describe("saveResumeSection", () => {
       expect.objectContaining({ runValidators: true }),
     );
   });
+});
 
-  // Spec 0009 AC-5: one round trip. The write returns the document as it
-  // was (`new: false`), projected to updatedAt, with timestamps off and the
-  // new updatedAt set by the server in the same $set.
-  it("saves a signed in section in one write that returns the old updatedAt", async () => {
+// Spec 0014, AC-1 and AC-2.
+describe("a checked section save", () => {
+  const ID = "6740000000000000000000a1";
+  const OWNED = { _id: ID, userId: "u1", archivedAt: null };
+  const jobs = [{ id: "j1", title: "Dev" }] as never;
+
+  function signedIn() {
     vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
     vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
-    const q = queryMock({ _id: "6740000000000000000000a1", updatedAt: new Date("2024-01-01") });
-    vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(q as never);
-    const before = Date.now();
+  }
+  function anon() {
+    vi.mocked(getSession).mockResolvedValue(null);
+    vi.mocked(cookies).mockResolvedValue(cookieJar({ jovra_anon_draft: "anon-1" }) as never);
+  }
 
-    const result = await saveResumeSection(
-      { name: "x" },
-      "6740000000000000000000a1",
-      "2024-01-01T00:00:00.000Z",
-    );
+  it.each([
+    ["signed in", signedIn, OWNED],
+    ["anon", anon, { anonId: "anon-1" }],
+  ])("checks and moves the counter in the one write (%s)", async (_who, as, owner) => {
+    as();
+    vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(queryMock({ _id: "x" }) as never);
 
-    const [filter, update, options] = vi.mocked(ResumeModel.findOneAndUpdate).mock.calls[0];
-    expect(filter).toEqual({ _id: "6740000000000000000000a1", userId: "u1", archivedAt: null });
-    expect(options).toEqual({
-      upsert: false,
-      new: false,
-      timestamps: false,
-      runValidators: false,
-      context: "query",
+    expect(await saveChecked({ employment: jobs }, "employment", 4, ID)).toEqual({
+      status: "saved",
+      version: 5,
     });
-    expect(q.select).toHaveBeenCalledWith("updatedAt");
-    const written = (update as { $set: { name: string; updatedAt: Date } }).$set;
-    expect(written.name).toBe("x");
-    expect(written.updatedAt.getTime()).toBeGreaterThanOrEqual(before);
-    // The value the write set, not one read back.
-    expect(result).toEqual({ updatedAt: written.updatedAt, conflict: false });
+
+    expect(ResumeModel.findOneAndUpdate).toHaveBeenCalledExactlyOnceWith(
+      { ...owner, "sectionVersions.employment": 4 },
+      {
+        $set: { employment: jobs, updatedAt: expect.any(Date) },
+        $inc: { "sectionVersions.employment": 1 },
+      },
+      expect.objectContaining({ timestamps: false }),
+    );
     expect(ResumeModel.findOne).not.toHaveBeenCalled();
-    expect(ResumeModel.exists).not.toHaveBeenCalled();
   });
 
-  it("reports no conflict when no expectedUpdatedAt is given", async () => {
-    vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
-    vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
-    vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(
-      queryMock({ updatedAt: new Date("2024-01-01T00:00:00.000Z") }) as never,
-    );
+  it("lets version 0 match a resume that has no counter yet", async () => {
+    signedIn();
+    vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(queryMock({ _id: "x" }) as never);
 
-    const result = await saveResumeSection({ name: "x" }, "6740000000000000000000a1");
-    expect(result?.conflict).toBe(false);
+    await saveChecked({ employment: jobs }, "employment", 0, ID);
+
+    const [filter] = vi.mocked(ResumeModel.findOneAndUpdate).mock.calls[0];
+    expect(filter).toEqual({
+      ...OWNED,
+      "sectionVersions.employment": mongoose.trusted({ $in: [0, null] }),
+    });
   });
 
-  it("reports a conflict when the old updatedAt differs from expectedUpdatedAt", async () => {
-    vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
-    vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
-    vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(
-      queryMock({ updatedAt: new Date("2024-01-01T00:00:00.000Z") }) as never,
-    );
-
-    const result = await saveResumeSection(
-      { name: "x" },
-      "6740000000000000000000a1",
-      "2024-01-01T00:00:00.001Z", // 1ms different from the old value
-    );
-
-    expect(result?.conflict).toBe(true);
-  });
-
-  it("reports no conflict when expectedUpdatedAt exactly matches, millisecond-precise", async () => {
-    vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
-    vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
-    vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(
-      queryMock({ updatedAt: new Date("2024-01-01T00:00:00.123Z") }) as never,
-    );
-
-    const result = await saveResumeSection(
-      { name: "x" },
-      "6740000000000000000000a1",
-      "2024-01-01T00:00:00.123Z",
-    );
-
-    expect(result?.conflict).toBe(false);
-  });
-
-  // The stale tab case end to end: the save lands and warns, and the next
-  // save carrying the returned updatedAt is clean.
-  it("still performs a stale write, then a save with the returned updatedAt is clean", async () => {
-    vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
-    vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
-    vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValueOnce(
-      queryMock({ updatedAt: new Date("2000-01-01T00:00:00.000Z") }) as never,
-    );
-
-    const first = await saveResumeSection(
-      { name: "x" },
-      "6740000000000000000000a1",
-      "2024-01-01T00:00:00.000Z",
-    );
-    expect(first?.conflict).toBe(true);
-
-    vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValueOnce(
-      queryMock({ updatedAt: first!.updatedAt }) as never,
-    );
-    const second = await saveResumeSection(
-      { name: "y" },
-      "6740000000000000000000a1",
-      first!.updatedAt.toISOString(),
-    );
-    expect(second?.conflict).toBe(false);
-    expect(ResumeModel.findOneAndUpdate).toHaveBeenCalledTimes(2);
-  });
-
-  it("checks an anon save against a read of its draft, and projects the write", async () => {
-    vi.mocked(getSession).mockResolvedValue(null);
-    vi.mocked(cookies).mockResolvedValue(cookieJar({ jovra_anon_draft: "anon-1" }) as never);
-    vi.mocked(ResumeModel.findOne).mockReturnValue(
-      queryMock({ updatedAt: new Date("2024-01-01T00:00:00.000Z") }) as never,
-    );
-    vi.mocked(ResumeModel.exists).mockResolvedValue({ _id: "x" } as never);
-    const q = upsertResult({ updatedAt: new Date("2024-06-01T00:00:00.000Z") }, true);
-    vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(q as never);
-
-    const result = await saveResumeSection({ name: "x" }, undefined, "2023-01-01T00:00:00.000Z");
-
-    expect(q.select).toHaveBeenCalledWith("updatedAt");
-    expect(result).toEqual({ updatedAt: new Date("2024-06-01T00:00:00.000Z"), conflict: true });
-  });
-
-  // covers: spec 0009 AC-5: a missing resume returns null, on the anon path too
-  it("returns null when the anon upsert writes nothing", async () => {
-    vi.mocked(getSession).mockResolvedValue(null);
-    vi.mocked(cookies).mockResolvedValue(cookieJar({ jovra_anon_draft: "anon-1" }) as never);
-    vi.mocked(ResumeModel.findOne).mockReturnValue(queryMock(null) as never);
-    vi.mocked(ResumeModel.exists).mockResolvedValue({ _id: "x" } as never);
-    vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(upsertResult(null, true) as never);
-
-    expect(await saveResumeSection({ name: "x" })).toBeNull();
-  });
-
-  // covers: spec 0009 AC-5: a missing resume returns null, signed in
-  it("returns null when the signed in resume is gone", async () => {
-    vi.mocked(getSession).mockResolvedValue({ user: { id: "u1" } } as never);
-    vi.mocked(cookies).mockResolvedValue(cookieJar() as never);
+  it("returns the stored version and cleaned content when refused", async () => {
+    signedIn();
     vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(queryMock(null) as never);
+    vi.mocked(ResumeModel.findOne).mockReturnValue(
+      queryMock({
+        _id: ID,
+        sectionVersions: { employment: 7 },
+        employment: [{ id: "j1", description: "<p>B</p><script>x</script>" }],
+      }) as never,
+    );
+
+    expect(await saveChecked({ employment: jobs }, "employment", 6, ID)).toEqual({
+      status: "conflict",
+      version: 7,
+      value: [{ id: "j1", description: "<p>B</p>" }],
+    });
+    expect(ResumeModel.findOne).toHaveBeenCalledWith(OWNED);
+    expect(ResumeModel.findOneAndUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  it("hands back personal details and links the way a page load resolves them", async () => {
+    signedIn();
+    vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(queryMock(null) as never);
+    vi.mocked(ResumeModel.findOne).mockReturnValue(
+      queryMock({
+        _id: ID,
+        personalDetails: { fullName: "Ada", website: "https://ada.dev" },
+        links: [],
+      }) as never,
+    );
 
     expect(
-      await saveResumeSection(
-        { name: "x" },
-        "6740000000000000000000a1",
-        "2024-01-01T00:00:00.000Z",
-      ),
-    ).toBeNull();
+      await saveChecked({ "personalDetails.fullName": "x" }, "personalDetails", 1, ID),
+    ).toMatchObject({ version: 0, value: { fullName: "Ada", headline: "", photo: null } });
+    expect(await saveChecked({ links: [] }, "links", 1, ID)).toMatchObject({
+      version: 0,
+      value: [{ id: "legacy-website", url: "https://ada.dev" }],
+    });
+  });
+
+  it("returns null, and no content, for a resume the caller does not own", async () => {
+    signedIn();
+    vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(queryMock(null) as never);
+    vi.mocked(ResumeModel.findOne).mockReturnValue(queryMock(null) as never);
+
+    expect(await saveChecked({ employment: jobs }, "employment", 0, ID)).toBeNull();
+    expect(ResumeModel.findOne).toHaveBeenCalledExactlyOnceWith(OWNED);
+  });
+
+  it("creates a missing anon draft empty, then saves into it from version 0", async () => {
+    anon();
+    vi.mocked(consumeRateLimitForIp).mockResolvedValue(ALLOWED);
+    vi.mocked(ResumeModel.findOne).mockReturnValue(queryMock(null) as never);
+    vi.mocked(ResumeModel.findOneAndUpdate)
+      .mockReturnValueOnce(queryMock(null) as never)
+      .mockReturnValueOnce(upsertResult({ _id: "x" }) as never)
+      .mockReturnValueOnce(queryMock({ _id: "x" }) as never);
+
+    // Version 9: the draft expired while its tab was open.
+    expect(await saveChecked({ employment: jobs }, "employment", 9)).toEqual({
+      status: "saved",
+      version: 1,
+    });
+
+    const calls = vi.mocked(ResumeModel.findOneAndUpdate).mock.calls;
+    expect(calls[1][1]).toEqual({
+      $set: {},
+      $setOnInsert: { documentLanguage: "en", name: "Resume" },
+    });
+    expect(calls[2][0]).toEqual({
+      anonId: "anon-1",
+      "sectionVersions.employment": mongoose.trusted({ $in: [0, null] }),
+    });
+  });
+
+  it("refuses the later of two first anon saves of one section", async () => {
+    anon();
+    vi.mocked(consumeRateLimitForIp).mockResolvedValue(ALLOWED);
+    vi.mocked(ResumeModel.findOne)
+      .mockReturnValueOnce(queryMock(null) as never)
+      .mockReturnValueOnce(
+        queryMock({ _id: "x", sectionVersions: { employment: 1 }, employment: jobs }) as never,
+      );
+    vi.mocked(ResumeModel.findOneAndUpdate)
+      .mockReturnValueOnce(queryMock(null) as never)
+      .mockReturnValueOnce(upsertResult({ _id: "x" }, true) as never)
+      .mockReturnValueOnce(queryMock(null) as never);
+
+    expect(await saveChecked({ employment: [] }, "employment", 0)).toEqual({
+      status: "conflict",
+      version: 1,
+      value: jobs,
+    });
   });
 });
 
@@ -565,22 +549,25 @@ describe("anon draft limit on saves", () => {
     vi.mocked(cookies).mockResolvedValue(cookieJar({ jovra_anon_draft: "anon-1" }) as never);
   });
 
+  // The plain write finds no draft, then the upsert answers with `upsert`.
+  function noDraftYet(upsert: unknown) {
+    vi.mocked(ResumeModel.findOneAndUpdate)
+      .mockReturnValueOnce(queryMock(null) as never)
+      .mockReturnValueOnce(upsert as never);
+  }
+
   it("spends one unit when the save creates the draft", async () => {
-    vi.mocked(ResumeModel.exists).mockResolvedValue(null);
     vi.mocked(consumeRateLimitForIp).mockResolvedValue(ALLOWED);
-    vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(upsertResult(draft) as never);
+    noDraftYet(upsertResult(draft));
 
-    const saved = await saveResumeSection({ name: "x" });
+    expect(await saveResumeSection({ name: "x" })).toEqual({ status: "saved" });
 
-    expect(ResumeModel.exists).toHaveBeenCalledWith({ anonId: "anon-1" });
-    expect(consumeRateLimitForIp).toHaveBeenCalledWith("anon-draft");
+    expect(consumeRateLimitForIp).toHaveBeenCalledExactlyOnceWith("anon-draft");
     expect(refundRateLimitForIp).not.toHaveBeenCalled();
-    expect(saved?.updatedAt).toBe(draft.updatedAt);
   });
 
   it("never counts a save into a draft that already exists", async () => {
-    vi.mocked(ResumeModel.exists).mockResolvedValue({ _id: draft._id } as never);
-    vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(upsertResult(draft, true) as never);
+    vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(queryMock(draft) as never);
 
     await saveResumeSection({ name: "x" });
 
@@ -588,20 +575,19 @@ describe("anon draft limit on saves", () => {
     expect(refundRateLimitForIp).not.toHaveBeenCalled();
   });
 
-  it("refuses and writes nothing when the bucket is used up", async () => {
-    vi.mocked(ResumeModel.exists).mockResolvedValue(null);
+  it("refuses and creates nothing when the bucket is used up", async () => {
     vi.mocked(consumeRateLimitForIp).mockResolvedValue(REFUSED);
+    vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(queryMock(null) as never);
 
     await expect(saveResumeSection({ name: "x" })).rejects.toBeInstanceOf(RateLimitedError);
-    expect(ResumeModel.findOneAndUpdate).not.toHaveBeenCalled();
+    expect(ResumeModel.findOneAndUpdate).toHaveBeenCalledTimes(1);
   });
 
   // Parallel first saves all read "no draft"; only the one whose upsert
   // inserted keeps its unit.
   it("refunds the unit when a sibling save created the draft first", async () => {
-    vi.mocked(ResumeModel.exists).mockResolvedValue(null);
     vi.mocked(consumeRateLimitForIp).mockResolvedValue(ALLOWED);
-    vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(upsertResult(draft, true) as never);
+    noDraftYet(upsertResult(draft, true));
 
     await saveResumeSection({ name: "x" });
 
@@ -609,13 +595,8 @@ describe("anon draft limit on saves", () => {
   });
 
   it("refunds the unit when the write itself fails", async () => {
-    vi.mocked(ResumeModel.exists).mockResolvedValue(null);
     vi.mocked(consumeRateLimitForIp).mockResolvedValue(ALLOWED);
-    const failing = {
-      select: () => failing,
-      lean: () => Promise.reject(new Error("db down")),
-    };
-    vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(failing as never);
+    noDraftYet({ lean: () => Promise.reject(new Error("db down")) });
 
     await expect(saveResumeSection({ name: "x" })).rejects.toThrow("db down");
     expect(refundRateLimitForIp).toHaveBeenCalledWith("anon-draft");
@@ -840,7 +821,7 @@ describe("setPhoto", () => {
     });
 
     expect(result.previousPhoto).toBeNull();
-    expect(result.updatedAt).toBe("2024-01-01T00:00:00.000Z");
+    expect(result).toEqual({ previousPhoto: null });
     // The empty previous read is the "new draft" read: one unit spent.
     expect(consumeRateLimitForIp).toHaveBeenCalledWith("anon-draft");
   });
@@ -1340,7 +1321,7 @@ describe("recordDeletedEntry / getRecentlyDeletedEntries / restoreDeletedEntry",
         archivedAt: null,
         "skills.99": mongoose.trusted({ $exists: false }),
       },
-      { $push: { skills: { name: "Go" } } },
+      { $push: { skills: { name: "Go" } }, $inc: { "sectionVersions.skills": 1 } },
     );
   });
 
@@ -1362,7 +1343,7 @@ describe("recordDeletedEntry / getRecentlyDeletedEntries / restoreDeletedEntry",
     ).toBeNull();
     expect(ResumeModel.updateOne).toHaveBeenCalledWith(
       expect.objectContaining({ "employment.49": mongoose.trusted({ $exists: false }) }),
-      { $push: { employment: { company: "Acme" } } },
+      { $push: { employment: { company: "Acme" } }, $inc: { "sectionVersions.employment": 1 } },
     );
     expect(DeletedResumeEntryModel.create).toHaveBeenCalledWith(stored);
   });
@@ -1484,7 +1465,10 @@ describe("recordDeletedEntry / getRecentlyDeletedEntries / restoreDeletedEntry",
           $elemMatch: { id: "cs1", "items.49": { $exists: false } },
         }),
       },
-      { $push: { "customSections.$.items": { heading: "x" } } },
+      {
+        $push: { "customSections.$.items": { heading: "x" } },
+        $inc: { "sectionVersions.customSections": 1 },
+      },
     );
   });
 
@@ -1530,6 +1514,7 @@ describe("recordDeletedEntry / getRecentlyDeletedEntries / restoreDeletedEntry",
 
     expect(ResumeModel.updateOne).toHaveBeenCalledWith(expect.anything(), {
       $push: { employment: { id: "e1", description: "<p>Did stuff.</p>" } },
+      $inc: { "sectionVersions.employment": 1 },
     });
   });
 
@@ -1547,6 +1532,7 @@ describe("recordDeletedEntry / getRecentlyDeletedEntries / restoreDeletedEntry",
 
     expect(ResumeModel.updateOne).toHaveBeenCalledWith(expect.anything(), {
       $push: { "customSections.$.items": { id: "i1", description: "<p>keep</p>" } },
+      $inc: { "sectionVersions.customSections": 1 },
     });
   });
 });
@@ -1579,7 +1565,7 @@ describe("dashboard functions (signed-in only)", () => {
     await service.listUserResumes();
 
     expect(q.select).toHaveBeenCalledWith(
-      "-coverLetter -shareId -sharingEnabled -shareExpiresAt -anonId -archivedAt",
+      "-coverLetter -shareId -sharingEnabled -shareExpiresAt -anonId -archivedAt -sectionVersions",
     );
   });
 
@@ -2118,17 +2104,16 @@ describe("documentLanguage (spec 0013)", () => {
   it("gives a new anon draft the caller's language and the name in it", async () => {
     vi.mocked(getSession).mockResolvedValue(null);
     vi.mocked(cookies).mockResolvedValue(cookieJar({ jovra_anon_draft: "anon-1" }) as never);
-    vi.mocked(ResumeModel.findOne).mockReturnValue(queryMock(null) as never);
     vi.mocked(consumeRateLimitForIp).mockResolvedValue(ALLOWED);
-    vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(
-      upsertResult({ updatedAt: new Date() }) as never,
-    );
+    vi.mocked(ResumeModel.findOneAndUpdate)
+      .mockReturnValueOnce(queryMock(null) as never)
+      .mockReturnValueOnce(upsertResult({ updatedAt: new Date() }) as never);
 
-    await service.saveResumeSection({ skills: [] }, undefined, undefined, "fr");
+    await service.saveResumeSection({ skillsShowLevel: false }, undefined, "fr");
 
-    expect(ResumeModel.findOneAndUpdate).toHaveBeenCalledWith(
+    expect(ResumeModel.findOneAndUpdate).toHaveBeenLastCalledWith(
       { anonId: "anon-1" },
-      { $set: { skills: [] }, $setOnInsert: { documentLanguage: "fr", name: "CV" } },
+      { $set: { skillsShowLevel: false }, $setOnInsert: { documentLanguage: "fr", name: "CV" } },
       expect.objectContaining({ upsert: true }),
     );
   });
@@ -2136,15 +2121,14 @@ describe("documentLanguage (spec 0013)", () => {
   it("lets a first anon save that sets the language win over the default", async () => {
     vi.mocked(getSession).mockResolvedValue(null);
     vi.mocked(cookies).mockResolvedValue(cookieJar({ jovra_anon_draft: "anon-1" }) as never);
-    vi.mocked(ResumeModel.findOne).mockReturnValue(queryMock(null) as never);
     vi.mocked(consumeRateLimitForIp).mockResolvedValue(ALLOWED);
-    vi.mocked(ResumeModel.findOneAndUpdate).mockReturnValue(
-      upsertResult({ updatedAt: new Date() }) as never,
-    );
+    vi.mocked(ResumeModel.findOneAndUpdate)
+      .mockReturnValueOnce(queryMock(null) as never)
+      .mockReturnValueOnce(upsertResult({ updatedAt: new Date() }) as never);
 
-    await service.saveResumeSection({ documentLanguage: "ro" }, undefined, undefined, "fr");
+    await service.saveResumeSection({ documentLanguage: "ro" }, undefined, "fr");
 
-    expect(ResumeModel.findOneAndUpdate).toHaveBeenCalledWith(
+    expect(ResumeModel.findOneAndUpdate).toHaveBeenLastCalledWith(
       { anonId: "anon-1" },
       { $set: { documentLanguage: "ro" }, $setOnInsert: { name: "CV" } },
       expect.objectContaining({ upsert: true }),

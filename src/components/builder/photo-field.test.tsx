@@ -86,7 +86,6 @@ describe("PhotoField", () => {
   it("confirming the crop uploads the blob and calls onChange with the new photo", async () => {
     vi.mocked(uploadPhotoAction).mockResolvedValue({
       photo: { url: "https://x.com/new.jpg", pathname: "new.jpg" },
-      updatedAt: "2024-01-01T00:00:00.000Z",
     });
     const onChange = vi.fn();
     render(<PhotoField uploadLabels={TEST_UPLOAD_LABELS} value={null} onChange={onChange} />);
@@ -109,7 +108,7 @@ describe("PhotoField", () => {
   });
 
   it("removing a photo calls the remove action and onChange(null)", async () => {
-    vi.mocked(removePhotoAction).mockResolvedValue({ updatedAt: "2024-01-01T00:00:00.000Z" });
+    vi.mocked(removePhotoAction).mockResolvedValue({});
     const onChange = vi.fn();
     render(
       <PhotoField

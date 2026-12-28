@@ -9,6 +9,7 @@ import type { Locale } from "@/i18n/locales";
 import { getUiLocale } from "@/lib/i18n/ui-locale";
 import { getBuilderLabels } from "@/lib/resume/builder-labels";
 import { getAllDocumentMessages } from "@/lib/resume/document-messages";
+import { resolveSectionVersions } from "@/lib/resume/section-versions";
 import {
   getActiveResume,
   resolveDefaultResumeId,
@@ -82,7 +83,7 @@ async function BuilderData() {
         resume?.shareExpiresAt ? new Date(resume?.shareExpiresAt).toISOString() : null
       }
       initialSharingEnabled={resume?.sharingEnabled ?? false}
-      initialUpdatedAt={resume?.updatedAt ? resume.updatedAt.toISOString() : null}
+      initialSectionVersions={resolveSectionVersions(resume?.sectionVersions)}
     />
   );
 }

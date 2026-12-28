@@ -99,10 +99,14 @@ vi.mock("@/components/builder/load-description-editor", async () => {
   return { loadDescriptionEditor: () => loaded };
 });
 
-vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams() }));
+const router = { push: vi.fn() };
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams(),
+  useRouter: () => router,
+}));
 // One stable mock per action, so a test can read what was saved.
 vi.mock("@/app/actions/resume", () => {
-  const ok = () => Promise.resolve({ updatedAt: null, conflict: false });
+  const ok = () => Promise.resolve({ version: 1 });
   const actions = new Map<string | symbol, ReturnType<typeof vi.fn>>();
   return new Proxy(
     {},
@@ -131,6 +135,7 @@ vi.mock("@/components/builder/ai-tools-fab", () => ({ AiToolsFab: () => null }))
 import { saveEmploymentAction } from "@/app/actions/resume";
 import { BuilderShell } from "@/components/builder/builder-shell";
 import type { BuilderLabels } from "@/lib/resume/builder-labels";
+import { resolveSectionVersions } from "@/lib/resume/section-versions";
 import { allDocumentMessages, enUiText } from "@/lib/test/translations";
 import { TEST_UPLOAD_LABELS } from "@/lib/test/upload-labels";
 import { TEST_VALIDATION_LABELS } from "@/lib/test/validation-labels";
@@ -191,7 +196,7 @@ function renderShell(employment = [job("e1", "Acme"), job("e2", "Globex")]) {
       documentMessages={allDocumentMessages}
       initialShareId={null}
       initialSharingEnabled={false}
-      initialUpdatedAt={null}
+      initialSectionVersions={resolveSectionVersions(null)}
     />,
   );
 }

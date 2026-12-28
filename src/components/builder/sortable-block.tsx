@@ -25,6 +25,7 @@ export function SortableBlock({
   moveUpLabel,
   moveDownLabel,
   scrollAnchorId,
+  banner,
 }: {
   id: string;
   title: string;
@@ -37,6 +38,8 @@ export function SortableBlock({
   // MobileSectionNav's scroll target, set on the outer div below. Only
   // builder-shell.tsx's top-level sections need it.
   scrollAnchorId?: string;
+  // Sits above the header, so it also shows while the block is collapsed.
+  banner?: ReactNode;
   // Mobile-only alternative to the drag handle — a press-and-drag gesture
   // is worse touch UX than a tap. Callers that pass these get real ↑/↓
   // buttons below `lg`; desktop keeps the drag handle unconditionally, and
@@ -67,6 +70,7 @@ export function SortableBlock({
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={isDragging ? "opacity-50" : undefined}
     >
+      {banner}
       <CollapsibleSection
         title={title}
         description={description}

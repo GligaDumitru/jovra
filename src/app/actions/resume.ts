@@ -12,6 +12,11 @@ import { parseValidationMessage } from "@/lib/i18n/field-error";
 import { getUiLocale } from "@/lib/i18n/ui-locale";
 import { RateLimitedError } from "@/lib/rate-limit";
 import { ANON_DRAFT_COOKIE } from "@/lib/resume/anon-cookie";
+import type {
+  CheckedSection,
+  SectionConflict,
+  SectionContent,
+} from "@/lib/resume/section-versions";
 import {
   archiveResume,
   createResume,
@@ -23,15 +28,16 @@ import {
   renameResume,
   restoreArchivedResume,
   restoreDeletedEntry,
-  type ResumeSectionUpdate,
   rotateShareLink,
   saveResumeSection,
+  type SectionContentUpdate,
   setSharing,
+  type SettingsUpdate,
 } from "@/lib/resume/service";
 import { sanitizeHtml } from "@/lib/sanitize-html";
 import {
   entryIdSchema,
-  expectedUpdatedAtSchema,
+  expectedVersionSchema,
   objectIdSchema,
   optionalResumeIdSchema,
 } from "@/lib/validations/ids";
@@ -75,10 +81,15 @@ import {
   textSettingsSchema,
 } from "@/lib/validations/resume";
 
-// `updatedAt`/`conflict` back stale-write detection — only populated by the
-// content-bearing autosave actions below, not the direct single-value
-// saves (template/accent-color/level-toggles), where last-write-wins is fine.
-export type SaveResult = { error?: string; updatedAt?: string; conflict?: boolean } | undefined;
+export type SaveResult = { error?: string } | undefined;
+
+// A checked section's save (spec 0014): the new version when it landed, or
+// the stored version and content when the save started from an older one.
+// A conflict carries an `error` too, so a caller that ignores `conflict`
+// still shows a failure.
+export type SectionSaveResult<S extends CheckedSection = CheckedSection> =
+  | { version: number; error?: undefined; conflict?: undefined }
+  | { error: string; conflict?: SectionConflict<SectionContent[S]> };
 
 // Every save action below takes an optional trailing `resumeId` (see
 // resume-id-context.tsx). A signed in caller must send it: without one,
@@ -112,7 +123,9 @@ type BuilderErrorKey =
   | "resumeDuplicateFailed"
   | "resumeRenameFailed"
   | "resumeDeleteFailed"
-  | "resumeRestoreFailed";
+  | "resumeRestoreFailed"
+  | "conflict.refused"
+  | "conflict.outdatedTab";
 
 async function builderMessage(key: BuilderErrorKey): Promise<string> {
   const t = await getTranslations("Builder");
@@ -128,22 +141,13 @@ async function tooManyRequests(): Promise<{ error: string }> {
   return { error: t("tooManyRequests") };
 }
 
-// saveResumeSection with both of its refusals as this file's error result:
-// no resume the caller may write to, and an anon caller whose new draft the
-// anon draft limit refused (a throw in the service, since its return value
-// is the document). Any other throw is a real failure and stays one.
-// The UI locale is passed down for the one case it matters: a save that
-// creates an anon draft gives it that language (spec 0013, AC-5).
-async function saveSection(
-  input: ResumeSectionUpdate,
-  resumeId: string | undefined,
-  expectedUpdatedAt?: string,
-): Promise<{ error: string } | NonNullable<Awaited<ReturnType<typeof saveResumeSection>>>> {
+// Runs a save with both of saveResumeSection's refusals as this file's error
+// result: no resume the caller may write to, and an anon caller whose new
+// draft the anon draft limit refused (a throw in the service). Any other
+// throw is a real failure and stays one.
+async function savedOrError<T>(save: () => Promise<T | null>): Promise<{ error: string } | T> {
   try {
-    return (
-      (await saveResumeSection(input, resumeId, expectedUpdatedAt, await getUiLocale())) ??
-      (await builderError("resumeNotFound"))
-    );
+    return (await save()) ?? (await builderError("resumeNotFound"));
   } catch (error) {
     if (error instanceof RateLimitedError) {
       return tooManyRequests();
@@ -151,11 +155,6 @@ async function saveSection(
     throw error;
   }
 }
-
-const saveTargetSchema = z.object({
-  resumeId: optionalResumeIdSchema,
-  expectedUpdatedAt: expectedUpdatedAtSchema,
-});
 
 // A list over its SECTION_CAPS limit gets a message naming the limit, so
 // the person knows why the save was refused; any other parse failure keeps
@@ -178,43 +177,23 @@ async function htmlTooLongError(): Promise<string> {
   return t("htmlTooLongError", { max: HTML_FIELD_MAX });
 }
 
-function parseSaveTarget(resumeId: unknown, expectedUpdatedAt?: unknown) {
-  const parsed = saveTargetSchema.safeParse({ resumeId, expectedUpdatedAt });
-  return parsed.success ? parsed.data : null;
-}
-
 function hasOverCapHtml(data: unknown): boolean {
   return findOverCapHtmlField(data) !== null;
 }
 
-type SaveOptions<T> = {
+type ParseOptions<T> = {
   schema: z.ZodType<T>;
-  // The parsed input as the fields saveResumeSection writes.
-  toUpdate: (data: T) => ResumeSectionUpdate;
   // A key names the action's generic message, replaced by the section cap
   // message when a list is over its cap; a function picks its own.
   invalid: BuilderErrorKey | ((error: z.ZodError) => Promise<string>);
   // Only for actions with HTML (or capped plain text) fields.
   overHtmlCap?: (data: T) => boolean;
-  // A single value saved per click (template, accent color, name, level
-  // toggles): last write wins, so no stale write check and no `conflict`.
-  direct?: boolean;
 };
 
-// The one save path every save action goes through (spec 0011, AC-3):
-// the save target, the input, the section cap and HTML cap messages, the
-// write, and the result. Each step returns the action's error result on a
-// bad argument and never throws for one.
-async function saveParsed<T>(
+async function parseInput<T>(
   input: unknown,
-  resumeId: unknown,
-  expectedUpdatedAt: unknown,
-  { schema, toUpdate, invalid, overHtmlCap, direct }: SaveOptions<T>,
-): Promise<SaveResult> {
-  const target = direct ? parseSaveTarget(resumeId) : parseSaveTarget(resumeId, expectedUpdatedAt);
-  if (!target) {
-    return builderError("resumeNotFound");
-  }
+  { schema, invalid, overHtmlCap }: ParseOptions<T>,
+): Promise<{ data: T } | { error: string }> {
   const parsed = schema.safeParse(input);
   if (!parsed.success) {
     return {
@@ -227,20 +206,79 @@ async function saveParsed<T>(
   if (overHtmlCap?.(parsed.data)) {
     return { error: await htmlTooLongError() };
   }
+  return { data: parsed.data };
+}
 
-  const update = toUpdate(parsed.data);
-  if (direct) {
-    const saved = await saveSection(update, target.resumeId);
-    if ("error" in saved) {
-      return saved;
-    }
-    return { updatedAt: saved.updatedAt.toISOString() };
+// The one save path every save action goes through (spec 0011, AC-3): the
+// save target, the version for a checked section, the input with its section
+// cap and HTML cap messages, the write, and the result. Each step returns
+// the action's error result on a bad argument and never throws for one.
+//
+// With `section` the save is checked (spec 0014) and `expectedVersion` is
+// required. Without it the value is a setting and the last change wins.
+// The UI locale is passed down for the one case it matters: a save that
+// creates an anon draft gives it that language (spec 0013, AC-5).
+async function saveParsed<T>(
+  input: unknown,
+  resumeId: unknown,
+  options: ParseOptions<T> & { toUpdate: (data: T) => SettingsUpdate },
+): Promise<SaveResult>;
+async function saveParsed<T, S extends CheckedSection>(
+  input: unknown,
+  resumeId: unknown,
+  options: ParseOptions<T> & {
+    section: S;
+    expectedVersion: unknown;
+    toUpdate: (data: T) => SectionContentUpdate;
+  },
+): Promise<SectionSaveResult<S>>;
+async function saveParsed<T>(
+  input: unknown,
+  resumeId: unknown,
+  options: ParseOptions<T> & {
+    section?: CheckedSection;
+    expectedVersion?: unknown;
+    toUpdate: (data: T) => SettingsUpdate | SectionContentUpdate;
+  },
+): Promise<SaveResult | SectionSaveResult> {
+  const target = optionalResumeIdSchema.safeParse(resumeId);
+  if (!target.success) {
+    return builderError("resumeNotFound");
   }
-  const saved = await saveSection(update, target.resumeId, target.expectedUpdatedAt);
+  const { section } = options;
+  const version = section ? expectedVersionSchema.safeParse(options.expectedVersion) : null;
+  if (version && !version.success) {
+    return builderError("conflict.outdatedTab");
+  }
+  const parsed = await parseInput(input, options);
+  if ("error" in parsed) {
+    return parsed;
+  }
+
+  const update = options.toUpdate(parsed.data);
+  const locale = await getUiLocale();
+  if (!section || !version) {
+    const saved = await savedOrError(() =>
+      saveResumeSection(update as SettingsUpdate, target.data, locale),
+    );
+    return "error" in saved ? saved : {};
+  }
+  const saved = await savedOrError(() =>
+    saveResumeSection(update as SectionContentUpdate, target.data, locale, {
+      section,
+      expectedVersion: version.data,
+    }),
+  );
   if ("error" in saved) {
     return saved;
   }
-  return { updatedAt: saved.updatedAt.toISOString(), conflict: saved.conflict };
+  if (saved.status === "conflict") {
+    return {
+      ...(await builderError("conflict.refused")),
+      conflict: { version: saved.version, value: saved.value },
+    };
+  }
+  return { version: saved.version };
 }
 
 // `photo` is omitted from the parse, so the autosave payload can never
@@ -259,9 +297,11 @@ const personalDetailsWritableSchema = personalDetailsSchema.omit({ photo: true }
 export async function savePersonalDetailsAction(
   input: PersonalDetailsInput,
   resumeId?: string,
-  expectedUpdatedAt?: string,
-): Promise<SaveResult> {
-  return saveParsed(input, resumeId, expectedUpdatedAt, {
+  expectedVersion?: number,
+): Promise<SectionSaveResult<"personalDetails">> {
+  return saveParsed(input, resumeId, {
+    section: "personalDetails",
+    expectedVersion,
     schema: personalDetailsWritableSchema,
     invalid: "formInvalid",
     // Plain text, but capped on the server like the HTML fields (spec 0005,
@@ -271,16 +311,18 @@ export async function savePersonalDetailsAction(
     toUpdate: (data) =>
       Object.fromEntries(
         Object.entries(data).map(([key, value]) => [`personalDetails.${key}`, value]),
-      ) as ResumeSectionUpdate,
+      ) as SectionContentUpdate,
   });
 }
 
 export async function saveLinksAction(
   input: LinkEntryInput[],
   resumeId?: string,
-  expectedUpdatedAt?: string,
-): Promise<SaveResult> {
-  return saveParsed(input, resumeId, expectedUpdatedAt, {
+  expectedVersion?: number,
+): Promise<SectionSaveResult<"links">> {
+  return saveParsed(input, resumeId, {
+    section: "links",
+    expectedVersion,
     schema: linksSchema,
     invalid: "formInvalid",
     // Clearing the legacy personalDetails.website in the same update is
@@ -295,9 +337,11 @@ export async function saveLinksAction(
 export async function saveEmploymentAction(
   input: EmploymentEntryInput[],
   resumeId?: string,
-  expectedUpdatedAt?: string,
-): Promise<SaveResult> {
-  return saveParsed(input, resumeId, expectedUpdatedAt, {
+  expectedVersion?: number,
+): Promise<SectionSaveResult<"employment">> {
+  return saveParsed(input, resumeId, {
+    section: "employment",
+    expectedVersion,
     schema: employmentSchema,
     invalid: "formInvalid",
     overHtmlCap: hasOverCapHtml,
@@ -312,9 +356,11 @@ export async function saveEmploymentAction(
 export async function saveEducationAction(
   input: EducationEntryInput[],
   resumeId?: string,
-  expectedUpdatedAt?: string,
-): Promise<SaveResult> {
-  return saveParsed(input, resumeId, expectedUpdatedAt, {
+  expectedVersion?: number,
+): Promise<SectionSaveResult<"education">> {
+  return saveParsed(input, resumeId, {
+    section: "education",
+    expectedVersion,
     schema: educationSchema,
     invalid: "formInvalid",
     overHtmlCap: hasOverCapHtml,
@@ -327,10 +373,12 @@ export async function saveEducationAction(
 export async function saveSkillsAction(
   input: SkillEntryInput[],
   resumeId?: string,
-  expectedUpdatedAt?: string,
-): Promise<SaveResult> {
+  expectedVersion?: number,
+): Promise<SectionSaveResult<"skills">> {
   try {
-    return await saveParsed(input, resumeId, expectedUpdatedAt, {
+    return await saveParsed(input, resumeId, {
+      section: "skills",
+      expectedVersion,
       schema: skillsSchema,
       invalid: "formInvalid",
       toUpdate: (skills) => ({ skills }),
@@ -347,9 +395,11 @@ export async function saveSkillsAction(
 export async function saveLanguagesAction(
   input: LanguageEntryInput[],
   resumeId?: string,
-  expectedUpdatedAt?: string,
-): Promise<SaveResult> {
-  return saveParsed(input, resumeId, expectedUpdatedAt, {
+  expectedVersion?: number,
+): Promise<SectionSaveResult<"languages">> {
+  return saveParsed(input, resumeId, {
+    section: "languages",
+    expectedVersion,
     schema: languagesSchema,
     invalid: "formInvalid",
     toUpdate: (languages) => ({ languages }),
@@ -359,9 +409,11 @@ export async function saveLanguagesAction(
 export async function saveCustomSectionsAction(
   input: CustomSectionInput[],
   resumeId?: string,
-  expectedUpdatedAt?: string,
-): Promise<SaveResult> {
-  return saveParsed(input, resumeId, expectedUpdatedAt, {
+  expectedVersion?: number,
+): Promise<SectionSaveResult<"customSections">> {
+  return saveParsed(input, resumeId, {
+    section: "customSections",
+    expectedVersion,
     schema: customSectionsSchema,
     invalid: "formInvalid",
     overHtmlCap: hasOverCapHtml,
@@ -380,9 +432,8 @@ export async function saveCustomSectionsAction(
 export async function saveSectionOrderAction(
   input: string[],
   resumeId?: string,
-  expectedUpdatedAt?: string,
 ): Promise<SaveResult> {
-  return saveParsed(input, resumeId, expectedUpdatedAt, {
+  return saveParsed(input, resumeId, {
     schema: sectionOrderSchema,
     invalid: "sectionOrderInvalid",
     toUpdate: (sectionOrder) => ({ sectionOrder }),
@@ -401,8 +452,7 @@ async function resumeNameError(error: z.ZodError): Promise<string> {
 }
 
 export async function saveResumeNameAction(input: string, resumeId?: string): Promise<SaveResult> {
-  return saveParsed(input, resumeId, undefined, {
-    direct: true,
+  return saveParsed(input, resumeId, {
     schema: resumeNameSchema,
     invalid: resumeNameError,
     toUpdate: (name) => ({ name }),
@@ -413,8 +463,7 @@ export async function saveAccentColorAction(
   input: string | null,
   resumeId?: string,
 ): Promise<SaveResult> {
-  return saveParsed(input, resumeId, undefined, {
-    direct: true,
+  return saveParsed(input, resumeId, {
     schema: accentColorSchema,
     invalid: "accentColorInvalid",
     toUpdate: (accentColor) => ({ accentColor }),
@@ -427,8 +476,7 @@ export async function saveSkillsShowLevelAction(
   input: boolean,
   resumeId?: string,
 ): Promise<SaveResult> {
-  return saveParsed(input, resumeId, undefined, {
-    direct: true,
+  return saveParsed(input, resumeId, {
     schema: z.boolean(),
     invalid: "formInvalid",
     toUpdate: (skillsShowLevel) => ({ skillsShowLevel }),
@@ -439,8 +487,7 @@ export async function saveLanguagesShowLevelAction(
   input: boolean,
   resumeId?: string,
 ): Promise<SaveResult> {
-  return saveParsed(input, resumeId, undefined, {
-    direct: true,
+  return saveParsed(input, resumeId, {
     schema: z.boolean(),
     invalid: "formInvalid",
     toUpdate: (languagesShowLevel) => ({ languagesShowLevel }),
@@ -450,9 +497,8 @@ export async function saveLanguagesShowLevelAction(
 export async function saveTextSettingsAction(
   input: TextSettingsInput,
   resumeId?: string,
-  expectedUpdatedAt?: string,
 ): Promise<SaveResult> {
-  return saveParsed(input, resumeId, expectedUpdatedAt, {
+  return saveParsed(input, resumeId, {
     schema: textSettingsSchema,
     invalid: "textSettingsInvalid",
     toUpdate: (textSettings) => ({ textSettings }),
@@ -464,9 +510,8 @@ export async function saveTextSettingsAction(
 export async function saveDocumentLanguageAction(
   input: Locale,
   resumeId?: string,
-  expectedUpdatedAt?: string,
 ): Promise<SaveResult> {
-  return saveParsed(input, resumeId, expectedUpdatedAt, {
+  return saveParsed(input, resumeId, {
     schema: documentLanguageSchema,
     invalid: "documentLanguageInvalid",
     toUpdate: (documentLanguage) => ({ documentLanguage }),
@@ -476,9 +521,8 @@ export async function saveDocumentLanguageAction(
 export async function saveLayoutSettingsAction(
   input: LayoutSettingsInput,
   resumeId?: string,
-  expectedUpdatedAt?: string,
 ): Promise<SaveResult> {
-  return saveParsed(input, resumeId, expectedUpdatedAt, {
+  return saveParsed(input, resumeId, {
     schema: layoutSettingsSchema,
     invalid: "layoutSettingsInvalid",
     toUpdate: (layoutSettings) => ({ layoutSettings }),
@@ -489,8 +533,7 @@ export async function saveTemplateAction(
   input: TemplateId,
   resumeId?: string,
 ): Promise<SaveResult> {
-  return saveParsed(input, resumeId, undefined, {
-    direct: true,
+  return saveParsed(input, resumeId, {
     schema: templateIdSchema,
     invalid: "templateInvalid",
     toUpdate: (templateId) => ({ templateId }),
@@ -500,9 +543,11 @@ export async function saveTemplateAction(
 export async function saveCoverLetterAction(
   input: CoverLetterInput,
   resumeId?: string,
-  expectedUpdatedAt?: string,
-): Promise<SaveResult> {
-  return saveParsed(input, resumeId, expectedUpdatedAt, {
+  expectedVersion?: number,
+): Promise<SectionSaveResult<"coverLetter">> {
+  return saveParsed(input, resumeId, {
+    section: "coverLetter",
+    expectedVersion,
     schema: coverLetterSchema,
     invalid: "coverLetterInvalid",
     overHtmlCap: hasOverCapHtml,
@@ -514,7 +559,6 @@ type SharingResult = {
   shareId: string | null;
   sharingEnabled: boolean;
   shareExpiresAt?: string | null;
-  updatedAt?: string;
   error?: string;
 };
 

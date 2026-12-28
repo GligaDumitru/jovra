@@ -5,6 +5,8 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/app/actions/ai", () => ({ generateCoverLetterAction: vi.fn() }));
+const router = { push: vi.fn() };
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("@/app/actions/resume", () => ({ saveCoverLetterAction: vi.fn() }));
 vi.mock("@/lib/download-file", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/download-file")>()),
@@ -23,12 +25,13 @@ import { generateCoverLetterAction } from "@/app/actions/ai";
 import { saveCoverLetterAction } from "@/app/actions/resume";
 import { CoverLetterShell } from "@/components/builder/cover-letter-shell";
 import { downloadFile } from "@/lib/download-file";
+import { resolveSectionVersions } from "@/lib/resume/section-versions";
 import { documentText } from "@/lib/test/translations";
 import { defaultPersonalDetails } from "@/lib/validations/resume";
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(saveCoverLetterAction).mockResolvedValue({ updatedAt: "2024-01-01T00:00:00.000Z" });
+  vi.mocked(saveCoverLetterAction).mockResolvedValue({ version: 1 });
 });
 
 function renderShell() {
@@ -39,7 +42,7 @@ function renderShell() {
       initialCoverLetter={{ templateId: "formal", body: "" }}
       personalDetails={defaultPersonalDetails}
       links={[]}
-      initialUpdatedAt={null}
+      initialSectionVersions={resolveSectionVersions(null)}
       exportMessages={EN_EXPORT_MESSAGES}
     />,
   );
@@ -61,7 +64,7 @@ describe("CoverLetterShell", () => {
         initialCoverLetter={{ templateId: "formal", body: "" }}
         personalDetails={defaultPersonalDetails}
         links={[]}
-        initialUpdatedAt={null}
+        initialSectionVersions={resolveSectionVersions(null)}
         exportMessages={EN_EXPORT_MESSAGES}
       />,
     );
@@ -149,7 +152,7 @@ describe("CoverLetterShell", () => {
         initialCoverLetter={{ templateId: "formal", body: "" }}
         personalDetails={defaultPersonalDetails}
         links={[]}
-        initialUpdatedAt={null}
+        initialSectionVersions={resolveSectionVersions(null)}
         exportMessages={EN_EXPORT_MESSAGES}
       />,
     );

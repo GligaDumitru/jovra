@@ -5,7 +5,7 @@ import { memo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
-import { saveLanguagesAction, saveLanguagesShowLevelAction } from "@/app/actions/resume";
+import { saveLanguagesShowLevelAction } from "@/app/actions/resume";
 import { ProficiencyLevelSelect } from "@/components/builder/proficiency-level-select";
 import { RemovedEntryRow } from "@/components/builder/removed-entry-row";
 import { Button } from "@/components/ui/button";
@@ -14,7 +14,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useUiText } from "@/lib/i18n/ui-text-context";
 import { useResumeId } from "@/lib/resume/resume-id-context";
-import { useResumeUpdatedAtRef } from "@/lib/resume/resume-updated-at-context";
 import { useEntryList } from "@/lib/resume/use-entry-list";
 import { type LanguageEntryInput, languagesSchema } from "@/lib/validations/resume";
 
@@ -50,18 +49,13 @@ export const LanguagesForm = memo(function LanguagesForm({
   const { fields, append, update, items, pendingIds, requestRemove, undo } = useEntryList({
     control,
     section: "languages",
-    save: saveLanguagesAction,
     onValuesChange,
   });
   const resumeId = useResumeId();
-  const updatedAtRef = useResumeUpdatedAtRef();
 
   async function handleShowLevelChange(value: boolean) {
     onShowLevelChange(value);
-    const result = await saveLanguagesShowLevelAction(value, resumeId);
-    if (updatedAtRef && result?.updatedAt) {
-      updatedAtRef.current = result.updatedAt;
-    }
+    await saveLanguagesShowLevelAction(value, resumeId);
   }
 
   function addLanguage() {
