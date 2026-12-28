@@ -14,7 +14,7 @@ Tab A is the old tab and tab B the newer one: open the same resume in both befor
 - [x] Edit jobs in A and skills in B, change the template and remove the photo in A, then edit skills and personal details in B → no banner anywhere → AC-2
 - [x] With a conflict open, collapse the section → the banner still shows; keep typing → nothing blocks you → AC-3
 - [x] Open two conflicts at once → two banners and two toasts; save a third section → its "saved" toast replaces neither → AC-3
-- [ ] With a screen reader on, cause a conflict and go to Customize, then to the mobile Preview → the message is read out and focus does not move → AC-3
+- [ ] With a screen reader on, cause a conflict and go to Customize, then to the mobile Preview → the message is read out and focus does not move → AC-3 (checked in Chromium without a screen reader: the polite status area gets the message once in both views, and focus stays put; still to do: hear it read out)
 - [x] Type in links in A without a pause, then press "Load newer version" on jobs → B's jobs show in the form and the preview, and your links text stays → AC-4 (content source: the refusal)
 - [x] Change the photo and a personal detail in B, then load newer in A → the new photo shows too → AC-4
 - [x] Add a custom section in B, edit one in A, load newer in A, reload → B's section and order are kept → AC-4
@@ -35,7 +35,7 @@ Tab A is the old tab and tab B the newer one: open the same resume in both befor
 
 ### Leaving, exporting, restoring
 
-- [ ] With a conflict open, reload, follow a header link, press the mobile create button, sign out → each one asks first → AC-8
+- [x] With a conflict open, reload, close the tab, follow a header link, sign out → each one asks first → AC-8 (the mobile create button is not on the builder pages, so only its unit test covers it)
 - [x] With a conflict open, open a link in a new tab, use a `?tab=` link → neither asks → AC-8
 - [x] With no conflict, do all of the above → nothing asks → AC-8
 - [x] Export PDF, DOCX and the cover letter PDF right after typing in an old tab → the banner shows, no file downloads, the toast names the section → AC-9
