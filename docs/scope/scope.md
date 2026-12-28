@@ -352,7 +352,7 @@ A builder tab left open can overwrite newer edits made in another tab: after the
   - [x] Verify the last build step too, it was built after that run (AC-4, AC-9, AC-10)
 - [x] Test it: `/test quality stale tab overwrites`
 - [x] Review it (fresh model): `/check review quality stale tab overwrites`
-- [ ] Document it: `/document quality stale tab overwrites`
+- [x] Document it: `/document quality stale tab overwrites`
 
 ### 17. Quality: template picker sample text · planned
 
