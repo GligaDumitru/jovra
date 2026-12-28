@@ -97,4 +97,16 @@ describe("LeaveGuardDialog", () => {
     confirmLeave(proceed);
     expect(proceed).toHaveBeenCalledTimes(2);
   });
+
+  it("asks again when leaving did not happen (create resume failed, say)", async () => {
+    renderPage(true);
+    confirmLeave(vi.fn());
+    await userEvent.click(await screen.findByRole("button", { name: "Leave" }));
+    expect(closesQuietly()).toBe(true);
+
+    await userEvent.click(screen.getByText("away"));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
+    expect(closesQuietly()).toBe(false);
+  });
 });

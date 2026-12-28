@@ -1264,6 +1264,17 @@ describe("checked section saves", () => {
       expectedVersion: 3,
     });
   });
+
+  // Spec 0014, AC-1. A tab opened before the deploy sends a date here. None
+  // of these may count as version 0, which would match a fresh resume.
+  it.each(saves)("%s writes nothing without a usable version", async (_section, save) => {
+    for (const version of [undefined, null, "2026-12-28T10:00:00.000Z", "1", -1, 1.5, NaN]) {
+      expect(await save(version as number), String(version)).toEqual({
+        error: "This tab is out of date. Copy any text you need, then reload the page.",
+      });
+    }
+    expect(saveResumeSection).not.toHaveBeenCalled();
+  });
 });
 
 // covers: spec 0013 AC-5, AC-6

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, renderHook } from "@testing-library/react";
-import { StrictMode } from "react";
+import { Activity, StrictMode, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn(), close: vi.fn() } }));
@@ -268,6 +268,36 @@ describe("useAutosave on a checked section", () => {
     expect(toast.close).toHaveBeenLastCalledWith("conflict-skills");
   });
 
+  // The router keeps a left page hidden instead of unmounting it.
+  it("still holds the conflict, and shows its toast again, when the person comes back", async () => {
+    let mode: "visible" | "hidden" = "visible";
+    const save = vi.fn(async () => refused(7, "theirs"));
+    const { result, rerender } = renderHook(
+      ({ value }) =>
+        useAutosave(value, save, { section: "skills", version: 3, onLoad: () => undefined }),
+      {
+        initialProps: { value: skills("a") },
+        wrapper: ({ children }: { children: ReactNode }) => (
+          <Activity mode={mode}>{children}</Activity>
+        ),
+      },
+    );
+    rerender({ value: skills("mine") });
+    await wait();
+    expect(result.current.conflict).toMatchObject({ version: 7 });
+
+    mode = "hidden";
+    rerender({ value: skills("mine") });
+    expect(toast.close).toHaveBeenLastCalledWith("conflict-skills");
+    vi.mocked(toast.add).mockClear();
+
+    mode = "visible";
+    rerender({ value: skills("mine") });
+    expect(toastFor("conflict-skills")).toMatchObject({ title: "NOT SAVED: Skills" });
+    expect(result.current.conflict).toMatchObject({ version: 7 });
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
   // AC-5
   it("keeps mine: sends what the section holds now over the banner's version", async () => {
     const t = setup();
@@ -316,6 +346,26 @@ describe("useAutosave on a checked section", () => {
     expect(toastFor("autosave")).toMatchObject({ type: "error" });
     act(() => void t.result.current.keepMine());
     await t.answer({ version: 8 });
+    expect(t.result.current.conflict).toBeNull();
+  });
+
+  it("takes no second answer while keep mine runs", async () => {
+    const t = setup();
+    t.type("mine");
+    await wait();
+    await t.answer(refused(7, "theirs"));
+    act(() => void t.result.current.keepMine());
+    act(() => {
+      void t.result.current.keepMine();
+      t.result.current.loadNewer();
+    });
+
+    expect(t.onLoad).not.toHaveBeenCalled();
+    await t.answer({ version: 8 });
+    expect(t.sent()).toEqual([
+      ["mine", 3],
+      ["mine", 7],
+    ]);
     expect(t.result.current.conflict).toBeNull();
   });
 

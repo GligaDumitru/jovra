@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -10,6 +10,7 @@ import { usePathname, useRouter } from "next/navigation";
 
 import { createResumeAction } from "@/app/actions/resume";
 import { MobileTabBarNav } from "@/components/mobile-tab-bar-nav";
+import { registerLeaveGuard } from "@/lib/leave-guard";
 
 const push = vi.fn();
 
@@ -43,5 +44,24 @@ describe("MobileTabBarNav", () => {
     render(<MobileTabBarNav />);
     await userEvent.click(screen.getByRole("button", { name: "Create new resume" }));
     expect(push).not.toHaveBeenCalled();
+  });
+
+  // Spec 0014, AC-8.
+  it("New resume waits for the leave guard before it creates anything", async () => {
+    vi.mocked(usePathname).mockReturnValue("/dashboard");
+    vi.mocked(createResumeAction).mockResolvedValue({ id: "r1" });
+    const ask = vi.fn<(proceed: () => void) => void>();
+    const unregister = registerLeaveGuard(ask);
+    try {
+      render(<MobileTabBarNav />);
+      await userEvent.click(screen.getByRole("button", { name: "Create new resume" }));
+      expect(ask).toHaveBeenCalledOnce();
+      expect(createResumeAction).not.toHaveBeenCalled();
+
+      await act(async () => ask.mock.calls[0][0]());
+      expect(push).toHaveBeenCalledWith("/builder/r1");
+    } finally {
+      unregister();
+    }
   });
 });

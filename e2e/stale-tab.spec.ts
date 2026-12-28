@@ -49,6 +49,17 @@ async function anonDraft(context: BrowserContext) {
   return String(resume._id);
 }
 
+async function signIn(context: BrowserContext, email: string) {
+  const page = await context.newPage();
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(email);
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "Use password instead" }).click();
+  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL("/");
+}
+
 async function openTab(context: BrowserContext, path: string) {
   const tab = await context.newPage();
   await tab.goto(path);
@@ -156,14 +167,7 @@ test("signed in: of two saves sent together exactly one lands", async ({ context
   });
   const id = String((await ResumeModel.create({ userId: account.id, ...content() }))._id);
   try {
-    const page = await context.newPage();
-    await page.goto("/login");
-    await page.getByLabel("Email").fill(account.email);
-    await page.getByRole("button", { name: "Next" }).click();
-    await page.getByRole("button", { name: "Use password instead" }).click();
-    await page.getByLabel("Password").fill(PASSWORD);
-    await page.getByRole("button", { name: "Sign in" }).click();
-    await expect(page).toHaveURL("/");
+    await signIn(context, account.email);
 
     const a = await openTab(context, `/builder/${id}`);
     const b = await openTab(context, `/builder/${id}`);
@@ -227,5 +231,57 @@ test("leaving asks first while a conflict is open, and an edit made just before 
     expect(await storedCompany(id)).toBe("Newer");
   } finally {
     await ResumeModel.deleteOne({ _id: id });
+  }
+});
+
+// A page that sent 0, or anything but the stored counter, would be refused
+// on the first edit after every reload. covers: spec 0014, AC-1, AC-6
+test("each of the four pages starts from the stored version, and from 0 when there is none", async ({
+  browser,
+  context,
+}) => {
+  const versions = { sectionVersions: { employment: 4, coverLetter: 7 } };
+  const account = await createAccount("stale-tab-pages", {
+    passwordHash: await bcrypt.hash(PASSWORD, 12),
+  });
+  const owned = String(
+    (await ResumeModel.create({ userId: account.id, ...content(), ...versions }))._id,
+  );
+  const anonContext = await browser.newContext({ baseURL: E2E_BASE_URL });
+  const draft = await anonDraft(anonContext);
+  await ResumeModel.updateOne({ _id: draft }, { $set: versions });
+  const legacyContext = await browser.newContext({ baseURL: E2E_BASE_URL });
+  const legacy = await anonDraft(legacyContext);
+  await ResumeModel.collection.updateOne(
+    { _id: new ResumeModel.base.Types.ObjectId(legacy) },
+    { $unset: { sectionVersions: "" } },
+  );
+  try {
+    await signIn(context, account.email);
+    for (const { tabs, id, path, from } of [
+      { tabs: context, id: owned, path: `/builder/${owned}`, from: [4, 7] },
+      { tabs: anonContext, id: draft, path: "/builder", from: [4, 7] },
+      { tabs: legacyContext, id: legacy, path: "/builder", from: [0, 0] },
+    ]) {
+      const resume = await openTab(tabs, path);
+      await company(resume).fill("Edited");
+      await expect.poll(() => storedCompany(id)).toBe("Edited");
+      await expect(banner(resume)).toBeHidden();
+
+      const coverLetter = await openTab(tabs, `${path}/cover-letter`);
+      await letter(coverLetter).fill("Edited letter");
+      await expect.poll(() => storedLetter(id)).toContain("Edited letter");
+      await expect(banner(coverLetter)).toBeHidden();
+
+      expect((await stored(id))?.sectionVersions).toMatchObject({
+        employment: from[0] + 1,
+        coverLetter: from[1] + 1,
+      });
+    }
+  } finally {
+    await anonContext.close();
+    await legacyContext.close();
+    await ResumeModel.deleteMany({ _id: { $in: [owned, draft, legacy] } });
+    await deleteAccount(account.id);
   }
 });

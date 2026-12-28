@@ -347,8 +347,8 @@ A builder tab left open can overwrite newer edits made in another tab: after the
   - [x] The other seven sections, restores, the counter guard test, cover letter e2e (AC-1, AC-2, AC-3, AC-4, AC-11)
   - [x] Autosave clean up: dropped edits fixed, settings on the new hook, `expectedUpdatedAt` removed (AC-2, AC-6, AC-7)
   - [x] Leave guard, and the block before export and restore (AC-8, AC-9, AC-10)
-- [ ] Verify it: `/check verify quality stale tab overwrites`
-- [ ] Test it: `/test quality stale tab overwrites`
+- [x] Verify it: `/check verify quality stale tab overwrites`
+- [x] Test it: `/test quality stale tab overwrites`
 - [ ] Review it (fresh model): `/check review quality stale tab overwrites`
 - [ ] Document it: `/document quality stale tab overwrites`
 

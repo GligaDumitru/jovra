@@ -8,7 +8,7 @@ vi.mock("@/app/actions/resume", () => ({
   restoreDeletedEntryAction: vi.fn().mockResolvedValue(undefined),
 }));
 
-import { getRecentlyDeletedEntriesAction } from "@/app/actions/resume";
+import { getRecentlyDeletedEntriesAction, restoreDeletedEntryAction } from "@/app/actions/resume";
 import { RecentlyDeletedPanel } from "@/components/builder/recently-deleted-panel";
 
 const beforeRestore = vi.fn(async () => true);
@@ -181,5 +181,30 @@ describe("RecentlyDeletedPanel", () => {
     const { restoreDeletedEntryAction } = await import("@/app/actions/resume");
     expect(restoreDeletedEntryAction).toHaveBeenCalledWith("1", undefined);
     expect(window.location.reload).toHaveBeenCalled();
+  });
+
+  // Spec 0014, AC-9: the reload would drop an unanswered conflict.
+  it("neither restores nor reloads while a conflict is open, and can be tried again", async () => {
+    vi.mocked(getRecentlyDeletedEntriesAction).mockResolvedValue([
+      {
+        id: "1",
+        section: "skills",
+        customSectionId: null,
+        data: { name: "Go" },
+        deletedAt: new Date(),
+      },
+    ]);
+    beforeRestore.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    render(<RecentlyDeletedPanel beforeRestore={beforeRestore} />);
+    await userEvent.click(screen.getByRole("button", { name: "Recently deleted" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Restore" }));
+
+    expect(beforeRestore).toHaveBeenCalledOnce();
+    expect(restoreDeletedEntryAction).not.toHaveBeenCalled();
+    expect(window.location.reload).not.toHaveBeenCalled();
+
+    await userEvent.click(await screen.findByRole("button", { name: "Restore" }));
+    expect(restoreDeletedEntryAction).toHaveBeenCalledExactlyOnceWith("1", undefined);
+    expect(window.location.reload).toHaveBeenCalledOnce();
   });
 });

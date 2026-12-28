@@ -202,4 +202,45 @@ describe("CoverLetterShell", () => {
     await screen.findByText("editor-body:<p>New body</p>");
     await waitFor(() => expect(saveCoverLetterAction).toHaveBeenCalled(), { timeout: 2000 });
   });
+
+  // Spec 0014, AC-3, AC-4, AC-9.
+  it("holds the export on a refused save, then loads the newer letter and saves nothing", async () => {
+    vi.mocked(generateCoverLetterAction).mockResolvedValue({ data: "<p>Mine</p>" });
+    vi.mocked(saveCoverLetterAction).mockResolvedValue({
+      error: "refused",
+      conflict: { version: 6, value: { templateId: "modern", body: "<p>Newer</p>" } },
+    });
+    render(
+      <CoverLetterShell
+        documentText={documentText("en")}
+        resumeId="r1"
+        initialCoverLetter={{ templateId: "formal", body: "" }}
+        personalDetails={defaultPersonalDetails}
+        links={[]}
+        initialSectionVersions={{ ...resolveSectionVersions(null), coverLetter: 5 }}
+        exportMessages={EN_EXPORT_MESSAGES}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Generate draft" }));
+    await screen.findByText("editor-body:<p>Mine</p>");
+
+    // The export sends the waiting save first, and that one is refused.
+    await userEvent.click(screen.getByRole("button", { name: "Export PDF" }));
+    expect(await screen.findByText(/^Cover letter: not saved/)).toBeInTheDocument();
+    expect(saveCoverLetterAction).toHaveBeenCalledExactlyOnceWith(
+      { templateId: "formal", body: "<p>Mine</p>" },
+      "r1",
+      5,
+    );
+    expect(downloadFile).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole("button", { name: "Load newer version" }));
+    expect(screen.getByText("editor-body:<p>Newer</p>")).toBeInTheDocument();
+    expect(screen.getByText("preview-body:<p>Newer</p>")).toBeInTheDocument();
+
+    // Settled now, so the export goes, with nothing left to save.
+    await userEvent.click(screen.getByRole("button", { name: "Export PDF" }));
+    await waitFor(() => expect(downloadFile).toHaveBeenCalledOnce());
+    expect(saveCoverLetterAction).toHaveBeenCalledOnce();
+  });
 });
