@@ -7,27 +7,34 @@ import { createAutosaver, type AutosaveResult } from "@/lib/resume/autosaver";
 import { registerSaver } from "@/lib/resume/page-saves";
 import type { CheckedSection } from "@/lib/resume/section-versions";
 
+type SectionOptions<T> = {
+  section: CheckedSection;
+  version: number;
+  onLoad: (value: T) => void;
+  sendNow?: never;
+};
+type SettingOptions = { sendNow: boolean; section?: never; version?: never; onLoad?: never };
+
 // Saves `value` as it changes; see createAutosaver for the rules. A checked
-// section passes `check`, a setting leaves it out.
+// section passes its version, a setting does not.
 //
-// `value` and `check.version` seed the saver once, on the first render:
+// `value` and `version` seed the saver once, on the first render:
 // that value is what the page loaded with, so it is not an edit, and a
 // later router.refresh() (the app language switch) hands in new props
 // beside old form text, which must not count as having seen a newer version.
 export function useAutosave<T>(
   value: T,
   save: (value: T, expectedVersion: number) => Promise<AutosaveResult<T>>,
-  check?: { section: CheckedSection; version: number; onLoad: (value: T) => void },
+  { section, version, onLoad, sendNow }: SectionOptions<T> | Partial<SettingOptions> = {},
 ) {
   const text = useUiText("Builder");
-  const onLoad = check?.onLoad;
   const [saver] = useState(() =>
-    createAutosaver({ value, save, text, onLoad }, check?.section, check?.version),
+    createAutosaver({ value, save, text, onLoad, sendNow }, section, version),
   );
   const state = useSyncExternalStore(saver.subscribe, saver.getState, saver.getState);
 
   useEffect(() => {
-    saver.update({ value, save, text, onLoad });
+    saver.update({ value, save, text, onLoad, sendNow });
   });
 
   // By content, not reference: callers often pass a fresh array each render.

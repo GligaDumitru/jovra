@@ -186,6 +186,18 @@ test("load newer waits for its save after a lost keep mine, and an export waits 
   }
 });
 
+test("a template picked right before a reload is still stored", async ({ context }) => {
+  const id = await anonDraft(context);
+  try {
+    const tab = await openTab(context, "/builder?tab=customize");
+    await tab.getByRole("button", { name: "Classic" }).click();
+    await tab.reload();
+    await expect.poll(async () => (await stored(id))?.templateId).toBe("classic");
+  } finally {
+    await ResumeModel.deleteOne({ _id: id });
+  }
+});
+
 test("a stale cover letter tab asks the same, and does not export until answered", async ({
   context,
 }) => {

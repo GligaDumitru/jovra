@@ -30,6 +30,9 @@ export type AutosaveInputs<T> = {
   text: UiText;
   // Puts "load newer" content into the form.
   onLoad?: (value: T) => void;
+  // A single click choice: sent at once, so a quick reload keeps it. Typing
+  // and dragging wait for a pause instead.
+  sendNow?: boolean;
 };
 
 const IDLE = { conflict: null, changedAgain: false, resolving: false };
@@ -46,7 +49,7 @@ export function createAutosaver<T>(
   section?: CheckedSection,
   initialVersion = 0,
 ) {
-  let { value, save, text, onLoad } = first;
+  let { value, save, text, onLoad, sendNow } = first;
   let version = initialVersion;
   // What the database is known to hold. Null after a save that threw, since
   // it may or may not have landed.
@@ -247,7 +250,7 @@ export function createAutosaver<T>(
     },
 
     update(inputs: AutosaveInputs<T>) {
-      ({ value, save, text, onLoad } = inputs);
+      ({ value, save, text, onLoad, sendNow } = inputs);
     },
 
     // The value's content changed, or the page is shown again.
@@ -271,6 +274,10 @@ export function createAutosaver<T>(
         title: text("autosave.saving"),
         timeout: 0,
       });
+      if (sendNow) {
+        void start();
+        return;
+      }
       timer = setTimeout(() => {
         timer = null;
         void start();

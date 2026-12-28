@@ -84,17 +84,18 @@ import { useExportDownload } from "@/lib/resume/use-export-download";
 import { usePageSaves } from "@/lib/resume/use-page-saves";
 import { useSectionCollapse } from "@/lib/resume/use-section-collapse";
 import { cn } from "@/lib/utils";
-import type {
-  CustomSectionInput,
-  EducationEntryInput,
-  EmploymentEntryInput,
-  LanguageEntryInput,
-  LayoutSettingsInput,
-  LinkEntryInput,
-  PersonalDetailsInput,
-  SkillEntryInput,
-  TemplateId,
-  TextSettingsInput,
+import {
+  type CustomSectionInput,
+  type EducationEntryInput,
+  type EmploymentEntryInput,
+  type LanguageEntryInput,
+  type LayoutSettingsInput,
+  type LinkEntryInput,
+  PRESET_ACCENT_COLORS,
+  type PersonalDetailsInput,
+  type SkillEntryInput,
+  type TemplateId,
+  type TextSettingsInput,
 } from "@/lib/validations/resume";
 
 // The base order reconciled against which custom sections currently exist —
@@ -379,10 +380,17 @@ function BuilderShellBody({
   useAutosave(baseOrder, (value) => saveSectionOrderAction(value, resumeId));
   // The settings go through the same hook, unchecked, so an export waits for
   // them too (spec 0014, AC-9).
-  useAutosave(templateId, (value) => saveTemplateAction(value, resumeId));
-  useAutosave(accentColor, (value) => saveAccentColorAction(value, resumeId));
-  useAutosave(skillsShowLevel, (value) => saveSkillsShowLevelAction(value, resumeId));
-  useAutosave(languagesShowLevel, (value) => saveLanguagesShowLevelAction(value, resumeId));
+  useAutosave(templateId, (value) => saveTemplateAction(value, resumeId), { sendNow: true });
+  useAutosave(accentColor, (value) => saveAccentColorAction(value, resumeId), {
+    // A custom color changes many times while it is dragged.
+    sendNow: accentColor === null || PRESET_ACCENT_COLORS.some((color) => color === accentColor),
+  });
+  useAutosave(skillsShowLevel, (value) => saveSkillsShowLevelAction(value, resumeId), {
+    sendNow: true,
+  });
+  useAutosave(languagesShowLevel, (value) => saveLanguagesShowLevelAction(value, resumeId), {
+    sendNow: true,
+  });
   useAutosave(textSettings, (value) => saveTextSettingsAction(value, resumeId));
   useAutosave(layoutSettings, (value) => saveLayoutSettingsAction(value, resumeId));
   useAutosave(documentLanguage, (value) => saveDocumentLanguageAction(value, resumeId));

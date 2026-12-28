@@ -56,6 +56,27 @@ describe("useAutosave on a setting", () => {
     expect(save).toHaveBeenCalledExactlyOnceWith("edit 3", 0);
   });
 
+  // A reload right after a click must not drop it with its timer.
+  it("sends a single click choice at once, one save at a time", async () => {
+    let finish = (_result: AutosaveResult<string>) => {};
+    const save = vi.fn(() => new Promise<AutosaveResult<string>>((resolve) => (finish = resolve)));
+    const { rerender } = renderHook(({ value }) => useAutosave(value, save, { sendNow: true }), {
+      initialProps: { value: "initial" },
+    });
+    expect(save).not.toHaveBeenCalled();
+    rerender({ value: "first" });
+    expect(save).toHaveBeenCalledExactlyOnceWith("first", 0);
+    rerender({ value: "second" });
+    rerender({ value: "third" });
+    expect(save).toHaveBeenCalledTimes(1);
+    await act(async () => finish({}));
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(save).toHaveBeenLastCalledWith("third", 0);
+    await act(async () => finish({}));
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(toastFor("autosave")).toMatchObject({ type: "success" });
+  });
+
   it("shows saving at once, then a success toast that dismisses itself", async () => {
     const { type } = setup();
     type("edited");

@@ -117,6 +117,9 @@ vi.mock("@/components/builder/customize-panel", () => ({
       <button type="button" onClick={() => onAccentColorChange("#2563eb")}>
         pick-accent
       </button>
+      <button type="button" onClick={() => onAccentColorChange("#123456")}>
+        drag-custom-accent
+      </button>
       <button type="button" onClick={() => onDocumentLanguageChange("ro")}>
         to-romanian
       </button>
@@ -632,6 +635,33 @@ describe("BuilderShell", () => {
       expect(save).toHaveBeenLastCalledWith(value, "r1");
     },
   );
+
+  it.each([
+    ["the template", "customize", "pick-template", saveTemplateAction, "classic"],
+    ["a preset accent color", "customize", "pick-accent", saveAccentColorAction, "#2563eb"],
+    ["the skill level switch", "edit", "hide-skills-level", saveSkillsShowLevelAction, false],
+    [
+      "the language level switch",
+      "edit",
+      "hide-languages-level",
+      saveLanguagesShowLevelAction,
+      false,
+    ],
+  ])("sends %s at once, so a quick reload keeps it", (_name, tab, control, action, value) => {
+    vi.mocked(useSearchParams).mockReturnValue(new URLSearchParams({ tab }) as never);
+    vi.mocked(action).mockClear();
+    render(<BuilderShell {...baseProps()} />);
+    fireEvent.click(screen.getByRole("button", { name: control }));
+    expect(action).toHaveBeenCalledExactlyOnceWith(value, "r1");
+  });
+
+  it("waits for a custom accent color to settle, since dragging sends many", () => {
+    vi.mocked(useSearchParams).mockReturnValue(new URLSearchParams({ tab: "customize" }) as never);
+    vi.mocked(saveAccentColorAction).mockClear();
+    render(<BuilderShell {...baseProps()} />);
+    fireEvent.click(screen.getByRole("button", { name: "drag-custom-accent" }));
+    expect(saveAccentColorAction).not.toHaveBeenCalled();
+  });
 
   it("does not export while an edit could not be saved", async () => {
     vi.mocked(saveCustomSectionsAction).mockResolvedValue({ error: "too many" });

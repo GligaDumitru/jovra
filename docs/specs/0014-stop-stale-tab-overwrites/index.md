@@ -55,7 +55,7 @@ No new collection, no index, no backfill. A new, imported or duplicated resume s
 
 **State transitions** (one checked section in one tab):
 
-- `idle` → `waiting` (edit, 800 ms delay as today) → `saving` → `idle`
+- `idle` → `waiting` (edit, 800 ms delay as today; no delay for a single click setting) → `saving` → `idle`
 - `saving` → `conflict` (refused) → `idle` (load newer, or the refusal turns out to be the tab's own save) or `saving` (keep mine)
 - `conflict` → `saving` (load newer after a "keep mine" whose response was lost) → `idle` (confirmed) or `conflict` (failed, or refused again)
 - `saving` → `failed` → `waiting` (next edit) or `saving` (an export or a restore tries once more) or `idle` (the value is back to the stored one)
@@ -180,7 +180,7 @@ Tracer Bullet: slice 1 takes one section through every layer, then the rest foll
 - A refused save costs one extra read.
 - Load newer after a lost "keep mine" writes to the database and moves the counter, so another tab can see one extra banner even though the text did not change.
 - An edit the server keeps refusing (too long, for example) blocks export and restore until it is fixed.
-- The resume template, accent color and show level switches now save after the usual 800 ms delay and show the saving toast, like the other settings.
+- The resume template, accent color and show level switches now show the saving toast, like the other settings. A template, a preset color, a color reset and a switch are sent at once, so a quick reload keeps them. A custom color waits for the usual 800 ms delay, because dragging sends many.
 - The browser's Back button inside the app does not trigger the leave dialog. Next.js has no supported way to block it.
 - Deleting an entry in an old tab records it under recently deleted once its undo window ends, even if that save is then refused, so restoring it after load newer adds a second copy.
 - Uploading a photo turns "show photo" on, which is a checked save of personal details, so it can cause a conflict there in another tab.

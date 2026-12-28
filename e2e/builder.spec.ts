@@ -81,9 +81,9 @@ async function performKeyboardMove(page: Page, dragHandle: Locator): Promise<boo
   return actuallyMoved;
 }
 
-// Picks a template and waits until it is stored. The save is debounced, so a
-// test that ends or navigates sooner would drop it; a template that is already
-// selected, from an earlier test or run, sends no save at all.
+// Picks a template and waits until it is stored, so the next step can read it.
+// A template that is already selected, from an earlier test or run, sends no
+// save at all.
 async function pickTemplate(page: Page, name: string) {
   const card = page.getByRole("button", { name });
   await expect(card).toHaveClass(/border-(primary|transparent)/);
