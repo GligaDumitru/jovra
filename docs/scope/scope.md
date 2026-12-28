@@ -9,31 +9,31 @@ _These are recommendations to keep the audit orderly, not requirements. Skip any
 
 ## At a glance
 
-| #   | Feature                                         | Phase       | Status   |
-| --- | ----------------------------------------------- | ----------- | -------- |
-| A   | Accounts and sign in                            | Existing    | existing |
-| B   | Resume and cover letter builder                 | Existing    | existing |
-| C   | Export (PDF, DOCX) and sharing                  | Existing    | existing |
-| D   | Import, photo upload, AI tools                  | Existing    | existing |
-| E   | Dashboard, onboarding, marketing, i18n          | Existing    | existing |
-| 1   | Audit baseline and safety net                   | Foundation  | done     |
-| 2   | Security: auth and sessions                     | Security    | done     |
-| 3   | Security: resume data access and server actions | Security    | done     |
-| 4   | Security: user HTML, rich text, validation      | Security    | done     |
-| 5   | Security: uploads, import, photo                | Security    | done     |
-| 6   | Security: export pipeline                       | Security    | done     |
-| 7   | Security: AI features                           | Security    | done     |
-| 8   | Security: HTTP surface, config, dependencies    | Security    | done     |
-| 9   | Performance: server and data                    | Performance | done     |
-| 10  | Performance: client and bundle                  | Performance | done     |
-| 11  | Quality: server logic                           | Quality     | done     |
-| 12  | Quality: builder UI and preview                 | Quality     | done     |
-| 14  | Quality: missing translations                   | Quality     | done     |
-| 15  | Quality: spec 0013 test gaps                    | Quality     | planned  |
-| 16  | Quality: stale tab overwrites newer edits       | Quality     | planned  |
-| 17  | Quality: template picker sample text            | Quality     | planned  |
-| 18  | Quality: AI rewrite invents numbers             | Quality     | planned  |
-| 13  | Quality: remaining UI                           | Quality     | planned  |
+| #   | Feature                                         | Phase       | Status      |
+| --- | ----------------------------------------------- | ----------- | ----------- |
+| A   | Accounts and sign in                            | Existing    | existing    |
+| B   | Resume and cover letter builder                 | Existing    | existing    |
+| C   | Export (PDF, DOCX) and sharing                  | Existing    | existing    |
+| D   | Import, photo upload, AI tools                  | Existing    | existing    |
+| E   | Dashboard, onboarding, marketing, i18n          | Existing    | existing    |
+| 1   | Audit baseline and safety net                   | Foundation  | done        |
+| 2   | Security: auth and sessions                     | Security    | done        |
+| 3   | Security: resume data access and server actions | Security    | done        |
+| 4   | Security: user HTML, rich text, validation      | Security    | done        |
+| 5   | Security: uploads, import, photo                | Security    | done        |
+| 6   | Security: export pipeline                       | Security    | done        |
+| 7   | Security: AI features                           | Security    | done        |
+| 8   | Security: HTTP surface, config, dependencies    | Security    | done        |
+| 9   | Performance: server and data                    | Performance | done        |
+| 10  | Performance: client and bundle                  | Performance | done        |
+| 11  | Quality: server logic                           | Quality     | done        |
+| 12  | Quality: builder UI and preview                 | Quality     | done        |
+| 14  | Quality: missing translations                   | Quality     | done        |
+| 15  | Quality: spec 0013 test gaps                    | Quality     | planned     |
+| 16  | Quality: stale tab overwrites newer edits       | Quality     | in-progress |
+| 17  | Quality: template picker sample text            | Quality     | planned     |
+| 18  | Quality: AI rewrite invents numbers             | Quality     | planned     |
+| 13  | Quality: remaining UI                           | Quality     | planned     |
 
 ## Already built (context)
 
@@ -334,12 +334,23 @@ The three minor gaps the spec 0013 review left open (`docs/reviews/2026-12-24-ma
 
 - [ ] Test it: `/test quality spec 0013 test gaps`
 
-### 16. Quality: stale tab overwrites newer edits · needs a decision
+### 16. Quality: stale tab overwrites newer edits · in-progress
 
 A builder tab left open can overwrite newer edits made in another tab: after the "modified elsewhere" toast, its next autosave still wins. The conflict check is advisory by design (from #83), so fixing it means choosing how a save conflict should end (refuse, reload, or merge), not a quick patch. Found during the spec 0013 verify.
 **Done when:** a save from a stale tab can no longer silently replace newer content, an e2e with two tabs proves it, and the user sees what happened in their language.
 
-- [ ] Design it (spec): `/architect quality stale tab overwrites`
+**Spec:** [0014](../specs/0014-stop-stale-tab-overwrites/index.md) · code in `src/models/Resume.ts`, `src/lib/resume/`, `src/lib/leave-guard.ts`, `src/app/actions/resume.ts`, `src/app/builder/`, `src/components/builder/`, `messages/`, `e2e/`
+
+- [x] Design it (spec): `/architect quality stale tab overwrites`
+- [ ] Build it: `/develop quality stale tab overwrites` (one feature branch, merged to `main` together)
+  - [ ] Jobs, end to end: section counters, checked write, extended `useAutosave`, banner, two tab e2e (AC-1, AC-3, AC-4, AC-5, AC-6, AC-10, AC-11)
+  - [ ] The other seven sections, restores, the counter guard test, cover letter e2e (AC-1, AC-2, AC-3, AC-4, AC-11)
+  - [ ] Autosave clean up: dropped edits fixed, settings on the new hook, `expectedUpdatedAt` removed (AC-2, AC-6, AC-7)
+  - [ ] Leave guard, and the block before export and restore (AC-8, AC-9, AC-10)
+- [ ] Verify it: `/check verify quality stale tab overwrites`
+- [ ] Test it: `/test quality stale tab overwrites`
+- [ ] Review it (fresh model): `/check review quality stale tab overwrites`
+- [ ] Document it: `/document quality stale tab overwrites`
 
 ### 17. Quality: template picker sample text · planned
 
