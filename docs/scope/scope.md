@@ -349,9 +349,9 @@ A builder tab left open can overwrite newer edits made in another tab: after the
   - [x] Leave guard, and the block before export and restore (AC-8, AC-9, AC-10)
   - [x] Close the last two gaps: load newer waits for its save, template, accent color and show level switches on the autosave hook, with unit tests and an e2e (AC-4, AC-9, AC-10)
 - [x] Verify it: `/check verify quality stale tab overwrites`
-  - [ ] Verify the last build step too, it was built after that run (AC-4, AC-9, AC-10)
+  - [x] Verify the last build step too, it was built after that run (AC-4, AC-9, AC-10)
 - [x] Test it: `/test quality stale tab overwrites`
-- [ ] Review it (fresh model): `/check review quality stale tab overwrites`
+- [x] Review it (fresh model): `/check review quality stale tab overwrites`
 - [ ] Document it: `/document quality stale tab overwrites`
 
 ### 17. Quality: template picker sample text · planned
